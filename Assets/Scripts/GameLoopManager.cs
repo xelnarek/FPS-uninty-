@@ -19,6 +19,7 @@ namespace EmberArena
         public RetroRenderer Renderer {get;private set;}
         public GameObject Arena {get;private set;}
         public float GameTime {get;private set;}
+        public float BestTime=>best;
         public float HomingAccumulator {get;set;}
         public bool Playing=>state==State.Playing;
         public bool MainMenu=>state==State.Ready;
@@ -59,7 +60,7 @@ namespace EmberArena
             yield return new WaitForSecondsRealtime(.35f);
             hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"02-arsenal.png"));
             yield return new WaitForSecondsRealtime(.35f);
-            hud.OpenSmokeDetails(2);if(!Renderer.VerifySmokeAspect()){Debug.LogError("EMBER SMOKE FAIL: adaptive render aspect");Application.Quit(21);yield break;}if(!hud.VerifySmokeControls()){Debug.LogError("EMBER SMOKE FAIL: control presets");Application.Quit(14);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
+            hud.OpenSmokeDetails(2);if(!Renderer.VerifySmokeAspect()){Debug.LogError("EMBER SMOKE FAIL: adaptive render aspect");Application.Quit(21);yield break;}if(!hud.VerifySmokeControls()||!Player.VerifySmokePalette()){Debug.LogError("EMBER SMOKE FAIL: control presets");Application.Quit(14);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
             yield return new WaitForSecondsRealtime(.35f);
             Renderer.SetQuality(2);Player.TouchActivated();BeginOrRestart();yield return new WaitForEndOfFrame();if(!hud.VerifySmokePointers()){Debug.LogError("EMBER SMOKE FAIL: actual pointer routing");Application.Quit(22);yield break;}CaptureFrame(Path.Combine(directory,"07-mobile-controls.png"));hud.SetTouch(false);
             yield return new WaitForSecondsRealtime(.2f);var origin=Player.transform.position;Player.TouchMove=new Vector2(0,1);
@@ -100,13 +101,14 @@ namespace EmberArena
             if(director.PendingOracle||!Pool.ActiveBoss||Pool.ActiveBoss.Kind!=EnemyKind.OracleBoss){Debug.LogError("EMBER SMOKE FAIL: queued oracle release");Application.Quit(11);yield break;}
             var released=Pool.ActiveBoss;director.Tick(105.2f);
             if(Pool.ActiveBoss!=released){Debug.LogError("EMBER SMOKE FAIL: duplicate oracle");Application.Quit(12);yield break;}
+            if(!released.VerifySmokeEnrage()||!Audio.VerifySmokeAmbient()){Debug.LogError("EMBER SMOKE FAIL: rage and ambience");Application.Quit(23);yield break;}
             for(int i=0;i<42;i++)Audio.Play(Sfx.SprayShot,Player.transform.position,.2f,1,true);
             if(!Audio.CriticalPlaying){Debug.LogError("EMBER SMOKE FAIL: boss cue evicted by bursts");Application.Quit(13);yield break;}
             Pool.ResetAll();director.Reset();Score.Reset();RegisterKill();RegisterKill();if(Score.Combo!=2||Score.PeakCombo!=2){Debug.LogError("EMBER SMOKE FAIL: combo");Application.Quit(15);yield break;}
             Die("PRÓBA ZAKOŃCZONA");yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"06-finale.png"));
             yield return new WaitForSecondsRealtime(.35f);Restart();
             if(!Playing||Rules.Gems!=0||Rules.Level!=1||Pool.ActiveEnemies!=0||Relics.Picks!=0||Score.Kills!=0||Player.Weapon.Mode!=FocusMode.Daggers){Debug.LogError("EMBER SMOKE FAIL: restart");Application.Quit(5);yield break;}
-            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, death, restart");Application.Quit(0);
+            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
         void CaptureFrame(string path)
@@ -197,7 +199,7 @@ namespace EmberArena
             if(slowLeft>0){slowLeft-=Time.unscaledDeltaTime;if(slowLeft<=0)Time.timeScale=1;}
             float dt=ArenaRules.ClampFrame(Time.deltaTime);GameTime+=dt;Score.Tick(dt);
             Player.Tick(dt);if(!Playing)return;
-            Relics.Tick(dt);Powerups.Tick(dt);director.Tick(GameTime);Pool.Tick(dt);hud.Tick(GameTime,best);
+            Relics.Tick(dt);Powerups.Tick(dt);director.Tick(GameTime);Pool.Tick(dt);if(Playing){var pos=Player.transform.position;var nearest=Pool.NearestEnemy(pos);float proximity=nearest?Mathf.Clamp01(1-Vector3.Distance(nearest.Aim,pos)/12):0;float danger=AtmosphereRules.ThreatIntensity(ArenaControlRules.EdgeDanger(pos.x,pos.z),proximity,Pool.ActiveBoss!=null);Audio.UpdateAtmosphere(dt,Mathf.Clamp01(.2f+GameTime/180+danger*.35f),danger);}hud.Tick(GameTime,best);
         }
         public void CollectGem(Vector3 p)
         {

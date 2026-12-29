@@ -2,13 +2,15 @@ using UnityEngine;
 
 namespace EmberArena
 {
-    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue }
+    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue,Enrage }
     [DefaultExecutionOrder(-100)]
     public sealed class ProceduralAudio : MonoBehaviour
     {
-        readonly AudioClip[] clips=new AudioClip[16];
+        readonly AudioClip[] clips=new AudioClip[17];
         const int SampleRate=24000;
-        AudioSource[] emitters;int next;float lastSpawn=-10;public bool CriticalPlaying=>Ready&&emitters[30].isPlaying;public bool Ready { get; private set; }
+        AudioSource[] emitters;readonly float[] emitterGain=new float[32];AudioSource wind,heartbeat;AudioClip windClip,heartbeatClip;
+        public float SfxVolume{get;private set;}=1;public float AmbientVolume{get;private set;}=.55f;public int EnrageCueCount{get;private set;}
+        float ambientLevel,heartLevel;int next;float lastSpawn=-10;public bool CriticalPlaying=>Ready&&emitters[30].isPlaying;public bool Ready { get; private set; }
         public AudioClip Clip(Sfx kind)=>clips[(int)kind];
         public void Init()
         {
@@ -16,25 +18,43 @@ namespace EmberArena
             for(int i=0;i<clips.Length;i++)clips[i]=Generate((Sfx)i);
             emitters=new AudioSource[32];
             for(int i=0;i<emitters.Length;i++){var o=new GameObject("SFX channel");o.transform.SetParent(transform,false);var a=o.AddComponent<AudioSource>();a.playOnAwake=false;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Logarithmic;a.minDistance=2;a.maxDistance=32;emitters[i]=a;}
-            Ready=true;
+            SfxVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("emberarena.volume",1));AmbientVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("emberarena.ambient",.55f));
+            windClip=AtmosphereClip(false);heartbeatClip=AtmosphereClip(true);wind=AmbientSource("Arena air",windClip);heartbeat=AmbientSource("Danger heartbeat",heartbeatClip);Ready=true;
         }
         public void Play(Sfx kind,Vector3 position,float volume=1,float pitch=1,bool local=false)
         {
             if(!Ready)return;
             int index;
-            if(kind==Sfx.BossCue)index=30;
+            if(kind==Sfx.BossCue||kind==Sfx.Enrage)index=30;
             else if(kind==Sfx.LevelUpChord||kind==Sfx.PlayerDeath)index=31;
             else {index=next++%30;for(int i=0;i<30;i++){int candidate=(index+i)%30;if(!emitters[candidate].isPlaying){index=candidate;break;}}}
-            AudioSource a=emitters[index];a.Stop();a.transform.position=position;a.spatialBlend=local?0:1;a.clip=Clip(kind);a.volume=Mathf.Clamp01(volume);a.pitch=pitch;a.Play();
+            AudioSource a=emitters[index];a.Stop();a.transform.position=position;a.spatialBlend=local?0:1;a.clip=Clip(kind);emitterGain[index]=Mathf.Clamp01(volume);a.volume=emitterGain[index]*SfxVolume;a.pitch=pitch;a.Play();if(kind==Sfx.Enrage)EnrageCueCount++;
         }
         public void PlaySpawn(Vector3 position,bool boss){if(boss){Play(Sfx.BossCue,position,.95f,1);return;}if(Time.unscaledTime-lastSpawn<.15f)return;lastSpawn=Time.unscaledTime;Play(Sfx.SpawnBass,position,.4f);}
-        public void ResetAudio(){lastSpawn=-10;if(!Ready)return;for(int i=0;i<emitters.Length;i++)emitters[i].Stop();}
+        AudioSource AmbientSource(string name,AudioClip clip){var o=new GameObject(name);o.transform.SetParent(transform,false);var a=o.AddComponent<AudioSource>();a.clip=clip;a.loop=true;a.playOnAwake=false;a.spatialBlend=0;a.volume=0;return a;}
+        public void SetVolumes(float sfx,float ambient){SfxVolume=Mathf.Clamp01(sfx);AmbientVolume=Mathf.Clamp01(ambient);if(!Ready)return;for(int i=0;i<emitters.Length;i++)emitters[i].volume=emitterGain[i]*SfxVolume;}
+        public void UpdateAtmosphere(float dt,float intensity,float danger){if(!Ready)return;
+            ambientLevel=Mathf.MoveTowards(ambientLevel,intensity,2*dt);heartLevel=Mathf.MoveTowards(heartLevel,danger,3*dt);
+            if(!wind.isPlaying)wind.Play();if(!heartbeat.isPlaying)heartbeat.Play();
+            wind.volume=(.06f+ambientLevel*.2f)*AmbientVolume;heartbeat.volume=heartLevel*.45f*AmbientVolume;heartbeat.pitch=.85f+heartLevel*.65f;
+        }
+        public bool VerifySmokeAmbient(){float s=SfxVolume,a=AmbientVolume;SetVolumes(.37f,.61f);UpdateAtmosphere(1,.7f,.8f);bool result=wind.isPlaying&&heartbeat.isPlaying&&heartbeat.volume>.1f&&Mathf.Abs(SfxVolume-.37f)<.001f&&Mathf.Abs(AmbientVolume-.61f)<.001f;SetVolumes(s,a);return result;}
+        public void ResetAudio(){lastSpawn=-10;ambientLevel=heartLevel=0;if(!Ready)return;for(int i=0;i<emitters.Length;i++)emitters[i].Stop();wind.Stop();heartbeat.Stop();}
+        // Non-musical sound effects: filtered wind noise and a two-pulse heartbeat.
+        static AudioClip AtmosphereClip(bool pulse){
+            int n=(int)(SampleRate*(pulse?1f:4f));var samples=new float[n];float low=0;var rng=new System.Random(pulse?602:503);
+            for(int i=0;i<n;i++){float t=i/(float)SampleRate,u=i/(float)n,value;
+                if(pulse){float env=0;if(t<.13f)env=Mathf.Sin(t/.13f*Mathf.PI)*Mathf.Exp(-7*t);else if(t>.18f&&t<.29f)env=Mathf.Sin((t-.18f)/.11f*Mathf.PI)*.65f;value=Mathf.Sin(t*2*Mathf.PI*57)*env*.55f;}
+                else{float raw=(float)(rng.NextDouble()*2-1);low=Mathf.Lerp(low,raw,.035f);value=(low*1.6f+raw*.09f)*(.45f+.35f*Mathf.Sin(u*Mathf.PI)*Mathf.Sin(u*Mathf.PI));}
+                samples[i]=Mathf.Clamp(value*Mathf.Min(1,Mathf.Min(i,n-1-i)/120f),-.9f,.9f);
+            }var clip=AudioClip.Create(pulse?"Danger pulse":"Arena air",n,1,SampleRate,false);clip.SetData(samples,0);return clip;
+        }
         static AudioClip Generate(Sfx s)
         {
             bool loop=s==Sfx.SkullLoop||s==Sfx.SquidLoop||s==Sfx.CentipedeLoop;
-            float seconds=loop?1.2f:s==Sfx.LevelUpChord?.65f:s==Sfx.PlayerDeath?.8f:s==Sfx.BossCue?.78f:s==Sfx.SpawnBass?.5f:s==Sfx.ShotgunShot?.22f:s==Sfx.GemChime?.24f:.11f;
+            float seconds=loop?1.2f:s==Sfx.LevelUpChord?.65f:s==Sfx.PlayerDeath?.8f:s==Sfx.BossCue?.78f:s==Sfx.Enrage?.92f:s==Sfx.SpawnBass?.5f:s==Sfx.ShotgunShot?.22f:s==Sfx.GemChime?.24f:.11f;
             int n=(int)(seconds*SampleRate);var data=new float[n];var rng=new System.Random(111+(int)s*913);
-            float[] basis={440,112,620,960,54,170,380,92,820,330,56,94,58,76,210,47};
+            float[] basis={440,112,620,960,54,170,380,92,820,330,56,94,58,76,210,47,83};
             float freq=basis[(int)s],phase=0;
             for(int i=0;i<n;i++)
             {
@@ -43,13 +63,13 @@ namespace EmberArena
                 float hz=freq*(1f-(s==Sfx.GemChime||s==Sfx.HomingShot?-.7f:.57f)*u);
                 phase+=2*Mathf.PI*hz/SampleRate;float sine=Mathf.Sin(phase),noise=(float)(rng.NextDouble()*2-1);
                 float harmonic=Mathf.Sin(phase*2.013f)*.24f;
-                float sample=s==Sfx.BossCue?(.62f*sine+.24f*Mathf.Sin(phase*.51f)+.12f*noise): (s==Sfx.ShotgunShot||s==Sfx.SprayShot||s==Sfx.EnemyDeath||s==Sfx.EnemyHit)?(.54f*noise+.38f*sine):
+                float sample=s==Sfx.Enrage?(.52f*sine+.24f*Mathf.Sin(phase*1.414f)+.18f*noise):s==Sfx.BossCue?(.62f*sine+.24f*Mathf.Sin(phase*.51f)+.12f*noise): (s==Sfx.ShotgunShot||s==Sfx.SprayShot||s==Sfx.EnemyDeath||s==Sfx.EnemyHit)?(.54f*noise+.38f*sine):
                     s==Sfx.LevelUpChord?(.41f*Mathf.Sin(phase)+.27f*Mathf.Sin(phase*1.25f)+.22f*Mathf.Sin(phase*1.5f)):(.54f*sine+harmonic+.09f*noise);
                 if(loop)env*=Mathf.Min(1,Mathf.Min(t,seconds-t)/.035f);
                 data[i]=Mathf.Clamp(sample*env*.78f,-.95f,.95f);
             }
             var clip=AudioClip.Create(s.ToString(),n,1,SampleRate,false);clip.SetData(data,0);return clip;
         }
-        void OnDestroy(){for(int i=0;i<clips.Length;i++)if(clips[i])Destroy(clips[i]);}
+        void OnDestroy(){for(int i=0;i<clips.Length;i++)if(clips[i])Destroy(clips[i]);if(windClip)Destroy(windClip);if(heartbeatClip)Destroy(heartbeatClip);}
     }
 }

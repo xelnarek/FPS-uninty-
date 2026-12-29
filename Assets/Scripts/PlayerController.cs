@@ -20,6 +20,8 @@ namespace EmberArena
         public float FieldOfView {get;private set;}=86;
         public float TouchOpacity {get;private set;}=.78f;
         public int TouchLayout {get;private set;}
+        public int Palette{get;private set;}public string PaletteName=>new[]{"OBSYDIAN","MIEDŹ","SZMARAGD","AMETYST"}[Palette];
+        Material bracerStyle;static readonly Color[] paletteColors={new Color(.07f,.065f,.08f),new Color(.46f,.23f,.08f),new Color(.08f,.42f,.29f),new Color(.39f,.17f,.52f)};
         public float groundFriction=8, groundAccel=42, airAccel=15, moveSpeed=8.5f, gravity=24, jumpSpeed=8.1f;
         float pitch,jumpBuffer,shake;
         public void Setup(GameLoopManager game,RetroAssets assets)
@@ -30,7 +32,7 @@ namespace EmberArena
             Hand=new GameObject("Ember hand").transform;Hand.SetParent(c,false);Hand.localPosition=new Vector3(.43f,-.41f,.84f);
             var palm=assets.Primitive(Hand,PrimitiveType.Sphere,"Palm",assets.Ash,Vector3.zero,new Vector3(.20f,.22f,.33f));palm.transform.localRotation=Quaternion.Euler(18,0,20);
             for(int i=0;i<4;i++){var finger=assets.Primitive(Hand,PrimitiveType.Capsule,"Finger",assets.Ash,new Vector3(-.085f+i*.052f,.04f,.16f),new Vector3(.045f,.095f,.045f));finger.transform.localRotation=Quaternion.Euler(76,0,0);}
-            var wrist=assets.Primitive(Hand,PrimitiveType.Cube,"Obsidian bracer",assets.Obsidian,new Vector3(0,-.06f,-.15f),new Vector3(.25f,.19f,.17f));wrist.transform.localRotation=Quaternion.Euler(4,0,14);
+            var wrist=assets.Primitive(Hand,PrimitiveType.Cube,"Obsidian bracer",assets.Obsidian,new Vector3(0,-.06f,-.15f),new Vector3(.25f,.19f,.17f));wrist.transform.localRotation=Quaternion.Euler(4,0,14);bracerStyle=assets.Own(new Material(assets.Obsidian));wrist.GetComponent<Renderer>().sharedMaterial=bracerStyle;SetPalette(0,Game.BestTime,false);SetPalette(PlayerPrefs.GetInt("emberarena.palette",0),Game.BestTime,false);
             for(int i=-1;i<=1;i+=2){var inlay=assets.MeshObject(Hand,"Copper guard",assets.Dagger,assets.Amber,new Vector3(i*.105f,.025f,-.13f));inlay.transform.localScale=new Vector3(.5f,.4f,.55f);}
             Weapon=gameObject.AddComponent<DaggerWeapon>();Weapon.Setup(game,this,assets);
             TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;
@@ -49,6 +51,10 @@ namespace EmberArena
         }
         public void SetSensitivity(float value){LookSensitivity=Mathf.Clamp(value,.7f,1.35f);PlayerPrefs.SetFloat("emberarena.sensitivity",LookSensitivity);PlayerPrefs.Save();}
         public void SetReduceMotion(bool value){ReduceMotion=value;PlayerPrefs.SetInt("emberarena.reduceMotion",value?1:0);PlayerPrefs.Save();}
+        bool SetPalette(int value,float best,bool persist){if(value<0||value>=paletteColors.Length||!AtmosphereRules.PaletteUnlocked(value,best))return false;Palette=value;bracerStyle.color=paletteColors[value];if(persist&&!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.palette",Palette);PlayerPrefs.Save();}return true;}
+        public void CyclePalette(){SetPalette(AtmosphereRules.NextPalette(Palette,Game.BestTime),Game.BestTime,true);}
+        public string NextPaletteHint=>Game.BestTime<30?"30s":Game.BestTime<60?"60s":Game.BestTime<120?"120s":"MAX";
+        public bool VerifySmokePalette(){if(!Game.SmokeMode)return false;int before=Palette;bool ok=!SetPalette(3,0,false)&&SetPalette(2,60,false)&&bracerStyle.color==paletteColors[2];SetPalette(before,Game.BestTime,false);return ok;}
         public void SetFov(float value){FieldOfView=ArenaControlRules.Fov(value);View.fieldOfView=FieldOfView;if(!Game.SmokeMode){PlayerPrefs.SetFloat("emberarena.fov",FieldOfView);PlayerPrefs.Save();}}
         public void SetInvertY(bool value){InvertY=value;if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.invertY",value?1:0);PlayerPrefs.Save();}}
         public void SetTouchLayout(int value){TouchLayout=ArenaControlRules.Layout(value);if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.touchLayout",TouchLayout);PlayerPrefs.Save();}}

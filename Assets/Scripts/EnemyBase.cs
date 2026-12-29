@@ -14,6 +14,7 @@ namespace EmberArena
         protected float Health;
         public EnemyKind Kind {get;private set;}
         public bool Active {get;private set;}
+        public bool Enraged{get;private set;}
         public bool Armed=>Active&&Telegraph<=0;
         public virtual Vector3 Aim=>transform.position;
         public virtual string BossTitle=>null;
@@ -39,15 +40,15 @@ namespace EmberArena
         public void Spawn(Vector3 p)
         {
             transform.SetPositionAndRotation(p,Quaternion.identity);
-            Active=true;gameObject.SetActive(true);Age=0;Telegraph=.7f;Flash=0;Health=HP;
-            if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.Play();}
+            Active=true;Enraged=false;gameObject.SetActive(true);Age=0;Telegraph=.7f;Flash=0;Health=HP;
+            if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.volume=.25f*Game.Audio.SfxVolume;Loop.Play();}
             OnSpawn();Face(new Vector3(Game.Player.transform.position.x,p.y,Game.Player.transform.position.z),1);warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
         }
         public void Tick(float dt)
         {
             if(!Active)return;
-            Age+=dt;Telegraph=Mathf.Max(0,Telegraph-dt);Flash=Mathf.Max(0,Flash-dt);
-            if(MainRenderer){MainRenderer.GetPropertyBlock(block);block.SetColor(Emission,Telegraph>0?new Color(1.7f,.06f,.025f)*(1.1f+.35f*Mathf.Sin(Age*25)):Flash>0?new Color(2.8f,1.8f,.8f):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
+            Age+=dt;if(Loop&&Mathf.Abs(Loop.volume-.25f*Game.Audio.SfxVolume)>.001f)Loop.volume=.25f*Game.Audio.SfxVolume;Telegraph=Mathf.Max(0,Telegraph-dt);Flash=Mathf.Max(0,Flash-dt);
+            if(MainRenderer){MainRenderer.GetPropertyBlock(block);block.SetColor(Emission,Telegraph>0?new Color(1.7f,.06f,.025f)*(1.1f+.35f*Mathf.Sin(Age*25)):Flash>0?new Color(2.8f,1.8f,.8f):Enraged?new Color(1.45f,.13f,.04f)*(1+.18f*Mathf.Sin(Age*9)):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
             if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/.7f);warning.transform.localScale=new Vector3(radius,1,radius);return;}
             if(warning.activeSelf)warning.SetActive(false);
             Step(dt);
@@ -55,7 +56,15 @@ namespace EmberArena
             if(Active&&transform.position.y<-8f)Game.Pool.ReturnEnemy(this);
         }
         protected virtual bool CanContact(Vector3 player)=> (player-transform.position).sqrMagnitude<HitRadius*HitRadius;
-        protected virtual bool Damage(float amount,EnemyHitbox box){Health-=amount;if(Health<=0){Kill();return true;}return false;}
+        protected virtual bool Damage(float amount,EnemyHitbox box){
+            Health-=amount;if(Health<=0){Kill();return true;}
+            if(BossTitle!=null&&AtmosphereRules.Enrage(HealthFraction,Enraged)){Enraged=true;Flash=.45f;Game.Audio.Play(Sfx.Enrage,transform.position,.85f,1,true);Game.Pool.Sparks(transform.position+Vector3.up*.45f,18);}
+            return false;
+        }
+        public bool VerifySmokeEnrage(){
+            if(!Game.SmokeMode||BossTitle==null||!Active)return false;
+            int before=Game.Audio.EnrageCueCount;Damage(HP*.70f,null);bool result=Enraged&&Game.Audio.EnrageCueCount==before+1;Damage(HP*.03f,null);return result&&Game.Audio.EnrageCueCount==before+1;
+        }
         public virtual void Hit(float amount,EnemyHitbox box,Vector3 position)
         {
             if(!Active)return;

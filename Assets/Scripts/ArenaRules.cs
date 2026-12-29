@@ -83,4 +83,11 @@ namespace EmberArena
         public static float TouchLookScale(int safeHeight)=>720f/Math.Max(360,safeHeight);
         public static float StreakLength(float age,float speed)=>Math.Max(0,Math.Min(1.4f,age*speed*.8f));
     }
+    public static class AtmosphereRules
+    {
+        public static bool Enrage(float hp,bool already)=>!already&&hp>0&&hp<=.35f;
+        public static float ThreatIntensity(float edge,float proximity,bool boss)=>Math.Max(0,Math.Min(1,Math.Max(edge,Math.Max(proximity,boss?.45f:0))));
+        public static bool PaletteUnlocked(int palette,float bestSeconds)=>palette==0||palette==1&&bestSeconds>=30||palette==2&&bestSeconds>=60||palette==3&&bestSeconds>=120;
+        public static int NextPalette(int current,float bestSeconds){for(int i=1;i<=4;i++){int p=(current+i)%4;if(PaletteUnlocked(p,bestSeconds))return p;}return 0;}
+    }
 }
