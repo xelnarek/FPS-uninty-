@@ -45,6 +45,12 @@ static class RulesTests
         var score=new RunScore();score.Kill();score.Tick(1);score.Kill();Check(score.Combo==2&&score.Kills==2&&score.PeakCombo==2,"combo chain");
         score.Tick(3);Check(score.Combo==0&&score.Kills==2&&score.PeakCombo==2,"combo expiry");
         score.Kill();Check(score.Combo==1&&score.PeakCombo==2,"peak survives expiry");score.Reset();Check(score.Kills==0&&score.PeakCombo==0,"score reset");
-        Console.WriteLine("Arena, relic, boss queue, control and run score rules PASS");
+        Check(FocusRules.Next(FocusMode.Daggers,1)==FocusMode.Daggers&&FocusRules.Next(FocusMode.Daggers,2)==FocusMode.Lance,"focus unlock");
+        Check(FocusRules.Next(FocusMode.Lance,2)==FocusMode.Daggers&&FocusRules.Next(FocusMode.Lance,3)==FocusMode.Scythe,"focus cycle");
+        Check(!FocusRules.Unlocked(FocusMode.Scythe,2)&&FocusRules.Unlocked(FocusMode.Scythe,3),"scythe unlock");
+        Check(FocusRules.Count(FocusMode.Lance)==1&&FocusRules.Count(FocusMode.Scythe)==7&&FocusRules.Interval(FocusMode.Lance)<FocusRules.Interval(FocusMode.Scythe),"distinct attack rhythms");
+        Check(FocusRules.ThreatSector(-5,0,5)==0&&FocusRules.ThreatSector(5,0,5)==1&&FocusRules.ThreatSector(0,-5,5)==2,"threat directions");
+        Check(FocusRules.ThreatSector(0,5,5)==-1&&FocusRules.ThreatSector(9,0,9)==-1,"visible/distant suppression");
+        Console.WriteLine("Arena, relic, boss queue, controls, score and focus rules PASS");
     }
 }

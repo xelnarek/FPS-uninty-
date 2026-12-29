@@ -36,3 +36,6 @@ Paczka źródłowa nie jest binarnym wydaniem gry. Gotowe wydanie powstaje dopie
 
 ### 0.6.0 — best of both versions
 Ported selected Android companion design features from FPS-unity-wersja-2- (a514125900cb62f16af35e12a8bc2b77608ea310): adjustable field of view, inverted vertical look, four touch layouts and opacity, a run kill/combo summary, and warning near the arena edge. Native Unity remains the single game engine; AI Studio Kotlin code and signing are not mixed into its build. Existing physics, tier thresholds, bosses, relics and offline mode are preserved.
+
+### 0.7.0 — Combat depth
+Original dagger path remains unchanged. Level II adds the concentrated fictional Void Lance, Level III the wide Reaper Scythe; Q / 1–3 / ZMIANA cycles available forms, homing remains separate. Nearby hostile direction hints are sampled every 120 ms and only for close active enemies outside the forward view. Android versionCode increments for upgrades.

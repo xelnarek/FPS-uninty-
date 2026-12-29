@@ -65,6 +65,10 @@ namespace EmberArena
             if(Input.GetKeyDown(KeyCode.R)){RequestRestart();return;}
             if(!Game.Playing){TouchLook=Vector2.zero;return;}
             if(!TouchMode&&Cursor.lockState!=CursorLockMode.Locked)return;
+            if(Input.GetKeyDown(KeyCode.Q))Weapon.CycleMode();
+            else if(Input.GetKeyDown(KeyCode.Alpha1))Weapon.SelectMode(FocusMode.Daggers);
+            else if(Input.GetKeyDown(KeyCode.Alpha2))Weapon.SelectMode(FocusMode.Lance);
+            else if(Input.GetKeyDown(KeyCode.Alpha3))Weapon.SelectMode(FocusMode.Scythe);
             Vector2 look=TouchMode?TouchLook*.13f:new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*2.15f;
             look*=LookSensitivity;TouchLook=Vector2.zero;
             transform.Rotate(0,look.x,0);

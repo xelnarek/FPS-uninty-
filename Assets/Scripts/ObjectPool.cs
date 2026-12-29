@@ -10,9 +10,12 @@ namespace EmberArena
         readonly RaycastHit[] hits=new RaycastHit[24];
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shardRenderer=mesh.GetComponent<Renderer>();glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
-        public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light)
+        public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers)
         {transform.position=p;Direction=d.normalized;homing=guided;damage=power;age=0;glow.enabled=light;glow.color=guided?new Color(.72f,.2f,1):game.Rules.Level==4?new Color(.15f,.9f,1):game.Rules.Level==3?new Color(.68f,.24f,1):game.Rules.Level==2?new Color(1,.54f,.08f):new Color(1,.13f,.04f);
             shardRenderer.sharedMaterial=guided||game.Rules.Level==3?style.Violet:game.Rules.Level==4?style.Verdigris:game.Rules.Level==2?style.Amber:style.Ember;
+            mesh.transform.localScale=form==FocusMode.Lance?new Vector3(.65f,2.4f,.65f):form==FocusMode.Scythe?new Vector3(1.25f,.75f,.8f):Vector3.one;
+            if(form==FocusMode.Lance){shardRenderer.sharedMaterial=style.Violet;glow.color=new Color(.18f,.72f,1f);}
+            if(form==FocusMode.Scythe){shardRenderer.sharedMaterial=style.Verdigris;glow.color=new Color(.25f,1f,.42f);}
             transform.rotation=Quaternion.LookRotation(Direction);gameObject.SetActive(true);}
         public void Tick(float dt)
         {
@@ -73,11 +76,11 @@ namespace EmberArena
         GameObject New(string name){var o=new GameObject(name);o.transform.SetParent(transform,false);return o;}
         public bool SpawnEnemy(EnemyKind kind,Vector3 p){var stack=freeEnemies[(int)kind];if(stack.Count==0)return false;var e=stack.Pop();e.PoolIndex=enemies.Count;enemies.Add(e);e.Spawn(p);return true;}
         public void ReturnEnemy(EnemyBase e){int i=e.PoolIndex;if(i<0)return;int last=enemies.Count-1;var tail=enemies[last];enemies[i]=tail;tail.PoolIndex=i;enemies.RemoveAt(last);freeEnemies[(int)e.Kind].Push(e);e.Despawn();}
-        public void SpawnDagger(Vector3 p,Vector3 d,bool homing,float power,bool light)
+        public void SpawnDagger(Vector3 p,Vector3 d,bool homing,float power,bool light,FocusMode form=FocusMode.Daggers)
         {
             if(freeDaggers.Count==0)return;
             var b=freeDaggers.Pop();b.PoolIndex=daggers.Count;daggers.Add(b);
-            b.Spawn(p,d,homing,power,homing||(++lightSerial%5==0&&lightSerial>0));
+            b.Spawn(p,d,homing,power,homing||(++lightSerial%5==0&&lightSerial>0),form);
         }
         public void ReturnDagger(DaggerProjectile b){int i=b.PoolIndex;if(i<0)return;int last=daggers.Count-1;var tail=daggers[last];daggers[i]=tail;tail.PoolIndex=i;daggers.RemoveAt(last);b.PoolIndex=-1;b.gameObject.SetActive(false);freeDaggers.Push(b);}
         public void SpawnGem(Vector3 p){if(freeGems.Count==0)return;var b=freeGems.Pop();b.PoolIndex=gems.Count;gems.Add(b);b.Spawn(p);}
@@ -85,6 +88,14 @@ namespace EmberArena
         public void Sparks(Vector3 p,int count){for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p);}}
         public void ReturnSpark(SparkFX b){int i=b.PoolIndex;if(i<0)return;int last=sparks.Count-1;var tail=sparks[last];sparks[i]=tail;tail.PoolIndex=i;sparks.RemoveAt(last);b.PoolIndex=-1;b.gameObject.SetActive(false);freeSparks.Push(b);}
         public EnemyBase NearestEnemy(Vector3 p){EnemyBase best=null;float d=float.PositiveInfinity;for(int i=0;i<enemies.Count;i++){var e=enemies[i];if(!e.Armed)continue;float n=(e.Aim-p).sqrMagnitude;if(n<d){best=e;d=n;}}return best;}
+        public Vector3 Threats(Vector3 position,Vector3 forward,Vector3 right){
+            Vector3 result=Vector3.zero;
+            for(int i=0;i<enemies.Count;i++){var e=enemies[i];if(!e.Armed||e.Kind==EnemyKind.SpiderEgg)continue;
+                Vector3 gap=e.Aim-position;gap.y=0;float sq=gap.sqrMagnitude;if(sq>64||sq<.0001f)continue;
+                float dist=Mathf.Sqrt(sq);int sector=FocusRules.ThreatSector(Vector3.Dot(gap,right),Vector3.Dot(gap,forward),dist);
+                if(sector>=0)result[sector]=Mathf.Max(result[sector],(8-dist)/8f);
+            }return result;
+        }
         public GemPickup NearestGem(Vector3 p){GemPickup best=null;float d=float.PositiveInfinity;for(int i=0;i<gems.Count;i++){var e=gems[i];float n=(e.transform.position-p).sqrMagnitude;if(n<d){best=e;d=n;}}return best;}
         public bool TryIncoming(Vector3 p,float radius,out Vector3 dir)
         {
