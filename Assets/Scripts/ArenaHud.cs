@@ -139,8 +139,8 @@ namespace EmberArena
             AudioListener.volume=1;
             detailCard.SetActive(false);
             perkCard=Panel(overlay.transform,"Perk deck",Mid,Mid,Vector2.zero,new Vector2(792,400),Ink).gameObject;
-            Label(perkCard.transform,"WYBIERZ DAR",29,ivory,new Vector2(0,155),new Vector2(740,45)).fontStyle=FontStyle.Bold;
-            Label(perkCard.transform,"Działa do śmierci. Trwałe talenty rozwijasz między próbami.",15,Ice,new Vector2(0,120),new Vector2(740,30));
+            Label(perkCard.transform,"WYBIERZ 1 Z 3 DARÓW",29,ivory,new Vector2(0,155),new Vector2(740,45)).fontStyle=FontStyle.Bold;
+            Label(perkCard.transform,"Losowany zestaw w każdej próbie. Wybór działa do śmierci.",15,Ice,new Vector2(0,120),new Vector2(740,30));
             for(int i=0;i<6;i++){
                 int k=i;Color hue=i%3==0?Gold:i%3==1?Ice:new Color(.8f,.64f,1);
                 var tile=Panel(perkCard.transform,perks[i],Mid,Mid,new Vector2((i%3-1)*250,i<3?36:-99),new Vector2(239,126),Slate);
@@ -386,7 +386,17 @@ namespace EmberArena
             ApplySafeArea();
             ReflowMenu();
             if(menuCard&&menuCard.activeInHierarchy){
-                if(!game.Player.ReduceMotion)crest.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(Time.unscaledTime*.72f)*8);
+                if(!game.Player.ReduceMotion){
+                    crest.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(Time.unscaledTime*.72f)*8);
+                    float pulse=.5f+.5f*Mathf.Sin(Time.unscaledTime*1.6f);
+                    crest.color=Color.Lerp(new Color(.82f,.55f,.19f),new Color(1,.92f,.65f),pulse);
+                }
+            }
+            if(perkCard&&perkCard.activeInHierarchy&&!game.Player.ReduceMotion){
+                for(int i=0;i<perkChoices.Length;i++)if(perkChoices[i].gameObject.activeSelf){
+                    float pulse=1f+Mathf.Sin(Time.unscaledTime*2.2f+i*.8f)*.012f;
+                    perkChoices[i].transform.localScale=Vector3.one*pulse;
+                }
             }
         }
         public void ReflowMenu(){
@@ -500,11 +510,19 @@ namespace EmberArena
             }
         }
         public void ShowPerks(){
+            int slot=0,total=game.Relics.OfferedCount;
             for(int i=0;i<6;i++){
-                var kind=(PerkKind)i;bool allowed=game.Relics.CanChoose(kind);
+                var kind=(PerkKind)i;bool offered=game.Relics.IsOffered(kind);
+                var button=perkChoices[i];button.gameObject.SetActive(offered);
+                if(!offered)continue;
                 int rank=game.Relics.Rank(kind);
-                perkChoices[i].interactable=allowed;perkNames[i].text=(i+1)+"   "+perks[i]+(rank==0?"":"  ×"+rank);
-                perkEffects[i].text=!allowed?"AKTYWNE  /  MAKS.":i==4&&!game.Rules.HomingEnabled?"Zwrot ładunku za zabójstwo\nod III poziomu mocy":effectsText[i];
+                var rect=button.transform as RectTransform;
+                rect.anchoredPosition=new Vector2((slot-(total-1)*.5f)*250f,-18f);
+                button.interactable=game.Relics.CanChoose(kind);
+                perkNames[i].text=(slot+1)+"   "+perks[i]+(rank==0?"":"  ×"+rank);
+                perkEffects[i].text=i==4&&!game.Rules.HomingEnabled?"Zwrot ładunku za zabójstwo\nod III poziomu mocy":effectsText[i];
+                rect.localScale=Vector3.one;
+                slot++;
             }
             safeRoot.gameObject.SetActive(false);overlay.SetActive(true);menuCard.SetActive(false);
             trainingCard.SetActive(false);detailCard.SetActive(false);perkCard.SetActive(true);
