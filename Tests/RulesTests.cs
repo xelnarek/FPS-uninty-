@@ -124,7 +124,8 @@ static class RulesTests
         for(int i=0;i<2;i++){relic.Offer();Check(relic.Choose(PerkKind.Quickfire),"quickfire");}
         Check(Math.Abs(relic.FireRate-1.3f)<.001f&&!relic.CanChoose(PerkKind.Quickfire),"fire rate cap");
         relic.Reset();Check(!relic.Refunds&&relic.FireRate==1&&!relic.WardReady&&relic.WaveOffer(2),"new run gear wipe");
-        var rngA=new ArenaRandom(123456),rngB=new ArenaRandom(123456);
+        var rngA=new ArenaRandom(123456);
+        var rngB=new ArenaRandom(123456);
         bool same=true;for(int i=0;i<64;i++){same&=rngA.Range(0,100000)==rngB.Range(0,100000);}
         Check(same,"seeded RNG reproducibility");
         var rng=new ArenaRandom(987);bool rangeOk=true;
