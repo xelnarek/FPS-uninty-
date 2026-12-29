@@ -254,12 +254,12 @@ namespace EmberArena
         readonly Stack<DaggerProjectile> freeDaggers=new Stack<DaggerProjectile>(320);
         readonly Stack<GemPickup> freeGems=new Stack<GemPickup>(160);
         readonly Stack<SparkFX> freeSparks=new Stack<SparkFX>(192);
-        readonly Stack<EnemyBase>[] freeEnemies=new Stack<EnemyBase>[11];
+        readonly Stack<EnemyBase>[] freeEnemies=new Stack<EnemyBase>[System.Enum.GetValues(typeof(EnemyKind)).Length];
         readonly List<DaggerProjectile> daggers=new List<DaggerProjectile>(320);
         readonly List<GemPickup> gems=new List<GemPickup>(160);
         readonly List<SparkFX> sparks=new List<SparkFX>(192);
         readonly List<EnemyBase> enemies=new List<EnemyBase>(224);
-        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
+        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
                 int lightSerial;
         readonly struct SummonRequest { public readonly EnemyKind Kind;public readonly Vector3 Position;public readonly float Until;public SummonRequest(EnemyKind kind,Vector3 p,float until){Kind=kind;Position=p;Until=until;} }
         readonly Queue<SummonRequest> summons=new Queue<SummonRequest>(8);float lastRelease=-999;
@@ -288,7 +288,7 @@ namespace EmberArena
                 freeEnemies[k]=new Stack<EnemyBase>(capacities[k]);
                 for(int i=0;i<capacities[k];i++){
                     var o=New("Pooled enemy "+(EnemyKind)k);EnemyBase b;
-                    switch((EnemyKind)k){case EnemyKind.Squid:b=o.AddComponent<SquidEnemy>();break;case EnemyKind.SkullI:case EnemyKind.SkullII:b=o.AddComponent<SkullEnemy>();break;case EnemyKind.Centipede:b=o.AddComponent<CentipedeEnemy>();break;case EnemyKind.VeilBoss:b=o.AddComponent<VeilBoss>();break;case EnemyKind.OracleBoss:b=o.AddComponent<OracleBoss>();break;case EnemyKind.Spider:case EnemyKind.Spiderling:b=o.AddComponent<SpiderEnemy>();break;case EnemyKind.Wraith:b=o.AddComponent<WraithEnemy>();break;case EnemyKind.Maw:b=o.AddComponent<MawEnemy>();break;default:b=o.AddComponent<SpiderEgg>();break;}
+                    switch((EnemyKind)k){case EnemyKind.Squid:b=o.AddComponent<SquidEnemy>();break;case EnemyKind.SkullI:case EnemyKind.SkullII:b=o.AddComponent<SkullEnemy>();break;case EnemyKind.Centipede:b=o.AddComponent<CentipedeEnemy>();break;case EnemyKind.VeilBoss:b=o.AddComponent<VeilBoss>();break;case EnemyKind.OracleBoss:b=o.AddComponent<OracleBoss>();break;case EnemyKind.Spider:case EnemyKind.Spiderling:b=o.AddComponent<SpiderEnemy>();break;case EnemyKind.Wraith:b=o.AddComponent<WraithEnemy>();break;case EnemyKind.Maw:b=o.AddComponent<MawEnemy>();break;case EnemyKind.RiftMoth:b=o.AddComponent<RiftMoth>();break;case EnemyKind.BellPriest:b=o.AddComponent<BellPriest>();break;default:b=o.AddComponent<SpiderEgg>();break;}
                     b.Setup(game,assets,(EnemyKind)k);freeEnemies[k].Push(b);
                 }
             }
@@ -307,7 +307,7 @@ namespace EmberArena
                 if(e==direct||!e.Armed||(e.Aim-p).sqrMagnitude>2.4f*2.4f)continue;
                 switch(e.Kind){
                     case EnemyKind.SkullI:case EnemyKind.SkullII:case EnemyKind.Spider:
-                    case EnemyKind.Spiderling:case EnemyKind.Wraith:
+                    case EnemyKind.Spiderling:case EnemyKind.Wraith:case EnemyKind.RiftMoth:case EnemyKind.BellPriest:
                         e.Hit(amount,null,e.Aim);break;
                 }
             }
@@ -324,7 +324,7 @@ namespace EmberArena
         // Cosmetic only: no extra colliders, lights, actors or allocations during combat.
         public void DeathBurst(Vector3 p,EnemyKind kind,bool boss){
             DeathBurstCount++;
-            Material tint=boss?assets.ProjectileViolet:kind==EnemyKind.Wraith?assets.ProjectileCyan:kind==EnemyKind.Maw?assets.ProjectileAmber:kind==EnemyKind.Spider||kind==EnemyKind.Spiderling||kind==EnemyKind.Centipede?assets.ProjectileGreen:assets.ProjectileEmber;
+            Material tint=boss?assets.ProjectileViolet:kind==EnemyKind.BellPriest?assets.ProjectileViolet:kind==EnemyKind.Wraith?assets.ProjectileCyan:kind==EnemyKind.RiftMoth?assets.ProjectileGreen:kind==EnemyKind.Maw?assets.ProjectileAmber:kind==EnemyKind.Spider||kind==EnemyKind.Spiderling||kind==EnemyKind.Centipede?assets.ProjectileGreen:assets.ProjectileEmber;
             bool reduced=Application.isMobilePlatform||game.Player.ReduceMotion;
             Impact(p,tint,boss?2.8f:kind==EnemyKind.Maw?1.6f:1.05f);
             int count=boss?(reduced?14:22):(reduced?6:11);

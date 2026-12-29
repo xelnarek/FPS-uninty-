@@ -122,13 +122,37 @@ namespace EmberArena
         public void Tick(float dt){Remaining=Math.Max(0f,Remaining-Math.Max(0f,dt));if(Remaining==0)Combo=0;}
         public void Reset(){Kills=Combo=PeakCombo=0;Remaining=0;}
     }
-    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw }
+    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest }
+    public enum WaveTheme{Hunt,Siege,Ritual,Swarm}
     // Per-run RNG is isolated from particles and frame timing. A seed is enough to replay the encounter choices.
     public sealed class EncounterDeck
     {
         readonly Random random;
         readonly int[] relics={0,1,2};
         int relicAt=3;
+        readonly WaveTheme[] themes={WaveTheme.Hunt,WaveTheme.Siege,WaveTheme.Ritual,WaveTheme.Swarm};
+        int themeAt=4;
+        WaveTheme lastTheme;
+        public WaveTheme NextWaveTheme(){
+            if(themeAt==themes.Length){
+                for(int i=themes.Length-1;i>0;i--){int j=random.Next(i+1);var v=themes[i];themes[i]=themes[j];themes[j]=v;}
+                if(themes[0]==lastTheme){var v=themes[0];themes[0]=themes[1];themes[1]=v;}
+                themeAt=0;
+            }
+            return lastTheme=themes[themeAt++];
+        }
+        // Every third slot follows the general deck. The others form a matchup
+        // with a readable tactical identity, not an all-one-type wave.
+        public EnemyKind PickForWave(float seconds,WaveTheme theme,int slot){
+            if(seconds<139||slot%3==2)return Pick(seconds);
+            bool lead=slot%3==0;
+            switch(theme){
+                case WaveTheme.Hunt:return lead?EnemyKind.RiftMoth:EnemyKind.SkullII;
+                case WaveTheme.Siege:return lead?EnemyKind.Maw:EnemyKind.Wraith;
+                case WaveTheme.Ritual:return lead?EnemyKind.BellPriest:EnemyKind.Squid;
+                default:return lead?EnemyKind.Spider:EnemyKind.SkullI;
+            }
+        }
         public EncounterDeck(int seed){random=new Random(seed);}
         public float Jitter(float extent)=>(float)(random.NextDouble()*2-1)*Math.Max(0,extent);
         public EnemyKind Pick(float seconds)
@@ -137,7 +161,9 @@ namespace EmberArena
             if(seconds<15)return roll<85?EnemyKind.SkullI:EnemyKind.Squid;
             if(seconds<30)return roll<65?EnemyKind.SkullI:roll<85?EnemyKind.Squid:EnemyKind.SkullII;
             if(seconds<50)return roll<36?EnemyKind.SkullI:roll<55?EnemyKind.SkullII:roll<73?EnemyKind.Squid:roll<88?EnemyKind.Wraith:EnemyKind.Spider;
-            return roll<25?EnemyKind.SkullI:roll<43?EnemyKind.SkullII:roll<55?EnemyKind.Squid:roll<67?EnemyKind.Wraith:roll<79?EnemyKind.Spider:roll<90?EnemyKind.Maw:EnemyKind.Centipede;
+            if(seconds<59)return roll<25?EnemyKind.SkullI:roll<43?EnemyKind.SkullII:roll<55?EnemyKind.Squid:roll<67?EnemyKind.Wraith:roll<79?EnemyKind.Spider:roll<90?EnemyKind.Maw:EnemyKind.Centipede;
+            if(seconds<76)return roll<22?EnemyKind.SkullI:roll<39?EnemyKind.SkullII:roll<51?EnemyKind.Squid:roll<63?EnemyKind.Wraith:roll<74?EnemyKind.Spider:roll<84?EnemyKind.Maw:roll<93?EnemyKind.Centipede:EnemyKind.RiftMoth;
+            return roll<19?EnemyKind.SkullI:roll<34?EnemyKind.SkullII:roll<45?EnemyKind.Squid:roll<56?EnemyKind.Wraith:roll<66?EnemyKind.Spider:roll<75?EnemyKind.Maw:roll<83?EnemyKind.Centipede:roll<93?EnemyKind.RiftMoth:EnemyKind.BellPriest;
         }
         public int NextRelic(){
             if(relicAt==3){for(int i=2;i>0;i--){int j=random.Next(i+1);int v=relics[i];relics[i]=relics[j];relics[j]=v;}relicAt=0;}
