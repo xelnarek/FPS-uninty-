@@ -2,6 +2,19 @@ using UnityEngine;
 
 namespace EmberArena
 {
+    internal static class ArenaRandomVectors
+    {
+        public static Vector3 InsideUnitSphere(ArenaRandom random)
+        {
+            for(int i=0;i<16;i++)
+            {
+                var point=new Vector3(random.Range(-1f,1f),random.Range(-1f,1f),random.Range(-1f,1f));
+                if(point.sqrMagnitude<=1f&&point.sqrMagnitude>.0001f)return point;
+            }
+            return Vector3.up*.25f;
+        }
+    }
+
     public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss }
     public abstract class EnemyBase : MonoBehaviour
     {
