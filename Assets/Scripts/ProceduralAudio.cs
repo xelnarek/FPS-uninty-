@@ -18,7 +18,7 @@ namespace EmberArena
             for(int i=0;i<clips.Length;i++)clips[i]=Generate((Sfx)i);
             emitters=new AudioSource[32];
             for(int i=0;i<emitters.Length;i++){var o=new GameObject("SFX channel");o.transform.SetParent(transform,false);var a=o.AddComponent<AudioSource>();a.playOnAwake=false;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Logarithmic;a.minDistance=2;a.maxDistance=32;emitters[i]=a;}
-            SfxVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("emberarena.volume",1));AmbientVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("emberarena.ambient",.55f));
+            SfxVolume=ArenaControlRules.Volume(PlayerPrefs.GetFloat("emberarena.volume",1),1f);AmbientVolume=ArenaControlRules.Volume(PlayerPrefs.GetFloat("emberarena.ambient",.55f),.55f);
             windClip=AtmosphereClip(false);heartbeatClip=AtmosphereClip(true);wind=AmbientSource("Arena air",windClip);heartbeat=AmbientSource("Danger heartbeat",heartbeatClip);Ready=true;
         }
         public void Play(Sfx kind,Vector3 position,float volume=1,float pitch=1,bool local=false)
@@ -29,11 +29,11 @@ namespace EmberArena
             else if(kind==Sfx.LevelUpChord||kind==Sfx.PlayerDeath)index=31;
             else if(kind==Sfx.CriticalHit)index=29;
             else {index=next++%29;for(int i=0;i<29;i++){int candidate=(index+i)%29;if(!emitters[candidate].isPlaying){index=candidate;break;}}}
-            AudioSource a=emitters[index];a.Stop();a.transform.position=position;a.spatialBlend=local?0:1;a.clip=Clip(kind);emitterGain[index]=Mathf.Clamp01(volume);a.volume=emitterGain[index]*SfxVolume;a.pitch=pitch;a.Play();if(kind==Sfx.Enrage)EnrageCueCount++;if(kind==Sfx.CriticalHit)CriticalHitCueCount++;
+            AudioSource a=emitters[index];a.Stop();a.transform.position=position;a.spatialBlend=local?0:1;a.clip=Clip(kind);emitterGain[index]=ArenaControlRules.Volume(volume,0f);a.volume=emitterGain[index]*SfxVolume;a.pitch=pitch;a.Play();if(kind==Sfx.Enrage)EnrageCueCount++;if(kind==Sfx.CriticalHit)CriticalHitCueCount++;
         }
         public void PlaySpawn(Vector3 position,bool boss){if(boss){Play(Sfx.BossCue,position,.95f,1);return;}if(Time.unscaledTime-lastSpawn<.15f)return;lastSpawn=Time.unscaledTime;Play(Sfx.SpawnBass,position,.4f);}
         AudioSource AmbientSource(string name,AudioClip clip){var o=new GameObject(name);o.transform.SetParent(transform,false);var a=o.AddComponent<AudioSource>();a.clip=clip;a.loop=true;a.playOnAwake=false;a.spatialBlend=0;a.volume=0;return a;}
-        public void SetVolumes(float sfx,float ambient){SfxVolume=Mathf.Clamp01(sfx);AmbientVolume=Mathf.Clamp01(ambient);if(!Ready)return;for(int i=0;i<emitters.Length;i++)emitters[i].volume=emitterGain[i]*SfxVolume;}
+        public void SetVolumes(float sfx,float ambient){SfxVolume=ArenaControlRules.Volume(sfx,1f);AmbientVolume=ArenaControlRules.Volume(ambient,.55f);if(!Ready)return;for(int i=0;i<emitters.Length;i++)emitters[i].volume=emitterGain[i]*SfxVolume;}
         public void UpdateAtmosphere(float dt,float intensity,float danger){if(!Ready)return;
             ambientLevel=Mathf.MoveTowards(ambientLevel,intensity,2*dt);heartLevel=Mathf.MoveTowards(heartLevel,danger,3*dt);
             if(!wind.isPlaying)wind.Play();if(!heartbeat.isPlaying)heartbeat.Play();

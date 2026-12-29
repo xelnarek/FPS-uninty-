@@ -17,12 +17,17 @@ static class RulesTests
         Check(p.Collect() && p.Level==4 && p.Charges==0 && p.SprayRate==100 && p.BurstCount==60,"150 unspent");
         Check(!p.SpendHoming() && !p.Collect() && p.Charges==1 && p.HomingReady && p.SpendHoming() && !p.HomingReady,"level 4 charge");
         Check(ArenaRules.ClampFrame(2f)==.05f && ArenaRules.ClampFrame(-1f)==0f,"clamped time");
+        Check(ArenaRules.ClampFrame(float.NaN)==0f&&ArenaRules.ClampFrame(float.PositiveInfinity)==.05f&&ArenaRules.ClampFrame(float.NegativeInfinity)==0f,"invalid frame time");
         Check(ArenaRules.AtFloor(24,0) && !ArenaRules.AtFloor(24.1f,0),"edge");
         Check(!ArenaRules.Magnet(true,0,true) && !ArenaRules.Magnet(false,.1f,true) && ArenaRules.Magnet(false,0,true),"magnet");
         Check(ArenaRules.FallDeath(-6.51f) && !ArenaRules.FallDeath(-6.5f),"void");
         p.Reset(); Check(p.Gems==0 && p.Level==1 && p.Charges==0,"reset");
         var relic=new RelicRules();
         Check(!relic.Choose(PerkKind.Focus)&&!relic.AbsorbContact(),"no free upgrades or ward");
+        Check(relic.Rank((PerkKind)(-1))==0&&relic.Rank((PerkKind)99)==0&&relic.Remaining((RelicKind)99)==0,"invalid relic selectors");
+        relic.Activate((RelicKind)99);relic.Activate(RelicKind.Haste);relic.Tick(float.NaN);
+        Check(Math.Abs(relic.Remaining(RelicKind.Haste)-10)<.001f,"invalid relic timer delta");
+        relic.Reset();
         relic.Offer();Check(relic.Choose(PerkKind.Strider)&&!relic.Choose(PerkKind.Strider)&&Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"one perk per milestone");
         relic.Activate(RelicKind.Haste);Check(Math.Abs(relic.SpeedMultiplier-1.35f)<.001f,"haste stacks with perk");
         relic.Tick(10.01f);Check(Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"haste expiry");
@@ -41,6 +46,11 @@ static class RulesTests
         Check(Math.Abs(ArenaControlRules.TouchX(.91f,1)-.09f)<.001f&&ArenaControlRules.TouchX(.91f,0)==.91f,"handedness");
         Check(ArenaControlRules.ButtonScale(2)<1&&ArenaControlRules.ButtonScale(3)>1,"touch scales");
         Check(ArenaControlRules.Fov(140)==110&&ArenaControlRules.Fov(40)==70&&ArenaControlRules.Opacity(.1f)==.35f,"settings bounds");
+        Check(ArenaControlRules.Fov(float.NaN)==86&&ArenaControlRules.Fov(float.PositiveInfinity)==86,"invalid FOV fallback");
+        Check(ArenaControlRules.Opacity(float.NegativeInfinity)==.78f&&ArenaControlRules.Sensitivity(float.NaN)==1,"invalid control fallback");
+        Check(ArenaControlRules.Sensitivity(.1f)==.7f&&ArenaControlRules.Sensitivity(2f)==1.35f,"sensitivity bounds");
+        Check(ArenaControlRules.Volume(float.NaN,1f)==1f&&ArenaControlRules.Volume(float.PositiveInfinity,.55f)==.55f,"invalid audio volume fallback");
+        Check(ArenaControlRules.Volume(-.2f,.4f)==0f&&ArenaControlRules.Volume(1.4f,.4f)==1f,"audio volume bounds");
         Check(ArenaControlRules.EdgeDanger(0,0)==0&&ArenaControlRules.EdgeDanger(22,0)==.5f&&ArenaControlRules.EdgeDanger(24,0)==1,"edge feedback");
         var score=new RunScore();score.Kill();score.Tick(1);score.Kill();Check(score.Combo==2&&score.Kills==2&&score.PeakCombo==2,"combo chain");
         score.Tick(3);Check(score.Combo==0&&score.Kills==2&&score.PeakCombo==2,"combo expiry");
@@ -129,6 +139,16 @@ static class RulesTests
         Check(different&&seen.Contains(EnemyKind.Wraith)&&seen.Contains(EnemyKind.Maw)&&seen.Contains(EnemyKind.Squid)&&seen.Contains(EnemyKind.Centipede),"different seeds and diverse late waves");
         for(int i=0;i<100;i++){var early=deckA.Pick(8);Check(early==EnemyKind.SkullI||early==EnemyKind.Squid,"early pressure gate");}
         var relicBag=new EncounterDeck(17);for(int cycle=0;cycle<6;cycle++){var bag=new System.Collections.Generic.HashSet<int>();for(int i=0;i<3;i++)bag.Add(relicBag.NextRelic());Check(bag.Count==3,"balanced random relic bag");}
-        Console.WriteLine("Arena, relic, boss queue, controls, score, encounter RNG and focus rules PASS");
+        var vitality=new RunVitality();
+        Check(vitality.Hp==100&&vitality.TakeHit(34)&&vitality.Hp==66,"first hit is survivable");
+        Check(!vitality.TakeHit(55)&&vitality.Hp==66,"contact immunity prevents repeated frame damage");
+        vitality.Tick(float.NaN);vitality.Tick(float.PositiveInfinity);Check(vitality.Grace>0&&vitality.Flash==1,"invalid vitality delta safe");
+        vitality.Tick(1.06f);Check(vitality.TakeHit(55)&&vitality.Hp==11,"heavy hit after grace");
+        vitality.Heal(40);Check(vitality.Hp==51,"boss recovery");
+        vitality.Heal(100);Check(vitality.Hp==100,"healing capped");
+        vitality.Tick(1.06f);Check(vitality.TakeHit(100)&&vitality.Hp==0&&!vitality.TakeHit(1),"lethal damage");
+        vitality.Heal(100);Check(vitality.Hp==0,"dead player cannot heal");
+        vitality.Reset();Check(vitality.Hp==100&&vitality.Grace==0&&vitality.Flash==0,"fresh run full health");
+        Console.WriteLine("Arena, relic, boss queue, controls, score, vitality, encounter RNG and focus rules PASS");
     }
 }

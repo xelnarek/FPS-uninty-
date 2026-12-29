@@ -4,6 +4,9 @@ Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne 
 
 ## 1.4.0 — Posłańcy chaosu (wersja kandydacka)
 
+**Zdrowie:** 100 PŻ, zwykłe/mocne trafienia odejmują 34/45/55 PŻ, przez 1,05 s kolejne trafienie nie zabiera życia. Unik i osłona zachowują pierwszeństwo. Leczenie: boss +40, awans mocy +25, dar +10 (tarcza +25), relikt +15 (osłona +30). Upadek w otchłań nadal kończy próbę. Nowy rekord PŻ jest zapisywany osobno; historyczny rekord i rozwój postaci są zachowane. HUD pokazuje zdrowie i łagodną czerwoną winietę (bez impulsu przy ograniczonej animacji).
+
+
 - Losowanie z własnym ziarnem dla każdej próby. Pierwsze sekundy pozostają czytelne, później zmieniają się skład grup, kierunki i posiłki; momenty pierwszych bossów oraz limity jednoczesnych wrogów pozostają stałe.
 - Latarnik: widmowy przeciwnik krążący w dystansie, wykorzystuje czytelnie zapowiedziane zaklęcia. Paszcza: ciężki pancerz, widoczna szarża i słaby punkt odsłaniany po ataku.
 - Gwiazda Popiołu (III): krzyż czterech iskier. Oko Burzy (IV): wolniejsza kula z obszarowym rozbłyskiem, bez pomijania pancerza i podwójnego trafienia w bezpośredni cel.

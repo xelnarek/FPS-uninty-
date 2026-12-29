@@ -36,7 +36,11 @@ namespace EmberArena
             Charges--; return true;
         }
         public void Reset() { Level = 1; Gems = 0; Charges = 0; }
-        public static float ClampFrame(float dt) => Math.Max(0f, Math.Min(dt, .05f));
+        public static float ClampFrame(float dt)
+        {
+            if(float.IsNaN(dt))return 0f;
+            return Math.Max(0f,Math.Min(dt,.05f));
+        }
         public static bool AtFloor(float x, float z) => x*x + z*z <= Radius*Radius;
         public static bool Magnet(bool firing, float quiet, bool alive) => alive && !firing && quiet <= 0f;
         public static bool FallDeath(float y) => y < VoidY;
@@ -46,8 +50,15 @@ namespace EmberArena
     {
         public const int LayoutCount=4;
         public static int Layout(int value)=>Math.Max(0,Math.Min(LayoutCount-1,value));
-        public static float Fov(float value)=>Math.Max(70f,Math.Min(110f,value));
-        public static float Opacity(float value)=>Math.Max(.35f,Math.Min(1f,value));
+        public static float Fov(float value)=>FiniteClamp(value,86f,70f,110f);
+        public static float Opacity(float value)=>FiniteClamp(value,.78f,.35f,1f);
+        public static float Sensitivity(float value)=>FiniteClamp(value,1f,.7f,1.35f);
+        public static float Volume(float value,float fallback)=>FiniteClamp(value,fallback,0f,1f);
+        static float FiniteClamp(float value,float fallback,float min,float max)
+        {
+            if(float.IsNaN(value)||float.IsInfinity(value))value=fallback;
+            return Math.Max(min,Math.Min(max,value));
+        }
         public static float ButtonScale(int layout)=>Layout(layout)==2?.8f:Layout(layout)==3?1.12f:1f;
         public static float TouchX(float x,int layout)=>Layout(layout)==1?1-x:x;
         public static float EdgeDanger(float x,float z)=>Math.Max(0f,Math.Min(1f,((float)Math.Sqrt(x*x+z*z)-20f)/4f));
@@ -195,6 +206,22 @@ namespace EmberArena
         }
     }
 
+    // Run-local vitality: no regeneration after death, no carryover.
+    public sealed class RunVitality
+    {
+        public const int MaxHp=100;
+        public int Hp{get;private set;}=MaxHp;
+        public float Grace{get;private set;}
+        public float Flash{get;private set;}
+        public bool TakeHit(int damage){
+            if(Hp<=0||damage<=0||Grace>0)return false;
+            Hp=Math.Max(0,Hp-damage);Grace=1.05f;Flash=1;return true;
+        }
+        public void Heal(int amount){if(Hp>0&&amount>0)Hp=(int)Math.Min(MaxHp,(long)Hp+amount);}
+        public void Tick(float dt){if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;Grace=Math.Max(0,Grace-dt);Flash=Math.Max(0,Flash-dt*2.8f);}
+        public void Reset(){Hp=MaxHp;Grace=Flash=0;}
+        public void End(){Hp=0;Grace=Flash=0;}
+    }
     public sealed class RiftStep
     {
         public const float Duration=.18f,Distance=3.65f,Cooldown=2.6f;
@@ -205,6 +232,7 @@ namespace EmberArena
         bool rewarded;
         public bool Begin(float seconds=Cooldown){
             if(Recharge>0)return false;
+            if(float.IsNaN(seconds)||float.IsInfinity(seconds))seconds=Cooldown;
             Remaining=Duration;Recharge=Math.Max(Duration,seconds);rewarded=false;return true;
         }
         public bool Evade(){
