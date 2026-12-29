@@ -136,8 +136,17 @@ static class RulesTests
             float angleA=deckA.Jitter(30),angleB=deckB.Jitter(30);
             Check(angleA==angleB&&Math.Abs(angleA)<=30,"bounded deterministic angle");deckC.Jitter(30);
         }
-        Check(different&&seen.Contains(EnemyKind.Wraith)&&seen.Contains(EnemyKind.Maw)&&seen.Contains(EnemyKind.Squid)&&seen.Contains(EnemyKind.Centipede),"different seeds and diverse late waves");
+        Check(different&&seen.Contains(EnemyKind.Wraith)&&seen.Contains(EnemyKind.Maw)&&seen.Contains(EnemyKind.Squid)&&seen.Contains(EnemyKind.Centipede)&&seen.Contains(EnemyKind.RiftMoth)&&seen.Contains(EnemyKind.BellPriest),"different seeds and diverse late waves");
         for(int i=0;i<100;i++){var early=deckA.Pick(8);Check(early==EnemyKind.SkullI||early==EnemyKind.Squid,"early pressure gate");}
+        var themeA=new EncounterDeck(71);var themeB=new EncounterDeck(71);
+        WaveTheme? previous=null;
+        for(int round=0;round<6;round++){
+            var bag=new System.Collections.Generic.HashSet<WaveTheme>();
+            for(int i=0;i<4;i++){var a=themeA.NextWaveTheme();var b=themeB.NextWaveTheme();Check(a==b&&previous!=a,"deterministic distinct consecutive themes");previous=a;bag.Add(a);}
+            Check(bag.Count==4,"balanced four-theme bag");
+        }
+        Check(themeA.PickForWave(150,WaveTheme.Hunt,0)==EnemyKind.RiftMoth&&themeA.PickForWave(150,WaveTheme.Ritual,0)==EnemyKind.BellPriest&&themeA.PickForWave(150,WaveTheme.Siege,1)==EnemyKind.Wraith,"distinct late wave identities");
+        for(int i=0;i<400;i++){var k=themeA.Pick(58);Check(k!=EnemyKind.RiftMoth&&k!=EnemyKind.BellPriest,"new enemy first debut gate");Check(themeA.Pick(75)!=EnemyKind.BellPriest,"priest debut gate");}
         var relicBag=new EncounterDeck(17);for(int cycle=0;cycle<6;cycle++){var bag=new System.Collections.Generic.HashSet<int>();for(int i=0;i<3;i++)bag.Add(relicBag.NextRelic());Check(bag.Count==3,"balanced random relic bag");}
         var vitality=new RunVitality();
         Check(vitality.Hp==100&&vitality.TakeHit(34)&&vitality.Hp==66,"first hit is survivable");
@@ -181,6 +190,18 @@ static class RulesTests
         }
         Check(seenEvents.Count==3,"shuffle bag exposes all events");
         eventsA.Reset(991);Check(eventsA.Kind==ArenaEventKind.None&&eventsA.Advance(float.NaN)==ArenaEventTransition.None&&eventsA.Advance(32)==ArenaEventTransition.Warning&&eventsA.Kind==eventsB.Kind,"restart and invalid time safe");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, score, vitality, encounters and focus rules PASS");
+        float gx=30,gz=40;Check(MobileAssistRules.Clamp(ref gx,ref gz)&&Math.Abs(Math.Sqrt(gx*gx+gz*gz)-MobileAssistRules.SafeRadius)<.001f,"guard clamps circle");
+        gx=2;gz=3;Check(!MobileAssistRules.Clamp(ref gx,ref gz)&&gx==2&&gz==3,"guard keeps interior");
+        Check(MobileAssistRules.AimScore(12,.97f,false)>MobileAssistRules.AimScore(7,.78f,false)&&float.IsNegativeInfinity(MobileAssistRules.AimScore(5,.2f,false))&&float.IsNegativeInfinity(MobileAssistRules.AimScore(35,1,false)),"assist prefers visible cone");
+        var shop=new EmberProfile();shop.experience=90;shop.Repair();Check(shop.credits==30&&shop.shopVersion==1,"old profile migration once");shop.Repair();Check(shop.credits==30,"no repeated migration");
+        int firstCost=shop.ShopCost(0);Check(shop.Buy(0)&&shop.StartingHp==115&&shop.credits==30-firstCost,"shop persistent HP purchase");
+        shop.credits=100;Check(shop.Buy(1)&&shop.StartingGems==2&&shop.Buy(2)&&shop.StartingWard&&!shop.Buy(2),"gems and single starting ward");
+        shop.credits=0;Check(!shop.Buy(0),"no unearned purchase");shop.credits=100;shop.Buy(0);shop.Buy(0);Check(shop.StartingHp==145&&!shop.Buy(0),"shop rank cap");
+        var hpShop=new RunVitality();hpShop.Reset(shop.StartingHp);Check(hpShop.Hp==145&&hpShop.Capacity==145,"run capacity");hpShop.TakeHit(34);hpShop.Heal(100);Check(hpShop.Hp==145,"heart cap");
+        var earn=new RunRewards();earn.Begin();earn.Kill(false,1);earn.Kill(true,2);earn.Milestone();var newcomer=new EmberProfile();Check(earn.Bank(newcomer,20,2)&&newcomer.credits>0&&!earn.Bank(newcomer,20,2),"shop banking exactly once");
+        var goals=new ArenaStages();Check(!goals.Advance(29,0)&&goals.Stage==1&&goals.Advance(30,0)&&goals.Stage==2&&!goals.Advance(69,0),"first stage");Check(goals.Advance(70,1)&&goals.Stage==3&&goals.Advance(105,2)&&goals.Stage==4&&goals.Advance(150,2)&&goals.Stage==5&&!goals.Advance(200,2),"boss stages one-time");goals.Reset();Check(goals.Stage==1,"fresh stage run");
+        var governor=new MobileRenderGovernor();Check(governor.Height(2,1080)==900&&governor.Height(2,540)==540,"mobile resolution upper bound");
+        for(int i=0;i<120;i++)governor.Sample(.03f,2);Check(governor.Step>0&&governor.Height(2,1080)<900,"slow frame downscale");governor.Reset();Check(governor.Step==0,"quality reset");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters and focus rules PASS");
     }
 }

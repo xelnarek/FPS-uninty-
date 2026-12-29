@@ -12,7 +12,7 @@ namespace EmberArena
         public bool forceMobileControls;
         public Vector2 TouchMove, TouchLook;
         public bool TouchFire, TouchHoming;
-        public bool TouchMode { get; private set; }
+        public bool TouchMode { get; private set; } public bool AimAssist{get;private set;} public bool SafeArena{get;private set;} public bool AssistLocked=>assistTarget&&assistTarget.Armed; EnemyBase assistTarget; bool aimPreferenceSet;
         public Vector3 Velocity { get; private set; }
         public float LookSensitivity {get;private set;}=1;
         public bool ReduceMotion {get;private set;}
@@ -46,11 +46,13 @@ namespace EmberArena
             for(int j=0;j<5;j++){var plate=assets.Primitive(Hand,PrimitiveType.Sphere,"Overlapping dorsal scales",assets.Verdigris,new Vector3(0,.061f,-.07f+j*.040f),new Vector3(.155f,.032f,.070f));plate.transform.localRotation=Quaternion.Euler(0,0,(j-2)*3);}
             var emblem=assets.MeshObject(Hand,"Gauntlet rune",assets.Gem,assets.Verdigris,new Vector3(0,.063f,-.16f));emblem.transform.localScale=new Vector3(.28f,.12f,.29f);
             Weapon=gameObject.AddComponent<DaggerWeapon>();Weapon.Setup(game,this,assets);
-            TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;
+            TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;aimPreferenceSet=!Game.SmokeMode&&PlayerPrefs.HasKey("emberarena.aimassist");AimAssist=Game.SmokeMode?TouchMode:PlayerPrefs.GetInt("emberarena.aimassist",TouchMode?1:0)!=0;SafeArena=Game.SmokeMode||PlayerPrefs.GetInt("emberarena.safearena",1)!=0;if(Game.GuardRing)Game.GuardRing.SetActive(SafeArena);
             if(Application.isMobilePlatform){Screen.autorotateToPortrait=false;Screen.autorotateToPortraitUpsideDown=false;Screen.autorotateToLandscapeLeft=true;Screen.autorotateToLandscapeRight=true;Screen.orientation=ScreenOrientation.AutoRotation;}
             ResetPlayer();
         }
-        public void TouchActivated(){TouchMode=true;Game.ActivateTouch();}
+        public void TouchActivated(){TouchMode=true;if(!aimPreferenceSet)AimAssist=true;Game.ActivateTouch();}
+        public void SetAimAssist(bool value){AimAssist=value;aimPreferenceSet=true;assistTarget=null;if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.aimassist",value?1:0);PlayerPrefs.Save();}}
+        public void SetSafeArena(bool value){SafeArena=value;if(Game.GuardRing)Game.GuardRing.SetActive(value);if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.safearena",value?1:0);PlayerPrefs.Save();}}
         bool dashRequested;
         Vector3 dashDirection;
         public void QueueDash(){if(Game.Playing)dashRequested=true;}
@@ -61,9 +63,9 @@ namespace EmberArena
         {
             if(Body)Body.enabled=false;transform.position=new Vector3(0,.12f,0);transform.rotation=Quaternion.identity;
             if(Body)Body.enabled=true;
-            CancelDashInput();dashDirection=FrameDisplacement=Vector3.zero;
+            CancelDashInput();dashDirection=FrameDisplacement=Vector3.zero;assistTarget=null;
             Velocity=Vector3.zero;pitch=jumpBuffer=shake=coyote=bobPhase=0;handSway=Vector2.zero;TouchMove=TouchLook=Vector2.zero;TouchFire=TouchHoming=false;
-            if(View){View.transform.localRotation=Quaternion.identity;View.transform.localPosition=new Vector3(0,1.56f,0);}
+            if(View){View.fieldOfView=FieldOfView;View.transform.localRotation=Quaternion.identity;View.transform.localPosition=new Vector3(0,1.56f,0);}
         }
         public void SetSensitivity(float value){LookSensitivity=ArenaControlRules.Sensitivity(value);PlayerPrefs.SetFloat("emberarena.sensitivity",LookSensitivity);PlayerPrefs.Save();}
         public void SetReduceMotion(bool value){ReduceMotion=value;PlayerPrefs.SetInt("emberarena.reduceMotion",value?1:0);PlayerPrefs.Save();}
@@ -134,12 +136,38 @@ namespace EmberArena
             // Do not compound dash distance with the current strafe velocity.
             Vector3 step=dashStep>0?dashDirection*dashStep+Vector3.up*(v.y*dt):v*dt;
             var previous=transform.position;
+            if(SafeArena){
+                Vector3 goal=previous+step;float x=goal.x,z=goal.z;
+                if(MobileAssistRules.Clamp(ref x,ref z)){
+                    step.x=x-previous.x;step.z=z-previous.z;
+                    var normal=new Vector3(x,0,z).normalized;float outward=Vector3.Dot(v,normal);if(outward>0)v-=normal*outward;
+                }
+            }
             var hit=Body.Move(step);
+            if(SafeArena&&transform.position.y<-1.2f){
+                var rescue=transform.position;float x=rescue.x,z=rescue.z;MobileAssistRules.Clamp(ref x,ref z);
+                Body.enabled=false;transform.position=new Vector3(x*.96f,.15f,z*.96f);Body.enabled=true;v.y=0;
+            }
             FrameDisplacement=transform.position-previous;
             if((hit&CollisionFlags.Above)!=0&&v.y>0)v.y=0;Velocity=v;
             if(ArenaRules.FallDeath(transform.position.y)){Game.Die("VOID");return;}
             bool fire=TouchMode?TouchFire:Input.GetMouseButton(0);
             bool homing=TouchMode?TouchHoming:Input.GetMouseButton(1)||Input.GetKey(KeyCode.E)||Input.GetKey(KeyCode.LeftShift);
+            // Soft, visible-target tracking. Deliberate swipes take precedence over any assist.
+            if(AimAssist&&look.sqrMagnitude<2.25f&&Game.Pool.TryAimTarget(View.transform.position,View.transform.forward,assistTarget,out var target)){
+                assistTarget=target;Vector3 dir=target.Aim-View.transform.position;
+                if(dir.sqrMagnitude>.001f){
+                    Quaternion desiredRotation=Quaternion.LookRotation(dir);
+                    float speed=fire?180f:110f;
+                    float yaw=Mathf.MoveTowardsAngle(transform.eulerAngles.y,desiredRotation.eulerAngles.y,dt*speed);
+                    transform.rotation=Quaternion.Euler(0,yaw,0);
+                    float targetPitch=Mathf.DeltaAngle(0,desiredRotation.eulerAngles.x);
+                    pitch=Mathf.Clamp(Mathf.MoveTowards(pitch,targetPitch,dt*speed*.72f),-88,88);
+                    View.transform.localRotation=Quaternion.Euler(pitch+wave,0,wave*.3f);
+                }
+            }else assistTarget=null;
+            float speedFov=ReduceMotion?0:Mathf.Clamp01(flatSpeed/12f)*5+(Game.Dash.Dodging?3:0);
+            View.fieldOfView=Mathf.Lerp(View.fieldOfView,Mathf.Min(110,FieldOfView+speedFov),Mathf.Min(1,dt*7));
             Weapon.Tick(dt,fire,homing);
         }
     }

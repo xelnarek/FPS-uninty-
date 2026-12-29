@@ -22,8 +22,8 @@ namespace EmberArena
             new SpawnEvent(15,EnemyKind.SkullI,105,4),new SpawnEvent(22,EnemyKind.Squid,205),
             new SpawnEvent(28,EnemyKind.SkullII,290,2),new SpawnEvent(35,EnemyKind.SkullI,150,5),
             new SpawnEvent(40,EnemyKind.Spider,335),new SpawnEvent(46,EnemyKind.Wraith,80),
-            new SpawnEvent(52,EnemyKind.Centipede,240),new SpawnEvent(59,EnemyKind.SkullII,30,4),
-            new SpawnEvent(66,EnemyKind.SkullI,190,6),new SpawnEvent(70,EnemyKind.VeilBoss,325),new SpawnEvent(76,EnemyKind.Spider,10,1),
+            new SpawnEvent(52,EnemyKind.Centipede,240),new SpawnEvent(59,EnemyKind.RiftMoth,30,4),
+            new SpawnEvent(66,EnemyKind.SkullI,190,6),new SpawnEvent(70,EnemyKind.VeilBoss,325),new SpawnEvent(76,EnemyKind.BellPriest,10,1),
             new SpawnEvent(82,EnemyKind.Maw,270),new SpawnEvent(90,EnemyKind.Centipede,160),
             new SpawnEvent(97,EnemyKind.SkullII,310,5),new SpawnEvent(103,EnemyKind.SkullI,60,7),
             new SpawnEvent(105,EnemyKind.OracleBoss,70),new SpawnEvent(113,EnemyKind.Spider,210,2),new SpawnEvent(119,EnemyKind.Squid,15),
@@ -57,7 +57,8 @@ namespace EmberArena
             if(at==Events.Length&&time>=next){
                 wave++;next=time+Mathf.Max(7.5f,12-wave*.27f);float angle=(wave*137.5f)%360;
                 int count=Mathf.Min(17,7+wave);
-                for(int i=0;i<count;i++)Enqueue(deck.Pick(time),angle+i*137.5f+deck.Jitter(45),1,time);
+                var theme=deck.NextWaveTheme();
+                for(int i=0;i<count;i++)Enqueue(deck.PickForWave(time,theme,i),angle+i*137.5f+deck.Jitter(45),1,time);
                 if(wave%5==0&&!game.Pool.ActiveBoss)SpawnBoss(wave%10==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss,angle+200);
             }
             if(waiting.Count>0&&game.Pool.CanReleaseNormal(time)&&WaveBudget.NormalReleaseAllowed(time,nextRelease,game.Pool.ActiveEnemies)){
@@ -75,8 +76,8 @@ namespace EmberArena
         void SpawnBoss(EnemyKind kind,float angle){if(!game.Pool.ActiveBoss)game.Pool.SpawnEnemy(kind,Position(kind,angle));}
         Vector3 Position(EnemyKind kind,float angle)
         {
-            float radius=kind==EnemyKind.Squid?21.5f:kind==EnemyKind.VeilBoss||kind==EnemyKind.OracleBoss?17f:kind==EnemyKind.Centipede?19f:kind==EnemyKind.Wraith?19.5f:22.3f;
-            float y=kind==EnemyKind.Spider?.55f:kind==EnemyKind.Maw?.8f:kind==EnemyKind.Wraith?2.9f:kind==EnemyKind.Squid?2.3f:kind==EnemyKind.Centipede?-.4f:1.55f;
+            float radius=kind==EnemyKind.Squid?21.5f:kind==EnemyKind.VeilBoss||kind==EnemyKind.OracleBoss?17f:kind==EnemyKind.Centipede?19f:kind==EnemyKind.Wraith||kind==EnemyKind.BellPriest?19.5f:22.3f;
+            float y=kind==EnemyKind.Spider?.55f:kind==EnemyKind.Maw?.8f:kind==EnemyKind.RiftMoth?2.9f:kind==EnemyKind.BellPriest?1.8f:kind==EnemyKind.Wraith?2.9f:kind==EnemyKind.Squid?2.3f:kind==EnemyKind.Centipede?-.4f:1.55f;
             Vector3 p=Vector3.zero;for(int attempt=0;attempt<6;attempt++){float a=(angle+deck.Jitter(3)+attempt*65)*Mathf.Deg2Rad;p=new Vector3(Mathf.Cos(a)*radius,y,Mathf.Sin(a)*radius);Vector3 diff=p-game.Player.transform.position;diff.y=0;if(diff.sqrMagnitude>=144)break;}return p;
         }
     }

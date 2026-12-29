@@ -7,7 +7,7 @@ namespace EmberArena
     [DefaultExecutionOrder(-100)]
     public sealed class RetroRenderer : MonoBehaviour
     {
-        RenderTexture target;Material sky;Camera world;GameObject canvasObject;RawImage output;AspectRatioFitter fit;int screenW,screenH;bool adaptive;
+        readonly MobileRenderGovernor governor=new MobileRenderGovernor();GameLoopManager game;RenderTexture target;Material sky;Camera world;GameObject canvasObject;RawImage output;AspectRatioFitter fit;int screenW,screenH;bool adaptive;
         ShadowQuality previousShadows;ShadowResolution previousShadowResolution;AnisotropicFiltering previousAnisotropic;
         AmbientMode previousAmbientMode;FogMode previousFogMode;Material previousSkybox;
         Color previousAmbientSky,previousAmbientEquator,previousAmbientGround,previousFogColor;
@@ -35,7 +35,7 @@ namespace EmberArena
         }
         public void Setup(Camera camera)
         {
-            world=camera;adaptive=Application.isMobilePlatform;
+            world=camera;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();
             previousShadows=QualitySettings.shadows;previousShadowDistance=QualitySettings.shadowDistance;
             previousShadowResolution=QualitySettings.shadowResolution;previousShadowCascades=QualitySettings.shadowCascades;
             previousAntiAliasing=QualitySettings.antiAliasing;previousPixelLights=QualitySettings.pixelLightCount;
@@ -55,7 +55,7 @@ namespace EmberArena
             output=image.GetComponent<RawImage>();output.raycastTarget=false;fit=image.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fit.aspectRatio=16f/9f;SetQuality(Mathf.Clamp(PlayerPrefs.GetInt("emberarena.render",1),0,2));
         }
         public void SetQuality(int value){
-            Quality=Mathf.Clamp(value,0,2);
+            Quality=Mathf.Clamp(value,0,2);governor.Reset();
             ApplyQuality();
             Resize(Screen.width,Screen.height,adaptive);
         }
@@ -81,7 +81,7 @@ namespace EmberArena
             RenderSettings.fogDensity=fogBase;
         }
         void Resize(int w,int h,bool adapt){
-            int height=Quality==0?360:Quality==1?(adapt?540:720):(adapt?720:1080);int width=MobileDisplayRules.RenderWidth(height,w,h,adapt);screenW=w;screenH=h;
+            int height=adapt?governor.Height(Quality,h):Quality==0?360:Quality==1?720:1080;int width=MobileDisplayRules.RenderWidth(height,w,h,adapt);screenW=w;screenH=h;
             if(target&&target.height==height&&target.width==width)return;
             fit.aspectRatio=(float)width/height;
             world.targetTexture=null;if(target){target.Release();Destroy(target);}
@@ -89,8 +89,8 @@ namespace EmberArena
             int depth=Quality>=2?24:16;
             target=new RenderTexture(width,height,depth,RenderTextureFormat.ARGB32){name="Ember retro frame",filterMode=Quality==0?FilterMode.Point:FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,antiAliasing=antiAliasing,useMipMap=false,autoGenerateMips=false};target.Create();world.targetTexture=target;output.texture=target;
         }
-        void Update(){if(adaptive&&(Screen.width!=screenW||Screen.height!=screenH))Resize(Screen.width,Screen.height,true);}
-        public bool VerifySmokeAspect(){int q=Quality;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1200)<=2&&Height==540;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-243)<=2&&Height==540;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;Resize(Screen.width,Screen.height,adaptive);return pass;}
+        void Update(){if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH;if(game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;if(resize)Resize(Screen.width,Screen.height,true);}
+        public bool VerifySmokeAspect(){int q=Quality;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1600)<=2&&Height==720;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-324)<=2&&Height==720;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;Resize(Screen.width,Screen.height,adaptive);return pass;}
         public bool VerifySmokeLighting()
         {
             int before=Quality;
