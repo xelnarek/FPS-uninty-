@@ -90,4 +90,19 @@ namespace EmberArena
         public static bool PaletteUnlocked(int palette,float bestSeconds)=>palette==0||palette==1&&bestSeconds>=30||palette==2&&bestSeconds>=60||palette==3&&bestSeconds>=120;
         public static int NextPalette(int current,float bestSeconds){for(int i=1;i<=4;i++){int p=(current+i)%4;if(PaletteUnlocked(p,bestSeconds))return p;}return 0;}
     }
+    public static class WaveBudget
+    {
+        public static int Cap(float time)=>time<15?6:time<45?9:time<90?13:time<150?18:22;
+        public static float Interval(float time)=>time<30?.85f:time<90?.68f:.50f;
+        public static int QueueLimit(float time)=>Math.Min(26,Cap(time)+6);
+        public static bool NormalReleaseAllowed(float time,float next,int active)=>time>=next&&active<Cap(time);
+        public static bool BonusGem(int kills,int power)=>kills>0&&kills%4==0&&power<3;
+    }
+    public static class MotionRules
+    {
+        public const float GroundFriction=7.8f,GroundAcceleration=11.5f,AirAcceleration=14.2f,GroundSpeed=11.4f,AirWishSpeed=2.8f,JumpSpeed=9.4f,CoyoteWindow=.085f,JumpBuffer=.12f;
+        public static float WishSpeed(bool grounded,float wish,float max)=>grounded?max*wish:Math.Min(AirWishSpeed,max*wish);
+        public static bool CanJump(float buffer,bool grounded,float coyote)=>buffer>0&&(grounded||coyote>0);
+        public static int TapBurstRemaining(int count)=>Math.Max(0,count-1);
+    }
 }

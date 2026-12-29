@@ -14,7 +14,7 @@ namespace EmberArena
         {
             Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (!Font) Font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            Stone = Surface(new Color(.44f,.48f,.52f),new Color(.018f,.022f,.027f));
+            Stone = Surface(new Color(.66f,.62f,.60f),new Color(.035f,.028f,.033f));
             Bone = Surface(new Color(.82f,.72f,.60f),new Color(.14f,.085f,.04f));
             Ember = Surface(new Color(.82f,.12f,.06f),new Color(2.4f,.12f,.035f));
             Amber = Surface(new Color(.95f,.48f,.10f),new Color(2.2f,.65f,.06f));
@@ -30,12 +30,12 @@ namespace EmberArena
             for(int y=0;y<128;y++)for(int x=0;x<128;x++)
             {
                 int xx=(x+(y/32%2)*16)%32,yy=y%32;int n=rng.Next(0,22);bool seam=xx<2||yy<2;
-                byte v=(byte)(seam?15+n/3:47+n);
+                byte v=(byte)(seam?27+n/3:86+n);
                 px[x+y*128]=new Color32(v,(byte)(v+5),(byte)(v+9),255);
             }
             tiles.SetPixels32(px);tiles.Apply(false,true);
             var sourced=Resources.Load<Texture2D>("ArenaStone");Stone.mainTexture=sourced?sourced:tiles;
-            if(!sourced)Stone.color=new Color(.30f,.34f,.38f);
+            if(!sourced)Stone.color=new Color(.48f,.46f,.50f);
             var normal=Resources.Load<Texture2D>("ArenaStoneNormal");
             if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.65f);}
             Dagger=Own(Crystal("Ember shard",.075f,.33f));Gem=Own(Crystal("Heart gem",.17f,.22f));

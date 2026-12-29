@@ -62,6 +62,13 @@ static class RulesTests
         Check(AtmosphereRules.ThreatIntensity(.8f,.2f,false)==.8f&&AtmosphereRules.ThreatIntensity(.1f,.2f,true)==.45f,"ambient threat");
         Check(AtmosphereRules.NextPalette(0,0)==0&&AtmosphereRules.NextPalette(0,30)==1&&AtmosphereRules.NextPalette(1,60)==2&&AtmosphereRules.NextPalette(2,120)==3,"palette unlock cycle");
         Check(!AtmosphereRules.PaletteUnlocked(3,119)&&AtmosphereRules.PaletteUnlocked(3,120),"palette record threshold");
+        Check(WaveBudget.Cap(0)==6&&WaveBudget.Cap(60)==13&&WaveBudget.Cap(200)==22,"wave budget phases");
+        Check(!WaveBudget.NormalReleaseAllowed(3,3,6)&&WaveBudget.NormalReleaseAllowed(3,3,5)&&!WaveBudget.NormalReleaseAllowed(2,3,0),"wave pacing and cap");
+        Check(WaveBudget.QueueLimit(0)==12&&WaveBudget.QueueLimit(200)==26&&WaveBudget.Interval(0)>WaveBudget.Interval(120),"bounded backlog and progression");
+        Check(WaveBudget.BonusGem(4,1)&&!WaveBudget.BonusGem(5,1)&&!WaveBudget.BonusGem(4,3),"early reward pacing");
+        Check(MotionRules.WishSpeed(false,1,11.4f)==2.8f&&MotionRules.WishSpeed(true,1,11.4f)==11.4f,"quakelike air wish");
+        Check(MotionRules.CanJump(.1f,false,.03f)&&!MotionRules.CanJump(.1f,false,0)&&!MotionRules.CanJump(0,true,0),"buffer/coyote");
+        Check(MotionRules.TapBurstRemaining(10)==9&&MotionRules.TapBurstRemaining(40)==39,"instant first attack counted in burst");
         Console.WriteLine("Arena, relic, boss queue, controls, score and focus rules PASS");
     }
 }

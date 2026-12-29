@@ -38,7 +38,7 @@ namespace EmberArena
             angle+=.22f*dt*(Enraged?1.18f:1f);float radius=13+Mathf.Sin(Age*.7f)*3.2f;
             transform.position=new Vector3(Mathf.Cos(angle)*radius,2.0f+Mathf.Sin(Age*2)*.6f,Mathf.Sin(angle)*radius);
             Face(Game.Player.transform.position+Vector3.up*1.35f,dt,4);orbit.Rotate(0,0,(Enraged?76:45)*dt);
-            if(Age>=nextBrood){nextBrood=Age+(Enraged?6f:7f);for(int i=0;i<3;i++){float a=angle+i*2.094f;Game.Pool.SpawnEnemy(EnemyKind.Spiderling,new Vector3(transform.position.x+Mathf.Cos(a)*1.8f,.3f,transform.position.z+Mathf.Sin(a)*1.8f));}}
+            if(Age>=nextBrood){nextBrood=Age+(Enraged?6f:7f);for(int i=0;i<3;i++){float a=angle+i*2.094f;Game.Pool.TrySummon(EnemyKind.Spiderling,new Vector3(transform.position.x+Mathf.Cos(a)*1.8f,.3f,transform.position.z+Mathf.Sin(a)*1.8f));}}
         }
         protected override bool Damage(float amount,EnemyHitbox box)
         {

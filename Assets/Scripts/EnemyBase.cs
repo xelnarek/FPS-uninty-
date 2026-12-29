@@ -40,7 +40,7 @@ namespace EmberArena
         public void Spawn(Vector3 p)
         {
             transform.SetPositionAndRotation(p,Quaternion.identity);
-            Active=true;Enraged=false;gameObject.SetActive(true);Age=0;Telegraph=.7f;Flash=0;Health=HP;
+            Active=true;Enraged=false;gameObject.SetActive(true);Age=0;Telegraph=.95f;Flash=0;Health=HP;
             if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.volume=.25f*Game.Audio.SfxVolume;Loop.Play();}
             OnSpawn();Face(new Vector3(Game.Player.transform.position.x,p.y,Game.Player.transform.position.z),1);warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
         }
@@ -49,7 +49,7 @@ namespace EmberArena
             if(!Active)return;
             Age+=dt;if(Loop&&Mathf.Abs(Loop.volume-.25f*Game.Audio.SfxVolume)>.001f)Loop.volume=.25f*Game.Audio.SfxVolume;Telegraph=Mathf.Max(0,Telegraph-dt);Flash=Mathf.Max(0,Flash-dt);
             if(MainRenderer){MainRenderer.GetPropertyBlock(block);block.SetColor(Emission,Telegraph>0?new Color(1.7f,.06f,.025f)*(1.1f+.35f*Mathf.Sin(Age*25)):Flash>0?new Color(2.8f,1.8f,.8f):Enraged?new Color(1.45f,.13f,.04f)*(1+.18f*Mathf.Sin(Age*9)):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
-            if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/.7f);warning.transform.localScale=new Vector3(radius,1,radius);return;}
+            if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/.95f);warning.transform.localScale=new Vector3(radius,1,radius);return;}
             if(warning.activeSelf)warning.SetActive(false);
             Step(dt);
             if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f))Game.EnemyContact(transform.position);
@@ -77,7 +77,7 @@ namespace EmberArena
         {
             if(!Active)return;
             Game.RegisterKill();Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,.7f);Game.Pool.Sparks(p,8);
-            for(int i=0;i<Drops;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
+            int reward=Drops+(Kind==EnemyKind.SkullI&&WaveBudget.BonusGem(Game.Score.Kills,Game.Rules.Level)?1:0);for(int i=0;i<reward;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
             Game.Pool.ReturnEnemy(this);
         }
         protected void AttachHit(GameObject g,float r,bool weak=false,int segment=-1)
