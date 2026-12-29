@@ -14,11 +14,13 @@ namespace EmberArena
         public bool TouchFire, TouchHoming;
         public bool TouchMode { get; private set; }
         public Vector3 Velocity { get; private set; }
+        public float LookSensitivity {get;private set;}=1;
+        public bool ReduceMotion {get;private set;}
         public float groundFriction=8, groundAccel=42, airAccel=15, moveSpeed=8.5f, gravity=24, jumpSpeed=8.1f;
         float pitch,jumpBuffer,shake;
         public void Setup(GameLoopManager game,RetroAssets assets)
         {
-            Game=game;Body=gameObject.AddComponent<CharacterController>();Body.height=1.75f;Body.radius=.34f;Body.center=new Vector3(0,.875f,0);Body.stepOffset=.32f;Body.minMoveDistance=0;
+            Game=game;LookSensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("emberarena.sensitivity",1),.7f,1.35f);ReduceMotion=PlayerPrefs.GetInt("emberarena.reduceMotion",0)!=0;Body=gameObject.AddComponent<CharacterController>();Body.height=1.75f;Body.radius=.34f;Body.center=new Vector3(0,.875f,0);Body.stepOffset=.32f;Body.minMoveDistance=0;
             var c=new GameObject("First person").transform;c.SetParent(transform,false);c.localPosition=new Vector3(0,1.56f,0);
             View=c.gameObject.AddComponent<Camera>();View.fieldOfView=86;c.gameObject.AddComponent<AudioListener>();
             Hand=new GameObject("Ember hand").transform;Hand.SetParent(c,false);Hand.localPosition=new Vector3(.43f,-.41f,.84f);
@@ -41,7 +43,9 @@ namespace EmberArena
             Velocity=Vector3.zero;pitch=jumpBuffer=shake=0;TouchMove=TouchLook=Vector2.zero;TouchFire=TouchHoming=false;
             if(View)View.transform.localRotation=Quaternion.identity;
         }
-        public void Kick(float amount){shake=Mathf.Max(shake,amount);}
+        public void SetSensitivity(float value){LookSensitivity=Mathf.Clamp(value,.7f,1.35f);PlayerPrefs.SetFloat("emberarena.sensitivity",LookSensitivity);PlayerPrefs.Save();}
+        public void SetReduceMotion(bool value){ReduceMotion=value;PlayerPrefs.SetInt("emberarena.reduceMotion",value?1:0);PlayerPrefs.Save();}
+        public void Kick(float amount){shake=Mathf.Max(shake,amount*(ReduceMotion?.24f:1f));}
         public void DaggerJump(Vector3 direction)
         {
             if(Vector3.Dot(direction,Vector3.down)<=.42f)return;
@@ -54,7 +58,7 @@ namespace EmberArena
             if(!Game.Playing){TouchLook=Vector2.zero;return;}
             if(!TouchMode&&Cursor.lockState!=CursorLockMode.Locked)return;
             Vector2 look=TouchMode?TouchLook*.13f:new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*2.15f;
-            TouchLook=Vector2.zero;
+            look*=LookSensitivity;TouchLook=Vector2.zero;
             transform.Rotate(0,look.x,0);
             pitch=Mathf.Clamp(pitch-look.y,-88f,88f);
             shake=Mathf.MoveTowards(shake,0,16f*dt);float wave=Mathf.Sin(Game.GameTime*77)*shake;

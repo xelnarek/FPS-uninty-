@@ -7,7 +7,7 @@ namespace EmberArena
     {
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
         public Material Stone, Bone, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
-        public Mesh Dagger, Gem, Platform, Ring;
+        public Mesh Dagger, Gem, Platform, Ring, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, Tendril, StoneRim;
         public Font Font { get; private set; }
         public void Build()
         {
@@ -38,6 +38,9 @@ namespace EmberArena
             if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.65f);}
             Dagger=Own(Crystal("Ember shard",.075f,.33f));Gem=Own(Crystal("Heart gem",.17f,.22f));
             Platform=Own(Disk(ArenaRules.Radius,96));Ring=Own(Annulus());
+            SkullShell=Own(EldritchModels.Skull());SquidShell=Own(EldritchModels.Squid());SpiderShell=Own(EldritchModels.Spider());
+            CentipedeShell=Own(EldritchModels.Centipede());VeilShell=Own(EldritchModels.Veil());OracleShell=Own(EldritchModels.Oracle());
+            Tendril=Own(EldritchModels.Tendril());StoneRim=Own(EldritchModels.PlatformEdge(ArenaRules.Radius));
         }
         public T Own<T>(T resource) where T:UnityEngine.Object { owned.Add(resource);return resource; }
         public Material Surface(Color baseColor,Color glow)

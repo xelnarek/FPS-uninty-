@@ -11,9 +11,9 @@ namespace EmberArena
         protected override float HitRadius=>Small?.42f:.8f;
         protected override void Build()
         {
-            var body=Part(PrimitiveType.Sphere,"Spider abdomen",Assets.Ash,Vector3.zero,new Vector3(1f,.68f,.84f));MainRenderer=body.GetComponent<Renderer>();AttachHit(Visual.gameObject,.60f);
+            var body=Assets.MeshObject(Visual,"Ribbed spider abdomen",Assets.SpiderShell,Assets.Ash,Vector3.zero);MainRenderer=body.GetComponent<Renderer>();AttachHit(Visual.gameObject,.60f);
             Part(PrimitiveType.Sphere,"Red head",Assets.Ember,new Vector3(0,-.02f,.44f),Vector3.one*.32f);
-            for(int side=-1;side<=1;side+=2)for(int i=0;i<4;i++){var leg=Part(PrimitiveType.Capsule,"Leg",Assets.Metal,new Vector3(side*.48f,-.15f,(i-1.5f)*.19f),new Vector3(.10f,.44f,.10f));leg.transform.localRotation=Quaternion.Euler(0,20*(i-1),side*70);legs[(side==1?4:0)+i]=leg.transform;}
+            for(int side=-1;side<=1;side+=2)for(int i=0;i<4;i++){var leg=Assets.MeshObject(Visual,"Articulated sickle leg",Assets.Tendril,Assets.Metal,new Vector3(side*.48f,-.15f,(i-1.5f)*.19f));leg.transform.localScale=new Vector3(.55f,.81f,.55f);leg.transform.localRotation=Quaternion.Euler(0,20*(i-1),side*70);legs[(side==1?4:0)+i]=leg.transform;}
             for(int i=-1;i<=1;i+=2)Part(PrimitiveType.Sphere,"Twin eyes",Assets.Amber,new Vector3(i*.13f,.04f,.59f),new Vector3(.11f,.11f,.09f));
             Assets.MeshObject(Visual,"Gem spinneret",Assets.Gem,Assets.Violet,new Vector3(0,.35f,-.21f));
         }

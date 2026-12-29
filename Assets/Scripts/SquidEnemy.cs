@@ -12,8 +12,8 @@ namespace EmberArena
         public override Vector3 Aim=>crystal?crystal.position:transform.position;
         protected override void Build()
         {
-            var shell=Part(PrimitiveType.Sphere,"Spawner mantle",Assets.Metal,Vector3.zero,new Vector3(1.15f,1.6f,1.15f));MainRenderer=shell.GetComponent<Renderer>();mantle=shell.transform;AttachHit(Visual.gameObject,.65f);
-            for(int i=0;i<6;i++){float a=i*Mathf.PI/3;var limb=Part(PrimitiveType.Capsule,"Tentacle",Assets.Ash,new Vector3(Mathf.Cos(a)*.38f,-.89f,Mathf.Sin(a)*.38f),new Vector3(.16f,.53f,.16f));limb.transform.localRotation=Quaternion.Euler(20,0,i*35);tentacles[i]=limb.transform;
+            var shell=Assets.MeshObject(Visual,"Ringed ancient mantle",Assets.SquidShell,Assets.Metal,Vector3.zero);MainRenderer=shell.GetComponent<Renderer>();mantle=shell.transform;AttachHit(Visual.gameObject,.65f);
+            for(int i=0;i<6;i++){float a=i*Mathf.PI/3;var limb=Assets.MeshObject(Visual,"Tapered tentacle",Assets.Tendril,Assets.Ash,new Vector3(Mathf.Cos(a)*.38f,-.89f,Mathf.Sin(a)*.38f));limb.transform.localRotation=Quaternion.Euler(20,0,i*35);tentacles[i]=limb.transform;
                 var rib=Assets.MeshObject(Visual,"Mantle ridge",Assets.Dagger,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.52f,.25f,Mathf.Sin(a)*.52f));rib.transform.localScale=new Vector3(1.6f,1.9f,1.6f);}
             var core=Assets.MeshObject(Visual,"Vulnerable crystal",Assets.Gem,Assets.Amber,new Vector3(.89f,.08f,0));core.transform.localScale=Vector3.one*1.5f;crystal=core.transform;// Body hitbox deflects; crystal has a separate weak volume.
             var weak=new GameObject("Crystal weak");weak.transform.SetParent(Visual,false);weak.transform.localPosition=crystal.localPosition;AttachHit(weak,.34f,true);
@@ -33,7 +33,7 @@ namespace EmberArena
         protected override void Step(float dt)
         {
             angle+=.03f*dt;transform.position=new Vector3(Mathf.Cos(angle)*21.5f,2.3f+Mathf.Sin(Age*1.3f)*.35f,Mathf.Sin(angle)*21.5f);
-            transform.Rotate(0,25*dt,0);mantle.localScale=new Vector3(1.15f*(1+.05f*Mathf.Sin(Age*3)),1.6f,1.15f);for(int i=0;i<tentacles.Length;i++)tentacles[i].localRotation=Quaternion.Euler(22+Mathf.Sin(Age*5+i)*19,0,i*35+Mathf.Cos(Age*3+i)*8);
+            transform.Rotate(0,25*dt,0);mantle.localScale=new Vector3(1+.05f*Mathf.Sin(Age*3),1,1);for(int i=0;i<tentacles.Length;i++)tentacles[i].localRotation=Quaternion.Euler(22+Mathf.Sin(Age*5+i)*19,0,i*35+Mathf.Cos(Age*3+i)*8);
             if(Age>=nextSpawn){nextSpawn=Age+Random.Range(11f,14.5f);for(int i=0;i<6;i++)Game.Pool.SpawnEnemy(EnemyKind.SkullI,transform.position+Random.insideUnitSphere*1.25f);}
         }
     }
