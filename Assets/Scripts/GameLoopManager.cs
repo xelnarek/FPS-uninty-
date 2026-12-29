@@ -13,6 +13,8 @@ namespace EmberArena
         public EmberProfile Profile{get;private set;}=new EmberProfile();
         public readonly RunRewards Rewards=new RunRewards();
         public readonly RunVitality Vitality=new RunVitality();
+        public readonly ArenaEventClock ArenaEvents=new ArenaEventClock(0);
+        public float FireRate=>Relics.FireRate*ArenaEvents.FireRate;
         public bool AtRest=>MainMenu||state==State.Dead;
         void LoadProfile(){
             string raw=PlayerPrefs.GetString(ProfileKey,"");
@@ -66,7 +68,7 @@ namespace EmberArena
         {
             Time.timeScale=1;state=State.Ready;Application.targetFrameRate=Application.isMobilePlatform?60:120;Rules=new ArenaRules();Relics=new RelicRules();Score=new RunScore();best=PlayerPrefs.GetFloat(BestKey,0);classicBest=PlayerPrefs.GetFloat(ClassicBestKey,0);
             SmokeMode=Array.IndexOf(System.Environment.GetCommandLineArgs(),"-arena-smoke")>=0;
-            Random=new ArenaRandom(NewRunSeed());PerkRandom=new ArenaRandom(Random.Seed^0x636F7273);
+            Random=new ArenaRandom(NewRunSeed());PerkRandom=new ArenaRandom(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);
             if(!SmokeMode)LoadProfile();
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
@@ -233,6 +235,21 @@ namespace EmberArena
             EnemyContact(Player.transform.position,55);
             if(Playing||Vitality.Hp!=0){Debug.LogError("EMBER SMOKE FAIL: lethal damage");Application.Quit(54);yield break;}
             Restart();if(!Playing||Vitality.Hp!=100||Vitality.Flash!=0){Debug.LogError("EMBER SMOKE FAIL: fresh vitality");Application.Quit(55);yield break;}
+            // Exercise the real HUD against the event clock without extending the smoke by 3 minutes.
+            if(ArenaEvents.Phase!=ArenaEventPhase.Idle||ArenaEvents.Advance(32)!=ArenaEventTransition.Warning){Debug.LogError("EMBER SMOKE FAIL: event warning");Application.Quit(72);yield break;}
+            hud.SetTouch(true);hud.Tick(GameTime,best);if(!hud.VerifySmokeArenaEvent()){Debug.LogError("EMBER SMOKE FAIL: event warning HUD");Application.Quit(73);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"18-event-warning.png"));
+            if(ArenaEvents.Advance(35)!=ArenaEventTransition.Started){Debug.LogError("EMBER SMOKE FAIL: event start");Application.Quit(74);yield break;}
+            hud.Tick(GameTime,best);if(!hud.VerifySmokeArenaEvent()){Debug.LogError("EMBER SMOKE FAIL: active event HUD");Application.Quit(75);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"19-event-active.png"));
+            for(int i=0;i<3;i++){
+                float activeAt=35+i*55;
+                if(i>0){if(ArenaEvents.Advance(activeAt-3)!=ArenaEventTransition.Warning||ArenaEvents.Advance(activeAt)!=ArenaEventTransition.Started){Debug.LogError("EMBER SMOKE FAIL: event rotation");Application.Quit(76);yield break;}}
+                bool wired=ArenaEvents.Kind==ArenaEventKind.BloodSurge?FireRate>Relics.FireRate:ArenaEvents.Kind==ArenaEventKind.RiftGravity?ArenaEvents.Gravity<1:ArenaEvents.MagnetBonus==4;
+                if(!wired||ArenaEvents.Advance(activeAt+12)!=ArenaEventTransition.Ended||FireRate!=Relics.FireRate||ArenaEvents.Gravity!=1||ArenaEvents.MagnetBonus!=0){Debug.LogError("EMBER SMOKE FAIL: event bonus expiry");Application.Quit(77);yield break;}
+            }
+            ArenaEvents.Reset(Random.Seed^0x426C6F6F);hud.SetTouch(false);hud.Tick(GameTime,best);
+            Debug.Log("EMBER EVENTS PASS: warning, actual HUD, all three bonus paths and expiration");
             Die("VOID");if(Playing||Vitality.Hp!=0){Debug.LogError("EMBER SMOKE FAIL: void bypasses vitality");Application.Quit(56);yield break;}
             Debug.Log("EMBER vitality PASS: dash, health 100/66/11/51/0, iframe, boss recovery, full restart, void");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
@@ -303,7 +320,7 @@ namespace EmberArena
         }
         void ResetRun()
         {
-            Time.timeScale=1;AudioListener.pause=false;Random.Reseed(NewRunSeed());PerkRandom.Reseed(Random.Seed^0x636F7273);Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Vitality.Reset();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,best);Physics.SyncTransforms();
+            Time.timeScale=1;AudioListener.pause=false;Random.Reseed(NewRunSeed());PerkRandom.Reseed(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Vitality.Reset();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,best);Physics.SyncTransforms();
         }
         void Update()
         {
@@ -327,6 +344,7 @@ namespace EmberArena
             if(!Player.TouchMode&&Cursor.lockState!=CursorLockMode.Locked){Pause();return;}
             if(slowLeft>0){slowLeft-=Time.unscaledDeltaTime;if(slowLeft<=0)Time.timeScale=1;}
             float dt=ArenaRules.ClampFrame(Time.deltaTime);GameTime+=dt;Score.Tick(dt);
+            var eventChange=ArenaEvents.Advance(GameTime);if(eventChange==ArenaEventTransition.Warning)Audio.Play(Sfx.SpawnBass,Player.transform.position,.4f,.78f,true);else if(eventChange==ArenaEventTransition.Started)Audio.Play(Sfx.GemChime,Player.transform.position,.72f,.62f,true);
             if(Relics.WaveOffer(WaveNumber,PerkRandom)){OpenPerks();return;}
             Player.Tick(dt);if(!Playing)return;
             Relics.Tick(dt);Vitality.Tick(dt);Powerups.Tick(dt);director.Tick(GameTime);Pool.Tick(dt);

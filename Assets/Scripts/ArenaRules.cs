@@ -207,6 +207,46 @@ namespace EmberArena
     }
 
     // Run-local vitality: no regeneration after death, no carryover.
+    public enum ArenaEventKind{None,BloodSurge,RiftGravity,CrystalEcho}
+    public enum ArenaEventPhase{Idle,Warning,Active}
+    public enum ArenaEventTransition{None,Warning,Started,Ended}
+    // Absolute simulation time: pausing freezes the event; a time jump cannot skip its warning.
+    public sealed class ArenaEventClock
+    {
+        public const float FirstWarning=32f,WarningSeconds=3f,ActiveSeconds=12f;
+        readonly ArenaEventKind[] deck={ArenaEventKind.BloodSurge,ArenaEventKind.RiftGravity,ArenaEventKind.CrystalEcho};
+        ArenaRandom rng;
+        int cursor;float now,deadline;
+        ArenaEventKind last;
+        public ArenaEventKind Kind{get;private set;}
+        public ArenaEventPhase Phase{get;private set;}
+        public float Remaining=>Phase==ArenaEventPhase.Idle?0:Math.Max(0,deadline-now);
+        public float FireRate=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.BloodSurge?1.20f:1;
+        public float Gravity=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.RiftGravity?.72f:1;
+        public float MagnetBonus=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.CrystalEcho?4f:0;
+        public ArenaEventClock(int seed){Reset(seed);}
+        public void Reset(int seed){
+            rng=new ArenaRandom(seed);cursor=3;now=0;deadline=FirstWarning;last=Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;
+            deck[0]=ArenaEventKind.BloodSurge;deck[1]=ArenaEventKind.RiftGravity;deck[2]=ArenaEventKind.CrystalEcho;
+        }
+        ArenaEventKind Draw(){
+            if(cursor>=deck.Length){
+                for(int i=deck.Length-1;i>0;i--){int j=rng.Range(0,i+1);var k=deck[i];deck[i]=deck[j];deck[j]=k;}
+                if(deck[0]==last){var k=deck[0];deck[0]=deck[1];deck[1]=k;}
+                cursor=0;
+            }
+            return last=deck[cursor++];
+        }
+        public ArenaEventTransition Advance(float seconds){
+            if(float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds<now)return ArenaEventTransition.None;
+            now=seconds;
+            if(now<deadline)return ArenaEventTransition.None;
+            if(Phase==ArenaEventPhase.Idle){Kind=Draw();Phase=ArenaEventPhase.Warning;deadline=now+WarningSeconds;return ArenaEventTransition.Warning;}
+            if(Phase==ArenaEventPhase.Warning){Phase=ArenaEventPhase.Active;deadline=now+ActiveSeconds;return ArenaEventTransition.Started;}
+            Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;deadline=now+rng.Range(25f,33f);return ArenaEventTransition.Ended;
+        }
+    }
+
     public sealed class RunVitality
     {
         public const int MaxHp=100;

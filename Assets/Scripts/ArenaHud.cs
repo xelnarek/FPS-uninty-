@@ -18,7 +18,7 @@ namespace EmberArena
         readonly string[] perks={"WĘDROWIEC","REZONANS","SKUPIENIE","SZYBKOSTRZAŁ","KONDENSATOR","TARCZA OTCHŁANI"};
         readonly string[] effectsText={"+10% szybkości","+2 m zasięgu magnesu","−12% rozrzutu","+15% tempa ataku","Zabójstwo z namierzaniem\nzwraca ładunek","Zatrzymaj jeden cios\naż do końca próby"};
         Text account,skillLink,bankLabel,records,runXp,stepState,dashButton,phaseLabel;
-        Image expFill,dashFill,comboBar,arrow,crest,healthFill,damageVignette,healthPanel; Text healthText; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1;
+        Image expFill,dashFill,comboBar,arrow,crest,healthFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1;
         GameObject trainingCard;
         bool confirmRefund;
         Text refund;
@@ -89,6 +89,13 @@ namespace EmberArena
             edgeWarning=Label(safeRoot,"",17,new Color(1,.34f,.12f),Vector2.zero,new Vector2(340,34));edgeWarning.rectTransform.anchorMin=edgeWarning.rectTransform.anchorMax=new Vector2(.5f,0);edgeWarning.rectTransform.anchoredPosition=new Vector2(0,50);edgeWarning.fontStyle=FontStyle.Bold;
             modeLabel=Label(safeRoot,"",13,new Color(.95f,.77f,.46f),Vector2.zero,new Vector2(220,28));modeLabel.rectTransform.anchorMin=modeLabel.rectTransform.anchorMax=new Vector2(0,1);modeLabel.rectTransform.anchoredPosition=new Vector2(121,-151);
             threatLabel=Label(safeRoot,"",18,new Color(1,.52f,.22f),Vector2.zero,new Vector2(340,30));threatLabel.rectTransform.anchorMin=threatLabel.rectTransform.anchorMax=new Vector2(.5f,1);threatLabel.rectTransform.anchoredPosition=new Vector2(0,-154);threatLabel.fontStyle=FontStyle.Bold;
+            eventCard=Panel(safeRoot,"Arena event",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-207),new Vector2(300,45),new Color(.035f,.023f,.038f,.88f));
+            eventCard.sprite=plate;eventCard.raycastTarget=false;
+            eventText=Label(eventCard.transform,"",13,Gold,new Vector2(0,4),new Vector2(288,32));eventText.raycastTarget=false;
+            var eventRail=Panel(eventCard.transform,"Event time",Mid,Mid,new Vector2(0,-18),new Vector2(270,3),Slate);eventRail.raycastTarget=false;
+            eventFill=Panel(eventRail.transform,"Remaining time",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,Gold);
+            eventFill.rectTransform.pivot=new Vector2(0,.5f);eventFill.raycastTarget=false;
+            eventCard.gameObject.SetActive(false);
             progress.sprite=relicStatus.sprite=high.sprite=plate;
             dashFill=Panel(modeLabel.transform,"Odnowienie uniku",Mid,Mid,new Vector2(-85,-46),new Vector2(170,4),Ice);
             dashFill.rectTransform.pivot=new Vector2(0,.5f);dashFill.raycastTarget=false;
@@ -158,7 +165,7 @@ namespace EmberArena
             AudioListener.volume=1;
             detailCard.SetActive(false);
             perkCard=Panel(overlay.transform,"Perk deck",Mid,Mid,Vector2.zero,new Vector2(792,400),Ink).gameObject;
-            Label(perkCard.transform,"WYBIERZ 1 Z 3 DARÓW",29,ivory,new Vector2(0,155),new Vector2(740,45)).fontStyle=FontStyle.Bold;
+            perkTitle=Label(perkCard.transform,"WYBIERZ DAR",29,ivory,new Vector2(0,155),new Vector2(740,45));perkTitle.fontStyle=FontStyle.Bold;
             Label(perkCard.transform,"Losowany zestaw w każdej próbie. Wybór działa do śmierci.",15,Ice,new Vector2(0,120),new Vector2(740,30));
             for(int i=0;i<6;i++){
                 int k=i;Color hue=i%3==0?Gold:i%3==1?Ice:new Color(.8f,.64f,1);
@@ -486,6 +493,7 @@ namespace EmberArena
         }
         public bool VerifyHomingCaption(string expected)=>game.SmokeMode&&homingLabel&&homingLabel.text==expected;
         public void Tick(float time,float record){
+            UpdateArenaEvent();
             var vitality=game.Vitality;
             if(lastHp!=vitality.Hp){
                 lastHp=vitality.Hp;
@@ -523,6 +531,24 @@ namespace EmberArena
             float fraction=rules.Level==1?rules.Gems/10f:rules.Level==2?(rules.Gems-10)/60f:rules.Level==3?rules.Charges/150f:1;
             progressFill.rectTransform.sizeDelta=new Vector2(180*Mathf.Clamp01(fraction),0);
         }
+        void UpdateArenaEvent(){
+            var clock=game.ArenaEvents;
+            bool visible=clock.Phase!=ArenaEventPhase.Idle&&game.Playing;
+            if(eventCard.gameObject.activeSelf!=visible)eventCard.gameObject.SetActive(visible);
+            if(!visible){eventKey=-1;return;}
+            int seconds=Mathf.CeilToInt(clock.Remaining);
+            int key=(int)clock.Kind*1000+(int)clock.Phase*100+seconds;
+            if(key!=eventKey){
+                eventKey=key;bool warning=clock.Phase==ArenaEventPhase.Warning;
+                string name=clock.Kind==ArenaEventKind.BloodSurge?"KRWAWY REZONANS":clock.Kind==ArenaEventKind.RiftGravity?"SZCZELINA GRAWITACYJNA":"ECHO KRYSZTAŁÓW";
+                string bonus=clock.Kind==ArenaEventKind.BloodSurge?"+20% tempo czarów":clock.Kind==ArenaEventKind.RiftGravity?"-28% grawitacja":"+4 m magnes";
+                eventText.text=name+"   "+(warning?"ZA ":"")+seconds+"s\n"+bonus;
+                eventText.color=warning?Gold:clock.Kind==ArenaEventKind.BloodSurge?new Color(1,.48f,.36f):clock.Kind==ArenaEventKind.RiftGravity?new Color(.74f,.64f,1):Ice;
+                eventFill.color=eventText.color;
+            }
+            eventFill.rectTransform.sizeDelta=new Vector2(270*Mathf.Clamp01(clock.Remaining/(clock.Phase==ArenaEventPhase.Warning?ArenaEventClock.WarningSeconds:ArenaEventClock.ActiveSeconds)),0);
+        }
+        public bool VerifySmokeArenaEvent()=>game.SmokeMode&&eventCard.gameObject.activeSelf&&eventText.text.Length>0;
         void UpdateFlow(float time){
             var dash=game.Dash;
             int xp=game.Rewards.Preview(time);
@@ -547,7 +573,7 @@ namespace EmberArena
         }
         void OnDestroy(){if(damageSprite)Destroy(damageSprite);if(damageTexture)Destroy(damageTexture);}
         public void ShowPerks(){
-            int total=game.Relics.OfferedCount;
+            int total=game.Relics.OfferedCount;perkTitle.text=total==1?"WYBIERZ DAR":"WYBIERZ 1 Z "+total+" DARÓW";
             for(int i=0;i<perkChoices.Length;i++)perkChoices[i].gameObject.SetActive(false);
             for(int slot=0;slot<total;slot++){
                 var kind=game.Relics.OfferedAt(slot);int i=(int)kind;
