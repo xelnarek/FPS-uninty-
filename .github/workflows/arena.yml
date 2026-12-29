@@ -1,0 +1,81 @@
+name: Ember Abyss · Offline builds
+on:
+  pull_request:
+  push:
+    branches: [main, Main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet run --project Tests/RulesTests.csproj
+  license:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          if [[ -n "$UNITY_LICENSE" || ( -n "$UNITY_SERIAL" && -n "$UNITY_EMAIL" && -n "$UNITY_PASSWORD" ) ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Unity license is not configured in this repository; native build skipped. No secrets printed."
+          fi
+  native:
+    needs: [rules, license]
+    if: needs.license.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: StandaloneWindows64
+            method: EmberArena.Editor.ArenaBuild.Windows
+            artifact: EmberAbyss-Windows-portable
+          - platform: Android
+            method: EmberArena.Editor.ArenaBuild.Android
+            artifact: EmberAbyss-Android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          unityVersion: 6000.6.12f1
+          targetPlatform: ${{ matrix.platform }}
+          projectPath: .
+          buildMethod: ${{ matrix.method }}
+      - if: matrix.platform == 'StandaloneWindows64'
+        run: python scripts/package-windows.py
+      - if: matrix.platform == 'Android'
+        run: |
+          test -s Builds/Android/EmberAbyss.apk
+          unzip -tq Builds/Android/EmberAbyss.apk
+          cd Builds/Android
+          sha256sum EmberAbyss.apk > EmberAbyss.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          path: |
+            Builds/EmberAbyss-Windows-portable.zip
+            Builds/EmberAbyss-Windows-portable.sha256
+            Builds/Android/EmberAbyss.apk
+            Builds/Android/EmberAbyss.apk.sha256

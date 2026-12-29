@@ -1,0 +1,87 @@
+using UnityEngine;
+
+namespace EmberArena
+{
+    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling }
+    public abstract class EnemyBase : MonoBehaviour
+    {
+        protected GameLoopManager Game;
+        protected RetroAssets Assets;
+        protected Transform Visual;
+        protected Renderer MainRenderer;
+        protected AudioSource Loop;
+        protected float Age,Telegraph,Flash;
+        protected float Health;
+        public EnemyKind Kind {get;private set;}
+        public bool Active {get;private set;}
+        public bool Armed=>Active&&Telegraph<=0;
+        public virtual Vector3 Aim=>transform.position;
+        public int PoolIndex {get;set;}=-1;
+        MaterialPropertyBlock block;
+        static readonly int Emission=Shader.PropertyToID("_EmissionColor");
+        static readonly int ColorId=Shader.PropertyToID("_Color");
+        public void Setup(GameLoopManager game,RetroAssets assets,EnemyKind kind)
+        {
+            Game=game;Assets=assets;Kind=kind;
+            Visual=new GameObject("Body").transform;Visual.SetParent(transform,false);
+            block=new MaterialPropertyBlock();
+            Loop=gameObject.AddComponent<AudioSource>();Loop.playOnAwake=false;Loop.loop=true;Loop.spatialBlend=1;Loop.rolloffMode=AudioRolloffMode.Logarithmic;Loop.minDistance=1.5f;Loop.maxDistance=30;Loop.volume=.25f;
+            Build();gameObject.SetActive(false);
+        }
+        protected abstract void Build();
+        protected virtual void OnSpawn(){}
+        protected virtual void Step(float dt){}
+        protected virtual float HitRadius=>.6f;
+        protected virtual Sfx Voice=>Sfx.SkullLoop;
+        protected virtual float HP=>1f;
+        public void Spawn(Vector3 p)
+        {
+            transform.SetPositionAndRotation(p,Quaternion.identity);
+            Active=true;gameObject.SetActive(true);Age=0;Telegraph=.7f;Flash=0;Health=HP;
+            if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.Play();}
+            OnSpawn();Game.Audio.Play(Sfx.SpawnBass,p,.35f);
+        }
+        public void Tick(float dt)
+        {
+            if(!Active)return;
+            Age+=dt;Telegraph=Mathf.Max(0,Telegraph-dt);Flash=Mathf.Max(0,Flash-dt);
+            if(MainRenderer){MainRenderer.GetPropertyBlock(block);block.SetColor(Emission,Telegraph>0?new Color(1.7f,.06f,.025f)*(1.1f+.35f*Mathf.Sin(Age*25)):Flash>0?new Color(2.8f,1.8f,.8f):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
+            if(Telegraph>0)return;
+            Step(dt);
+            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f))Game.Die("DOTYK CIEMNOŚCI");
+            if(Active&&transform.position.y<-8f)Game.Pool.ReturnEnemy(this);
+        }
+        protected virtual bool CanContact(Vector3 player)=> (player-transform.position).sqrMagnitude<HitRadius*HitRadius;
+        protected virtual bool Damage(float amount,EnemyHitbox box){Health-=amount;if(Health<=0){Kill();return true;}return false;}
+        public virtual void Hit(float amount,EnemyHitbox box,Vector3 position)
+        {
+            if(!Active)return;
+            if(!Armed){Game.Audio.Play(Sfx.EnemyDeflect,position,.25f);return;}
+            Flash=.11f;Game.Audio.Play(Sfx.EnemyHit,position,.37f);Game.Pool.Sparks(position,3);
+            Damage(amount,box);
+        }
+        protected virtual int Drops=>0;
+        protected void Kill()
+        {
+            if(!Active)return;
+            Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,.7f);Game.Pool.Sparks(p,8);
+            for(int i=0;i<Drops;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
+            Game.Pool.ReturnEnemy(this);
+        }
+        protected void AttachHit(GameObject g,float r,bool weak=false,int segment=-1)
+        {
+            // Primitive colliders have been disabled by RetroAssets; the actual hitbox is attached separately.
+            var holder=new GameObject("Hitbox");holder.transform.SetParent(g.transform,false);
+            holder.transform.localScale=Vector3.one;
+            var col=holder.AddComponent<SphereCollider>();col.radius=r;col.isTrigger=true;
+            var box=holder.AddComponent<EnemyHitbox>();box.Owner=this;box.isWeakPoint=weak;box.Segment=segment;
+        }
+        protected GameObject Part(PrimitiveType type,string name,Material material,Vector3 p,Vector3 scale)=>Assets.Primitive(Visual,type,name,material,p,scale);
+        protected void Face(Vector3 target,float dt,float speed=10)
+        {
+            Vector3 dir=target-transform.position;if(dir.sqrMagnitude>.0001f)transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(dir),Mathf.Clamp01(speed*dt));
+        }
+        public void StopLoop(){if(Loop)Loop.Stop();}
+        public virtual void Despawn(){Active=false;PoolIndex=-1;if(Loop)Loop.Stop();gameObject.SetActive(false);}
+    }
+}

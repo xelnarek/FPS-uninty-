@@ -1,0 +1,100 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace EmberArena
+{
+    public sealed class ArenaHud:MonoBehaviour
+    {
+        GameLoopManager game;RetroAssets assets;Canvas canvas;GameObject touch,overlay;Text reason,actionLabel,progressLabel;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
+        int shown=-1,shownBest=-1;Color ivory=new Color(.97f,.88f,.72f);
+        public void Setup(GameLoopManager owner,RetroAssets a,PlayerController player)
+        {
+            game=owner;assets=a;
+            canvas=gameObject.AddComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=10;gameObject.AddComponent<GraphicRaycaster>();
+            var scaler=gameObject.AddComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(960,540);scaler.matchWidthOrHeight=.5f;
+            for(int i=0;i<glyphs.Length;i++)glyphs[i]=MakeGlyph(i);
+            var timer=Panel(transform,"Clock",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-29),new Vector2(282,48),new Color(0,0,0,.62f));timer.raycastTarget=false;
+            Digits(timer.transform,clock,new Vector2(2,0),35,12);
+            var high=Panel(transform,"Best",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-75),new Vector2(208,27),new Color(0,0,0,.56f));high.raycastTarget=false;
+            Label(high.transform,"BEST",10,ivory,new Vector2(-72,0),new Vector2(60,25));
+            Digits(high.transform,best,new Vector2(28,0),18,9);
+            Panel(transform,"Crosshair horizontal",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(11,2),ivory).raycastTarget=false;
+            Panel(transform,"Crosshair vertical",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(2,11),ivory).raycastTarget=false;
+            var progress=Panel(transform,"Power progression",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-47),new Vector2(204,70),new Color(.025f,.012f,.02f,.82f));progress.raycastTarget=false;
+            progressLabel=Label(progress.transform,"",15,ivory,new Vector2(0,10),new Vector2(198,45));
+            var rail=Panel(progress.transform,"Power track",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-23),new Vector2(180,5),new Color(.18f,.12f,.10f));rail.raycastTarget=false;
+            progressFill=Panel(rail.transform,"Power fill",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,new Color(1,.48f,.10f));progressFill.rectTransform.pivot=new Vector2(0,.5f);progressFill.raycastTarget=false;
+            touch=new GameObject("Touch controls",typeof(RectTransform));touch.transform.SetParent(transform,false);RetroRenderer.Stretch(touch.GetComponent<RectTransform>());
+            DragZone(touch.transform,"MOVE",new Vector2(0,0),new Vector2(.47f,.68f),MobileHoldTrigger.Kind.Move,player,new Color(.3f,.6f,.7f,.06f));
+            DragZone(touch.transform,"LOOK",new Vector2(.47f,0),new Vector2(1,.68f),MobileHoldTrigger.Kind.Look,player,new Color(.3f,.6f,.7f,.035f));
+            ButtonZone(touch.transform,"FIRE",new Vector2(.91f,.24f),new Vector2(108,96),MobileHoldTrigger.Kind.Fire,player);
+            ButtonZone(touch.transform,"HOMING",new Vector2(.78f,.15f),new Vector2(110,66),MobileHoldTrigger.Kind.Homing,player);
+            ButtonZone(touch.transform,"JUMP",new Vector2(.65f,.14f),new Vector2(92,64),MobileHoldTrigger.Kind.Jump,player);
+            ButtonZone(touch.transform,"R",new Vector2(.94f,.91f),new Vector2(64,46),MobileHoldTrigger.Kind.Restart,player);
+            touch.SetActive(player.TouchMode);
+            overlay=new GameObject("State screen",typeof(RectTransform),typeof(Image));overlay.transform.SetParent(transform,false);RetroRenderer.Stretch(overlay.GetComponent<RectTransform>());overlay.GetComponent<Image>().color=new Color(.015f,.009f,.016f,.84f);
+            var card=Panel(overlay.transform,"Ember Card",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(620,300),new Color(.045f,.025f,.03f,.95f));
+            Label(card.transform,"EMBER / ABYSS",37,new Color(1,.49f,.12f),new Vector2(0,105),new Vector2(600,60));
+            reason=Label(card.transform,"Przetrwaj noc. Zbieraj żar pomiędzy salwami.",21,ivory,new Vector2(0,27),new Vector2(580,74));
+            var btn=Panel(card.transform,"Continue",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-64),new Vector2(280,66),new Color(.85f,.28f,.08f));
+            var button=btn.gameObject.AddComponent<Button>();button.targetGraphic=btn;button.onClick.AddListener(game.BeginOrRestart);
+            actionLabel=Label(btn.transform,"GRAJ",23,Color.black,Vector2.zero,new Vector2(280,66));
+            Label(card.transform,"WASD / mysz • LPM • PPM/E • SPACJA • R",13,ivory,new Vector2(0,-121),new Vector2(610,36));
+        }
+        Sprite MakeGlyph(int n)
+        {
+            const int w=18,h=30;
+            var tex=assets.Own(new Texture2D(w,h,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Point;var pixels=new Color32[w*h];
+            int[] mask={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f,0};
+            var segments=new int[,]{{4,25,10,3},{14,15,3,10},{14,4,3,10},{4,1,10,3},{1,4,3,10},{1,15,3,10},{4,13,10,3}};
+            if(n==10){for(int y=1;y<5;y++)for(int x=7;x<11;x++)pixels[y*w+x]=new Color32(255,255,255,255);}
+            else for(int bit=0;bit<7;bit++)if((mask[n]&(1<<bit))!=0)for(int y=segments[bit,1];y<segments[bit,1]+segments[bit,3];y++)for(int x=segments[bit,0];x<segments[bit,0]+segments[bit,2];x++)pixels[y*w+x]=new Color32(255,255,255,255);
+            tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,w,h),new Vector2(.5f,.5f),1));
+        }
+        void Digits(Transform root,Image[] output,Vector2 center,float size,float spacing)
+        {
+            for(int i=0;i<output.Length;i++){var image=Panel(root,"Digit",new Vector2(.5f,.5f),new Vector2(.5f,.5f),center+new Vector2((i-3.5f)*spacing*1.6f,0),new Vector2(size*.6f,size),ivory);image.raycastTarget=false;image.sprite=glyphs[i==4?10:0];output[i]=image;}
+        }
+        void Number(Image[] output,int value,ref int last)
+        {
+            value=Mathf.Clamp(value,0,9999999);if(last==value)return;last=value;int n=value;
+            for(int i=7;i>=0;i--){if(i==4)continue;int digit=n%10;n/=10;if(output[i].sprite!=glyphs[digit])output[i].sprite=glyphs[digit];}
+        }
+        Image Panel(Transform parent,string label,Vector2 min,Vector2 max,Vector2 pos,Vector2 size,Color c)
+        {
+            var o=new GameObject(label,typeof(RectTransform),typeof(Image));o.transform.SetParent(parent,false);var r=o.GetComponent<RectTransform>();r.anchorMin=min;r.anchorMax=max;r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=pos;r.sizeDelta=size;var i=o.GetComponent<Image>();i.color=c;return i;
+        }
+        Text Label(Transform parent,string value,int size,Color color,Vector2 pos,Vector2 bounds)
+        {
+            var o=new GameObject("Label",typeof(RectTransform),typeof(Text));o.transform.SetParent(parent,false);var r=o.GetComponent<RectTransform>();r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=pos;r.sizeDelta=bounds;
+            var t=o.GetComponent<Text>();t.font=assets.Font;t.text=value;t.color=color;t.fontSize=size;t.alignment=TextAnchor.MiddleCenter;t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Overflow;return t;
+        }
+        void DragZone(Transform root,string label,Vector2 min,Vector2 max,MobileHoldTrigger.Kind kind,PlayerController player,Color c)
+        {
+            var zone=Panel(root,label,min,max,Vector2.zero,Vector2.zero,c);
+            var trigger=zone.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
+            Label(zone.transform,label,15,new Color(.8f,.9f,.96f,.37f),new Vector2(0,-95),new Vector2(160,28));
+        }
+        void ButtonZone(Transform root,string label,Vector2 at,Vector2 size,MobileHoldTrigger.Kind kind,PlayerController player)
+        {
+            var btn=Panel(root,label,at,at,Vector2.zero,size,new Color(.2f,.12f,.09f,.78f));
+            var trigger=btn.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
+            Label(btn.transform,label,16,ivory,Vector2.zero,size);
+        }
+        public void SetTouch(bool visible){if(touch)touch.SetActive(visible);}
+        public void Tick(float time,float record){
+            Number(clock,Mathf.FloorToInt(time*1000),ref shown);Number(best,Mathf.FloorToInt(record*1000),ref shownBest);
+            var rules=game.Rules;if(lastLevel==rules.Level&&lastGems==rules.Gems&&lastCharges==rules.Charges)return;
+            lastLevel=rules.Level;lastGems=rules.Gems;lastCharges=rules.Charges;
+            string detail=rules.Level==1?rules.Gems+"/10":rules.Level==2?rules.Gems+"/70":rules.Level==3?rules.Charges+"/150 • HOMING":"MAX • HOMING: "+rules.Charges;
+            progressLabel.text="MOC "+rules.Level+" / 4\n"+detail;
+            float fraction=rules.Level==1?rules.Gems/10f:rules.Level==2?(rules.Gems-10)/60f:rules.Level==3?rules.Charges/150f:1;
+            progressFill.rectTransform.sizeDelta=new Vector2(180*Mathf.Clamp01(fraction),0);
+        }
+        public void ScreenState(string text,string action,bool display)
+        {
+            overlay.SetActive(display);if(display){reason.text=text;actionLabel.text=action;}
+        }
+    }
+}
