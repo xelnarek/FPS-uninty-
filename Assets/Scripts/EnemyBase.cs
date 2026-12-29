@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace EmberArena
 {
-    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling }
+    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss }
     public abstract class EnemyBase : MonoBehaviour
     {
         protected GameLoopManager Game;
@@ -48,7 +48,7 @@ namespace EmberArena
             if(MainRenderer){MainRenderer.GetPropertyBlock(block);block.SetColor(Emission,Telegraph>0?new Color(1.7f,.06f,.025f)*(1.1f+.35f*Mathf.Sin(Age*25)):Flash>0?new Color(2.8f,1.8f,.8f):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
             if(Telegraph>0)return;
             Step(dt);
-            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f))Game.Die("DOTYK CIEMNOŚCI");
+            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f))Game.EnemyContact(transform.position);
             if(Active&&transform.position.y<-8f)Game.Pool.ReturnEnemy(this);
         }
         protected virtual bool CanContact(Vector3 player)=> (player-transform.position).sqrMagnitude<HitRadius*HitRadius;

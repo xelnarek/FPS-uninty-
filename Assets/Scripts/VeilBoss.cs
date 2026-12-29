@@ -1,0 +1,56 @@
+using UnityEngine;
+namespace EmberArena
+{
+    public sealed class VeilBoss:EnemyBase
+    {
+        readonly Transform[] feelers=new Transform[8];Transform core,crown;float nextSummon,cycle;Vector3 burstDirection;
+        protected override float HP=>18;
+        protected override int Drops=>8;
+        protected override float HitRadius=>1.35f;
+        protected override Sfx Voice=>Sfx.CentipedeLoop;
+        public override Vector3 Aim=>core?core.position:transform.position;
+        public float HealthFraction=>Health/HP;
+        protected override void Build()
+        {
+            var carapace=Part(PrimitiveType.Sphere,"Veil carapace",Assets.Obsidian,Vector3.zero,new Vector3(2.2f,2.4f,1.55f));MainRenderer=carapace.GetComponent<Renderer>();
+            AttachHit(Visual.gameObject,1.1f);
+            var socket=Part(PrimitiveType.Sphere,"Hollow eye socket",Assets.Verdigris,new Vector3(0,.35f,.83f),new Vector3(1.05f,.91f,.38f));
+            var weak=Assets.MeshObject(Visual,"Veil eye",Assets.Gem,Assets.Violet,new Vector3(0,.35f,1.13f));weak.transform.localScale=Vector3.one*2.35f;core=weak.transform;
+            // Keep the weak hitbox scale independent of the enlarged visible gem.
+            var hit=new GameObject("Open eye weak spot");hit.transform.SetParent(Visual,false);hit.transform.localPosition=core.localPosition;AttachHit(hit,.47f,true);
+            RetroAssets.Glow(weak.transform,new Color(.47f,.08f,1),7,1.9f);
+            crown=new GameObject("Eldritch halo").transform;crown.SetParent(Visual,false);crown.localPosition=Vector3.up*1.55f;
+            for(int i=0;i<8;i++){
+                float a=i*Mathf.PI/4;
+                feelers[i]=Part(PrimitiveType.Capsule,"Veil tendril",Assets.Metal,new Vector3(Mathf.Cos(a)*.9f,-1,Mathf.Sin(a)*.69f),new Vector3(.20f,.75f,.20f)).transform;
+                var shard=Assets.MeshObject(crown,"Crown spike",Assets.Dagger,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.75f,0,Mathf.Sin(a)*.75f));shard.transform.localScale=new Vector3(1.2f,1.8f,1.2f);
+            }
+        }
+        protected override void OnSpawn(){nextSummon=8;cycle=0;burstDirection=Vector3.zero;}
+        public override void Hit(float amount,EnemyHitbox box,Vector3 where)
+        {
+            if(!Active)return;
+            if(box==null||!box.isWeakPoint||cycle<.75f){Game.Audio.Play(Sfx.EnemyDeflect,where,.5f);Game.Pool.Sparks(where,2);return;}
+            base.Hit(amount,box,where);
+        }
+        protected override void Step(float dt)
+        {
+            var target=Game.Player.transform.position+Vector3.up*1.35f;
+            cycle+=dt;if(cycle>=5.6f)cycle=0;
+            Vector3 dir=target-transform.position;dir.y=0;dir=dir.normalized;
+            // Warm-up for a short visible lunge. Eye closes while winding up.
+            if(cycle<.75f){burstDirection=dir;core.localScale=Vector3.one*.5f;}
+            else if(cycle<1.65f){transform.position+=burstDirection*dt*7.7f;core.localScale=Vector3.one*2.35f;}
+            else{transform.position+=dir*dt*1.9f;core.localScale=Vector3.one*2.35f;}
+            Vector3 p=transform.position;Vector2 clamped=Vector2.ClampMagnitude(new Vector2(p.x,p.z),21.5f);transform.position=new Vector3(clamped.x,1.65f+Mathf.Sin(Age*2)*.24f,clamped.y);
+            Face(new Vector3(target.x,transform.position.y,target.z),dt,5);
+            crown.Rotate(0,30*dt,0);for(int i=0;i<feelers.Length;i++)feelers[i].localRotation=Quaternion.Euler(Mathf.Sin(Age*3+i)*30,0,i*35+Mathf.Cos(Age*2+i)*16);
+            if(Age>=nextSummon){nextSummon=Age+9;for(int i=0;i<3;i++)Game.Pool.SpawnEnemy(EnemyKind.SkullI,transform.position+Random.insideUnitSphere*2);}
+        }
+        protected override bool Damage(float amount,EnemyHitbox box)
+        {
+            if(Health-amount<=0)Game.Powerups.Place(RelicKind.Veil,transform.position);
+            return base.Damage(amount,box);
+        }
+    }
+}

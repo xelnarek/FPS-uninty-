@@ -21,6 +21,18 @@ static class RulesTests
         Check(!ArenaRules.Magnet(true,0,true) && !ArenaRules.Magnet(false,.1f,true) && ArenaRules.Magnet(false,0,true),"magnet");
         Check(ArenaRules.FallDeath(-6.51f) && !ArenaRules.FallDeath(-6.5f),"void");
         p.Reset(); Check(p.Gems==0 && p.Level==1 && p.Charges==0,"reset");
-        Console.WriteLine("Arena rules PASS");
+        var relic=new RelicRules();
+        Check(!relic.Choose(PerkKind.Focus)&&!relic.AbsorbContact(),"no free upgrades or ward");
+        relic.Offer();Check(relic.Choose(PerkKind.Strider)&&!relic.Choose(PerkKind.Strider)&&Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"one perk per milestone");
+        relic.Activate(RelicKind.Haste);Check(Math.Abs(relic.SpeedMultiplier-1.35f)<.001f,"haste stacks with perk");
+        relic.Tick(10.01f);Check(Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"haste expiry");
+        relic.Offer();Check(relic.Choose(PerkKind.Resonance)&&relic.MagnetRadius==12,"resonance");
+        relic.Activate(RelicKind.Gravity);Check(relic.MagnetRadius==17 && relic.MagnetAcceleration>1.5f,"gravity buff");
+        relic.Tick(12.01f);Check(relic.MagnetRadius==12,"gravity expiry");
+        relic.Activate(RelicKind.Veil);Check(relic.AbsorbContact()&&relic.Remaining(RelicKind.Veil)==0,"ward spent once");
+        Check(relic.AbsorbContact(),"ward brief grace");relic.Tick(1.11f);Check(!relic.AbsorbContact(),"grace expiry");
+        relic.Offer();Check(relic.Choose(PerkKind.Focus)&&Math.Abs(relic.AccuracyMultiplier-.88f)<.001f,"focus");
+        relic.Reset();Check(relic.Picks==0&&relic.SpeedMultiplier==1&&relic.MagnetRadius==10&&!relic.ChoicePending&&!relic.AbsorbContact(),"relic reset");
+        Console.WriteLine("Arena and relic rules PASS");
     }
 }

@@ -5,9 +5,9 @@ namespace EmberArena
 {
     public sealed class ArenaHud:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets assets;Canvas canvas;GameObject touch,overlay,menuCard,detailCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        GameLoopManager game;RetroAssets assets;Canvas canvas;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText;Image bossRail,bossFill;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
-        int shown=-1,shownBest=-1;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
+        int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
         public void Setup(GameLoopManager owner,RetroAssets a,PlayerController player)
         {
             game=owner;assets=a;
@@ -25,6 +25,11 @@ namespace EmberArena
             progressLabel=Label(progress.transform,"",15,ivory,new Vector2(0,10),new Vector2(198,45));
             var rail=Panel(progress.transform,"Power track",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-23),new Vector2(180,5),new Color(.18f,.12f,.10f));rail.raycastTarget=false;
             progressFill=Panel(rail.transform,"Power fill",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,new Color(1,.48f,.10f));progressFill.rectTransform.pivot=new Vector2(0,.5f);progressFill.raycastTarget=false;
+            var relicStatus=Panel(transform,"Relic status",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-111),new Vector2(204,49),new Color(.025f,.012f,.02f,.75f));relicStatus.raycastTarget=false;
+            relicText=Label(relicStatus.transform,"",13,new Color(.63f,.91f,.81f),Vector2.zero,new Vector2(198,45));
+            bossRail=Panel(transform,"Boss bar",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-120),new Vector2(248,7),new Color(.09f,.04f,.14f));bossRail.raycastTarget=false;
+            bossFill=Panel(bossRail.transform,"Veil health",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,new Color(.65f,.2f,.98f));bossFill.rectTransform.pivot=new Vector2(0,.5f);bossFill.raycastTarget=false;
+            bossText=Label(bossRail.transform,"STRAŻNIK ZASŁONY",12,new Color(.83f,.63f,1),new Vector2(0,15),new Vector2(250,22));bossRail.gameObject.SetActive(false);
             touch=new GameObject("Touch controls",typeof(RectTransform));touch.transform.SetParent(transform,false);RetroRenderer.Stretch(touch.GetComponent<RectTransform>());
             DragZone(touch.transform,"MOVE",new Vector2(0,0),new Vector2(.47f,.68f),MobileHoldTrigger.Kind.Move,player,new Color(.3f,.6f,.7f,.06f));
             DragZone(touch.transform,"LOOK",new Vector2(.47f,0),new Vector2(1,.68f),MobileHoldTrigger.Kind.Look,player,new Color(.3f,.6f,.7f,.035f));
@@ -42,7 +47,7 @@ namespace EmberArena
             Label(menuCard.transform,"P O D Z I E M I A   /   P R Ó B A   N R   0 1",12,new Color(.78f,.51f,.31f),new Vector2(0,158),new Vector2(640,28));
             var title=Label(menuCard.transform,"EMBER ABYSS",50,new Color(1,.72f,.28f),new Vector2(0,113),new Vector2(650,70));title.fontStyle=FontStyle.Bold;
             Label(menuCard.transform,"ARENA • PRZETRWANIE • OFFLINE",13,new Color(.75f,.61f,.52f),new Vector2(0,72),new Vector2(630,30));
-            reason=Label(menuCard.transform,"Przetrwaj noc. Zbieraj żar pomiędzy salwami.",19,ivory,new Vector2(0,25),new Vector2(620,66));
+            reason=Label(menuCard.transform,"Przetrwaj noc. Za zasłoną coś czeka. Zbieraj żar pomiędzy salwami.",19,ivory,new Vector2(0,25),new Vector2(620,66));
             actionLabel=MenuButton(menuCard.transform,"GRAJ",new Vector2(0,-42),new Vector2(560,56),copper,Color.black,game.BeginOrRestart);
             MenuButton(menuCard.transform,"ARSENAŁ",new Vector2(-147,-106),new Vector2(266,47),new Color(.16f,.12f,.18f),ivory,()=>ShowDetails(1));
             MenuButton(menuCard.transform,"USTAWIENIA",new Vector2(147,-106),new Vector2(266,47),new Color(.16f,.12f,.18f),ivory,()=>ShowDetails(2));
@@ -55,6 +60,13 @@ namespace EmberArena
             volumeText=MenuButton(detailCard.transform,"DŹWIĘK",new Vector2(0,-54),new Vector2(420,60),new Color(.15f,.12f,.18f),ivory,ChangeVolume);
             AudioListener.volume=Mathf.Clamp01(PlayerPrefs.GetFloat("emberarena.volume",1));
             detailCard.SetActive(false);
+            perkCard=Panel(overlay.transform,"Perk deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,385),new Color(.025f,.018f,.05f,.98f)).gameObject;
+            Label(perkCard.transform,"ZASŁONA SIĘ UCHYLA",32,new Color(.76f,.48f,1),new Vector2(0,141),new Vector2(650,55)).fontStyle=FontStyle.Bold;
+            Label(perkCard.transform,"Wybierz jedno trwałe wzmocnienie na tę próbę.",18,ivory,new Vector2(0,96),new Vector2(620,42));
+            MenuButton(perkCard.transform,"1  WĘDROWIEC  •  +10% prędkości",new Vector2(0,35),new Vector2(590,58),new Color(.13f,.29f,.22f),ivory,()=>game.SelectPerk(PerkKind.Strider));
+            MenuButton(perkCard.transform,"2  REZONANS  •  +2 m przyciągania",new Vector2(0,-35),new Vector2(590,58),new Color(.24f,.15f,.34f),ivory,()=>game.SelectPerk(PerkKind.Resonance));
+            MenuButton(perkCard.transform,"3  SKUPIENIE  •  −12% rozrzutu",new Vector2(0,-105),new Vector2(590,58),new Color(.29f,.16f,.10f),ivory,()=>game.SelectPerk(PerkKind.Focus));
+            perkCard.SetActive(false);
         }
         Text MenuButton(Transform parent,string label,Vector2 at,Vector2 size,Color bg,Color fg,UnityEngine.Events.UnityAction onClick)
         {
@@ -120,6 +132,10 @@ namespace EmberArena
         public void SetTouch(bool visible){if(touch)touch.SetActive(visible);}
         public void Tick(float time,float record){
             Number(clock,Mathf.FloorToInt(time*1000),ref shown);Number(best,Mathf.FloorToInt(record*1000),ref shownBest);
+            var effects=game.Relics;int veil=Mathf.CeilToInt(effects.Remaining(RelicKind.Veil)),haste=Mathf.CeilToInt(effects.Remaining(RelicKind.Haste)),gravity=Mathf.CeilToInt(effects.Remaining(RelicKind.Gravity));int status=veil+32*haste+1024*gravity+32768*effects.Picks;
+            if(lastRelic!=status){lastRelic=status;relicText.text="PERKI  "+effects.Picks+"  /  RELIKTY\n"+(veil>0?"OSŁONA "+veil+"s  ":"")+(haste>0?"PĘD "+haste+"s  ":"")+(gravity>0?"MAGNES "+gravity+"s":"");}
+            var boss=game.Pool.ActiveBoss;int hp=boss?Mathf.CeilToInt(boss.HealthFraction*100):-1;
+            if(lastBoss!=hp){lastBoss=hp;bossRail.gameObject.SetActive(hp>=0);if(hp>=0){bossFill.rectTransform.sizeDelta=new Vector2(248*hp/100f,0);bossText.text="STRAŻNIK ZASŁONY  "+hp+"%";}}
             var rules=game.Rules;if(lastLevel==rules.Level&&lastGems==rules.Gems&&lastCharges==rules.Charges)return;
             lastLevel=rules.Level;lastGems=rules.Gems;lastCharges=rules.Charges;
             string detail=rules.Level==1?rules.Gems+"/10":rules.Level==2?rules.Gems+"/70":rules.Level==3?rules.Charges+"/150 • HOMING":"MAX • HOMING: "+rules.Charges;
@@ -127,9 +143,10 @@ namespace EmberArena
             float fraction=rules.Level==1?rules.Gems/10f:rules.Level==2?(rules.Gems-10)/60f:rules.Level==3?rules.Charges/150f:1;
             progressFill.rectTransform.sizeDelta=new Vector2(180*Mathf.Clamp01(fraction),0);
         }
+        public void ShowPerks(){overlay.SetActive(true);menuCard.SetActive(false);detailCard.SetActive(false);perkCard.SetActive(true);}
         public void ScreenState(string text,string action,bool display)
         {
-            overlay.SetActive(display);if(display){menuCard.SetActive(true);detailCard.SetActive(false);reason.text=text;actionLabel.text=action;}
+            overlay.SetActive(display);if(display){menuCard.SetActive(true);detailCard.SetActive(false);perkCard.SetActive(false);reason.text=text;actionLabel.text=action;}
         }
     }
 }

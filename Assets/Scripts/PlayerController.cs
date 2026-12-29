@@ -67,8 +67,9 @@ namespace EmberArena
             bool ground=Body.isGrounded;
             Vector3 v=Velocity,flat=new Vector3(v.x,0,v.z);
             if(ground){float speed=flat.magnitude;if(speed>0){float dec=Mathf.Max(speed,2)*groundFriction*dt;flat*=Mathf.Max(0,speed-dec)/speed;}if(v.y<=0)v.y=-1f;}
-            float add=moveSpeed*wish.magnitude-Vector3.Dot(flat,wish.normalized);
-            if(add>0)flat+=wish.normalized*Mathf.Min(add,(ground?groundAccel:airAccel)*moveSpeed*dt);
+            float speedMax=moveSpeed*Game.Relics.SpeedMultiplier;
+            float add=speedMax*wish.magnitude-Vector3.Dot(flat,wish.normalized);
+            if(add>0)flat+=wish.normalized*Mathf.Min(add,(ground?groundAccel:airAccel)*speedMax*dt);
             flat=Vector3.ClampMagnitude(flat,22f);
             if(ground&&jumpBuffer>0){v.y=jumpSpeed;jumpBuffer=0;}
             else if(!ground)v.y-=gravity*dt;

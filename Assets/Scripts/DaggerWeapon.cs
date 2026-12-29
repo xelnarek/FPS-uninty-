@@ -64,7 +64,7 @@ namespace EmberArena
         void Shoot(bool homing,bool burst,int index)
         {
             Transform camera=player.View.transform;Vector3 dir=camera.forward;
-            float spread=homing?.02f:burst?.25f:.038f;
+            float spread=(homing?.02f:burst?.25f:.038f)*game.Relics.AccuracyMultiplier;
             Vector2 r=Random.insideUnitCircle*spread;dir=(dir+camera.right*r.x+camera.up*r.y).normalized;
             game.Pool.SpawnDagger(camera.position+camera.forward*.65f,dir,homing,burst?1.7f:1f,index%5==0||homing);
         }
