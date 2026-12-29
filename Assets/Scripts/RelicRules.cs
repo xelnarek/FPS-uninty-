@@ -14,7 +14,7 @@ namespace EmberArena
     {
         readonly int[] ranks=new int[6];
         readonly float[] remaining=new float[3];
-        readonly PerkKind[] offered=new PerkKind[3];
+        readonly PerkKind[] offered=new PerkKind[6];
         float wardGrace;
         int lastWave=1,offeredCount;
         public int OfferedCount=>offeredCount;
