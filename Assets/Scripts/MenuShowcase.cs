@@ -5,12 +5,12 @@ namespace EmberArena
     public sealed class MenuShowcase
     {
         readonly GameObject root;readonly Transform orb,orbit,pedestal;
-        readonly Light key;
+        readonly Light key;readonly Camera view;
         public bool Visible=>root.activeSelf;
         public MenuShowcase(GameLoopManager owner,RetroAssets a)
         {
-            root=new GameObject("Title showcase - not gameplay");root.transform.SetParent(owner.transform,false);
-            root.transform.position=new Vector3(5.35f,1.9f,8.5f);
+            view=owner.Player.View;root=new GameObject("Title showcase - not gameplay");root.transform.SetParent(owner.transform,false);
+            root.transform.position=view.ViewportToWorldPoint(new Vector3(.81f,.54f,10f));root.transform.localScale=Vector3.one*.85f;
             orb=new GameObject("Slumbering Oracle").transform;orb.SetParent(root.transform,false);
             a.MeshObject(orb,"Oracle ancient shell",a.OracleShell,a.Obsidian,Vector3.zero).transform.localScale=Vector3.one*2.35f;
             a.MeshObject(orb,"Amber eye",a.Gem,a.Amber,new Vector3(0,.35f,1.75f)).transform.localScale=Vector3.one*4;
@@ -20,19 +20,19 @@ namespace EmberArena
             for(int i=0;i<12;i++){float angle=i*Mathf.PI/6;var shard=a.MeshObject(orbit,"Orbit shard",a.Dagger,i%2==0?a.Amber:a.Verdigris,new Vector3(Mathf.Cos(angle)*2.28f,Mathf.Sin(angle)*2.28f,.8f));shard.transform.localRotation=Quaternion.Euler(0,0,angle*Mathf.Rad2Deg-90);shard.transform.localScale=Vector3.one*2.5f;}
             var halo=a.MeshObject(orbit,"Astral halo",a.Ring,a.Verdigris,new Vector3(0,0,.7f));halo.transform.localRotation=Quaternion.Euler(90,0,0);halo.transform.localScale=new Vector3(2.4f,1,2.4f);
             pedestal=a.MeshObject(root.transform,"Seal beneath",a.Ring,a.Violet,new Vector3(0,-1.85f,0)).transform;pedestal.localScale=new Vector3(2.65f,1,2.65f);
-            key=RetroAssets.Glow(orb,new Color(.18f,.76f,.72f),8,2.3f);
-            var front=new GameObject("Title amber key").transform;front.SetParent(root.transform,false);front.localPosition=new Vector3(-1,1,-2);RetroAssets.Glow(front,new Color(1,.40f,.13f),6,1.85f);
+            key=RetroAssets.Glow(orb,new Color(.32f,.92f,.84f),10,4f);
+            var front=new GameObject("Title amber key").transform;front.SetParent(root.transform,false);front.localPosition=new Vector3(-1,1,-2);RetroAssets.Glow(front,new Color(1,.57f,.23f),9,4f);
             root.SetActive(true);
         }
         public void SetVisible(bool visible){if(root.activeSelf!=visible)root.SetActive(visible);}
         public void Tick(float time)
         {
-            if(!Visible)return;
+            if(!Visible)return;root.transform.position=view.ViewportToWorldPoint(new Vector3(.81f,.54f,10f));
             orb.localPosition=Vector3.up*(Mathf.Sin(time*1.1f)*.18f);
             orb.localRotation=Quaternion.Euler(0,180+Mathf.Sin(time*.42f)*12,Mathf.Sin(time*.7f)*3);
             orbit.localRotation=Quaternion.Euler(0,0,time*11);
             pedestal.localRotation=Quaternion.Euler(0,time*7,0);
-            key.intensity=2.1f+.3f*Mathf.Sin(time*2.1f);
+            key.intensity=4f+.4f*Mathf.Sin(time*2.1f);
         }
     }
 }

@@ -67,7 +67,7 @@ namespace EmberArena
         protected void Kill()
         {
             if(!Active)return;
-            Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,.7f);Game.Pool.Sparks(p,8);
+            Game.RegisterKill();Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,.7f);Game.Pool.Sparks(p,8);
             for(int i=0;i<Drops;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
             Game.Pool.ReturnEnemy(this);
         }

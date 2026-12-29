@@ -37,6 +37,14 @@ static class RulesTests
         Check(!bossQueue.Request(true)&&bossQueue.Pending&&!bossQueue.Release(true),"busy boss queue");
         Check(bossQueue.Release(false)&&!bossQueue.Release(false),"deferred oracle exactly once");
         bossQueue.Request(true);bossQueue.Reset();Check(!bossQueue.Pending&&!bossQueue.Release(false),"restart clears boss queue");
-        Console.WriteLine("Arena, relic and boss queue rules PASS");
+        Check(ArenaControlRules.Layout(-3)==0&&ArenaControlRules.Layout(10)==3,"touch layout bounds");
+        Check(Math.Abs(ArenaControlRules.TouchX(.91f,1)-.09f)<.001f&&ArenaControlRules.TouchX(.91f,0)==.91f,"handedness");
+        Check(ArenaControlRules.ButtonScale(2)<1&&ArenaControlRules.ButtonScale(3)>1,"touch scales");
+        Check(ArenaControlRules.Fov(140)==110&&ArenaControlRules.Fov(40)==70&&ArenaControlRules.Opacity(.1f)==.35f,"settings bounds");
+        Check(ArenaControlRules.EdgeDanger(0,0)==0&&ArenaControlRules.EdgeDanger(22,0)==.5f&&ArenaControlRules.EdgeDanger(24,0)==1,"edge feedback");
+        var score=new RunScore();score.Kill();score.Tick(1);score.Kill();Check(score.Combo==2&&score.Kills==2&&score.PeakCombo==2,"combo chain");
+        score.Tick(3);Check(score.Combo==0&&score.Kills==2&&score.PeakCombo==2,"combo expiry");
+        score.Kill();Check(score.Combo==1&&score.PeakCombo==2,"peak survives expiry");score.Reset();Check(score.Kills==0&&score.PeakCombo==0,"score reset");
+        Console.WriteLine("Arena, relic, boss queue, control and run score rules PASS");
     }
 }
