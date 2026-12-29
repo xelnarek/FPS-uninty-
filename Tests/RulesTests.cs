@@ -44,6 +44,8 @@ static class RulesTests
         Check(ArenaControlRules.Fov(float.NaN)==86&&ArenaControlRules.Fov(float.PositiveInfinity)==86,"invalid FOV fallback");
         Check(ArenaControlRules.Opacity(float.NegativeInfinity)==.78f&&ArenaControlRules.Sensitivity(float.NaN)==1,"invalid control fallback");
         Check(ArenaControlRules.Sensitivity(.1f)==.7f&&ArenaControlRules.Sensitivity(2f)==1.35f,"sensitivity bounds");
+        Check(ArenaControlRules.Volume(float.NaN,1f)==1f&&ArenaControlRules.Volume(float.PositiveInfinity,.55f)==.55f,"invalid audio volume fallback");
+        Check(ArenaControlRules.Volume(-.2f,.4f)==0f&&ArenaControlRules.Volume(1.4f,.4f)==1f,"audio volume bounds");
         Check(ArenaControlRules.EdgeDanger(0,0)==0&&ArenaControlRules.EdgeDanger(22,0)==.5f&&ArenaControlRules.EdgeDanger(24,0)==1,"edge feedback");
         var score=new RunScore();score.Kill();score.Tick(1);score.Kill();Check(score.Combo==2&&score.Kills==2&&score.PeakCombo==2,"combo chain");
         score.Tick(3);Check(score.Combo==0&&score.Kills==2&&score.PeakCombo==2,"combo expiry");
