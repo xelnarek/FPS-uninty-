@@ -17,12 +17,16 @@ static class RulesTests
         Check(p.Collect() && p.Level==4 && p.Charges==0 && p.SprayRate==100 && p.BurstCount==60,"150 unspent");
         Check(!p.SpendHoming() && !p.Collect() && p.Charges==1 && p.HomingReady && p.SpendHoming() && !p.HomingReady,"level 4 charge");
         Check(ArenaRules.ClampFrame(2f)==.05f && ArenaRules.ClampFrame(-1f)==0f,"clamped time");
+        Check(ArenaRules.ClampFrame(float.NaN)==0f&&ArenaRules.ClampFrame(float.PositiveInfinity)==.05f&&ArenaRules.ClampFrame(float.NegativeInfinity)==0f,"invalid frame time");
         Check(ArenaRules.AtFloor(24,0) && !ArenaRules.AtFloor(24.1f,0),"edge");
         Check(!ArenaRules.Magnet(true,0,true) && !ArenaRules.Magnet(false,.1f,true) && ArenaRules.Magnet(false,0,true),"magnet");
         Check(ArenaRules.FallDeath(-6.51f) && !ArenaRules.FallDeath(-6.5f),"void");
         p.Reset(); Check(p.Gems==0 && p.Level==1 && p.Charges==0,"reset");
         var relic=new RelicRules();
         Check(!relic.Choose(PerkKind.Focus)&&!relic.AbsorbContact(),"no free upgrades or ward");
+        Check(relic.Rank((PerkKind)(-1))==0&&relic.Rank((PerkKind)99)==0&&relic.Remaining((RelicKind)99)==0,"invalid relic selectors");
+        relic.Activate((RelicKind)99);relic.Activate(RelicKind.Haste);relic.Tick(float.NaN);
+        Check(Math.Abs(relic.Remaining(RelicKind.Haste)-10)<.001f,"invalid relic timer delta");
         relic.Offer();Check(relic.Choose(PerkKind.Strider)&&!relic.Choose(PerkKind.Strider)&&Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"one perk per milestone");
         relic.Activate(RelicKind.Haste);Check(Math.Abs(relic.SpeedMultiplier-1.35f)<.001f,"haste stacks with perk");
         relic.Tick(10.01f);Check(Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"haste expiry");
