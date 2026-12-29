@@ -50,12 +50,14 @@ namespace EmberArena
             if(time>12&&time>=nextReinforcement&&waiting.Count==0&&game.Pool.ActiveEnemies<2&&
                 at<Events.Length&&Events[at].Time-time>3f){
                 nextReinforcement=time+6;
-                Enqueue(time>45?EnemyKind.SkullII:EnemyKind.SkullI,(time*83)%360,1,time);
+                Enqueue(time>45?EnemyKind.SkullII:EnemyKind.SkullI,game.Random.Range(0f,360f),1,time);
             }
             if(at==Events.Length&&time>=next){
-                wave++;next=time+Mathf.Max(7.5f,12-wave*.27f);float angle=(wave*137.5f)%360;
+                wave++;next=time+Mathf.Max(7.5f,12-wave*.27f);float angle=game.Random.Range(0f,360f);
                 Enqueue(EnemyKind.SkullI,angle,Mathf.Min(12,5+wave),time);Enqueue(EnemyKind.SkullII,angle+100,Mathf.Min(7,2+wave/2),time);
-                if(wave%2==0)Enqueue(EnemyKind.Squid,angle+60,1,time);if(wave%3==0)Enqueue(EnemyKind.Centipede,angle+210,1,time);if(wave%4==0)Enqueue(EnemyKind.Spider,angle+90,1,time);
+                if(wave%2==0||game.Random.Value<.24f)Enqueue(EnemyKind.Squid,angle+60,1,time);
+                if(wave%3==0||game.Random.Value<.20f)Enqueue(EnemyKind.Centipede,angle+210,1,time);
+                if(wave%4==0||game.Random.Value<.18f)Enqueue(EnemyKind.Spider,angle+90,1,time);
                 if(wave%5==0&&!game.Pool.ActiveBoss)SpawnBoss(wave%10==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss,angle+200);
             }
             if(waiting.Count>0&&game.Pool.CanReleaseNormal(time)&&WaveBudget.NormalReleaseAllowed(time,nextRelease,game.Pool.ActiveEnemies)){
@@ -65,14 +67,17 @@ namespace EmberArena
         }
         void Enqueue(EnemyKind kind,float angle,int count,float time){
             int limit=WaveBudget.QueueLimit(time);
-            for(int i=0;i<count&&waiting.Count<limit;i++)waiting.Enqueue(new Pending(kind,angle+(i-(count-1)*.5f)*14f));
+            for(int i=0;i<count&&waiting.Count<limit;i++){
+                float spread=(i-(count-1)*.5f)*14f+game.Random.Range(-3.5f,3.5f);
+                waiting.Enqueue(new Pending(kind,angle+spread));
+            }
         }
         void SpawnBoss(EnemyKind kind,float angle){if(!game.Pool.ActiveBoss)game.Pool.SpawnEnemy(kind,Position(kind,angle));}
         Vector3 Position(EnemyKind kind,float angle)
         {
             float radius=kind==EnemyKind.Squid?21.5f:kind==EnemyKind.VeilBoss||kind==EnemyKind.OracleBoss?17f:kind==EnemyKind.Centipede?19f:22.3f;
             float y=kind==EnemyKind.Spider?.55f:kind==EnemyKind.Squid?2.3f:kind==EnemyKind.Centipede?-.4f:1.55f;
-            Vector3 p=Vector3.zero;for(int attempt=0;attempt<6;attempt++){float a=(angle+attempt*65)*Mathf.Deg2Rad;p=new Vector3(Mathf.Cos(a)*radius,y,Mathf.Sin(a)*radius);Vector3 diff=p-game.Player.transform.position;diff.y=0;if(diff.sqrMagnitude>=144)break;}return p;
+            Vector3 p=Vector3.zero;for(int attempt=0;attempt<6;attempt++){float a=(angle+game.Random.Range(-3f,3f)+attempt*65)*Mathf.Deg2Rad;p=new Vector3(Mathf.Cos(a)*radius,y,Mathf.Sin(a)*radius);Vector3 diff=p-game.Player.transform.position;diff.y=0;if(diff.sqrMagnitude>=144)break;}return p;
         }
     }
 }
