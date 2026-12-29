@@ -49,6 +49,7 @@ namespace EmberArena
         public static float Fov(float value)=>FiniteClamp(value,86f,70f,110f);
         public static float Opacity(float value)=>FiniteClamp(value,.78f,.35f,1f);
         public static float Sensitivity(float value)=>FiniteClamp(value,1f,.7f,1.35f);
+        public static float Volume(float value,float fallback)=>FiniteClamp(value,fallback,0f,1f);
         static float FiniteClamp(float value,float fallback,float min,float max)
         {
             if(float.IsNaN(value)||float.IsInfinity(value))value=fallback;
