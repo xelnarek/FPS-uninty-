@@ -130,15 +130,15 @@ namespace EmberArena
             for(int i=Rules.Gems;i<10;i++)CollectGem(Player.transform.position);
             if(!Relics.ChoicePending){Debug.LogError("EMBER SMOKE FAIL: perk offer");Application.Quit(8);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"05-perks.png"));
-            yield return new WaitForSecondsRealtime(.35f);SelectPerk(PerkKind.Strider);
-            if(!Playing||Relics.Rank(PerkKind.Strider)!=1){Debug.LogError("EMBER SMOKE FAIL: perk selection");Application.Quit(9);yield break;}
+            yield return new WaitForSecondsRealtime(.35f);var firstDraft=Relics.OfferedAt(0);SelectPerk(firstDraft);
+            if(!Playing||Relics.Rank(firstDraft)!=1){Debug.LogError("EMBER SMOKE FAIL: perk selection");Application.Quit(9);yield break;}
             Pool.ResetAll();Pool.SpawnEnemy(EnemyKind.SkullI,Player.transform.position-Player.transform.right*6+Vector3.up*1.35f);
             yield return new WaitForSecondsRealtime(1.2f);var directions=Pool.Threats(Player.transform.position,Player.transform.forward,Player.transform.right);
             if(directions.x<=.05f){Debug.LogError("EMBER SMOKE FAIL: nearby threat direction");Application.Quit(20);yield break;}
             Pool.ResetAll();if(!Player.Weapon.SelectMode(FocusMode.Lance)||Player.Weapon.SelectMode(FocusMode.Scythe)){Debug.LogError("EMBER SMOKE FAIL: focus unlock");Application.Quit(16);yield break;}
             Player.TouchFire=true;yield return new WaitForSecondsRealtime(.55f);Player.TouchFire=false;if(Pool.ActiveDaggers<1){Debug.LogError("EMBER SMOKE FAIL: lance");Application.Quit(17);yield break;}
             Pool.ResetAll();for(int i=Rules.Gems;i<70;i++)CollectGem(Player.transform.position);
-            SelectPerk(PerkKind.Focus);if(!Player.Weapon.SelectMode(FocusMode.Scythe)){Debug.LogError("EMBER SMOKE FAIL: scythe unlock");Application.Quit(18);yield break;}
+            SelectPerk(Relics.OfferedAt(0));if(!Player.Weapon.SelectMode(FocusMode.Scythe)){Debug.LogError("EMBER SMOKE FAIL: scythe unlock");Application.Quit(18);yield break;}
             Player.TouchFire=true;yield return new WaitForSecondsRealtime(.85f);Player.TouchFire=false;if(Pool.ActiveDaggers<7){Debug.LogError("EMBER SMOKE FAIL: scythe");Application.Quit(19);yield break;}
                         Player.Weapon.SelectMode(FocusMode.Daggers);
             Pool.ResetAll();yield return new WaitForSecondsRealtime(.32f);Rules.Collect();yield return null;
