@@ -1,0 +1,5 @@
+# Ember Abyss 1.2
+
+Original CC0 anatomical skull by Mint Modeler: https://mint.gg/free-3d-models/anatomical-human-skull (CC0 1.0 Universal). Original FBX SHA-256 c279f77c78e2463ec996bab64fd935789434932cde21856cc7c79c0d5e277f9d; GLB SHA-256 67b6d0c05feebe40f37f31e65dae6a3b1d6e66e7e8d5a89ea8af0d609408575d. The main connected component has 17,866 triangles; removed detached 1,400-triangle fragment. Mesh normalized to 0.88 m high, imported UVs/normals preserved. Original diffuse and normal maps imported with 512px compression. Shared mesh rather than all cartoon face pieces; additional original eldritch eye lights and horns. All source files and runtime models are single-repository assets, no network at runtime.
+
+Gameplay: summoner events queue with maximum six pending, shared minimum release 0.48 seconds and original active cap; safety radius rechecked at release and obsolete entries discarded. Spider grounded gait with deliberate windup/lunge; centipede turn and sampled path now time-based. Focus cast ring and color-coded readiness bar distinguish modes without modifying damage or cooldown.

@@ -9,12 +9,12 @@ namespace EmberArena
         Light handLight;
         Material handMaterial;
         Renderer crystalRenderer;
-        GameObject ring;
+        GameObject ring,castRing;Renderer castRenderer;float castPulse;
         float holdTime,carry,quiet,modeCooldown,recoil;
         bool previous,spraying;
         int lastLevel;
         Vector3 handRest;
-        public bool Firing { get; private set; }
+        public bool Firing { get; private set; } public bool CastVisible=>castRing&&castRing.activeSelf;public float FocusReady=>Mode==FocusMode.Daggers?1:Mathf.Clamp01(1-modeCooldown/FocusRules.Interval(Mode));
         public FocusMode Mode{get;private set;}
         public string ModeName=>Mode==FocusMode.Lance?"LANCA PUSTKI":Mode==FocusMode.Scythe?"SIERP ŻNIWIARZA":"SZTYLETY";
         public void CycleMode()=>SelectMode(FocusRules.Next(Mode,game.Rules.Level));
@@ -26,10 +26,10 @@ namespace EmberArena
             handMaterial=assets.Surface(new Color(.82f,.12f,.06f),new Color(2.4f,.12f,.035f));
             var crystal=assets.MeshObject(player.Hand,"Focus crystal",assets.Gem,handMaterial,new Vector3(0,.11f,.05f));crystal.transform.localScale=Vector3.one*.36f;crystalRenderer=crystal.GetComponent<Renderer>();
             ring=assets.MeshObject(player.Hand,"Focusing halo",assets.Gem,handMaterial,new Vector3(0,.12f,.06f));ring.transform.localScale=new Vector3(.52f,.055f,.52f);
-            handLight=RetroAssets.Glow(player.Hand,new Color(1,.15f,.05f),6,1.7f);
+            castRing=assets.MeshObject(player.Hand,"Transient spell aperture",assets.IrisRim,assets.ProjectileEmber,new Vector3(0,.085f,.30f));castRing.transform.localRotation=Quaternion.Euler(-90,0,0);castRenderer=castRing.GetComponent<Renderer>();castRing.SetActive(false);handLight=RetroAssets.Glow(player.Hand,new Color(1,.15f,.05f),6,1.7f);
             ResetWeapon();
         }
-        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=recoil=0;previous=spraying=Firing=false;lastLevel=0;ApplyLevel();}
+        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=recoil=castPulse=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;ApplyLevel();}
         void ApplyLevel()
         {
             lastLevel=game.Rules.Level;
@@ -51,7 +51,7 @@ namespace EmberArena
             }
             else if(fire)
             {
-                quiet=.22f;if(!previous){holdTime=0;carry=0;spraying=false;Shoot(false,false,0);recoil=.72f;game.Audio.Play(Sfx.SprayShot,player.transform.position,.4f,.94f,true);game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*.85f,2);}
+                quiet=.22f;if(!previous){holdTime=0;carry=0;spraying=false;Shoot(false,false,0);recoil=.72f;Pulse();game.Audio.Play(Sfx.SprayShot,player.transform.position,.4f,.94f,true);game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*.85f,2);}
                 holdTime+=dt;
                 if(holdTime>=.11f){spraying=true;carry+=dt*game.Rules.SprayRate;int n=Mathf.Min((int)carry,8);carry-=n;for(int i=0;i<n;i++)Shoot(false,false,i);if(n>0){recoil=Mathf.Max(recoil,.37f);game.Audio.Play(Sfx.SprayShot,player.transform.position,.3f,Random.Range(.90f,1.12f),true);if((Time.frameCount&3)==0)game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*.9f,1);}}
             }
@@ -62,9 +62,11 @@ namespace EmberArena
             }
             else game.HomingAccumulator=0;
             previous=Mode==FocusMode.Daggers&&fire;
-            if(ring.activeSelf)ring.transform.Rotate(0,90*dt,0);
+                        if(ring.activeSelf)ring.transform.Rotate(0,90*dt,0);
+            castPulse=Mathf.Max(0,castPulse-dt);castRing.SetActive(castPulse>0);if(castRing.activeSelf){float outwards=1-castPulse/.16f;float size=.09f+outwards*.19f;castRing.transform.localScale=new Vector3(size,.16f,Mode==FocusMode.Lance?size*.72f:size);castRing.transform.localPosition=new Vector3(0,.085f,.25f+outwards*.22f);}
             player.Hand.localPosition=Vector3.Lerp(player.Hand.localPosition,handRest+new Vector3(0,recoil*.022f,-recoil*.075f),Mathf.Min(1,dt*18));player.PoseHand(dt,Firing,recoil);
         }
+                void Pulse(){castPulse=.16f;castRenderer.sharedMaterial=Mode==FocusMode.Lance?game.Assets.ProjectileCyan:Mode==FocusMode.Scythe?game.Assets.ProjectileGreen:game.Assets.ProjectileEmber;}
         void CastFocus()
         {
             Transform camera=player.View.transform;int count=FocusRules.Count(Mode);
@@ -74,12 +76,12 @@ namespace EmberArena
                 Vector3 dir=Quaternion.AngleAxis(angle,camera.up)*camera.forward;
                 game.Pool.SpawnDagger(camera.position+camera.forward*.65f,dir,false,FocusRules.Strength(Mode),i==0,Mode);
             }
-            recoil=1;game.Audio.Play(Mode==FocusMode.Lance?Sfx.HomingShot:Sfx.ShotgunShot,player.transform.position,.7f,Mode==FocusMode.Lance?.8f:1.04f,true);
+            recoil=1;Pulse();game.Audio.Play(Mode==FocusMode.Lance?Sfx.HomingShot:Sfx.ShotgunShot,player.transform.position,.7f,Mode==FocusMode.Lance?.8f:1.04f,true);
             game.Pool.Sparks(camera.position+camera.forward*1.3f,Mode==FocusMode.Lance?4:9);player.Kick(Mode==FocusMode.Lance?1.2f:.9f);
         }
         void Burst()
         {
-            for(int i=0;i<MotionRules.TapBurstRemaining(game.Rules.BurstCount);i++)Shoot(false,true,i);recoil=1;
+            for(int i=0;i<MotionRules.TapBurstRemaining(game.Rules.BurstCount);i++)Shoot(false,true,i);recoil=1;Pulse();
             game.Audio.Play(Sfx.ShotgunShot,player.transform.position,.86f,1,true);player.Kick(1.4f);game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*1.35f,8);
             player.DaggerJump(player.View.transform.forward);game.Pool.RepelGems(player.View.transform.position,player.View.transform.forward);
         }

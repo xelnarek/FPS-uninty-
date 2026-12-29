@@ -62,11 +62,11 @@ namespace EmberArena
             yield return new WaitForSecondsRealtime(.35f);
             hud.OpenSmokeDetails(2);if(!Renderer.VerifySmokeAspect()){Debug.LogError("EMBER SMOKE FAIL: adaptive render aspect");Application.Quit(21);yield break;}if(!hud.VerifySmokeControls()||!Player.VerifySmokePalette()){Debug.LogError("EMBER SMOKE FAIL: control presets");Application.Quit(14);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
             yield return new WaitForSecondsRealtime(.35f);
-            Renderer.SetQuality(2);if(!Renderer.VerifyArt()||Assets.SkullShell.vertexCount<800||Assets.IrisRim.vertexCount!=256){Debug.LogError("EMBER SMOKE FAIL: art shader and mesh fidelity");Application.Quit(28);yield break;}Player.TouchActivated();BeginOrRestart();yield return new WaitForEndOfFrame();if(!hud.VerifySmokePointers()){Debug.LogError("EMBER SMOKE FAIL: actual pointer routing");Application.Quit(22);yield break;}CaptureFrame(Path.Combine(directory,"07-mobile-controls.png"));hud.SetTouch(false);
+            Renderer.SetQuality(2);if(!Renderer.VerifyArt()||!Assets.ImportedSkull||Assets.SkullShell.vertexCount<10000||Assets.IrisRim.vertexCount!=256){Debug.LogError("EMBER SMOKE FAIL: art shader and mesh fidelity");Application.Quit(28);yield break;}Player.TouchActivated();BeginOrRestart();yield return new WaitForEndOfFrame();if(!hud.VerifySmokePointers()){Debug.LogError("EMBER SMOKE FAIL: actual pointer routing");Application.Quit(22);yield break;}CaptureFrame(Path.Combine(directory,"07-mobile-controls.png"));hud.SetTouch(false);
             yield return new WaitForSecondsRealtime(.2f);var origin=Player.transform.position;Player.TouchMove=new Vector2(0,1);
             yield return new WaitForSecondsRealtime(.4f);Player.TouchMove=Vector2.zero;
             if((Player.transform.position-origin).sqrMagnitude<.1f){Debug.LogError("EMBER SMOKE FAIL: movement");Application.Quit(1);yield break;}
-            Player.TouchFire=true;yield return null;if(Pool.ActiveDaggers<1){Debug.LogError("EMBER SMOKE FAIL: immediate first attack");Application.Quit(24);yield break;}yield return new WaitForSecondsRealtime(.24f);
+            Player.TouchFire=true;yield return null;if(Pool.ActiveDaggers<1||!Player.Weapon.CastVisible){Debug.LogError("EMBER SMOKE FAIL: immediate first attack");Application.Quit(24);yield break;}yield return new WaitForSecondsRealtime(.24f);
             if(Pool.ActiveDaggers<1||Pool.VisibleDaggers<1){Debug.LogError("EMBER SMOKE FAIL: projectile core/streak");Application.Quit(2);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"08-visible-projectiles.png"));
             Player.TouchFire=false;Pool.ResetAll();
@@ -74,6 +74,8 @@ namespace EmberArena
             if(Pool.ActiveEnemies!=9){Debug.LogError("EMBER SMOKE FAIL: 9 enemy types");Application.Quit(3);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"04-arena.png"));
             yield return new WaitForSecondsRealtime(1.05f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"09-armed-creatures.png"));Pool.ResetAll();
+            Pool.SpawnEnemy(EnemyKind.SkullI,Player.transform.position+new Vector3(-.8f,1.30f,4.5f));Pool.SpawnEnemy(EnemyKind.SkullII,Player.transform.position+new Vector3(.8f,1.30f,5.1f));
+            yield return new WaitForSecondsRealtime(1.06f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"10-ossuary.png"));Pool.ResetAll();
             Pool.SpawnGem(Player.transform.position+Vector3.up*.92f);float limit=Time.realtimeSinceStartup+2;
             while(Rules.Gems==0&&Time.realtimeSinceStartup<limit)yield return null;
             if(Rules.Gems==0){Debug.LogError("EMBER SMOKE FAIL: gem collection");Application.Quit(4);yield break;}
@@ -97,6 +99,7 @@ namespace EmberArena
             Player.Weapon.SelectMode(FocusMode.Daggers);
             Pool.ResetAll();director.Reset();director.Tick(30);if(Pool.ActiveEnemies!=1||director.PendingCount<1){Debug.LogError("EMBER SMOKE FAIL: paced wave queue");Application.Quit(25);yield break;}director.Tick(30);if(Pool.ActiveEnemies!=1){Debug.LogError("EMBER SMOKE FAIL: burst repeat");Application.Quit(26);yield break;}
             Pool.ResetAll();for(int i=0;i<WaveBudget.Cap(GameTime);i++)Pool.SpawnEnemy(EnemyKind.SkullI,new Vector3(i*.25f,1.3f,16));if(Pool.TrySummon(EnemyKind.SkullI,new Vector3(0,1.3f,18))){Debug.LogError("EMBER SMOKE FAIL: summon cap");Application.Quit(27);yield break;}
+                        Pool.ResetAll();if(!Pool.TrySummon(EnemyKind.SkullI,new Vector3(0,1.3f,18))||!Pool.TrySummon(EnemyKind.SkullI,new Vector3(1,1.3f,18))||Pool.PendingSummons!=2||Pool.ActiveEnemies!=0){Debug.LogError("EMBER SMOKE FAIL: queued summoners");Application.Quit(29);yield break;}Pool.Tick(.01f);if(Pool.ActiveEnemies!=1||Pool.PendingSummons!=1){Debug.LogError("EMBER SMOKE FAIL: summon single release");Application.Quit(30);yield break;}Pool.Tick(.01f);if(Pool.ActiveEnemies!=1){Debug.LogError("EMBER SMOKE FAIL: summoner burst");Application.Quit(31);yield break;}
             Pool.ResetAll();director.Reset();Pool.SpawnEnemy(EnemyKind.VeilBoss,new Vector3(0,1.5f,14));director.Tick(105);
             if(!director.PendingOracle||!Pool.ActiveBoss||Pool.ActiveBoss.Kind!=EnemyKind.VeilBoss){Debug.LogError("EMBER SMOKE FAIL: delayed oracle queue");Application.Quit(10);yield break;}
             Pool.ReturnEnemy(Pool.ActiveBoss);director.Tick(105.1f);
@@ -110,7 +113,7 @@ namespace EmberArena
             Die("PRÓBA ZAKOŃCZONA");yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"06-finale.png"));
             yield return new WaitForSecondsRealtime(.35f);Restart();
             if(!Playing||Rules.Gems!=0||Rules.Level!=1||Pool.ActiveEnemies!=0||Relics.Picks!=0||Score.Kills!=0||Player.Weapon.Mode!=FocusMode.Daggers){Debug.LogError("EMBER SMOKE FAIL: restart");Application.Quit(5);yield break;}
-            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
+            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
         void CaptureFrame(string path)

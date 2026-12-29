@@ -51,7 +51,7 @@ namespace EmberArena
                 if(wave%2==0)Enqueue(EnemyKind.Squid,angle+60,1,time);if(wave%3==0)Enqueue(EnemyKind.Centipede,angle+210,1,time);if(wave%4==0)Enqueue(EnemyKind.Spider,angle+90,1,time);
                 if(wave%5==0&&!game.Pool.ActiveBoss)SpawnBoss(wave%10==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss,angle+200);
             }
-            if(waiting.Count>0&&WaveBudget.NormalReleaseAllowed(time,nextRelease,game.Pool.ActiveEnemies)){
+            if(waiting.Count>0&&game.Pool.CanReleaseNormal(time)&&WaveBudget.NormalReleaseAllowed(time,nextRelease,game.Pool.ActiveEnemies)){
                 var e=waiting.Dequeue();nextRelease=time+WaveBudget.Interval(time);
                 game.Pool.SpawnEnemy(e.Kind,Position(e.Kind,e.Angle));
             }

@@ -6,10 +6,10 @@ namespace EmberArena
     public sealed class RetroAssets : MonoBehaviour
     {
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
-        public Material Stone, Bone, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
+        public Material Stone, Bone, RelicBone, RelicElite, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
         public Material ProjectileEmber,ProjectileAmber,ProjectileViolet,ProjectileCyan,ProjectileGreen,ProjectileCore;
         public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, Tendril, StoneRim;
-        public Font Font { get; private set; }
+        public Font Font { get; private set; } public bool ImportedSkull{get;private set;}
         public void Build()
         {
             Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -40,7 +40,11 @@ namespace EmberArena
             if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.65f);}
             Dagger=Own(Crystal("Ember shard",.075f,.33f));Gem=Own(Crystal("Heart gem",.17f,.22f));
             Platform=Own(Disk(ArenaRules.Radius,96));Ring=Own(Annulus());
-            SkullShell=Own(EldritchModels.Skull());SquidShell=Own(EldritchModels.Squid());SpiderShell=Own(EldritchModels.Spider());
+                        var imported=Resources.Load<Mesh>("RelicSkull");var skullColor=Resources.Load<Texture2D>("RelicSkullColor");var skullNormal=Resources.Load<Texture2D>("RelicSkullNormal");
+            ImportedSkull=imported&&skullColor;SkullShell=ImportedSkull?imported:Own(EldritchModels.Skull());
+            RelicBone=Surface(new Color(.96f,.86f,.72f),new Color(.045f,.027f,.014f));RelicElite=Surface(new Color(.60f,.68f,.78f),new Color(.07f,.035f,.09f));
+            if(ImportedSkull){foreach(var mat in new[]{RelicBone,RelicElite}){mat.mainTexture=skullColor;mat.SetFloat("_Glossiness",.17f);if(skullNormal&&mat.HasProperty("_BumpMap")){mat.SetTexture("_BumpMap",skullNormal);mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.8f);}}}
+            SquidShell=Own(EldritchModels.Squid());SpiderShell=Own(EldritchModels.Spider());
             CentipedeShell=Own(EldritchModels.Centipede());VeilShell=Own(EldritchModels.Veil());OracleShell=Own(EldritchModels.Oracle());
             Tendril=Own(EldritchModels.Tendril());StoneRim=Own(EldritchModels.PlatformEdge(ArenaRules.Radius));
         }
