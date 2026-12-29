@@ -46,8 +46,14 @@ namespace EmberArena
     {
         public const int LayoutCount=4;
         public static int Layout(int value)=>Math.Max(0,Math.Min(LayoutCount-1,value));
-        public static float Fov(float value)=>Math.Max(70f,Math.Min(110f,value));
-        public static float Opacity(float value)=>Math.Max(.35f,Math.Min(1f,value));
+        public static float Fov(float value)=>FiniteClamp(value,86f,70f,110f);
+        public static float Opacity(float value)=>FiniteClamp(value,.78f,.35f,1f);
+        public static float Sensitivity(float value)=>FiniteClamp(value,1f,.7f,1.35f);
+        static float FiniteClamp(float value,float fallback,float min,float max)
+        {
+            if(float.IsNaN(value)||float.IsInfinity(value))value=fallback;
+            return Math.Max(min,Math.Min(max,value));
+        }
         public static float ButtonScale(int layout)=>Layout(layout)==2?.8f:Layout(layout)==3?1.12f:1f;
         public static float TouchX(float x,int layout)=>Layout(layout)==1?1-x:x;
         public static float EdgeDanger(float x,float z)=>Math.Max(0f,Math.Min(1f,((float)Math.Sqrt(x*x+z*z)-20f)/4f));
