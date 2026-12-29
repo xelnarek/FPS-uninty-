@@ -43,7 +43,7 @@ namespace EmberArena
         {
             if(lastLevel!=game.Rules.Level)ApplyLevel();
             quiet=Mathf.Max(0,quiet-dt);
-            Firing=fire||homing;recoil=Mathf.MoveTowards(recoil,0,dt*6.5f);
+            bool homingActive=homing&&game.Rules.HomingReady;Firing=fire||homingActive;recoil=Mathf.MoveTowards(recoil,0,dt*6.5f);
             modeCooldown=Mathf.Max(0,modeCooldown-dt);
             if(Mode!=FocusMode.Daggers){
                 if(fire){quiet=.18f;if(modeCooldown<=0){CastFocus();modeCooldown=FocusRules.Interval(Mode);}}
@@ -56,9 +56,9 @@ namespace EmberArena
                 if(holdTime>=.11f){spraying=true;carry+=dt*game.Rules.SprayRate;int n=Mathf.Min((int)carry,8);carry-=n;for(int i=0;i<n;i++)Shoot(false,false,i);if(n>0){recoil=Mathf.Max(recoil,.37f);game.Audio.Play(Sfx.SprayShot,player.transform.position,.3f,Random.Range(.90f,1.12f),true);if((Time.frameCount&3)==0)game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*.9f,1);}}
             }
             if(Mode==FocusMode.Daggers&&!fire&&previous&&!spraying){Burst();quiet=.25f;}
-            if(homing&&game.Rules.HomingEnabled&&game.Rules.Charges>0)
+            if(homingActive)
             {
-                quiet=.2f;game.HomingAccumulator+=dt*10f;while(game.HomingAccumulator>=1f){game.HomingAccumulator-=1f;if(!game.Rules.SpendHoming())break;Shoot(true,false,0);game.Audio.Play(Sfx.HomingShot,player.transform.position,.5f,1f,true);}
+                game.HomingAccumulator+=dt*10f;while(game.HomingAccumulator>=1f){game.HomingAccumulator-=1f;if(!game.Rules.SpendHoming())break;quiet=.2f;Shoot(true,false,0);Pulse();game.Audio.Play(Sfx.HomingShot,player.transform.position,.5f,1f,true);}
             }
             else game.HomingAccumulator=0;
             previous=Mode==FocusMode.Daggers&&fire;

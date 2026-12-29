@@ -6,7 +6,7 @@ namespace EmberArena
 {
     public sealed class ArenaHud:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets assets;Canvas canvas;CanvasScaler scaler;RectTransform safeRoot,menuRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,ambientText,paletteText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill,focusRail,focusFill;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        GameLoopManager game;RetroAssets assets;Canvas canvas;CanvasScaler scaler;RectTransform safeRoot,menuRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,ambientText,paletteText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill,focusRail,focusFill,homingButton;Text homingLabel;PointerEventData smokeHomingPointer;GameObject smokeHomingTarget;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
         readonly System.Collections.Generic.List<RectTransform> touchButtons=new System.Collections.Generic.List<RectTransform>();readonly System.Collections.Generic.List<Vector2> touchAnchors=new System.Collections.Generic.List<Vector2>();readonly System.Collections.Generic.List<Vector2> touchSizes=new System.Collections.Generic.List<Vector2>();RectTransform moveZone,lookZone;CanvasGroup touchGroup;int lastCombo=-1,lastKills=-1,lastEdge=-1,lastMode=-1,lastWave=-1;float threatAt;
         int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1,menuBest=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
@@ -188,7 +188,7 @@ namespace EmberArena
         {
             var btn=Panel(root,label,at,at,Vector2.zero,size,new Color(.24f,.105f,.055f,.94f));
             var trigger=btn.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
-            Label(btn.transform,label,16,ivory,Vector2.zero,size);touchButtons.Add(btn.rectTransform);touchAnchors.Add(at);touchSizes.Add(size);
+            var caption=Label(btn.transform,label,16,ivory,Vector2.zero,size);if(kind==MobileHoldTrigger.Kind.Homing){homingButton=btn;homingLabel=caption;homingLabel.fontSize=13;}touchButtons.Add(btn.rectTransform);touchAnchors.Add(at);touchSizes.Add(size);
         }
         Sprite MakeTouchCircle(bool filled){
             const int size=64;var tex=assets.Own(new Texture2D(size,size,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;
@@ -206,7 +206,7 @@ namespace EmberArena
         bool RoutePointer(RectTransform zone,int id,MobileHoldTrigger.Kind kind,out PointerEventData data,out GameObject target){
             data=new PointerEventData(EventSystem.current){pointerId=id,position=RectTransformUtility.WorldToScreenPoint(null,zone.TransformPoint(zone.rect.center)),button=PointerEventData.InputButton.Left};target=null;
             var hits=new System.Collections.Generic.List<RaycastResult>();EventSystem.current.RaycastAll(data,hits);
-            foreach(var hit in hits){var go=ExecuteEvents.GetEventHandler<IPointerDownHandler>(hit.gameObject);if(!go)continue;var control=go.GetComponent<MobileHoldTrigger>();if(!control||control.Control!=kind)return false;target=go;data.pointerPressRaycast=hit;ExecuteEvents.Execute(target,data,ExecuteEvents.pointerDownHandler);ExecuteEvents.Execute(target,data,ExecuteEvents.initializePotentialDrag);return !data.useDragThreshold;}
+            foreach(var hit in hits){var go=ExecuteEvents.GetEventHandler<IPointerDownHandler>(hit.gameObject);if(!go)continue;var control=go.GetComponent<MobileHoldTrigger>();if(!control||control.Control!=kind){if(kind==MobileHoldTrigger.Kind.Homing)Debug.Log("EMBER homing raycast wrong="+go.name+" requested="+data.position+" playing="+game.Playing+" zone="+zone.rect+" hits="+hits.Count);return false;}target=go;data.pointerPressRaycast=hit;ExecuteEvents.Execute(target,data,ExecuteEvents.pointerDownHandler);ExecuteEvents.Execute(target,data,ExecuteEvents.initializePotentialDrag);return !data.useDragThreshold;}
             return false;
         }
         public bool VerifySmokePointers(){
@@ -227,6 +227,13 @@ namespace EmberArena
         public void SetTouch(bool visible){if(touch)touch.SetActive(visible);if(combatScore){combatScore.rectTransform.anchoredPosition=new Vector2(-126,visible?-93:-43);}}
         public void MarkHit(){hitPulse=.15f;}
         public void MarkGem(){gemPulse=.34f;}
+                public bool SmokeHomingPress(bool pressed){
+            if(!game.SmokeMode||!EventSystem.current)return false;
+            if(pressed){SetTouch(true);Canvas.ForceUpdateCanvases();bool routed=RoutePointer(homingButton.rectTransform,104,MobileHoldTrigger.Kind.Homing,out smokeHomingPointer,out smokeHomingTarget);Debug.Log("EMBER homing pointer routed="+routed+" target="+(smokeHomingTarget?smokeHomingTarget.name:"null")+" input="+game.Player.TouchHoming+" caption="+homingLabel.text.Replace("\\n","/"));return routed&&game.Player.TouchHoming;}
+            if(smokeHomingTarget)ExecuteEvents.Execute(smokeHomingTarget,smokeHomingPointer,ExecuteEvents.pointerUpHandler);
+            smokeHomingTarget=null;return !game.Player.TouchHoming;
+        }
+        public bool VerifyHomingCaption(string expected)=>game.SmokeMode&&homingLabel&&homingLabel.text==expected;
         public void Tick(float time,float record){
             hitPulse=Mathf.Max(0,hitPulse-Time.deltaTime);gemPulse=Mathf.Max(0,gemPulse-Time.deltaTime);
             var mode=game.Player.Weapon.Mode;Color modeTint=mode==FocusMode.Lance?new Color(.25f,.9f,1):mode==FocusMode.Scythe?new Color(.35f,1,.50f):ivory;focusRail.gameObject.SetActive(mode!=FocusMode.Daggers);focusFill.color=modeTint;focusFill.rectTransform.sizeDelta=new Vector2(44*game.Player.Weapon.FocusReady,0);float gap=game.Player.Weapon.Firing?10:6;gap+=hitPulse*36;if(mode==FocusMode.Scythe)gap+=4;
@@ -243,7 +250,7 @@ namespace EmberArena
             var boss=game.Pool.ActiveBoss;int hp=boss?Mathf.CeilToInt(boss.HealthFraction*100):-1;
             string bossName=boss?boss.BossTitle+(boss.Enraged?" • FURIA":""):"";if(lastBoss!=hp||lastBossTitle!=bossName){lastBoss=hp;lastBossTitle=bossName;bossRail.gameObject.SetActive(hp>=0);if(hp>=0){bossFill.rectTransform.sizeDelta=new Vector2(248*hp/100f,0);bossText.text=bossName+"  "+hp+"%";bossFill.color=boss.Enraged?new Color(1,.28f,.12f):new Color(.65f,.2f,.98f);}}
             var rules=game.Rules;if(lastLevel==rules.Level&&lastGems==rules.Gems&&lastCharges==rules.Charges)return;
-            lastLevel=rules.Level;lastGems=rules.Gems;lastCharges=rules.Charges;
+            lastLevel=rules.Level;lastGems=rules.Gems;lastCharges=rules.Charges;if(homingButton){homingButton.color=rules.HomingReady?new Color(.25f,.095f,.32f,.96f):new Color(.10f,.13f,.16f,.92f);homingLabel.color=rules.HomingReady?new Color(.91f,.74f,1):new Color(.72f,.76f,.80f);homingLabel.text=!rules.HomingEnabled?"MOC\nOD POZ. 3":rules.HomingReady?"MOC\n"+rules.Charges:"MOC\nBRAK";}
             string detail=rules.Level==1?rules.Gems+"/10":rules.Level==2?rules.Gems+"/70":rules.Level==3?rules.Charges+"/150 • HOMING":"MAX • HOMING: "+rules.Charges;
             progressLabel.text="MOC "+rules.Level+" / 4\n"+detail;
             float fraction=rules.Level==1?rules.Gems/10f:rules.Level==2?(rules.Gems-10)/60f:rules.Level==3?rules.Charges/150f:1;
