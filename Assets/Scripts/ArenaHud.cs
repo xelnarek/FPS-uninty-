@@ -5,9 +5,9 @@ namespace EmberArena
 {
     public sealed class ArenaHud:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets assets;Canvas canvas;GameObject touch,overlay;Text reason,actionLabel,progressLabel;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        GameLoopManager game;RetroAssets assets;Canvas canvas;GameObject touch,overlay,menuCard,detailCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
-        int shown=-1,shownBest=-1;Color ivory=new Color(.97f,.88f,.72f);
+        int shown=-1,shownBest=-1;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
         public void Setup(GameLoopManager owner,RetroAssets a,PlayerController player)
         {
             game=owner;assets=a;
@@ -31,17 +31,52 @@ namespace EmberArena
             ButtonZone(touch.transform,"FIRE",new Vector2(.91f,.24f),new Vector2(108,96),MobileHoldTrigger.Kind.Fire,player);
             ButtonZone(touch.transform,"HOMING",new Vector2(.78f,.15f),new Vector2(110,66),MobileHoldTrigger.Kind.Homing,player);
             ButtonZone(touch.transform,"JUMP",new Vector2(.65f,.14f),new Vector2(92,64),MobileHoldTrigger.Kind.Jump,player);
-            ButtonZone(touch.transform,"R",new Vector2(.94f,.91f),new Vector2(64,46),MobileHoldTrigger.Kind.Restart,player);
+            ButtonZone(touch.transform,"R",new Vector2(.95f,.91f),new Vector2(64,46),MobileHoldTrigger.Kind.Restart,player);
+            ButtonZone(touch.transform,"II",new Vector2(.85f,.91f),new Vector2(64,46),MobileHoldTrigger.Kind.Pause,player);
             touch.SetActive(player.TouchMode);
-            overlay=new GameObject("State screen",typeof(RectTransform),typeof(Image));overlay.transform.SetParent(transform,false);RetroRenderer.Stretch(overlay.GetComponent<RectTransform>());overlay.GetComponent<Image>().color=new Color(.015f,.009f,.016f,.84f);
-            var card=Panel(overlay.transform,"Ember Card",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(620,300),new Color(.045f,.025f,.03f,.95f));
-            Label(card.transform,"EMBER / ABYSS",37,new Color(1,.49f,.12f),new Vector2(0,105),new Vector2(600,60));
-            reason=Label(card.transform,"Przetrwaj noc. Zbieraj żar pomiędzy salwami.",21,ivory,new Vector2(0,27),new Vector2(580,74));
-            var btn=Panel(card.transform,"Continue",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-64),new Vector2(280,66),new Color(.85f,.28f,.08f));
-            var button=btn.gameObject.AddComponent<Button>();button.targetGraphic=btn;button.onClick.AddListener(game.BeginOrRestart);
-            actionLabel=Label(btn.transform,"GRAJ",23,Color.black,Vector2.zero,new Vector2(280,66));
-            Label(card.transform,"WASD / mysz • LPM • PPM/E • SPACJA • R",13,ivory,new Vector2(0,-121),new Vector2(610,36));
+            overlay=new GameObject("State screen",typeof(RectTransform),typeof(Image));
+            overlay.transform.SetParent(transform,false);RetroRenderer.Stretch(overlay.GetComponent<RectTransform>());
+            overlay.GetComponent<Image>().color=new Color(.012f,.008f,.016f,.70f);
+            menuCard=Panel(overlay.transform,"Ember Deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,385),new Color(.035f,.023f,.038f,.96f)).gameObject;
+            Panel(menuCard.transform,"Copper header",new Vector2(0,1),new Vector2(1,1),Vector2.zero,new Vector2(0,3),copper).raycastTarget=false;
+            Label(menuCard.transform,"P O D Z I E M I A   /   P R Ó B A   N R   0 1",12,new Color(.78f,.51f,.31f),new Vector2(0,158),new Vector2(640,28));
+            var title=Label(menuCard.transform,"EMBER ABYSS",50,new Color(1,.72f,.28f),new Vector2(0,113),new Vector2(650,70));title.fontStyle=FontStyle.Bold;
+            Label(menuCard.transform,"ARENA • PRZETRWANIE • OFFLINE",13,new Color(.75f,.61f,.52f),new Vector2(0,72),new Vector2(630,30));
+            reason=Label(menuCard.transform,"Przetrwaj noc. Zbieraj żar pomiędzy salwami.",19,ivory,new Vector2(0,25),new Vector2(620,66));
+            actionLabel=MenuButton(menuCard.transform,"GRAJ",new Vector2(0,-42),new Vector2(560,56),copper,Color.black,game.BeginOrRestart);
+            MenuButton(menuCard.transform,"ARSENAŁ",new Vector2(-147,-106),new Vector2(266,47),new Color(.16f,.12f,.18f),ivory,()=>ShowDetails(1));
+            MenuButton(menuCard.transform,"USTAWIENIA",new Vector2(147,-106),new Vector2(266,47),new Color(.16f,.12f,.18f),ivory,()=>ShowDetails(2));
+            Label(menuCard.transform,"WASD / mysz    •    LPM    •    PPM/E    •    SPACJA    •    R",13,new Color(.69f,.59f,.51f),new Vector2(0,-165),new Vector2(645,32));
+            detailCard=Panel(overlay.transform,"Detail deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,385),new Color(.035f,.023f,.038f,.98f)).gameObject;
+            detailTitle=Label(detailCard.transform,"ARSENAŁ",29,copper,new Vector2(0,143),new Vector2(650,48));detailTitle.fontStyle=FontStyle.Bold;
+            detailBody=Label(detailCard.transform,"",17,ivory,new Vector2(0,18),new Vector2(610,225));
+            MenuButton(detailCard.transform,"WRÓĆ",new Vector2(0,-146),new Vector2(230,49),new Color(.16f,.12f,.18f),ivory,()=>{detailCard.SetActive(false);menuCard.SetActive(true);});
+            qualityText=MenuButton(detailCard.transform,"OBRAZ",new Vector2(0,22),new Vector2(420,60),new Color(.15f,.12f,.18f),ivory,ChangeQuality);
+            volumeText=MenuButton(detailCard.transform,"DŹWIĘK",new Vector2(0,-54),new Vector2(420,60),new Color(.15f,.12f,.18f),ivory,ChangeVolume);
+            AudioListener.volume=Mathf.Clamp01(PlayerPrefs.GetFloat("emberarena.volume",1));
+            detailCard.SetActive(false);
         }
+        Text MenuButton(Transform parent,string label,Vector2 at,Vector2 size,Color bg,Color fg,UnityEngine.Events.UnityAction onClick)
+        {
+            var image=Panel(parent,label,new Vector2(.5f,.5f),new Vector2(.5f,.5f),at,size,bg);
+            var b=image.gameObject.AddComponent<Button>();b.targetGraphic=image;b.onClick.AddListener(onClick);
+            var colors=b.colors;colors.highlightedColor=new Color(1,1,1,.92f);colors.pressedColor=new Color(.7f,.7f,.7f,1);b.colors=colors;
+            var t=Label(image.transform,label,20,fg,Vector2.zero,size);t.fontStyle=FontStyle.Bold;return t;
+        }
+        public void OpenSmokeDetails(int page){if(game.SmokeMode)ShowDetails(page);}
+        void ShowDetails(int page)
+        {
+            menuCard.SetActive(false);detailCard.SetActive(true);
+            bool settings=page==2;detailTitle.text=settings?"USTAWIENIA":"ARSENAŁ / CZTERY STOPNIE MOCY";
+            qualityText.transform.parent.gameObject.SetActive(settings);volumeText.transform.parent.gameObject.SetActive(settings);
+            detailBody.text=settings?"Dopasuj obraz i dźwięk do swojego urządzenia.": "I   ŻAR       •   10 odłamków w salwie\nII  PŁOMIEŃ   •   20 odłamków / 10 klejnotów\nIII FIOLET     •   atak naprowadzany / 70 klejnotów\nIV  PRYZMAT   •   100/s / 150 niewydanych ładunków\n\nKrótki nacisk: salwa. Przytrzymaj: strumień.\nZbieraj klejnoty, gdy przestajesz strzelać.";
+            detailBody.rectTransform.anchoredPosition=settings?new Vector2(0,91):new Vector2(0,14);
+            detailBody.rectTransform.sizeDelta=settings?new Vector2(610,55):new Vector2(610,225);
+            RefreshSettings();
+        }
+        void RefreshSettings(){qualityText.text="OBRAZ  /  "+(game.Renderer.Quality==0?"KLASYCZNY 480×270":game.Renderer.Quality==1?"WYRAŹNY 640×360":"SZCZEGÓŁOWY 960×540");volumeText.text="DŹWIĘK  /  "+Mathf.RoundToInt(AudioListener.volume*100)+"%";}
+        void ChangeQuality(){int q=(game.Renderer.Quality+1)%3;game.Renderer.SetQuality(q);PlayerPrefs.SetInt("emberarena.render",q);PlayerPrefs.Save();RefreshSettings();}
+        void ChangeVolume(){float v=AudioListener.volume-.25f;if(v<-.01f)v=1;AudioListener.volume=Mathf.Clamp01(v);PlayerPrefs.SetFloat("emberarena.volume",AudioListener.volume);PlayerPrefs.Save();RefreshSettings();}
         Sprite MakeGlyph(int n)
         {
             const int w=18,h=30;
@@ -94,7 +129,7 @@ namespace EmberArena
         }
         public void ScreenState(string text,string action,bool display)
         {
-            overlay.SetActive(display);if(display){reason.text=text;actionLabel.text=action;}
+            overlay.SetActive(display);if(display){menuCard.SetActive(true);detailCard.SetActive(false);reason.text=text;actionLabel.text=action;}
         }
     }
 }

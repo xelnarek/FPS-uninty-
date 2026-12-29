@@ -6,20 +6,22 @@ namespace EmberArena
     public sealed class RetroAssets : MonoBehaviour
     {
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
-        public Material Stone, Bone, Ember, Amber, Violet, Metal, Ash;
+        public Material Stone, Bone, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
         public Mesh Dagger, Gem, Platform;
         public Font Font { get; private set; }
         public void Build()
         {
             Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (!Font) Font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            Stone = Surface(new Color(.115f,.135f,.16f),new Color(.025f,.032f,.037f));
+            Stone = Surface(new Color(.44f,.48f,.52f),new Color(.018f,.022f,.027f));
             Bone = Surface(new Color(.82f,.72f,.60f),new Color(.14f,.085f,.04f));
             Ember = Surface(new Color(.82f,.12f,.06f),new Color(2.4f,.12f,.035f));
             Amber = Surface(new Color(.95f,.48f,.10f),new Color(2.2f,.65f,.06f));
             Violet = Surface(new Color(.42f,.16f,.67f),new Color(.7f,.13f,1.8f));
             Metal = Surface(new Color(.14f,.20f,.22f), new Color(.035f,.09f,.12f));
             Ash = Surface(new Color(.31f,.29f,.30f),new Color(.13f,.08f,.1f));
+            Obsidian=Surface(new Color(.07f,.065f,.08f),new Color(.018f,.012f,.026f));
+            Verdigris=Surface(new Color(.16f,.34f,.33f),new Color(.02f,.15f,.12f));
             Texture2D tiles = Own(new Texture2D(128,128,TextureFormat.RGBA32,false));
             tiles.name="Procedural stone"; tiles.filterMode=FilterMode.Point; tiles.wrapMode=TextureWrapMode.Repeat;
             var px = new Color32[128*128];var rng=new System.Random(263);
@@ -29,7 +31,11 @@ namespace EmberArena
                 byte v=(byte)(seam?15+n/3:47+n);
                 px[x+y*128]=new Color32(v,(byte)(v+5),(byte)(v+9),255);
             }
-            tiles.SetPixels32(px);tiles.Apply(false,true);Stone.mainTexture=tiles;
+            tiles.SetPixels32(px);tiles.Apply(false,true);
+            var sourced=Resources.Load<Texture2D>("ArenaStone");Stone.mainTexture=sourced?sourced:tiles;
+            if(!sourced)Stone.color=new Color(.30f,.34f,.38f);
+            var normal=Resources.Load<Texture2D>("ArenaStoneNormal");
+            if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.65f);}
             Dagger=Own(Crystal("Ember shard",.075f,.33f));Gem=Own(Crystal("Heart gem",.17f,.22f));
             Platform=Own(Disk(ArenaRules.Radius,96));
         }
@@ -61,7 +67,7 @@ namespace EmberArena
         {
             var mesh=new Mesh{name="Round obsidian arena"};var v=new Vector3[count+1];var uv=new Vector2[count+1];var idx=new int[count*3];
             uv[0]=new Vector2(6,6);
-            for(int i=0;i<count;i++){float a=i*Mathf.PI*2/count;v[i+1]=new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius);uv[i+1]=new Vector2(v[i+1].x*.24f+6,v[i+1].z*.24f+6);idx[i*3]=0;idx[i*3+1]=(i+1)%count+1;idx[i*3+2]=i+1;}
+            for(int i=0;i<count;i++){float a=i*Mathf.PI*2/count;v[i+1]=new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius);uv[i+1]=new Vector2(v[i+1].x*.49f+12,v[i+1].z*.49f+12);idx[i*3]=0;idx[i*3+1]=(i+1)%count+1;idx[i*3+2]=i+1;}
             mesh.vertices=v;mesh.uv=uv;mesh.triangles=idx;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
         }
         public GameObject MeshObject(Transform parent,string name,Mesh mesh,Material mat,Vector3 pos)

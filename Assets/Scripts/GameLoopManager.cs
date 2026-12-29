@@ -1,4 +1,7 @@
 using UnityEngine;
+using System;
+using System.Collections;
+using System.IO;
 using UnityEngine.EventSystems;
 
 namespace EmberArena
@@ -10,10 +13,12 @@ namespace EmberArena
         public ProceduralAudio Audio {get;private set;}
         public PlayerController Player {get;private set;}
         public ObjectPool Pool {get;private set;}
+        public RetroRenderer Renderer {get;private set;}
         public GameObject Arena {get;private set;}
         public float GameTime {get;private set;}
         public float HomingAccumulator {get;set;}
         public bool Playing=>state==State.Playing;
+        public bool SmokeMode {get;private set;}
         enum State { Ready,Playing,Paused,Dead }
         State state;
         SpawnDirector director;ArenaHud hud;float best,slowLeft;
@@ -31,12 +36,45 @@ namespace EmberArena
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
             Player=new GameObject("Player").AddComponent<PlayerController>();Player.transform.SetParent(transform,false);Player.Setup(this,Assets);
-            var retro=gameObject.AddComponent<RetroRenderer>();retro.Setup(Player.View);
+            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);
             Pool=gameObject.AddComponent<ObjectPool>();Pool.Setup(this,Assets);director=new SpawnDirector(this);
             if(!FindFirstObjectByType<EventSystem>()){var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(transform,false);}
             hud=new GameObject("Crisp HUD",typeof(RectTransform)).AddComponent<ArenaHud>();hud.transform.SetParent(transform,false);hud.Setup(this,Assets,Player);
         }
-        void Start(){Pool.PrewarmAll();initialized=true;hud.Tick(0,best);}
+        void Start(){
+            Pool.PrewarmAll();initialized=true;hud.Tick(0,best);Debug.Log("EMBER READY: arena + pools + HUD");
+            var arguments=System.Environment.GetCommandLineArgs();int flag=Array.IndexOf(arguments,"-arena-smoke");
+            if(flag>=0&&flag+1<arguments.Length){SmokeMode=true;Application.runInBackground=true;StartCoroutine(Smoke(arguments[flag+1]));}
+        }
+        IEnumerator Smoke(string directory)
+        {
+            Directory.CreateDirectory(directory);
+            // QA is opt-in and does not change player records or options.
+            yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"01-menu.png"));
+            yield return new WaitForSecondsRealtime(.35f);
+            hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"02-arsenal.png"));
+            yield return new WaitForSecondsRealtime(.35f);
+            hud.OpenSmokeDetails(2);yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"03-settings.png"));
+            yield return new WaitForSecondsRealtime(.35f);
+            Renderer.SetQuality(2);Player.TouchActivated();BeginOrRestart();hud.SetTouch(false);
+            yield return new WaitForSecondsRealtime(.2f);var origin=Player.transform.position;Player.TouchMove=new Vector2(0,1);
+            yield return new WaitForSecondsRealtime(.4f);Player.TouchMove=Vector2.zero;
+            if((Player.transform.position-origin).sqrMagnitude<.1f){Debug.LogError("EMBER SMOKE FAIL: movement");Application.Quit(1);yield break;}
+            Player.TouchFire=true;yield return new WaitForSecondsRealtime(.24f);
+            if(Pool.ActiveDaggers<1){Debug.LogError("EMBER SMOKE FAIL: projectile pool");Application.Quit(2);yield break;}
+            Player.TouchFire=false;Pool.ResetAll();
+            for(int i=0;i<7;i++){float x=(i-3)*1.5f;Pool.SpawnEnemy((EnemyKind)i,new Vector3(x,1.3f,Player.transform.position.z+8+(i%2)*2));}
+            if(Pool.ActiveEnemies!=7){Debug.LogError("EMBER SMOKE FAIL: 7 enemy types");Application.Quit(3);yield break;}
+            yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"04-arena.png"));
+            yield return new WaitForSecondsRealtime(.35f);Pool.ResetAll();
+            Pool.SpawnGem(Player.transform.position+Vector3.up*.92f);float limit=Time.realtimeSinceStartup+2;
+            while(Rules.Gems==0&&Time.realtimeSinceStartup<limit)yield return null;
+            if(Rules.Gems==0){Debug.LogError("EMBER SMOKE FAIL: gem collection");Application.Quit(4);yield break;}
+            Die("PRÓBA ZAKOŃCZONA");yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"05-finale.png"));
+            yield return new WaitForSecondsRealtime(.35f);Restart();
+            if(!Playing||Rules.Gems!=0||Rules.Level!=1||Pool.ActiveEnemies!=0){Debug.LogError("EMBER SMOKE FAIL: restart");Application.Quit(5);yield break;}
+            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, seven enemy kinds, gem, death, restart");Application.Quit(0);
+        }
         void BuildArena()
         {
             Arena=Assets.MeshObject(transform,"Arena floor",Assets.Platform,Assets.Stone,Vector3.zero);Arena.AddComponent<MeshCollider>().sharedMesh=Assets.Platform;
@@ -46,8 +84,13 @@ namespace EmberArena
                 float a=i*Mathf.PI/8f;var pos=new Vector3(Mathf.Cos(a)*28,-3.6f,Mathf.Sin(a)*28);
                 var obelisk=Assets.Primitive(transform,PrimitiveType.Cube,"Basalt silhouette",Assets.Metal,pos,new Vector3(.9f,5+(i%3)*1.5f,.9f));
                 obelisk.transform.rotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg+45,0);
-                if(i%2==0)Assets.MeshObject(transform,"Distant ember",Assets.Gem,Assets.Amber,pos+Vector3.up*(2.7f+(i%3)*.75f));
+                if(i%2==0){
+                    var glow=Assets.MeshObject(transform,"Distant ember",Assets.Gem,Assets.Amber,pos+Vector3.up*(2.7f+(i%3)*.75f));
+                    glow.transform.localScale=Vector3.one*1.7f;
+                }
             }
+            // Four atmospheric low-intensity beacons: depth cues, not obstacles.
+            for(int i=0;i<4;i++){float a=i*Mathf.PI/2+.5f;var node=new GameObject("Arena beacon");node.transform.SetParent(transform,false);node.transform.localPosition=new Vector3(Mathf.Cos(a)*19,2.4f,Mathf.Sin(a)*19);RetroAssets.Glow(node.transform,i%2==0?new Color(.75f,.2f,.07f):new Color(.08f,.38f,.46f),11,1.15f);}
             // Dim runes form a safe origin marker; no hidden colliders.
             for(int i=0;i<8;i++){float a=i*Mathf.PI/4;Assets.Primitive(transform,PrimitiveType.Cube,"Origin rune",Assets.Metal,new Vector3(Mathf.Cos(a)*2,.01f,Mathf.Sin(a)*2),new Vector3(.35f,.025f,.11f)).transform.rotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg,0);}
         }
@@ -96,18 +139,19 @@ namespace EmberArena
         {
             if(!Playing)return;state=State.Dead;Time.timeScale=0;slowLeft=0;
             AudioListener.pause=false;Pool.StopEnemyAudio();Audio.ResetAudio();Audio.Play(Sfx.PlayerDeath,Player.transform.position,.8f,1,true);
-            if(GameTime>best){best=GameTime;PlayerPrefs.SetFloat(BestKey,best);PlayerPrefs.Save();}
+            if(!SmokeMode&&GameTime>best){best=GameTime;PlayerPrefs.SetFloat(BestKey,best);PlayerPrefs.Save();}
             hud.Tick(GameTime,best);hud.ScreenState(why+"  •  [R] kolejna próba","ZAGRAJ PONOWNIE",true);
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
         }
+        public void TogglePause(){if(Playing)Pause();else if(state==State.Paused)BeginOrRestart();}
         void Pause()
         {
             if(!Playing)return;state=State.Paused;slowLeft=0;Time.timeScale=0;AudioListener.pause=true;
             Player.TouchFire=Player.TouchHoming=false;Player.TouchMove=Player.TouchLook=Vector2.zero;
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;hud.ScreenState("PAUZA — kliknij, aby wrócić.","WZNÓW",true);
         }
-        void OnApplicationFocus(bool focus){if(!focus&&initialized)Pause();}
-        void OnApplicationPause(bool paused){if(paused&&initialized)Pause();}
+        void OnApplicationFocus(bool focus){if(!SmokeMode&&!focus&&initialized)Pause();}
+        void OnApplicationPause(bool paused){if(!SmokeMode&&paused&&initialized)Pause();}
         void OnDestroy(){Time.timeScale=1;AudioListener.pause=false;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
     }
 }

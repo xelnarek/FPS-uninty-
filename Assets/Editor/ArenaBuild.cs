@@ -10,6 +10,17 @@ using UnityEngine.Rendering;
 
 namespace EmberArena.Editor
 {
+    public sealed class ArenaTextureImport:AssetPostprocessor
+    {
+        void OnPreprocessTexture()
+        {
+            if(!assetPath.StartsWith("Assets/Resources/ArenaStone"))return;
+            var t=(TextureImporter)assetImporter;
+            t.textureType=assetPath.Contains("Normal")?TextureImporterType.NormalMap:TextureImporterType.Default;
+            t.mipmapEnabled=true;t.filterMode=FilterMode.Bilinear;t.wrapMode=TextureWrapMode.Repeat;t.anisoLevel=4;
+            t.maxTextureSize=512;t.textureCompression=TextureImporterCompression.Compressed;
+        }
+    }
     public static class ArenaBuild
     {
         const string ScenePath="Assets/Scenes/Arena.unity";
@@ -19,12 +30,12 @@ namespace EmberArena.Editor
             if(!File.Exists(ScenePath)) { Directory.CreateDirectory("Assets/Scenes");var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);EditorSceneManager.SaveScene(scene,ScenePath); }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.productName="Ember Abyss";PlayerSettings.companyName="Xelnarek";
-            PlayerSettings.bundleVersion="0.1.0";
+            PlayerSettings.bundleVersion="0.2.0";
             PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
             PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;
-            PlayerSettings.runInBackground=false;
+            PlayerSettings.runInBackground=false;PlayerSettings.fullScreenMode=FullScreenMode.FullScreenWindow;
             // Keep shader variants available for materials created at runtime.
             var graphics=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
             if(graphics.Length>0){
@@ -39,12 +50,13 @@ namespace EmberArena.Editor
                 }
             }
             Directory.CreateDirectory("Assets/Resources");
-            if(AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/ArenaShaderAnchor.mat")==null){
+            var anchor=AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/ArenaShaderAnchor.mat");
+            if(!anchor){
                 Shader standard=Shader.Find("Standard");
                 if(!standard)throw new BuildFailedException("Built-in Standard shader not found.");
-                var anchor=new Material(standard);anchor.EnableKeyword("_EMISSION");anchor.SetColor("_EmissionColor",Color.white);
-                AssetDatabase.CreateAsset(anchor,"Assets/Resources/ArenaShaderAnchor.mat");
+                anchor=new Material(standard);AssetDatabase.CreateAsset(anchor,"Assets/Resources/ArenaShaderAnchor.mat");
             }
+            anchor.EnableKeyword("_EMISSION");anchor.EnableKeyword("_NORMALMAP");anchor.SetTexture("_BumpMap",Resources.Load<Texture2D>("ArenaStoneNormal"));anchor.SetColor("_EmissionColor",Color.white);EditorUtility.SetDirty(anchor);
             AssetDatabase.SaveAssets();
         }
         static void Build(BuildTarget target,string path)

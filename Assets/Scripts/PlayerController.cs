@@ -24,6 +24,8 @@ namespace EmberArena
             Hand=new GameObject("Ember hand").transform;Hand.SetParent(c,false);Hand.localPosition=new Vector3(.43f,-.41f,.84f);
             var palm=assets.Primitive(Hand,PrimitiveType.Sphere,"Palm",assets.Ash,Vector3.zero,new Vector3(.20f,.22f,.33f));palm.transform.localRotation=Quaternion.Euler(18,0,20);
             for(int i=0;i<4;i++){var finger=assets.Primitive(Hand,PrimitiveType.Capsule,"Finger",assets.Ash,new Vector3(-.085f+i*.052f,.04f,.16f),new Vector3(.045f,.095f,.045f));finger.transform.localRotation=Quaternion.Euler(76,0,0);}
+            var wrist=assets.Primitive(Hand,PrimitiveType.Cube,"Obsidian bracer",assets.Obsidian,new Vector3(0,-.06f,-.15f),new Vector3(.25f,.19f,.17f));wrist.transform.localRotation=Quaternion.Euler(4,0,14);
+            for(int i=-1;i<=1;i+=2){var inlay=assets.MeshObject(Hand,"Copper guard",assets.Dagger,assets.Amber,new Vector3(i*.105f,.025f,-.13f));inlay.transform.localScale=new Vector3(.5f,.4f,.55f);}
             Weapon=gameObject.AddComponent<DaggerWeapon>();Weapon.Setup(game,this,assets);
             TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;
             if(Application.isMobilePlatform){Screen.autorotateToPortrait=false;Screen.autorotateToPortraitUpsideDown=false;Screen.autorotateToLandscapeLeft=true;Screen.autorotateToLandscapeRight=true;Screen.orientation=ScreenOrientation.AutoRotation;}

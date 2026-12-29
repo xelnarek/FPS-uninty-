@@ -2,6 +2,9 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## Oprawa i menu
+Trzy rzeczywiste tryby rozdzielczości obrazu (480×270, 640×360 i 960×540), ostre HUD i sterowanie niezależne od rozdzielczości sceny, ekran arsenału, opcje głośności dostępne również w pauzie. Tekstura kamienia i mapa normalnych z Poly Haven CC0 są zawarte lokalnie; patrz [licencje i źródła](docs/asset-credits.md).
+
 ## Sterowanie
 | PC | Funkcja |
 | --- | --- |
@@ -11,7 +14,7 @@ Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne 
 | PPM, E lub Shift | magiczny atak naprowadzany od poziomu 3 |
 | R / Escape | restart / pauza |
 
-Na Androidzie: osobne obszary ruchu i kamery, przyciski FIRE, HOMING, JUMP i R. Zbieranie klejnotów odbywa się pomiędzy salwami. Cztery poziomy mocy i zapis najlepszego czasu lokalnie.
+Na Androidzie: osobne obszary ruchu i kamery, przyciski FIRE, HOMING, JUMP, R oraz pauza. Zbieranie klejnotów odbywa się pomiędzy salwami. Cztery poziomy mocy i zapis najlepszego czasu lokalnie.
 
 ## Uruchomienie i kompilacja
 Otwórz projekt w **Unity 6000.6.12f1** z modułami Windows Build Support (Mono) oraz Android Build Support (SDK/NDK i OpenJDK).
@@ -21,4 +24,6 @@ Menu **Build Android APK** tworzy `Builds/Android/EmberAbyss.apk` (ARM64, Androi
 Opcjonalny WebGL nie jest wymagany do gry offline.
 
 Testy logiki niezależnej od Unity: `dotnet run --project Tests/RulesTests.csproj`.
+Opcjonalny test natywnego gracza: uruchom EXE z argumentem `-arena-smoke <katalog wyników>`; testuje rozruch, modele, menu, ruch, pociski, klejnot, śmierć i restart oraz zapisuje ujęcia do wskazanego katalogu. Nie zmienia rekordu gracza.
+
 Paczka źródłowa nie jest binarnym wydaniem gry. Gotowe wydanie powstaje dopiero po udanej kompilacji Unity i sprawdzeniu artefaktów.

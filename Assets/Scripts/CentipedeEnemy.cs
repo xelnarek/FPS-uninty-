@@ -19,6 +19,9 @@ namespace EmberArena
                 var part=node.AddComponent<CentipedeSegment>();parts[i]=part;
                 Assets.Primitive(node.transform,PrimitiveType.Sphere,"Carapace",Assets.Metal,Vector3.zero,new Vector3(.9f,.62f,.72f));
                 Assets.MeshObject(node.transform,"Segment gem",Assets.Gem,Assets.Ember,new Vector3(0,.35f,0));
+                for(int sign=-1;sign<=1;sign+=2){
+                    var spine=Assets.MeshObject(node.transform,"Razor shell",Assets.Dagger,Assets.Verdigris,new Vector3(sign*.43f,.04f,0));spine.transform.localRotation=Quaternion.Euler(0,0,sign*62);
+                }
                 AttachHit(node,.46f,true,i);
             }
         }
@@ -36,7 +39,7 @@ namespace EmberArena
             head+=new Vector3(Mathf.Sin(heading),0,Mathf.Cos(heading))*4.7f*dt;head.y=Mathf.MoveTowards(head.y,1.1f,dt*1.8f)+Mathf.Sin(Age*5)*.02f;
             accum+=dt*45;while(accum>=1){accum--;cursor=(cursor+1)%History;path[cursor]=head;}
             transform.position=head;
-            for(int i=0;i<Segments;i++){var part=parts[i];if(!part.Alive)continue;int at=(cursor-i*9+History)%History;part.transform.position=path[at];}
+            for(int i=0;i<Segments;i++){var part=parts[i];if(!part.Alive)continue;int at=(cursor-i*9+History)%History;part.transform.position=path[at];var dir=path[(at+3)%History]-path[at];if(dir.sqrMagnitude>.0001f)part.transform.rotation=Quaternion.LookRotation(dir);}
             if(!ArenaRules.AtFloor(head.x,head.z)){heading+=Mathf.PI;head=Vector3.ClampMagnitude(head,23f);}
         }
         protected override bool CanContact(Vector3 p){for(int i=0;i<Segments;i++)if(parts[i].Alive&&(parts[i].transform.position-p).sqrMagnitude<.66f*.66f)return true;return false;}
