@@ -83,7 +83,7 @@ namespace EmberArena
                     return;
                 }
             }
-            if(elite&&Age>=nextDodge){nextDodge=Age+.15f;if(Game.Pool.TryIncoming(transform.position,2.1f,out var incoming)){dodge=Vector3.Cross(Vector3.up,incoming).normalized*(Random.value>.5f?1f:-1f);}}
+            if(elite&&Age>=nextDodge){nextDodge=Age+.15f;if(Game.Pool.TryIncoming(transform.position,2.1f,out var incoming)){dodge=Vector3.Cross(Vector3.up,incoming).normalized*Game.Random.Sign();}}
             dodge=Vector3.MoveTowards(dodge,Vector3.zero,dt*1.7f);
             velocity=Vector3.MoveTowards(velocity,(dir+dodge*.75f).normalized*(elite?7.4f:4.7f),dt*18f);
             transform.position+=velocity*dt;Face(target,dt);if(jaw)jaw.localRotation=Quaternion.Euler(12+Mathf.Sin(Age*(elite?17:11))*11,0,0);if(skullVisual)skullVisual.localRotation=Quaternion.Euler(Mathf.Sin(Age*5)*4,0,Mathf.Sin(Age*3.1f)*6);
