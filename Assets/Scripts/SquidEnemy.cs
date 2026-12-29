@@ -1,0 +1,40 @@
+using UnityEngine;
+namespace EmberArena
+{
+    public sealed class SquidEnemy : EnemyBase
+    {
+        Transform crystal;readonly Transform[] tentacles=new Transform[6];Transform mantle;
+        float nextSpawn,angle;
+        protected override Sfx Voice=>Sfx.SquidLoop;
+        protected override float HP=>5;
+        protected override int Drops=>3;
+        protected override float HitRadius=>1.3f;
+        public override Vector3 Aim=>crystal?crystal.position:transform.position;
+        protected override void Build()
+        {
+            var shell=Part(PrimitiveType.Sphere,"Spawner mantle",Assets.Metal,Vector3.zero,new Vector3(1.15f,1.6f,1.15f));MainRenderer=shell.GetComponent<Renderer>();mantle=shell.transform;AttachHit(Visual.gameObject,.65f);
+            for(int i=0;i<6;i++){float a=i*Mathf.PI/3;var limb=Part(PrimitiveType.Capsule,"Tentacle",Assets.Ash,new Vector3(Mathf.Cos(a)*.38f,-.89f,Mathf.Sin(a)*.38f),new Vector3(.16f,.53f,.16f));limb.transform.localRotation=Quaternion.Euler(20,0,i*35);tentacles[i]=limb.transform;
+                var rib=Assets.MeshObject(Visual,"Mantle ridge",Assets.Dagger,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.52f,.25f,Mathf.Sin(a)*.52f));rib.transform.localScale=new Vector3(1.6f,1.9f,1.6f);}
+            var core=Assets.MeshObject(Visual,"Vulnerable crystal",Assets.Gem,Assets.Amber,new Vector3(.89f,.08f,0));core.transform.localScale=Vector3.one*1.5f;crystal=core.transform;// Body hitbox deflects; crystal has a separate weak volume.
+            var weak=new GameObject("Crystal weak");weak.transform.SetParent(Visual,false);weak.transform.localPosition=crystal.localPosition;AttachHit(weak,.34f,true);
+            RetroAssets.Glow(core.transform,new Color(1,.43f,.08f),6,1.7f);
+        }
+        protected override void OnSpawn(){nextSpawn=3f+Random.Range(.2f,1.6f);angle=Mathf.Atan2(transform.position.z,transform.position.x);}
+        protected override bool Damage(float amount,EnemyHitbox box)
+        {
+            if(box==null||!box.isWeakPoint)return false;
+            Game.Audio.Play(Sfx.HitTick,box.transform.position,.48f,1+(5-Health)*.1f);return base.Damage(amount,box);
+        }
+        public override void Hit(float amount,EnemyHitbox box,Vector3 where)
+        {
+            if(box==null||!box.isWeakPoint){Game.Audio.Play(Sfx.EnemyDeflect,where,.5f);Game.Pool.Sparks(where,2);return;}
+            base.Hit(amount,box,where);
+        }
+        protected override void Step(float dt)
+        {
+            angle+=.03f*dt;transform.position=new Vector3(Mathf.Cos(angle)*21.5f,2.3f+Mathf.Sin(Age*1.3f)*.35f,Mathf.Sin(angle)*21.5f);
+            transform.Rotate(0,25*dt,0);mantle.localScale=new Vector3(1.15f*(1+.05f*Mathf.Sin(Age*3)),1.6f,1.15f);for(int i=0;i<tentacles.Length;i++)tentacles[i].localRotation=Quaternion.Euler(22+Mathf.Sin(Age*5+i)*19,0,i*35+Mathf.Cos(Age*3+i)*8);
+            if(Age>=nextSpawn){nextSpawn=Age+Random.Range(11f,14.5f);for(int i=0;i<6;i++)Game.Pool.SpawnEnemy(EnemyKind.SkullI,transform.position+Random.insideUnitSphere*1.25f);}
+        }
+    }
+}

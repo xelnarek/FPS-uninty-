@@ -1,0 +1,226 @@
+using UnityEngine;
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine.EventSystems;
+
+namespace EmberArena
+{
+    public sealed class GameLoopManager:MonoBehaviour
+    {
+        public ArenaRules Rules {get;private set;}
+        public RelicRules Relics {get;private set;}
+        public RelicField Powerups {get;private set;}
+        public RetroAssets Assets {get;private set;}
+        public ProceduralAudio Audio {get;private set;}
+        public PlayerController Player {get;private set;}
+        public ObjectPool Pool {get;private set;}
+        public RetroRenderer Renderer {get;private set;}
+        public GameObject Arena {get;private set;}
+        public float GameTime {get;private set;}
+        public float HomingAccumulator {get;set;}
+        public bool Playing=>state==State.Playing;
+        public bool SmokeMode {get;private set;}
+        enum State { Ready,Playing,Paused,Dead,PerkChoice }
+        State state;
+        SpawnDirector director;ArenaHud hud;float best,slowLeft;
+        bool initialized;
+        const string BestKey="emberarena.best.v1";
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Bootstrap()
+        {
+            if(FindFirstObjectByType<GameLoopManager>()!=null)return;
+            new GameObject("EMBER Arena Runtime").AddComponent<GameLoopManager>();
+        }
+        void Awake()
+        {
+            Time.timeScale=1;state=State.Ready;Rules=new ArenaRules();Relics=new RelicRules();best=PlayerPrefs.GetFloat(BestKey,0);
+            Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
+            BuildArena();
+            Player=new GameObject("Player").AddComponent<PlayerController>();Player.transform.SetParent(transform,false);Player.Setup(this,Assets);
+            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);
+            Pool=gameObject.AddComponent<ObjectPool>();Pool.Setup(this,Assets);director=new SpawnDirector(this);Powerups=new RelicField(this,Assets);
+            if(!FindFirstObjectByType<EventSystem>()){var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(transform,false);}
+            hud=new GameObject("Crisp HUD",typeof(RectTransform)).AddComponent<ArenaHud>();hud.transform.SetParent(transform,false);hud.Setup(this,Assets,Player);
+        }
+        void Start(){
+            Pool.PrewarmAll();initialized=true;hud.Tick(0,best);Debug.Log("EMBER READY: arena + pools + HUD");
+            var arguments=System.Environment.GetCommandLineArgs();int flag=Array.IndexOf(arguments,"-arena-smoke");
+            if(flag>=0&&flag+1<arguments.Length){SmokeMode=true;Application.runInBackground=true;StartCoroutine(Smoke(arguments[flag+1]));}
+        }
+        IEnumerator Smoke(string directory)
+        {
+            Directory.CreateDirectory(directory);
+            // QA is opt-in and does not change player records or options.
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"01-menu.png"));
+            yield return new WaitForSecondsRealtime(.35f);
+            hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"02-arsenal.png"));
+            yield return new WaitForSecondsRealtime(.35f);
+            hud.OpenSmokeDetails(2);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
+            yield return new WaitForSecondsRealtime(.35f);
+            Renderer.SetQuality(2);Player.TouchActivated();BeginOrRestart();hud.SetTouch(false);
+            yield return new WaitForSecondsRealtime(.2f);var origin=Player.transform.position;Player.TouchMove=new Vector2(0,1);
+            yield return new WaitForSecondsRealtime(.4f);Player.TouchMove=Vector2.zero;
+            if((Player.transform.position-origin).sqrMagnitude<.1f){Debug.LogError("EMBER SMOKE FAIL: movement");Application.Quit(1);yield break;}
+            Player.TouchFire=true;yield return new WaitForSecondsRealtime(.24f);
+            if(Pool.ActiveDaggers<1){Debug.LogError("EMBER SMOKE FAIL: projectile pool");Application.Quit(2);yield break;}
+            Player.TouchFire=false;Pool.ResetAll();
+            for(int i=0;i<9;i++){float x=(i-4)*1.5f;Pool.SpawnEnemy((EnemyKind)i,new Vector3(x,1.3f,Player.transform.position.z+8+(i%2)*2));}
+            if(Pool.ActiveEnemies!=9){Debug.LogError("EMBER SMOKE FAIL: 9 enemy types");Application.Quit(3);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"04-arena.png"));
+            yield return new WaitForSecondsRealtime(.35f);Pool.ResetAll();
+            Pool.SpawnGem(Player.transform.position+Vector3.up*.92f);float limit=Time.realtimeSinceStartup+2;
+            while(Rules.Gems==0&&Time.realtimeSinceStartup<limit)yield return null;
+            if(Rules.Gems==0){Debug.LogError("EMBER SMOKE FAIL: gem collection");Application.Quit(4);yield break;}
+            Powerups.Place(RelicKind.Veil,Player.transform.position);yield return new WaitForSecondsRealtime(.18f);
+            if(Relics.Remaining(RelicKind.Veil)<=0){Debug.LogError("EMBER SMOKE FAIL: relic pickup");Application.Quit(6);yield break;}
+            EnemyContact(Player.transform.position);
+            if(!Playing||Relics.Remaining(RelicKind.Veil)>0){Debug.LogError("EMBER SMOKE FAIL: ward");Application.Quit(7);yield break;}
+            for(int i=Rules.Gems;i<10;i++)CollectGem(Player.transform.position);
+            if(!Relics.ChoicePending){Debug.LogError("EMBER SMOKE FAIL: perk offer");Application.Quit(8);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"05-perks.png"));
+            yield return new WaitForSecondsRealtime(.35f);SelectPerk(PerkKind.Strider);
+            if(!Playing||Relics.Rank(PerkKind.Strider)!=1){Debug.LogError("EMBER SMOKE FAIL: perk selection");Application.Quit(9);yield break;}
+            Pool.ResetAll();director.Reset();Pool.SpawnEnemy(EnemyKind.VeilBoss,new Vector3(0,1.5f,14));director.Tick(105);
+            if(!director.PendingOracle||!Pool.ActiveBoss||Pool.ActiveBoss.Kind!=EnemyKind.VeilBoss){Debug.LogError("EMBER SMOKE FAIL: delayed oracle queue");Application.Quit(10);yield break;}
+            Pool.ReturnEnemy(Pool.ActiveBoss);director.Tick(105.1f);
+            if(director.PendingOracle||!Pool.ActiveBoss||Pool.ActiveBoss.Kind!=EnemyKind.OracleBoss){Debug.LogError("EMBER SMOKE FAIL: queued oracle release");Application.Quit(11);yield break;}
+            var released=Pool.ActiveBoss;director.Tick(105.2f);
+            if(Pool.ActiveBoss!=released){Debug.LogError("EMBER SMOKE FAIL: duplicate oracle");Application.Quit(12);yield break;}
+            for(int i=0;i<42;i++)Audio.Play(Sfx.SprayShot,Player.transform.position,.2f,1,true);
+            if(!Audio.CriticalPlaying){Debug.LogError("EMBER SMOKE FAIL: boss cue evicted by bursts");Application.Quit(13);yield break;}
+            Pool.ResetAll();director.Reset();
+            Die("PRÓBA ZAKOŃCZONA");yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"06-finale.png"));
+            yield return new WaitForSecondsRealtime(.35f);Restart();
+            if(!Playing||Rules.Gems!=0||Rules.Level!=1||Pool.ActiveEnemies!=0||Relics.Picks!=0){Debug.LogError("EMBER SMOKE FAIL: restart");Application.Quit(5);yield break;}
+            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, death, restart");Application.Quit(0);
+        }
+        // QA capture is entirely inside Unity; no desktop/window screenshot.
+        void CaptureFrame(string path)
+        {
+            var canvases=FindObjectsByType<Canvas>(FindObjectsInactive.Exclude,FindObjectsSortMode.None);
+            var cameraObject=new GameObject("QA compositor");var uiCamera=cameraObject.AddComponent<Camera>();uiCamera.enabled=false;uiCamera.orthographic=true;uiCamera.orthographicSize=360;uiCamera.clearFlags=CameraClearFlags.SolidColor;uiCamera.backgroundColor=Color.black;uiCamera.cullingMask=1<<31;uiCamera.nearClipPlane=.1f;uiCamera.farClipPlane=100;uiCamera.transform.position=new Vector3(0,0,-10);
+            var rt=new RenderTexture(1280,720,24,RenderTextureFormat.ARGB32);rt.Create();uiCamera.targetTexture=rt;
+            var layerMap=new System.Collections.Generic.Dictionary<GameObject,int>();
+            var priorCamera=new Camera[canvases.Length];var priorMode=new RenderMode[canvases.Length];var priorDistance=new float[canvases.Length];
+            RenderTexture previous=RenderTexture.active;
+            try{
+                Player.View.Render();
+                for(int i=0;i<canvases.Length;i++){
+                    var c=canvases[i];priorMode[i]=c.renderMode;priorCamera[i]=c.worldCamera;priorDistance[i]=c.planeDistance;
+                    foreach(var node in c.GetComponentsInChildren<Transform>(true)){layerMap[node.gameObject]=node.gameObject.layer;node.gameObject.layer=31;}
+                    c.renderMode=RenderMode.ScreenSpaceCamera;c.worldCamera=uiCamera;c.planeDistance=1;
+                }
+                Canvas.ForceUpdateCanvases();uiCamera.Render();RenderTexture.active=rt;
+                var frame=new Texture2D(1280,720,TextureFormat.RGB24,false);frame.ReadPixels(new Rect(0,0,1280,720),0,0);frame.Apply();
+                File.WriteAllBytes(path,frame.EncodeToPNG());Destroy(frame);
+            }finally{
+                RenderTexture.active=previous;
+                for(int i=0;i<canvases.Length;i++){var c=canvases[i];c.renderMode=priorMode[i];c.worldCamera=priorCamera[i];c.planeDistance=priorDistance[i];}
+                foreach(var e in layerMap)e.Key.layer=e.Value;
+                uiCamera.targetTexture=null;rt.Release();Destroy(rt);Destroy(cameraObject);Canvas.ForceUpdateCanvases();
+            }
+        }
+        void BuildArena()
+        {
+            Arena=Assets.MeshObject(transform,"Arena floor",Assets.Platform,Assets.Stone,Vector3.zero);Arena.AddComponent<MeshCollider>().sharedMesh=Assets.Platform;
+            for(int i=0;i<64;i++){float a=i*2*Mathf.PI/64;var p=new Vector3(Mathf.Cos(a)*23.75f,.025f,Mathf.Sin(a)*23.75f);var mark=Assets.Primitive(transform,PrimitiveType.Cube,"Edge mark",i%8==0?Assets.Amber:Assets.Metal,p,new Vector3(.5f,.04f,.20f));mark.transform.localRotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg+90,0);}
+            // Silhouettes outside the platform make distance and edge readable; no gameplay collision.
+            for(int i=0;i<16;i++){
+                float a=i*Mathf.PI/8f;var pos=new Vector3(Mathf.Cos(a)*28,-3.6f,Mathf.Sin(a)*28);
+                var obelisk=Assets.Primitive(transform,PrimitiveType.Cube,"Basalt silhouette",Assets.Metal,pos,new Vector3(.9f,5+(i%3)*1.5f,.9f));
+                obelisk.transform.rotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg+45,0);
+                if(i%2==0){
+                    var glow=Assets.MeshObject(transform,"Distant ember",Assets.Gem,Assets.Amber,pos+Vector3.up*(2.7f+(i%3)*.75f));
+                    glow.transform.localScale=Vector3.one*1.7f;
+                }
+            }
+            // Soft global directional fill keeps silhouettes readable without flattening the night.
+            var fill=new GameObject("Moonlit soft fill");fill.transform.SetParent(transform,false);fill.transform.rotation=Quaternion.Euler(48,-35,0);
+            var ambient=fill.AddComponent<Light>();ambient.type=LightType.Directional;ambient.color=new Color(.61f,.72f,1);ambient.intensity=.57f;ambient.shadows=LightShadows.None;
+            // Four atmospheric low-intensity beacons: depth cues, not obstacles.
+            for(int i=0;i<4;i++){float a=i*Mathf.PI/2+.5f;var node=new GameObject("Arena beacon");node.transform.SetParent(transform,false);node.transform.localPosition=new Vector3(Mathf.Cos(a)*19,2.4f,Mathf.Sin(a)*19);RetroAssets.Glow(node.transform,i%2==0?new Color(.75f,.2f,.07f):new Color(.08f,.38f,.46f),13,1.6f);}
+            // Original eldritch symbols form a ritual boundary, but never block the player.
+            for(int i=0;i<24;i++){
+                float a=i*Mathf.PI/12;var rune=Assets.MeshObject(transform,"Ritual seal",Assets.Dagger,i%3==0?Assets.Violet:Assets.Verdigris,new Vector3(Mathf.Cos(a)*22.5f,.025f,Mathf.Sin(a)*22.5f));rune.transform.localRotation=Quaternion.Euler(90,-a*Mathf.Rad2Deg,0);rune.transform.localScale=new Vector3(1.7f,1.8f,.3f);
+            }
+            // Dim runes form a safe origin marker; no hidden colliders.
+            for(int i=0;i<8;i++){float a=i*Mathf.PI/4;Assets.Primitive(transform,PrimitiveType.Cube,"Origin rune",Assets.Metal,new Vector3(Mathf.Cos(a)*2,.01f,Mathf.Sin(a)*2),new Vector3(.35f,.025f,.11f)).transform.rotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg,0);}
+        }
+        public void ActivateTouch(){if(hud)hud.SetTouch(true);Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
+        public void BeginOrRestart()
+        {
+            if(!initialized)return;
+            if(state==State.Dead||state==State.Ready){ResetRun();}
+            state=State.Playing;Time.timeScale=1;AudioListener.pause=false;
+            if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}else{Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
+            hud.ScreenState("","",false);
+        }
+        public void Restart()
+        {
+            if(!initialized)return;
+            ResetRun();
+            #if UNITY_WEBGL
+            if(!Player.TouchMode&&Cursor.lockState!=CursorLockMode.Locked){state=State.Ready;hud.ScreenState("Gotowy na kolejną próbę.","GRAJ",true);return;}
+#endif
+            state=State.Playing;AudioListener.pause=false;hud.ScreenState("","",false);
+            if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
+        }
+        void ResetRun()
+        {
+            Time.timeScale=1;AudioListener.pause=false;Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.Tick(0,best);Physics.SyncTransforms();
+        }
+        void Update()
+        {
+            if(!initialized)return;
+            if(Input.touchCount>0&&!Player.TouchMode)Player.TouchActivated();
+            if(Input.GetKeyDown(KeyCode.R)){Restart();return;}
+            if(state==State.PerkChoice){if(Input.GetKeyDown(KeyCode.Alpha1))SelectPerk(PerkKind.Strider);else if(Input.GetKeyDown(KeyCode.Alpha2))SelectPerk(PerkKind.Resonance);else if(Input.GetKeyDown(KeyCode.Alpha3))SelectPerk(PerkKind.Focus);return;}
+            if(state!=State.Playing)return;
+            if(Input.GetKeyDown(KeyCode.Escape)&&!Player.TouchMode){Pause();return;}
+            if(!Player.TouchMode&&Cursor.lockState!=CursorLockMode.Locked){Pause();return;}
+            if(slowLeft>0){slowLeft-=Time.unscaledDeltaTime;if(slowLeft<=0)Time.timeScale=1;}
+            float dt=ArenaRules.ClampFrame(Time.deltaTime);GameTime+=dt;
+            Player.Tick(dt);if(!Playing)return;
+            Relics.Tick(dt);Powerups.Tick(dt);director.Tick(GameTime);Pool.Tick(dt);hud.Tick(GameTime,best);
+        }
+        public void CollectGem(Vector3 p)
+        {
+            Audio.Play(Sfx.GemChime,p,.65f,.95f+Rules.Level*.055f);hud.MarkGem();
+            if(Rules.Collect()){Audio.Play(Sfx.LevelUpChord,p,.8f,1,true);Pool.Sparks(p,20);Player.Kick(2.2f);
+                Relics.Offer();state=State.PerkChoice;slowLeft=0;Time.timeScale=0;Player.TouchFire=Player.TouchHoming=false;Player.TouchMove=Player.TouchLook=Vector2.zero;
+                Cursor.lockState=CursorLockMode.None;Cursor.visible=true;hud.ShowPerks();
+            }
+        }
+        public void SelectPerk(PerkKind perk)
+        {
+            if(state!=State.PerkChoice||!Relics.Choose(perk))return;state=State.Playing;Time.timeScale=1;slowLeft=.24f;Time.timeScale=.26f;
+            if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}hud.ScreenState("","",false);
+        }
+        public void HitFeedback(){hud.MarkHit();}
+        public void EnemyContact(Vector3 position)
+        {
+            bool fresh=Relics.Remaining(RelicKind.Veil)>0;
+            if(!Relics.AbsorbContact()){Die("DOTYK CIEMNOŚCI");return;}
+            if(fresh){Pool.Sparks(position,12);Audio.Play(Sfx.EnemyDeflect,position,.8f);Player.Kick(2);}
+        }
+        public void Die(string why)
+        {
+            if(!Playing)return;state=State.Dead;Time.timeScale=0;slowLeft=0;
+            AudioListener.pause=false;Pool.StopEnemyAudio();Audio.ResetAudio();Audio.Play(Sfx.PlayerDeath,Player.transform.position,.8f,1,true);
+            if(!SmokeMode&&GameTime>best){best=GameTime;PlayerPrefs.SetFloat(BestKey,best);PlayerPrefs.Save();}
+            hud.Tick(GameTime,best);hud.ScreenState(why+"  •  [R] kolejna próba","ZAGRAJ PONOWNIE",true);
+            Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
+        }
+        public void TogglePause(){if(Playing)Pause();else if(state==State.Paused)BeginOrRestart();}
+        void Pause()
+        {
+            if(!Playing)return;state=State.Paused;slowLeft=0;Time.timeScale=0;AudioListener.pause=true;
+            Player.TouchFire=Player.TouchHoming=false;Player.TouchMove=Player.TouchLook=Vector2.zero;
+            Cursor.lockState=CursorLockMode.None;Cursor.visible=true;hud.ScreenState("PAUZA — kliknij, aby wrócić.","WZNÓW",true);
+        }
+        void OnApplicationFocus(bool focus){if(!SmokeMode&&!focus&&initialized)Pause();}
+        void OnApplicationPause(bool paused){if(!SmokeMode&&paused&&initialized)Pause();}
+        void OnDestroy(){Time.timeScale=1;AudioListener.pause=false;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
+    }
+}

@@ -1,0 +1,84 @@
+using UnityEngine;
+
+namespace EmberArena
+{
+    public sealed class PlayerController : MonoBehaviour
+    {
+        public GameLoopManager Game;
+        public Camera View;
+        public CharacterController Body;
+        public Transform Hand;
+        public DaggerWeapon Weapon;
+        public bool forceMobileControls;
+        public Vector2 TouchMove, TouchLook;
+        public bool TouchFire, TouchHoming;
+        public bool TouchMode { get; private set; }
+        public Vector3 Velocity { get; private set; }
+        public float groundFriction=8, groundAccel=42, airAccel=15, moveSpeed=8.5f, gravity=24, jumpSpeed=8.1f;
+        float pitch,jumpBuffer,shake;
+        public void Setup(GameLoopManager game,RetroAssets assets)
+        {
+            Game=game;Body=gameObject.AddComponent<CharacterController>();Body.height=1.75f;Body.radius=.34f;Body.center=new Vector3(0,.875f,0);Body.stepOffset=.32f;Body.minMoveDistance=0;
+            var c=new GameObject("First person").transform;c.SetParent(transform,false);c.localPosition=new Vector3(0,1.56f,0);
+            View=c.gameObject.AddComponent<Camera>();View.fieldOfView=86;c.gameObject.AddComponent<AudioListener>();
+            Hand=new GameObject("Ember hand").transform;Hand.SetParent(c,false);Hand.localPosition=new Vector3(.43f,-.41f,.84f);
+            var palm=assets.Primitive(Hand,PrimitiveType.Sphere,"Palm",assets.Ash,Vector3.zero,new Vector3(.20f,.22f,.33f));palm.transform.localRotation=Quaternion.Euler(18,0,20);
+            for(int i=0;i<4;i++){var finger=assets.Primitive(Hand,PrimitiveType.Capsule,"Finger",assets.Ash,new Vector3(-.085f+i*.052f,.04f,.16f),new Vector3(.045f,.095f,.045f));finger.transform.localRotation=Quaternion.Euler(76,0,0);}
+            var wrist=assets.Primitive(Hand,PrimitiveType.Cube,"Obsidian bracer",assets.Obsidian,new Vector3(0,-.06f,-.15f),new Vector3(.25f,.19f,.17f));wrist.transform.localRotation=Quaternion.Euler(4,0,14);
+            for(int i=-1;i<=1;i+=2){var inlay=assets.MeshObject(Hand,"Copper guard",assets.Dagger,assets.Amber,new Vector3(i*.105f,.025f,-.13f));inlay.transform.localScale=new Vector3(.5f,.4f,.55f);}
+            Weapon=gameObject.AddComponent<DaggerWeapon>();Weapon.Setup(game,this,assets);
+            TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;
+            if(Application.isMobilePlatform){Screen.autorotateToPortrait=false;Screen.autorotateToPortraitUpsideDown=false;Screen.autorotateToLandscapeLeft=true;Screen.autorotateToLandscapeRight=true;Screen.orientation=ScreenOrientation.AutoRotation;}
+            ResetPlayer();
+        }
+        public void TouchActivated(){TouchMode=true;Game.ActivateTouch();}
+        public void QueueJump(){jumpBuffer=.14f;}
+        public void RequestRestart(){Game.Restart();}
+        public void ResetPlayer()
+        {
+            if(Body)Body.enabled=false;transform.position=new Vector3(0,.12f,0);transform.rotation=Quaternion.identity;
+            if(Body)Body.enabled=true;
+            Velocity=Vector3.zero;pitch=jumpBuffer=shake=0;TouchMove=TouchLook=Vector2.zero;TouchFire=TouchHoming=false;
+            if(View)View.transform.localRotation=Quaternion.identity;
+        }
+        public void Kick(float amount){shake=Mathf.Max(shake,amount);}
+        public void DaggerJump(Vector3 direction)
+        {
+            if(Vector3.Dot(direction,Vector3.down)<=.42f)return;
+            var v=Velocity;v.y=Mathf.Max(v.y,0)+11f;v-=new Vector3(direction.x,0,direction.z)*5.5f;Velocity=v;Kick(2.4f);
+        }
+        public void Tick(float dt)
+        {
+            if(Input.touchCount>0&&!TouchMode)TouchActivated();
+            if(Input.GetKeyDown(KeyCode.R)){RequestRestart();return;}
+            if(!Game.Playing){TouchLook=Vector2.zero;return;}
+            if(!TouchMode&&Cursor.lockState!=CursorLockMode.Locked)return;
+            Vector2 look=TouchMode?TouchLook*.13f:new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*2.15f;
+            TouchLook=Vector2.zero;
+            transform.Rotate(0,look.x,0);
+            pitch=Mathf.Clamp(pitch-look.y,-88f,88f);
+            shake=Mathf.MoveTowards(shake,0,16f*dt);float wave=Mathf.Sin(Game.GameTime*77)*shake;
+            View.transform.localRotation=Quaternion.Euler(pitch+wave,0,wave*.3f);
+            Vector2 axis=TouchMode?TouchMove:new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
+            axis=Vector2.ClampMagnitude(axis,1);
+            Vector3 wish=transform.right*axis.x+transform.forward*axis.y;
+            if(Input.GetKeyDown(KeyCode.Space))QueueJump();
+            jumpBuffer=Mathf.Max(0,jumpBuffer-dt);
+            bool ground=Body.isGrounded;
+            Vector3 v=Velocity,flat=new Vector3(v.x,0,v.z);
+            if(ground){float speed=flat.magnitude;if(speed>0){float dec=Mathf.Max(speed,2)*groundFriction*dt;flat*=Mathf.Max(0,speed-dec)/speed;}if(v.y<=0)v.y=-1f;}
+            float speedMax=moveSpeed*Game.Relics.SpeedMultiplier;
+            float add=speedMax*wish.magnitude-Vector3.Dot(flat,wish.normalized);
+            if(add>0)flat+=wish.normalized*Mathf.Min(add,(ground?groundAccel:airAccel)*speedMax*dt);
+            flat=Vector3.ClampMagnitude(flat,22f);
+            if(ground&&jumpBuffer>0){v.y=jumpSpeed;jumpBuffer=0;}
+            else if(!ground)v.y-=gravity*dt;
+            v.x=flat.x;v.z=flat.z;
+            var hit=Body.Move(v*dt);if((hit&CollisionFlags.Above)!=0&&v.y>0)v.y=0;Velocity=v;
+            if(ArenaRules.FallDeath(transform.position.y)){Game.Die("VOID");return;}
+            bool fire=TouchMode?TouchFire:Input.GetMouseButton(0);
+            bool homing=TouchMode?TouchHoming:Input.GetMouseButton(1)||Input.GetKey(KeyCode.E)||Input.GetKey(KeyCode.LeftShift);
+            Weapon.Tick(dt,fire,homing);
+        }
+    }
+}

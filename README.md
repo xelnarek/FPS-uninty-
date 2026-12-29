@@ -1,3 +1,32 @@
-# FPS Unity — arena survival offline
+# EMBER ABYSS — FPS arena survival
 
-Projekt osobny od LOBO. Założenia: oryginalna retro arena survival, proceduralna oprawa, Unity Built-in, klasyczne sterowanie i zapis rekordu lokalnie. Cel wydania: przenośny ZIP Windows (EXE + katalog danych) oraz APK Android; bez kont, serwera i internetu. Kod i testy w kolejnej gałęzi implementacyjnej.
+Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
+
+## Oprawa i menu
+Trzy rzeczywiste tryby rozdzielczości obrazu (480×270, 640×360 i 960×540), ostre HUD i sterowanie niezależne od rozdzielczości sceny, ekran arsenału, opcje głośności dostępne również w pauzie. Tekstura kamienia i mapa normalnych z Poly Haven CC0 są zawarte lokalnie; patrz [licencje i źródła](docs/asset-credits.md).
+
+## Zasłona i relikty
+Co 24 sekundy na arenie pojawia się czasowy relikt: Osłona (jedno trafienie i 1,1 s ochrony), Pęd (+25% ruchu przez 10 s) lub Grawitacja (dodatkowy zasięg przyciągania przez 12 s). Przy wzroście mocy wybierasz perk do końca próby: Wędrowiec, Rezonans lub Skupienie. Strażnik Zasłony (od 63 s) ma zamykające się oko, sygnalizowaną szarżę i wsparcie. Wyrocznia Głębin (od 105 s, jeśli nie ma aktywnego bossa) krąży po arenie, okresowo chroni oko i wypuszcza małe pająki. W falach bez końca rodzaje minibossów przeplatają się. Trafienie w pancerz nie zadaje obrażeń. Wszystkie bonusy resetują się przy nowej próbie; oryginalne progi czterech poziomów mocy pozostają.
+
+## Sterowanie
+| PC | Funkcja |
+| --- | --- |
+| WASD, mysz | ruch i obrót |
+| Spacja | skok |
+| Krótki LPM / przytrzymanie | salwa / strumień |
+| PPM, E lub Shift | magiczny atak naprowadzany od poziomu 3 |
+| R / Escape | restart / pauza |
+
+Na Androidzie: osobne obszary ruchu i kamery, przyciski FIRE, HOMING, JUMP, R oraz pauza. Zbieranie klejnotów odbywa się pomiędzy salwami. Cztery poziomy mocy i zapis najlepszego czasu lokalnie.
+
+## Uruchomienie i kompilacja
+Otwórz projekt w **Unity 6000.6.12f1** z modułami Windows Build Support (Mono) oraz Android Build Support (SDK/NDK i OpenJDK).
+Otwórz `Assets/Scenes/Arena.unity` i wybierz Play. Scena oraz efekty są montowane przez kod przy uruchomieniu.
+Menu **Tools → Ember Arena → Build Windows portable** tworzy `Builds/Windows/EmberAbyss.exe` i katalogi danych. Polecenie `python scripts/package-windows.py` pakuje prawdziwy build do ZIP z sumą SHA-256. Rozpakuj cały katalog i uruchom EXE. Nie potrzebujesz Unity ani połączenia do gry.
+Menu **Build Android APK** tworzy `Builds/Android/EmberAbyss.apk` (ARM64, Android 8+); instalacja wymaga zgody Androida na instalację spoza sklepu.
+Opcjonalny WebGL nie jest wymagany do gry offline.
+
+Testy logiki niezależnej od Unity: `dotnet run --project Tests/RulesTests.csproj`.
+Opcjonalny test natywnego gracza: uruchom EXE z argumentem `-arena-smoke <katalog wyników>`; testuje rozruch, modele, menu, ruch, pociski, klejnot, śmierć i restart oraz zapisuje ujęcia do wskazanego katalogu. Nie zmienia rekordu gracza.
+
+Paczka źródłowa nie jest binarnym wydaniem gry. Gotowe wydanie powstaje dopiero po udanej kompilacji Unity i sprawdzeniu artefaktów.

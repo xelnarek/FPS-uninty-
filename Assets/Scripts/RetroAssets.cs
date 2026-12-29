@@ -1,0 +1,98 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace EmberArena
+{
+    public sealed class RetroAssets : MonoBehaviour
+    {
+        readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
+        public Material Stone, Bone, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
+        public Mesh Dagger, Gem, Platform, Ring;
+        public Font Font { get; private set; }
+        public void Build()
+        {
+            Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (!Font) Font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            Stone = Surface(new Color(.44f,.48f,.52f),new Color(.018f,.022f,.027f));
+            Bone = Surface(new Color(.82f,.72f,.60f),new Color(.14f,.085f,.04f));
+            Ember = Surface(new Color(.82f,.12f,.06f),new Color(2.4f,.12f,.035f));
+            Amber = Surface(new Color(.95f,.48f,.10f),new Color(2.2f,.65f,.06f));
+            Violet = Surface(new Color(.42f,.16f,.67f),new Color(.7f,.13f,1.8f));
+            Metal = Surface(new Color(.14f,.20f,.22f), new Color(.035f,.09f,.12f));
+            Ash = Surface(new Color(.31f,.29f,.30f),new Color(.13f,.08f,.1f));
+            Obsidian=Surface(new Color(.07f,.065f,.08f),new Color(.018f,.012f,.026f));
+            Verdigris=Surface(new Color(.16f,.34f,.33f),new Color(.02f,.15f,.12f));
+            Texture2D tiles = Own(new Texture2D(128,128,TextureFormat.RGBA32,false));
+            tiles.name="Procedural stone"; tiles.filterMode=FilterMode.Point; tiles.wrapMode=TextureWrapMode.Repeat;
+            var px = new Color32[128*128];var rng=new System.Random(263);
+            for(int y=0;y<128;y++)for(int x=0;x<128;x++)
+            {
+                int xx=(x+(y/32%2)*16)%32,yy=y%32;int n=rng.Next(0,22);bool seam=xx<2||yy<2;
+                byte v=(byte)(seam?15+n/3:47+n);
+                px[x+y*128]=new Color32(v,(byte)(v+5),(byte)(v+9),255);
+            }
+            tiles.SetPixels32(px);tiles.Apply(false,true);
+            var sourced=Resources.Load<Texture2D>("ArenaStone");Stone.mainTexture=sourced?sourced:tiles;
+            if(!sourced)Stone.color=new Color(.30f,.34f,.38f);
+            var normal=Resources.Load<Texture2D>("ArenaStoneNormal");
+            if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.65f);}
+            Dagger=Own(Crystal("Ember shard",.075f,.33f));Gem=Own(Crystal("Heart gem",.17f,.22f));
+            Platform=Own(Disk(ArenaRules.Radius,96));Ring=Own(Annulus());
+        }
+        public T Own<T>(T resource) where T:UnityEngine.Object { owned.Add(resource);return resource; }
+        public Material Surface(Color baseColor,Color glow)
+        {
+            var anchor=Resources.Load<Material>("ArenaShaderAnchor");
+            Shader sh=anchor?anchor.shader:Shader.Find("Standard");
+            if(!sh)sh=Shader.Find("Universal Render Pipeline/Lit");
+            if(!sh)sh=Shader.Find("Diffuse");
+            if(!sh)sh=Shader.Find("Sprites/Default");
+            var mat=Own(new Material(sh));
+            if(mat.HasProperty("_Color"))mat.SetColor("_Color",baseColor);
+            if(mat.HasProperty("_BaseColor"))mat.SetColor("_BaseColor",baseColor);
+            if(mat.HasProperty("_EmissionColor")){mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",glow);}
+            if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.15f);
+            return mat;
+        }
+        static Mesh Crystal(string name,float r,float l)
+        {
+            var mesh=new Mesh{name=name};
+            var p=new[]{new Vector3(0,l,0),new Vector3(r,0,0),new Vector3(0,0,r),new Vector3(-r,0,0),new Vector3(0,0,-r),new Vector3(0,-l,0)};
+            var verts=new Vector3[24];var indices=new int[24];int n=0;
+            for(int i=0;i<4;i++){int a=i+1,b=(i+1)%4+1;verts[n++]=p[0];verts[n++]=p[b];verts[n++]=p[a];verts[n++]=p[5];verts[n++]=p[a];verts[n++]=p[b];}
+            for(int i=0;i<indices.Length;i++)indices[i]=i;
+            mesh.vertices=verts;mesh.triangles=indices;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        }
+        static Mesh Annulus()
+        {
+            const int n=48;var mesh=new Mesh{name="Ritual warning ring"};var v=new Vector3[n*2];var tri=new int[n*6];
+            for(int i=0;i<n;i++){float a=i*2*Mathf.PI/n;Vector3 dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));v[i*2]=dir*.86f;v[i*2+1]=dir;}
+            for(int i=0;i<n;i++){int a=i*2,b=((i+1)%n)*2;int k=i*6;tri[k]=a;tri[k+1]=b;tri[k+2]=a+1;tri[k+3]=a+1;tri[k+4]=b;tri[k+5]=b+1;}
+            mesh.vertices=v;mesh.triangles=tri;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        }
+        static Mesh Disk(float radius,int count)
+        {
+            var mesh=new Mesh{name="Round obsidian arena"};var v=new Vector3[count+1];var uv=new Vector2[count+1];var idx=new int[count*3];
+            uv[0]=new Vector2(6,6);
+            for(int i=0;i<count;i++){float a=i*Mathf.PI*2/count;v[i+1]=new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius);uv[i+1]=new Vector2(v[i+1].x*.49f+12,v[i+1].z*.49f+12);idx[i*3]=0;idx[i*3+1]=(i+1)%count+1;idx[i*3+2]=i+1;}
+            mesh.vertices=v;mesh.uv=uv;mesh.triangles=idx;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        }
+        public GameObject MeshObject(Transform parent,string name,Mesh mesh,Material mat,Vector3 pos)
+        {
+            var g=new GameObject(name);g.transform.SetParent(parent,false);g.transform.localPosition=pos;
+            g.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=mat;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;return g;
+        }
+        public GameObject Primitive(Transform parent,PrimitiveType type,string name,Material mat,Vector3 pos,Vector3 scale)
+        {
+            var g=GameObject.CreatePrimitive(type);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=pos;g.transform.localScale=scale;
+            var col=g.GetComponent<Collider>();if(col){col.enabled=false;Destroy(col);}
+            var r=g.GetComponent<Renderer>();r.sharedMaterial=mat;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;return g;
+        }
+        public static Light Glow(Transform t,Color color,float radius,float intensity)
+        {
+            var l=t.gameObject.AddComponent<Light>();l.type=LightType.Point;l.color=color;l.range=radius;l.intensity=intensity;l.shadows=LightShadows.None;return l;
+        }
+        void OnDestroy(){for(int i=owned.Count-1;i>=0;i--)if(owned[i])Destroy(owned[i]);owned.Clear();}
+    }
+}

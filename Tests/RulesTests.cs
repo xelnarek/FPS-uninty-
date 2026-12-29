@@ -1,0 +1,42 @@
+using System;
+using EmberArena;
+static class RulesTests
+{
+    static void Check(bool success, string label) { if (!success) throw new Exception(label); }
+    static void Main()
+    {
+        var p = new ArenaRules();
+        Check(p.Level == 1 && p.SprayRate == 20 && p.BurstCount == 10 && !p.SpendHoming(), "start");
+        for (int i=0;i<9;i++) Check(!p.Collect(),"no early level");
+        Check(p.Collect() && p.Level == 2 && p.BurstCount == 20,"10 gems");
+        for (int i=0;i<59;i++) Check(!p.Collect(),"no early level 3");
+        Check(p.Collect() && p.Level == 3 && p.Charges == 0 && p.SprayRate == 40,"70 gems unlock");
+        for(int i=0;i<149;i++) Check(!p.Collect(),"charge accrual");
+        Check(p.SpendHoming() && p.Charges==148,"charge cost");
+        Check(!p.Collect() && p.Charges==149,"unspent threshold");
+        Check(p.Collect() && p.Level==4 && p.Charges==0 && p.SprayRate==100 && p.BurstCount==60,"150 unspent");
+        Check(!p.SpendHoming() && !p.Collect() && p.Charges==1 && p.SpendHoming(),"level 4 charge");
+        Check(ArenaRules.ClampFrame(2f)==.05f && ArenaRules.ClampFrame(-1f)==0f,"clamped time");
+        Check(ArenaRules.AtFloor(24,0) && !ArenaRules.AtFloor(24.1f,0),"edge");
+        Check(!ArenaRules.Magnet(true,0,true) && !ArenaRules.Magnet(false,.1f,true) && ArenaRules.Magnet(false,0,true),"magnet");
+        Check(ArenaRules.FallDeath(-6.51f) && !ArenaRules.FallDeath(-6.5f),"void");
+        p.Reset(); Check(p.Gems==0 && p.Level==1 && p.Charges==0,"reset");
+        var relic=new RelicRules();
+        Check(!relic.Choose(PerkKind.Focus)&&!relic.AbsorbContact(),"no free upgrades or ward");
+        relic.Offer();Check(relic.Choose(PerkKind.Strider)&&!relic.Choose(PerkKind.Strider)&&Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"one perk per milestone");
+        relic.Activate(RelicKind.Haste);Check(Math.Abs(relic.SpeedMultiplier-1.35f)<.001f,"haste stacks with perk");
+        relic.Tick(10.01f);Check(Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"haste expiry");
+        relic.Offer();Check(relic.Choose(PerkKind.Resonance)&&relic.MagnetRadius==12,"resonance");
+        relic.Activate(RelicKind.Gravity);Check(relic.MagnetRadius==17 && relic.MagnetAcceleration>1.5f,"gravity buff");
+        relic.Tick(12.01f);Check(relic.MagnetRadius==12,"gravity expiry");
+        relic.Activate(RelicKind.Veil);Check(relic.AbsorbContact()&&relic.Remaining(RelicKind.Veil)==0,"ward spent once");
+        Check(relic.AbsorbContact(),"ward brief grace");relic.Tick(1.11f);Check(!relic.AbsorbContact(),"grace expiry");
+        relic.Offer();Check(relic.Choose(PerkKind.Focus)&&Math.Abs(relic.AccuracyMultiplier-.88f)<.001f,"focus");
+        relic.Reset();Check(relic.Picks==0&&relic.SpeedMultiplier==1&&relic.MagnetRadius==10&&!relic.ChoicePending&&!relic.AbsorbContact(),"relic reset");
+        var bossQueue=new BossDebutQueue();Check(bossQueue.Request(false)&&!bossQueue.Pending,"on-time oracle");
+        Check(!bossQueue.Request(true)&&bossQueue.Pending&&!bossQueue.Release(true),"busy boss queue");
+        Check(bossQueue.Release(false)&&!bossQueue.Release(false),"deferred oracle exactly once");
+        bossQueue.Request(true);bossQueue.Reset();Check(!bossQueue.Pending&&!bossQueue.Release(false),"restart clears boss queue");
+        Console.WriteLine("Arena, relic and boss queue rules PASS");
+    }
+}
