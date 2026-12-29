@@ -19,7 +19,7 @@ namespace EmberArena
         readonly string[] effectsText={"+10% szybkości","+2 m zasięgu magnesu","−12% rozrzutu","+15% tempa ataku","Zabójstwo z namierzaniem\nzwraca ładunek","Zatrzymaj jeden cios\naż do końca próby"};
         Text account,skillLink,bankLabel,records,runXp,stepState,dashButton,phaseLabel;
         Image expFill,dashFill,comboBar,arrow,crest,healthFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1;
-        GameObject trainingCard,shopCard; Text aimText,guardText,shopBalance,stageText,assistLabel; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil;
+        GameObject trainingCard,shopCard; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil;
         bool confirmRefund;
         Text refund;
         int previousXp=-1,previousDash=-1;
@@ -146,8 +146,9 @@ namespace EmberArena
             actionLabel=MenuButton(menu.transform,"WEJDŹ DO OTCHŁANI",new Vector2(0,-40),new Vector2(400,55),Gold,Ink,game.BeginOrRestart);
             skillLink=MenuButton(menu.transform,"KUŹNIA",new Vector2(0,-99),new Vector2(400,45),new Color(.06f,.23f,.25f),Ice,()=>{if(game.AtRest)OpenWorkshop();else game.Retire();});
             skillLink.fontSize=16;
-            MenuButton(menu.transform,"ARSENAŁ",new Vector2(-102,-152),new Vector2(194,43),Slate,ivory,()=>ShowDetails(1)).fontSize=15;
-            MenuButton(menu.transform,"OPCJE",new Vector2(102,-152),new Vector2(194,43),Slate,ivory,()=>ShowDetails(2)).fontSize=15;
+            MenuButton(menu.transform,"ARSENAŁ",new Vector2(-134,-152),new Vector2(126,43),Slate,ivory,()=>ShowDetails(1)).fontSize=15;
+            MenuButton(menu.transform,"OPCJE",new Vector2(134,-152),new Vector2(126,43),Slate,ivory,()=>ShowDetails(2)).fontSize=15;
+            prologueButton=MenuButton(menu.transform,"PROLOG",new Vector2(0,-152),new Vector2(126,43),Slate,Gold,game.ReplayPrologue);prologueButton.fontSize=15;
             Label(menu.transform,player.TouchMode?"Lewy kciuk • ruch      Prawy • celowanie":"WASD   /   LPM   /   F  unik   /   Q  forma   /   Esc",13,new Color(.79f,.76f,.85f),new Vector2(0,-199),new Vector2(428,29));
             BuildTraining();BuildWorkshop();
             RefreshAccount();
@@ -350,7 +351,7 @@ namespace EmberArena
             refund.transform.parent.GetComponent<Button>().interactable=p.Points<p.Level-1;
         }
         void RefreshAccount(){
-            var p=game.Profile;
+            var p=game.Profile;if(prologueButton)prologueButton.transform.parent.GetComponent<Button>().interactable=game.MainMenu;
             account.text="POZIOM "+p.Level+"    /    "+(p.Required>0?p.Current+" z "+p.Required+" PD":"MAKSYMALNY");
             expFill.rectTransform.sizeDelta=new Vector2(390*(p.Required==0?1:Mathf.Clamp01((float)p.Current/p.Required)),4);
             skillLink.text=game.AtRest?"KUŹNIA  •  "+p.credits+" PIECZĘCI":"ZAKOŃCZ PRÓBĘ    /    +"+game.Rewards.Preview(game.GameTime)+" PD";

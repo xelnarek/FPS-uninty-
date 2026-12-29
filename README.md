@@ -2,6 +2,15 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.5.0 — Strażnik Iskry
+
+- Domyślna asysta celowania na telefonie, kontrolowana przez gracza (ręczny ruch kamery ma pierwszeństwo, atak nie odbywa się automatycznie). Domyślna widoczna bariera areny oraz ratunek przed niezamierzonym upadkiem. Obie funkcje można wyłączyć w opcjach.
+- Adaptacyjna rozdzielczość na telefonie (do 900 linii, średnia do 720), ograniczona do ekranu i dynamicznie obniżana przy wolnych klatkach. Wzrost FOV podczas szybkiego biegu i uniku jest wyłączony przy ograniczonym ruchu.
+- Kuźnia: pieczęcie z rozliczanych prób (jedna za 3 PD); serce +15 PŻ/ranga, zapas +2 klejnoty/ranga, runa osłony pierwszego trafienia. Stare PD dają jednorazową migrację pieczęci, talentów nie tracisz. Zakupy obowiązują od następnej próby.
+- Etapy: przetrwaj 30 s, pokonaj Strażnika, pokonaj Wyrocznię, przetrwaj 150 s, bezkresna próba. Zaliczenie etapu daje 20 PD i odnawia do 20 PŻ; rekord etapu zapisuje się po próbie. Są to kamienie milowe, nie zapisy w połowie rundy.
+- Dwa dodatkowe typy demonów (łącznie 13): ćma szczeliny i dzwonnik, nowe losowane archetypy późnych fal, istniejące limity. Pięć własnych form rękawicy z osobną geometrią i animacją, bez zasłaniania celu.
+- Pierwsze rozpoczęcie pokazuje trzy oryginalne animowane ujęcia 3D z polskim lektorem AI i napisami, można pominąć lub odtworzyć z menu. Kolejne etapy 2–5 mają krótkie nagrane komunikaty, bez zatrzymywania gry.
+
 ## 1.4.1 — Pęknięcia otchłani
 
 Po 32 sekundach pojawia się 3-sekundowa zapowiedź losowego wydarzenia. Każde trwa 12 sekund: Krwawy Rezonans (+20% tempa ataku magicznego), Szczelina Grawitacyjna (-28% grawitacji gracza), Echo Kryształów (+4 m zasięgu przyciągania klejnotów). Losowanie obejmuje wszystkie trzy przed powtórką, bez dwóch takich samych pod rząd. Wydarzenia nie kumulują się, zatrzymują podczas pauzy oraz wyboru daru i nie naruszają zasad uniku, osłony ani końca areny. HUD pokazuje nazwę, efekt i pozostały czas.
