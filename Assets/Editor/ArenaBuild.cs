@@ -14,7 +14,7 @@ namespace EmberArena.Editor
     {
         void OnPreprocessTexture()
         {
-            if(!assetPath.StartsWith("Assets/Resources/ArenaStone"))return;
+            if(!assetPath.StartsWith("Assets/Resources/ArenaStone")&&!assetPath.StartsWith("Assets/Resources/RelicSkull"))return;
             var t=(TextureImporter)assetImporter;
             t.textureType=assetPath.Contains("Normal")?TextureImporterType.NormalMap:TextureImporterType.Default;
             t.mipmapEnabled=true;t.filterMode=FilterMode.Bilinear;t.wrapMode=TextureWrapMode.Repeat;t.anisoLevel=4;
@@ -30,7 +30,7 @@ namespace EmberArena.Editor
             if(!File.Exists(ScenePath)) { Directory.CreateDirectory("Assets/Scenes");var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);EditorSceneManager.SaveScene(scene,ScenePath); }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.productName="Ember Abyss";PlayerSettings.companyName="Xelnarek";
-            PlayerSettings.bundleVersion="1.1.0";
+            PlayerSettings.bundleVersion="1.2.0";
             PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
@@ -50,6 +50,11 @@ namespace EmberArena.Editor
                 }
             }
             Directory.CreateDirectory("Assets/Resources");
+            foreach(string path in new[]{"Assets/Resources/RelicSkullColor.jpg","Assets/Resources/RelicSkullNormal.jpg"}){
+                var tex=AssetImporter.GetAtPath(path) as TextureImporter;if(!tex)continue;
+                var type=path.Contains("Normal")?TextureImporterType.NormalMap:TextureImporterType.Default;
+                if(tex.textureType!=type||tex.maxTextureSize!=512||!tex.mipmapEnabled){tex.textureType=type;tex.maxTextureSize=512;tex.mipmapEnabled=true;tex.filterMode=FilterMode.Bilinear;tex.wrapMode=TextureWrapMode.Repeat;tex.textureCompression=TextureImporterCompression.Compressed;tex.SaveAndReimport();}
+            }
             var anchor=AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/ArenaShaderAnchor.mat");
             if(!anchor){
                 Shader standard=Shader.Find("Standard");
@@ -80,7 +85,7 @@ namespace EmberArena.Editor
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
-            PlayerSettings.Android.bundleVersionCode=6;PlayerSettings.Android.useCustomKeystore=false;
+            PlayerSettings.Android.bundleVersionCode=7;PlayerSettings.Android.useCustomKeystore=false;
             EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,"Builds/Android/EmberAbyss.apk");
         }

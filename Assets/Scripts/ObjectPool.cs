@@ -57,7 +57,11 @@ namespace EmberArena
         readonly List<SparkFX> sparks=new List<SparkFX>(192);
         readonly List<EnemyBase> enemies=new List<EnemyBase>(224);
         readonly int[] capacities={8,24,24,6,16,24,24,3,3}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
-        int lightSerial;
+                int lightSerial;
+        readonly struct SummonRequest { public readonly EnemyKind Kind;public readonly Vector3 Position;public readonly float Until;public SummonRequest(EnemyKind kind,Vector3 p,float until){Kind=kind;Position=p;Until=until;} }
+        readonly Queue<SummonRequest> summons=new Queue<SummonRequest>(8);float lastRelease=-999;
+        public int PendingSummons=>summons.Count;
+        public bool CanReleaseNormal(float time)=>time-lastRelease>=.48f;
         public int ActiveEnemies=>enemies.Count;public int ActiveDaggers=>daggers.Count;public int VisibleDaggers{get{int n=0;foreach(var e in daggers)if(e.VisibleTracer)n++;return n;}}
         public EnemyBase ActiveBoss {get{for(int i=0;i<enemies.Count;i++)if(enemies[i].BossTitle!=null)return enemies[i];return null;}}
         public void Setup(GameLoopManager owner,RetroAssets a){game=owner;assets=a;}
@@ -77,9 +81,9 @@ namespace EmberArena
             }
         }
         GameObject New(string name){var o=new GameObject(name);o.transform.SetParent(transform,false);return o;}
-        public bool SpawnEnemy(EnemyKind kind,Vector3 p){var stack=freeEnemies[(int)kind];if(stack.Count==0)return false;var e=stack.Pop();e.PoolIndex=enemies.Count;enemies.Add(e);e.Spawn(p);return true;}
-        public bool TrySummon(EnemyKind kind,Vector3 position){if(enemies.Count>=WaveBudget.Cap(game.GameTime))return false;
-            var gap=position-game.Player.transform.position;gap.y=0;if(gap.sqrMagnitude<16f)return false;return SpawnEnemy(kind,position);
+        public bool SpawnEnemy(EnemyKind kind,Vector3 p){var stack=freeEnemies[(int)kind];if(stack.Count==0)return false;var e=stack.Pop();e.PoolIndex=enemies.Count;enemies.Add(e);e.Spawn(p);lastRelease=game.GameTime;return true;}
+        public bool TrySummon(EnemyKind kind,Vector3 position){if(enemies.Count+summons.Count>=WaveBudget.Cap(game.GameTime)||summons.Count>=6)return false;
+            var gap=position-game.Player.transform.position;gap.y=0;if(gap.sqrMagnitude<16f)return false;summons.Enqueue(new SummonRequest(kind,position,game.GameTime+3f));return true;
         }
         public void ReturnEnemy(EnemyBase e){int i=e.PoolIndex;if(i<0)return;int last=enemies.Count-1;var tail=enemies[last];enemies[i]=tail;tail.PoolIndex=i;enemies.RemoveAt(last);freeEnemies[(int)e.Kind].Push(e);e.Despawn();}
         public void SpawnDagger(Vector3 p,Vector3 d,bool homing,float power,bool light,FocusMode form=FocusMode.Daggers)
@@ -114,6 +118,10 @@ namespace EmberArena
         }
         public void Tick(float dt)
         {
+            if(summons.Count>0&&CanReleaseNormal(game.GameTime)&&enemies.Count<WaveBudget.Cap(game.GameTime)){
+                var request=summons.Dequeue();var gap=request.Position-game.Player.transform.position;gap.y=0;
+                if(request.Until>=game.GameTime&&gap.sqrMagnitude>=16f)SpawnEnemy(request.Kind,request.Position);
+            }
             for(int i=enemies.Count-1;i>=0&&game.Playing;i--)if(i<enemies.Count)enemies[i].Tick(dt);
             Physics.SyncTransforms();
             for(int i=daggers.Count-1;i>=0&&game.Playing;i--)if(i<daggers.Count)daggers[i].Tick(dt);
@@ -121,6 +129,6 @@ namespace EmberArena
             for(int i=sparks.Count-1;i>=0;i--)sparks[i].Tick(dt);
         }
         public void StopEnemyAudio(){for(int i=0;i<enemies.Count;i++)enemies[i].StopLoop();}
-        public void ResetAll(){while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;}
+        public void ResetAll(){while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
     }
 }

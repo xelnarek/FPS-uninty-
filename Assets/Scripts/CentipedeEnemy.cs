@@ -37,11 +37,11 @@ namespace EmberArena
         {
             var target=Game.Player.transform.position;
             float aim=Mathf.Atan2(target.x-head.x,target.z-head.z);heading=Mathf.Deg2Rad*Mathf.MoveTowardsAngle(heading*Mathf.Rad2Deg,aim*Mathf.Rad2Deg,40*dt);
-            heading+=Mathf.Sin(Age*2.7f)*.065f;
+            heading+=Mathf.Sin(Age*2.7f)*2.8f*dt;
             head+=new Vector3(Mathf.Sin(heading),0,Mathf.Cos(heading))*4.7f*dt;head.y=Mathf.MoveTowards(head.y,1.1f,dt*1.8f)+Mathf.Sin(Age*5)*.02f;
             accum+=dt*45;while(accum>=1){accum--;cursor=(cursor+1)%History;path[cursor]=head;}
             transform.position=head;
-            for(int i=0;i<Segments;i++){var part=parts[i];if(!part.Alive)continue;int at=(cursor-i*9+History)%History;part.transform.position=path[at];var dir=path[(at+3)%History]-path[at];if(dir.sqrMagnitude>.0001f)part.transform.rotation=Quaternion.LookRotation(dir);}
+            for(int i=0;i<Segments;i++){var part=parts[i];if(!part.Alive)continue;int at=(cursor-i*9+History)%History;var along=i==0?head:Vector3.Lerp(path[at],path[(at+1)%History],accum);part.transform.position=along;var dir=path[(at+3)%History]-path[at];if(dir.sqrMagnitude>.0001f)part.transform.rotation=Quaternion.Slerp(part.transform.rotation,Quaternion.LookRotation(dir),Mathf.Clamp01(14*dt));}
             if(!ArenaRules.AtFloor(head.x,head.z)){heading+=Mathf.PI;head=Vector3.ClampMagnitude(head,23f);}
         }
         protected override bool CanContact(Vector3 p){for(int i=0;i<Segments;i++)if(parts[i].Alive&&(parts[i].transform.position-p).sqrMagnitude<.66f*.66f)return true;return false;}
