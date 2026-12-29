@@ -28,6 +28,9 @@ namespace EmberArena
         RectTransform safe;
         Text caption, chapter;
         AudioSource narrator;
+        AudioClip introClip;
+        readonly AudioClip[] milestoneClips=new AudioClip[4];
+        bool milestonePlaying;
         Camera view;
         Action onComplete;
         Vector3 oldPosition;
@@ -43,7 +46,9 @@ namespace EmberArena
             game = owner; hud = gameHud; view=game.Player.View;
             narrator=gameObject.AddComponent<AudioSource>(); narrator.playOnAwake=false;
             narrator.spatialBlend=0; narrator.loop=false; narrator.priority=0;
-            narrator.clip=Resources.Load<AudioClip>("EmberPrologue");
+            introClip=Resources.Load<AudioClip>("EmberPrologue");
+            narrator.clip=introClip;
+            for(int i=0;i<milestoneClips.Length;i++)milestoneClips[i]=Resources.Load<AudioClip>("EmberStage"+(i+1));
         }
         public bool TryPlay(Action completed, bool replay=false)
         {
@@ -51,6 +56,7 @@ namespace EmberArena
                 (!replay && (game.SmokeMode || PlayerPrefs.GetInt(SeenKey,0)!=0))) return false;
             if(!stage) BuildStage();
             if(!screen) BuildScreen();
+            narrator.Stop(); milestonePlaying=false; narrator.clip=introClip;
             elapsed=0; duration=Mathf.Max(18.4f,narrator.clip?narrator.clip.length+.5f:0);
             onComplete=completed; markSeen=!game.SmokeMode;
             oldPosition=view.transform.localPosition; oldRotation=view.transform.localRotation; oldFov=view.fieldOfView;
@@ -61,6 +67,27 @@ namespace EmberArena
             if(narrator.clip && narrator.volume>0 && !game.SmokeMode) narrator.Play();
             Frame(0);
             return true;
+        }
+        // Called once by the stage scheduler for milestones 2 through 5.
+        // No queue or forced pause: if a voice is already speaking, leave it uninterrupted.
+        public bool PlayMilestone(int stage)
+        {
+            if(game==null||game.SmokeMode||!game.Playing||Active||stage<2||stage>milestoneClips.Length+1||
+               narrator.isPlaying||game.Audio.SfxVolume<=0||!milestoneClips[stage-2])return false;
+            narrator.clip=milestoneClips[stage-2];narrator.volume=game.Audio.SfxVolume;
+            narrator.Play();milestonePlaying=true;return true;
+        }
+        // Never allow a gameplay voice to carry into pause, perk choice, death or another menu.
+        public void StopMilestone()
+        {
+            if(!milestonePlaying)return;
+            narrator.Stop();narrator.clip=introClip;milestonePlaying=false;
+        }
+        void Update()
+        {
+            if(!milestonePlaying)return;
+            if(!game.Playing||!narrator.isPlaying||game.Audio.SfxVolume<=0){StopMilestone();return;}
+            narrator.volume=game.Audio.SfxVolume;
         }
         void BuildStage()
         {
@@ -199,7 +226,7 @@ namespace EmberArena
             Frame(9);bool second=oracle.gameObject.activeSelf && caption.text==Lines[2] && !hud.activeSelf;
             Frame(16);bool third=!oracle.gameObject.activeSelf && caption.text==Lines[5];
             Finish();Finish();
-            return second&&third&&!Active&&callbackCount==1&&hud.activeSelf==visible&&view.transform.localPosition==p&&view.transform.localRotation==q&&view.fieldOfView==f&&narrator.clip;
+            return second&&third&&!Active&&callbackCount==1&&hud.activeSelf==visible&&view.transform.localPosition==p&&view.transform.localRotation==q&&view.fieldOfView==f&&narrator.clip&&milestoneClips[0]&&milestoneClips[1]&&milestoneClips[2]&&milestoneClips[3]&&!PlayMilestone(2);
         }
         void OnDestroy(){if(screen)Destroy(screen);if(stage)Destroy(stage);}
     }
