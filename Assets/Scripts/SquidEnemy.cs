@@ -4,7 +4,7 @@ namespace EmberArena
     public sealed class SquidEnemy : EnemyBase
     {
         Transform crystal;readonly Transform[] tentacles=new Transform[6];Transform mantle;
-        float nextSpawn,angle;
+        float nextSpawn,angle,shotAt;
         protected override Sfx Voice=>Sfx.SquidLoop;
         protected override float HP=>5;
         protected override int Drops=>3;
@@ -21,7 +21,7 @@ namespace EmberArena
             var weak=new GameObject("Crystal weak");weak.transform.SetParent(Visual,false);weak.transform.localPosition=crystal.localPosition;AttachHit(weak,.34f,true);
             RetroAssets.Glow(core.transform,new Color(1,.43f,.08f),6,1.7f);
         }
-        protected override void OnSpawn(){nextSpawn=3f+Random.Range(.2f,1.6f);angle=Mathf.Atan2(transform.position.z,transform.position.x);}
+        protected override void OnSpawn(){shotAt=9;nextSpawn=3f+Random.Range(.2f,1.6f);angle=Mathf.Atan2(transform.position.z,transform.position.x);}
         protected override bool Damage(float amount,EnemyHitbox box)
         {
             if(box==null||!box.isWeakPoint)return false;
@@ -29,11 +29,12 @@ namespace EmberArena
         }
         public override void Hit(float amount,EnemyHitbox box,Vector3 where)
         {
-            if(box==null||!box.isWeakPoint){Game.Audio.Play(Sfx.EnemyDeflect,where,.5f);Game.Pool.Sparks(where,2);return;}
+            if(box==null||!box.isWeakPoint){Deflect(where);return;}
             base.Hit(amount,box,where);
         }
         protected override void Step(float dt)
         {
+            if(Game.GameTime>18&&Age>=shotAt)shotAt=Age+(Game.Pool.CastBolt(this)?11f:1.5f);
             angle+=.03f*dt;transform.position=new Vector3(Mathf.Cos(angle)*21.5f,2.3f+Mathf.Sin(Age*1.3f)*.35f,Mathf.Sin(angle)*21.5f);
             transform.Rotate(0,25*dt,0);mantle.localScale=new Vector3(1+.05f*Mathf.Sin(Age*3),1,1);for(int i=0;i<tentacles.Length;i++)tentacles[i].localRotation=Quaternion.Euler(22+Mathf.Sin(Age*5+i)*19,0,i*35+Mathf.Cos(Age*3+i)*8);
             if(Age>=nextSpawn){nextSpawn=Age+Random.Range(11f,14.5f);for(int i=0;i<(Game.GameTime<60?2:3);i++)Game.Pool.TrySummon(EnemyKind.SkullI,transform.position+Random.insideUnitSphere*1.25f);}

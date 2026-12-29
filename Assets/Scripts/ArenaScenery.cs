@@ -63,6 +63,27 @@ namespace EmberArena
             var relief=assets.Surface(new Color(.66f,.58f,.52f),new Color(.049f,.035f,.029f));
             var bronze=assets.Surface(new Color(.63f,.39f,.20f),new Color(.16f,.075f,.022f));
             var shadow=assets.Surface(new Color(.13f,.106f,.18f),new Color(.028f,.018f,.045f)); ashlar.mainTexture=assets.Stone.mainTexture;relief.mainTexture=assets.Stone.mainTexture;ashlar.SetFloat("_Glossiness",.1f);
+            // Broken rose windows hang beyond the rim. Amber light on the
+            // cardinal gates makes rotation legible even without the HUD.
+            for(int gate=0;gate<4;gate++){
+                float angle=(gate+.5f)*Mathf.PI*.5f-Mathf.PI/6;
+                var normal=Direction(angle);var tangent=Vector3.Cross(Vector3.up,normal);
+                var center=normal*36f+Vector3.up*11.5f;
+                var light=gate%2==0?copper:magenta;
+                Vector3 Petal(float a,float r)=>center+(Mathf.Cos(a)*tangent+Mathf.Sin(a)*Vector3.up)*r;
+                for(int j=0;j<32;j++){
+                    float a=j*Mathf.PI/16,b=(j+1)*Mathf.PI/16;
+                    dark.Beam(Petal(a,4.6f),Petal(b,4.6f),.44f,.56f,normal);
+                    filigree.Beam(Petal(a,4.23f),Petal(b,4.23f),.10f,.23f,normal);
+                    light.Beam(Petal(a,1.28f),Petal(b,1.28f),.14f,.22f,normal);
+                    if(j%2==0){
+                        var point=Petal(a,4.04f);
+                        light.Beam(point,Petal(b,1.42f),.10f,.11f,normal);
+                        light.Beam(point,Petal(a-Mathf.PI/16,1.42f),.10f,.11f,normal);
+                        if(j%4==0)dark.Beam(point,Petal(a,5.55f),.26f,.34f,normal);
+                    }
+                }
+            }
             const int bays=12;const float radius=28.7f;
             for(int i=0;i<bays;i++){
                 float a=i*2*Mathf.PI/bays,b=(i+1)*2*Mathf.PI/bays;var p=Direction(a)*radius;var next=Direction(b)*radius;

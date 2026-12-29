@@ -69,6 +69,51 @@ static class RulesTests
         Check(MotionRules.WishSpeed(false,1,11.4f)==2.8f&&MotionRules.WishSpeed(true,1,11.4f)==11.4f,"quakelike air wish");
         Check(MotionRules.CanJump(.1f,false,.03f)&&!MotionRules.CanJump(.1f,false,0)&&!MotionRules.CanJump(0,true,0),"buffer/coyote");
         Check(MotionRules.TapBurstRemaining(10)==9&&MotionRules.TapBurstRemaining(40)==39,"instant first attack counted in burst");
+        var profile=new EmberProfile();
+        var run=new RunRewards();run.Begin();
+        Check(profile.Level==1&&profile.Points==0&&!profile.Spend(0),"no unearned talents");
+        run.Kill(false,1);run.Kill(true,3);run.Gem();
+        Check(run.Preview(20)==68&&profile.experience==0,"live XP belongs to this run");
+        Check(run.Bank(profile,20,3)&&!run.Bank(profile,20,3)&&profile.experience==68&&profile.deaths==1&&profile.bosses==1&&profile.totalKills==2,"death deposits once");
+        Check(profile.Level==2&&profile.Points==1&&run.LevelsGained==1&&profile.Spend(0)&&!profile.Spend(1)&&profile.Power>1,"spend one permanent point");
+        run.Begin();Check(run.Preview(0)==0&&profile.Power>1&&profile.bestCombo==3,"restart keeps the profile alone");
+        Check(run.Bank(profile,10,0)&&profile.Level==3&&profile.experience==72,"exact next level on another run");
+        var options=new System.Text.Json.JsonSerializerOptions{IncludeFields=true};
+        var restored=System.Text.Json.JsonSerializer.Deserialize<EmberProfile>(System.Text.Json.JsonSerializer.Serialize(profile,options),options);
+        restored.Repair();Check(restored.ranks[0]==1&&restored.Points==1&&restored.deaths==2,"round trip");
+        restored.ranks=new[]{1,1,1,1,1};restored.Repair();Check(restored.Points==2&&restored.Power==1,"over-allocation repaired");
+        restored.ranks=null;restored.Repair();Check(!restored.Spend(-1)&&!restored.Spend(5),"invalid talent indices");
+        restored.experience=EmberProfile.Threshold(26);
+        for(int i=0;i<5;i++){for(int k=0;k<5;k++)Check(restored.Spend(i),"all ranks");Check(!restored.Spend(i),"rank cap");}
+        Check(restored.Level==26&&restored.Points==0&&restored.Required==0&&restored.ExtraGem(4)&&!restored.ExtraGem(3),"cap and bounty");
+        restored.Respec();Check(restored.Points==25&&restored.Magnet==0&&!restored.ExtraGem(4),"respec preserves progression");
+        var streak=new RunScore();
+        for(int i=1;i<=5;i++){
+            streak.Kill();Check(streak.Overdrive==(i==5),"overdrive threshold");
+        }
+        Check(streak.DamageScale==1.25f,"overdrive active");
+        streak.Tick(2.81f);Check(streak.DamageScale==1&&streak.PeakCombo==5,"overdrive expiry");
+        Check(RiftRules.Intersects(2,0,0,-1.25f-1,0,0,.35f)&&
+              !RiftRules.Intersects(2,0,0,-1.25f+1,0,0,.35f),"relative approach vs retreat");
+        var dodge=new RiftStep();Check(dodge.Begin()&&!dodge.Begin(),"step cost");
+        float travelled=0;
+        for(int i=0;i<10;i++){travelled+=dodge.Tick(.02f);if(i==2)Check(dodge.Evade()&&dodge.Riposte>0,"contact while phasing");}
+        Check(!dodge.Evade()&&Math.Abs(travelled-RiftStep.Distance)<.001f&&dodge.Recharge<1.3f,"dodge end and reward");
+        dodge.Reset();Check(dodge.Riposte==0&&dodge.Begin(),"dodge restart");
+        Check(RiftRules.Intersects(-2,0,0,4,0,0,.4f)&&!RiftRules.Intersects(-2,1,0,4,0,0,.4f)&&!RiftRules.Intersects(1,0,0,0,0,0,.4f),"fast sweep and stationary miss");
+        relic.Reset();Check(!relic.WaveOffer(1)&&relic.WaveOffer(2)&&relic.Choose(PerkKind.Ward)&&!relic.WaveOffer(2),"even-wave offer once");
+        relic.Activate(RelicKind.Veil);
+        Check(relic.AbsorbContact()&&relic.WardReady,"timed veil comes first");
+        relic.Tick(1.2f);Check(relic.AbsorbContact()&&!relic.WardReady,"reserve absorbs next contact");
+        relic.Offer();Check(relic.Choose(PerkKind.Capacitor)&&!relic.CanChoose(PerkKind.Capacitor),"capacitor cap");
+        var guided=new ArenaRules();Check(!guided.RefundHoming(true,true),"no early charges");
+        for(int i=0;i<71;i++)guided.Collect();
+        Check(guided.SpendHoming()&&!guided.RefundHoming(false,true)&&guided.RefundHoming(true,relic.Refunds)&&guided.Charges==1,"refund only homing kill");
+        for(int i=0;i<148;i++)guided.Collect();
+        Check(!guided.RefundHoming(true,true)&&guided.Collect()&&guided.Level==4,"refund cannot steal level threshold");
+        for(int i=0;i<2;i++){relic.Offer();Check(relic.Choose(PerkKind.Quickfire),"quickfire");}
+        Check(Math.Abs(relic.FireRate-1.3f)<.001f&&!relic.CanChoose(PerkKind.Quickfire),"fire rate cap");
+        relic.Reset();Check(!relic.Refunds&&relic.FireRate==1&&!relic.WardReady&&relic.WaveOffer(2),"new run gear wipe");
         Console.WriteLine("Arena, relic, boss queue, controls, score and focus rules PASS");
     }
 }
