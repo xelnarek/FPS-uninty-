@@ -12,7 +12,7 @@ namespace EmberArena
         AmbientMode previousAmbientMode;FogMode previousFogMode;Material previousSkybox;
         Color previousAmbientSky,previousAmbientEquator,previousAmbientGround,previousFogColor;
         float previousShadowDistance,previousAmbientIntensity,previousReflectionIntensity,previousFogDensity;
-        int previousShadowCascades,previousAntiAliasing,previousPixelLights;bool capturedQuality,capturedRenderSettings;
+        int previousShadowCascades,previousAntiAliasing,previousPixelLights;bool previousFog,capturedQuality,capturedRenderSettings;
         public int Width=>target?target.width:0;public int Height=>target?target.height:0;public int Quality {get;private set;}
         public string QualityName=>Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
