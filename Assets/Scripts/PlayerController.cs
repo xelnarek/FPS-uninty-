@@ -26,7 +26,7 @@ namespace EmberArena
         float pitch,jumpBuffer,shake,coyote,bobPhase;Vector2 handSway;readonly Transform[] fingers=new Transform[4];
         public void Setup(GameLoopManager game,RetroAssets assets)
         {
-            Game=game;FieldOfView=ArenaControlRules.Fov(PlayerPrefs.GetFloat("emberarena.fov",86));InvertY=PlayerPrefs.GetInt("emberarena.invertY",0)!=0;TouchLayout=ArenaControlRules.Layout(PlayerPrefs.GetInt("emberarena.touchLayout",0));TouchOpacity=ArenaControlRules.Opacity(PlayerPrefs.GetFloat("emberarena.touchOpacity",.78f));LookSensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("emberarena.sensitivity",1),.7f,1.35f);ReduceMotion=PlayerPrefs.GetInt("emberarena.reduceMotion",0)!=0;Body=gameObject.AddComponent<CharacterController>();Body.height=1.75f;Body.radius=.34f;Body.center=new Vector3(0,.875f,0);Body.stepOffset=.32f;Body.minMoveDistance=0;
+            Game=game;FieldOfView=ArenaControlRules.Fov(PlayerPrefs.GetFloat("emberarena.fov",86));InvertY=PlayerPrefs.GetInt("emberarena.invertY",0)!=0;TouchLayout=ArenaControlRules.Layout(PlayerPrefs.GetInt("emberarena.touchLayout",0));TouchOpacity=ArenaControlRules.Opacity(PlayerPrefs.GetFloat("emberarena.touchOpacity",.78f));LookSensitivity=ArenaControlRules.Sensitivity(PlayerPrefs.GetFloat("emberarena.sensitivity",1));ReduceMotion=PlayerPrefs.GetInt("emberarena.reduceMotion",0)!=0;Body=gameObject.AddComponent<CharacterController>();Body.height=1.75f;Body.radius=.34f;Body.center=new Vector3(0,.875f,0);Body.stepOffset=.32f;Body.minMoveDistance=0;
             var c=new GameObject("First person").transform;c.SetParent(transform,false);c.localPosition=new Vector3(0,1.56f,0);
             View=c.gameObject.AddComponent<Camera>();View.fieldOfView=FieldOfView;c.gameObject.AddComponent<AudioListener>();
             Hand=new GameObject("Articulated ember gauntlet").transform;Hand.SetParent(c,false);Hand.localPosition=new Vector3(.43f,-.48f,.94f);Hand.localScale=Vector3.one*.81f;Hand.localRotation=Quaternion.Euler(8,-7,11);
@@ -65,7 +65,7 @@ namespace EmberArena
             Velocity=Vector3.zero;pitch=jumpBuffer=shake=coyote=bobPhase=0;handSway=Vector2.zero;TouchMove=TouchLook=Vector2.zero;TouchFire=TouchHoming=false;
             if(View){View.transform.localRotation=Quaternion.identity;View.transform.localPosition=new Vector3(0,1.56f,0);}
         }
-        public void SetSensitivity(float value){LookSensitivity=Mathf.Clamp(value,.7f,1.35f);PlayerPrefs.SetFloat("emberarena.sensitivity",LookSensitivity);PlayerPrefs.Save();}
+        public void SetSensitivity(float value){LookSensitivity=ArenaControlRules.Sensitivity(value);PlayerPrefs.SetFloat("emberarena.sensitivity",LookSensitivity);PlayerPrefs.Save();}
         public void SetReduceMotion(bool value){ReduceMotion=value;PlayerPrefs.SetInt("emberarena.reduceMotion",value?1:0);PlayerPrefs.Save();}
         bool SetPalette(int value,float best,bool persist){if(value<0||value>=paletteColors.Length||!AtmosphereRules.PaletteUnlocked(value,best))return false;Palette=value;bracerStyle.color=paletteColors[value];if(persist&&!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.palette",Palette);PlayerPrefs.Save();}return true;}
         public void CyclePalette(){SetPalette(AtmosphereRules.NextPalette(Palette,Game.BestTime),Game.BestTime,true);}
