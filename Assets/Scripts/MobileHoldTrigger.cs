@@ -32,7 +32,10 @@ namespace EmberArena
             if(Control==Kind.Move){Player.TouchMove=Vector2.zero;if(ThumbBase)ThumbBase.anchoredPosition=new Vector2(0,-55);if(ThumbKnob)ThumbKnob.anchoredPosition=Vector2.zero;}
             if(Control==Kind.Fire)Player.TouchFire=false;
             if(Control==Kind.Homing)Player.TouchHoming=false;
+            if(Control==Kind.Look)Player.TouchLook=Vector2.zero;
         }
         void OnDisable(){Release();}
+        void OnApplicationPause(bool paused){if(paused)Release();}
+        void OnApplicationFocus(bool focused){if(!focused)Release();}
     }
 }
