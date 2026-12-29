@@ -54,7 +54,7 @@ namespace EmberArena
                 var piece=assets.MeshObject(parent,name,mesh,material,Vector3.zero);
                 var renderer=piece.GetComponent<MeshRenderer>();
                 bool architectural=name=="Cathedral ashlar and voussoirs"||name=="Carved ribs and capitals";
-                if(renderer&&architectural&&!Application.isMobilePlatform){
+                if(renderer&&architectural){
                     renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
                     renderer.receiveShadows=true;
                 }
