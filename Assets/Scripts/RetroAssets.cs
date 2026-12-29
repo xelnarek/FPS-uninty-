@@ -24,7 +24,10 @@ namespace EmberArena
             Ash = Surface(new Color(.31f,.29f,.30f),new Color(.13f,.08f,.1f));
             Obsidian=Surface(new Color(.07f,.065f,.08f),new Color(.018f,.012f,.026f));
             Verdigris=Surface(new Color(.16f,.34f,.33f),new Color(.02f,.15f,.12f));
-            Texture2D boneGrain=Grain("Weathered ossuary",0);Texture2D chitinGrain=Grain("Living chitin",1);Texture2D metalGrain=Grain("Tarnished ritual metal",2);Bone.mainTexture=boneGrain;Ash.mainTexture=chitinGrain;Verdigris.mainTexture=chitinGrain;Obsidian.mainTexture=metalGrain;Metal.mainTexture=metalGrain;Metal.SetFloat("_Glossiness",.37f);Obsidian.SetFloat("_Glossiness",.42f);Verdigris.SetFloat("_Glossiness",.32f);IrisRim=Own(EldritchModels.Torus());ProjectileEmber=Unlit(new Color(1,.27f,.045f));ProjectileAmber=Unlit(new Color(1,.72f,.08f));ProjectileViolet=Unlit(new Color(.8f,.42f,1));ProjectileCyan=Unlit(new Color(.25f,.9f,1));ProjectileGreen=Unlit(new Color(.28f,1,.48f));ProjectileCore=Unlit(new Color(1,.97f,.78f));
+            Texture2D boneGrain=Grain("Weathered ossuary",0);Texture2D chitinGrain=Grain("Living chitin",1);Texture2D metalGrain=Grain("Tarnished ritual metal",2);Bone.mainTexture=boneGrain;Ash.mainTexture=chitinGrain;Verdigris.mainTexture=chitinGrain;Obsidian.mainTexture=metalGrain;Metal.mainTexture=metalGrain;
+            Metal.SetFloat("_Glossiness",.58f);Metal.SetFloat("_Metallic",.72f);
+            Obsidian.SetFloat("_Glossiness",.52f);Obsidian.SetFloat("_Metallic",.44f);
+            Verdigris.SetFloat("_Glossiness",.38f);Verdigris.SetFloat("_Metallic",.24f);IrisRim=Own(EldritchModels.Torus());ProjectileEmber=Unlit(new Color(1,.27f,.045f));ProjectileAmber=Unlit(new Color(1,.72f,.08f));ProjectileViolet=Unlit(new Color(.8f,.42f,1));ProjectileCyan=Unlit(new Color(.25f,.9f,1));ProjectileGreen=Unlit(new Color(.28f,1,.48f));ProjectileCore=Unlit(new Color(1,.97f,.78f));
             Texture2D tiles = Own(new Texture2D(128,128,TextureFormat.RGBA32,false));
             tiles.name="Procedural stone"; tiles.filterMode=FilterMode.Point; tiles.wrapMode=TextureWrapMode.Repeat;
             var px = new Color32[128*128];var rng=new System.Random(263);
@@ -145,7 +148,7 @@ namespace EmberArena
         }
         public static Light Glow(Transform t,Color color,float radius,float intensity)
         {
-            var l=t.gameObject.AddComponent<Light>();l.type=LightType.Point;l.color=color;l.range=radius;l.intensity=intensity;l.shadows=LightShadows.None;return l;
+            var l=t.gameObject.AddComponent<Light>();l.type=LightType.Point;l.color=color;l.range=radius;l.intensity=intensity;l.shadows=LightShadows.None;l.bounceIntensity=0;l.renderMode=LightRenderMode.Auto;return l;
         }
         void OnDestroy(){for(int i=owned.Count-1;i>=0;i--)if(owned[i])Destroy(owned[i]);owned.Clear();}
     }
