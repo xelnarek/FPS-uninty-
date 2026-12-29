@@ -121,7 +121,7 @@ jobs:
           Get-Content $log | Select-String 'EMBER|Exception|error' | Select-Object -Last 25
           if ($p.ExitCode -ne 0 -or !(Select-String -Quiet 'EMBER SMOKE PASS' -Path $log)) { throw "Player failed ($($p.ExitCode))" }
           if (Select-String -Quiet 'Exception:|EMBER SMOKE FAIL' -Path $log) { throw 'Unity runtime error' }
-          if ((Get-ChildItem smoke -Filter *.png | Where-Object Length -gt 0).Count -ne 11) { throw 'Missing captures' }
+          if ((Get-ChildItem smoke -Filter *.png | Where-Object Length -gt 0).Count -ne 12) { throw 'Missing captures' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

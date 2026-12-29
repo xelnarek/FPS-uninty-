@@ -94,6 +94,23 @@ namespace EmberArena
             if(Pool.ActiveDaggers<1||Pool.VisibleDaggers<1){Debug.LogError("EMBER SMOKE FAIL: projectile core/streak");Application.Quit(2);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"08-visible-projectiles.png"));
             Player.TouchFire=false;Pool.ResetAll();
+            Pool.SpawnEnemy(EnemyKind.Squid,Player.transform.position+Vector3.forward*9+Vector3.up*2.5f);
+            var criticalSquid=FindAnyObjectByType<SquidEnemy>();float critDeadline=Time.realtimeSinceStartup+3;
+            while(criticalSquid&&!criticalSquid.Armed&&Time.realtimeSinceStartup<critDeadline)yield return null;
+            if(!criticalSquid||!criticalSquid.Armed){Debug.LogError("EMBER SMOKE FAIL: critical target unavailable");Application.Quit(45);yield break;}
+            EnemyHitbox weakSpot=null,armoredSpot=null;
+            foreach(var hitbox in criticalSquid.GetComponentsInChildren<EnemyHitbox>()){if(hitbox.isWeakPoint)weakSpot=hitbox;else armoredSpot=hitbox;}
+            if(!weakSpot||!armoredSpot){Debug.LogError("EMBER SMOKE FAIL: critical hitboxes unavailable");Application.Quit(45);yield break;}
+            int critCount=Audio.CriticalHitCueCount;float full=criticalSquid.HealthFraction;
+            criticalSquid.Hit(.1f,armoredSpot,armoredSpot.transform.position);
+            if(hud.CriticalVisible||Audio.CriticalHitCueCount!=critCount||criticalSquid.HealthFraction!=full){Debug.LogError("EMBER SMOKE FAIL: armor falsely confirmed");Application.Quit(46);yield break;}
+            criticalSquid.Hit(.1f,weakSpot,weakSpot.transform.position);criticalSquid.Hit(.1f,weakSpot,weakSpot.transform.position);
+            if(!hud.CriticalVisible||Audio.CriticalHitCueCount!=critCount+1||Mathf.Abs(criticalSquid.HealthFraction-(full-.04f))>.001f){Debug.LogError("EMBER SMOKE FAIL: critical confirmation or cooldown");Application.Quit(47);yield break;}
+            for(int i=0;i<34;i++)Audio.Play(Sfx.SprayShot,Player.transform.position,.1f,1,true);
+            if(!Audio.CriticalHitPlaying){Debug.LogError("EMBER SMOKE FAIL: critical cue evicted by gunfire");Application.Quit(49);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"12-critical-hit.png"));
+            yield return new WaitForSecondsRealtime(.32f);if(hud.CriticalVisible){Debug.LogError("EMBER SMOKE FAIL: critical marker expires");Application.Quit(48);yield break;}
+            Pool.ResetAll();
             for(int i=0;i<9;i++){float x=(i-4)*1.5f;Pool.SpawnEnemy((EnemyKind)i,new Vector3(x,1.3f,Player.transform.position.z+8+(i%2)*2));}
             if(Pool.ActiveEnemies!=9){Debug.LogError("EMBER SMOKE FAIL: 9 enemy types");Application.Quit(3);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"04-arena.png"));
@@ -234,7 +251,7 @@ namespace EmberArena
         }
         void ResetRun()
         {
-            Time.timeScale=1;AudioListener.pause=false;Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.Tick(0,best);Physics.SyncTransforms();
+            Time.timeScale=1;AudioListener.pause=false;Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,best);Physics.SyncTransforms();
         }
         void Update()
         {
@@ -295,7 +312,7 @@ namespace EmberArena
             if(Score.Combo==RunScore.OverdriveThreshold)
                 Audio.Play(Sfx.LevelUpChord,Player.transform.position,.48f,1.3f,true);
         }
-        public void HitFeedback(){hud.MarkHit();}
+        public bool HitFeedback(bool weak=false)=>hud.MarkHit(weak);
         public void EnemyContact(Vector3 position)
         {
             bool counter=Dash.Riposte>0;

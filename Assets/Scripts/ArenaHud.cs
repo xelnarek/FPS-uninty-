@@ -6,7 +6,7 @@ namespace EmberArena
 {
     public sealed class ArenaHud:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets assets;Canvas canvas;CanvasScaler scaler;RectTransform safeRoot,menuRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,ambientText,paletteText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill,focusRail,focusFill,homingButton;Text homingLabel;PointerEventData smokeHomingPointer;GameObject smokeHomingTarget;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        GameLoopManager game;RetroAssets assets;Canvas canvas;CanvasScaler scaler;RectTransform safeRoot,menuRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,ambientText,paletteText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill,focusRail,focusFill,homingButton;Text homingLabel;PointerEventData smokeHomingPointer;GameObject smokeHomingTarget;Image[] reticle=new Image[4];readonly Image[] criticalMarker=new Image[4];Text criticalCaption;float hitPulse,gemPulse,criticalUntil,nextCriticalCue;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
         readonly System.Collections.Generic.List<RectTransform> touchButtons=new System.Collections.Generic.List<RectTransform>();readonly System.Collections.Generic.List<Vector2> touchAnchors=new System.Collections.Generic.List<Vector2>();readonly System.Collections.Generic.List<Vector2> touchSizes=new System.Collections.Generic.List<Vector2>();RectTransform moveZone,lookZone;CanvasGroup touchGroup;int lastCombo=-1,lastKills=-1,lastEdge=-1,lastMode=-1,lastWave=-1;float threatAt;
         int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1,menuBest=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
@@ -47,6 +47,15 @@ namespace EmberArena
             Digits(high.transform,best,new Vector2(28,0),18,9);
             for(int i=0;i<4;i++){reticle[i]=Panel(safeRoot,"Aim ray "+i,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,i<2?new Vector2(6,2):new Vector2(2,6),ivory);reticle[i].raycastTarget=false;}
             Panel(safeRoot,"Aim dot",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(2,2),ivory).raycastTarget=false;
+            // Four diagonal rays form a separate critical marker, without moving or hiding the aim point.
+            for(int i=0;i<4;i++){
+                float angle=(45+i*90)*Mathf.Deg2Rad;var direction=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+                criticalMarker[i]=Panel(safeRoot,"Critical ray "+i,Mid,Mid,direction*15,new Vector2(13,3),Gold);
+                criticalMarker[i].rectTransform.localRotation=Quaternion.Euler(0,0,45+i*90);criticalMarker[i].raycastTarget=false;criticalMarker[i].gameObject.SetActive(false);
+            }
+            criticalCaption=Label(safeRoot,"SŁABY PUNKT",14,Gold,new Vector2(0,32),new Vector2(168,22));criticalCaption.raycastTarget=false;
+            var critShadow=criticalCaption.gameObject.AddComponent<Shadow>();critShadow.effectColor=new Color(0,0,0,.95f);critShadow.effectDistance=new Vector2(1,-2);criticalCaption.gameObject.SetActive(false);
+
                         focusRail=Panel(safeRoot,"Focus readiness",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-18),new Vector2(44,4),new Color(.03f,.03f,.04f,.73f));focusRail.raycastTarget=false;
             focusFill=Panel(focusRail.transform,"Ready fill",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,ivory);focusFill.rectTransform.pivot=new Vector2(0,.5f);focusFill.raycastTarget=false;focusRail.gameObject.SetActive(false);
             gemFeedback=Panel(safeRoot,"Gem feedback",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-29),new Vector2(36,3),new Color(.2f,1,.65f,0));gemFeedback.raycastTarget=false;
@@ -417,7 +426,22 @@ namespace EmberArena
             if(!Mathf.Approximately(r.localScale.x,scale))r.localScale=Vector3.one*scale;
         }
         public void SetTouch(bool visible){if(touch)touch.SetActive(visible);if(combatScore){combatScore.rectTransform.anchoredPosition=new Vector2(-126,visible?-93:-43);}}
-        public void MarkHit(){hitPulse=.15f;}
+        // Feedback uses unscaled time so a brief dramatic slow-motion never stretches the hit marker.
+        public bool MarkHit(bool weak=false){
+            hitPulse=.15f;if(!weak)return false;
+            float now=Time.unscaledTime;criticalUntil=now+.26f;UpdateCriticalMarker(now);
+            if(now<nextCriticalCue)return false;
+            nextCriticalCue=now+.12f;return true;
+        }
+        public void ClearHitFeedback(){hitPulse=criticalUntil=nextCriticalCue=0;UpdateCriticalMarker(Time.unscaledTime);}
+        public bool CriticalVisible=>criticalCaption&&criticalCaption.gameObject.activeSelf;
+        void UpdateCriticalMarker(float now){
+            float left=criticalUntil-now;bool visible=left>0;
+            if(criticalCaption.gameObject.activeSelf!=visible){criticalCaption.gameObject.SetActive(visible);for(int i=0;i<criticalMarker.Length;i++)criticalMarker[i].gameObject.SetActive(visible);}
+            if(!visible)return;
+            float alpha=Mathf.Clamp01(left/.11f);var tint=new Color(1,.86f,.36f,alpha);
+            criticalCaption.color=tint;for(int i=0;i<criticalMarker.Length;i++)criticalMarker[i].color=tint;
+        }
         public void MarkGem(){gemPulse=.34f;}
                 public bool SmokeHomingPress(bool pressed){
             if(!game.SmokeMode||!EventSystem.current)return false;
@@ -427,7 +451,7 @@ namespace EmberArena
         }
         public bool VerifyHomingCaption(string expected)=>game.SmokeMode&&homingLabel&&homingLabel.text==expected;
         public void Tick(float time,float record){
-            hitPulse=Mathf.Max(0,hitPulse-Time.deltaTime);gemPulse=Mathf.Max(0,gemPulse-Time.deltaTime);
+            UpdateCriticalMarker(Time.unscaledTime);hitPulse=Mathf.Max(0,hitPulse-Time.deltaTime);gemPulse=Mathf.Max(0,gemPulse-Time.deltaTime);
             var mode=game.Player.Weapon.Mode;Color modeTint=mode==FocusMode.Lance?new Color(.25f,.9f,1):mode==FocusMode.Scythe?new Color(.35f,1,.50f):ivory;focusRail.gameObject.SetActive(mode!=FocusMode.Daggers);focusFill.color=modeTint;focusFill.rectTransform.sizeDelta=new Vector2(44*game.Player.Weapon.FocusReady,0);float gap=game.Player.Weapon.Firing?10:6;gap+=hitPulse*36;if(mode==FocusMode.Scythe)gap+=4;
             for(int i=0;i<4;i++){reticle[i].rectTransform.anchoredPosition=i==0?new Vector2(-gap,0):i==1?new Vector2(gap,0):i==2?new Vector2(0,-gap):new Vector2(0,gap);reticle[i].color=hitPulse>0?new Color(1,.48f,.12f):modeTint;}
             gemFeedback.color=new Color(.2f,1,.65f,gemPulse/.34f);

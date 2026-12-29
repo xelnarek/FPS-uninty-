@@ -2,15 +2,15 @@ using UnityEngine;
 
 namespace EmberArena
 {
-    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue,Enrage }
+    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue,Enrage,CriticalHit }
     [DefaultExecutionOrder(-100)]
     public sealed class ProceduralAudio : MonoBehaviour
     {
-        readonly AudioClip[] clips=new AudioClip[17];
+        readonly AudioClip[] clips=new AudioClip[18];
         const int SampleRate=24000;
         AudioSource[] emitters;readonly float[] emitterGain=new float[32];AudioSource wind,heartbeat;AudioClip windClip,heartbeatClip;
-        public float SfxVolume{get;private set;}=1;public float AmbientVolume{get;private set;}=.55f;public int EnrageCueCount{get;private set;}
-        float ambientLevel,heartLevel;int next;float lastSpawn=-10;public bool CriticalPlaying=>Ready&&emitters[30].isPlaying;public bool Ready { get; private set; }
+        public float SfxVolume{get;private set;}=1;public float AmbientVolume{get;private set;}=.55f;public int EnrageCueCount{get;private set;}public int CriticalHitCueCount{get;private set;}
+        float ambientLevel,heartLevel;int next;float lastSpawn=-10;public bool CriticalPlaying=>Ready&&emitters[30].isPlaying;public bool CriticalHitPlaying=>Ready&&emitters[29].isPlaying;public bool Ready { get; private set; }
         public AudioClip Clip(Sfx kind)=>clips[(int)kind];
         public void Init()
         {
@@ -27,8 +27,9 @@ namespace EmberArena
             int index;
             if(kind==Sfx.BossCue||kind==Sfx.Enrage)index=30;
             else if(kind==Sfx.LevelUpChord||kind==Sfx.PlayerDeath)index=31;
-            else {index=next++%30;for(int i=0;i<30;i++){int candidate=(index+i)%30;if(!emitters[candidate].isPlaying){index=candidate;break;}}}
-            AudioSource a=emitters[index];a.Stop();a.transform.position=position;a.spatialBlend=local?0:1;a.clip=Clip(kind);emitterGain[index]=Mathf.Clamp01(volume);a.volume=emitterGain[index]*SfxVolume;a.pitch=pitch;a.Play();if(kind==Sfx.Enrage)EnrageCueCount++;
+            else if(kind==Sfx.CriticalHit)index=29;
+            else {index=next++%29;for(int i=0;i<29;i++){int candidate=(index+i)%29;if(!emitters[candidate].isPlaying){index=candidate;break;}}}
+            AudioSource a=emitters[index];a.Stop();a.transform.position=position;a.spatialBlend=local?0:1;a.clip=Clip(kind);emitterGain[index]=Mathf.Clamp01(volume);a.volume=emitterGain[index]*SfxVolume;a.pitch=pitch;a.Play();if(kind==Sfx.Enrage)EnrageCueCount++;if(kind==Sfx.CriticalHit)CriticalHitCueCount++;
         }
         public void PlaySpawn(Vector3 position,bool boss){if(boss){Play(Sfx.BossCue,position,.95f,1);return;}if(Time.unscaledTime-lastSpawn<.15f)return;lastSpawn=Time.unscaledTime;Play(Sfx.SpawnBass,position,.4f);}
         AudioSource AmbientSource(string name,AudioClip clip){var o=new GameObject(name);o.transform.SetParent(transform,false);var a=o.AddComponent<AudioSource>();a.clip=clip;a.loop=true;a.playOnAwake=false;a.spatialBlend=0;a.volume=0;return a;}
@@ -52,9 +53,9 @@ namespace EmberArena
         static AudioClip Generate(Sfx s)
         {
             bool loop=s==Sfx.SkullLoop||s==Sfx.SquidLoop||s==Sfx.CentipedeLoop;
-            float seconds=loop?1.2f:s==Sfx.LevelUpChord?.65f:s==Sfx.PlayerDeath?.8f:s==Sfx.BossCue?.78f:s==Sfx.Enrage?.92f:s==Sfx.SpawnBass?.5f:s==Sfx.ShotgunShot?.22f:s==Sfx.GemChime?.24f:.11f;
+            float seconds=loop?1.2f:s==Sfx.LevelUpChord?.65f:s==Sfx.PlayerDeath?.8f:s==Sfx.BossCue?.78f:s==Sfx.Enrage?.92f:s==Sfx.SpawnBass?.5f:s==Sfx.ShotgunShot?.22f:s==Sfx.GemChime?.24f:s==Sfx.CriticalHit?.16f:.11f;
             int n=(int)(seconds*SampleRate);var data=new float[n];var rng=new System.Random(111+(int)s*913);
-            float[] basis={440,112,620,960,54,170,380,92,820,330,56,94,58,76,210,47,83};
+            float[] basis={440,112,620,960,54,170,380,92,820,330,56,94,58,76,210,47,83,1180};
             float freq=basis[(int)s],phase=0;
             for(int i=0;i<n;i++)
             {
@@ -63,7 +64,7 @@ namespace EmberArena
                 float hz=freq*(1f-(s==Sfx.GemChime||s==Sfx.HomingShot?-.7f:.57f)*u);
                 phase+=2*Mathf.PI*hz/SampleRate;float sine=Mathf.Sin(phase),noise=(float)(rng.NextDouble()*2-1);
                 float harmonic=Mathf.Sin(phase*2.013f)*.24f;
-                float sample=s==Sfx.Enrage?(.52f*sine+.24f*Mathf.Sin(phase*1.414f)+.18f*noise):s==Sfx.BossCue?(.62f*sine+.24f*Mathf.Sin(phase*.51f)+.12f*noise): (s==Sfx.ShotgunShot||s==Sfx.SprayShot||s==Sfx.EnemyDeath||s==Sfx.EnemyHit)?(.54f*noise+.38f*sine):
+                float sample=s==Sfx.CriticalHit?(.38f*sine+.31f*Mathf.Sin(phase*1.63f)*Mathf.Exp(-u*2f)+.23f*noise*Mathf.Exp(-u*8f)):s==Sfx.Enrage?(.52f*sine+.24f*Mathf.Sin(phase*1.414f)+.18f*noise):s==Sfx.BossCue?(.62f*sine+.24f*Mathf.Sin(phase*.51f)+.12f*noise): (s==Sfx.ShotgunShot||s==Sfx.SprayShot||s==Sfx.EnemyDeath||s==Sfx.EnemyHit)?(.54f*noise+.38f*sine):
                     s==Sfx.LevelUpChord?(.41f*Mathf.Sin(phase)+.27f*Mathf.Sin(phase*1.25f)+.22f*Mathf.Sin(phase*1.5f)):(.54f*sine+harmonic+.09f*noise);
                 if(loop)env*=Mathf.Min(1,Mathf.Min(t,seconds-t)/.035f);
                 data[i]=Mathf.Clamp(sample*env*.78f,-.95f,.95f);
