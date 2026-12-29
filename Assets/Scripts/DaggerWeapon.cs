@@ -117,7 +117,7 @@ namespace EmberArena
         {
             Transform camera=player.View.transform;Vector3 dir=camera.forward;
             float spread=(homing?.02f:burst?.25f:.038f)*game.Relics.AccuracyMultiplier;
-            Vector2 r=Random.insideUnitCircle*spread;dir=(dir+camera.right*r.x+camera.up*r.y).normalized;
+            Vector2 r=ArenaRandomVectors.InsideUnitCircle(game.Random)*spread;dir=(dir+camera.right*r.x+camera.up*r.y).normalized;
             game.Pool.SpawnDagger(camera.position+dir*.65f,dir,homing,burst?1.7f:1f,index%5==0||homing);
         }
     }
