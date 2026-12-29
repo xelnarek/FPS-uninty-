@@ -27,6 +27,7 @@ static class RulesTests
         Check(relic.Rank((PerkKind)(-1))==0&&relic.Rank((PerkKind)99)==0&&relic.Remaining((RelicKind)99)==0,"invalid relic selectors");
         relic.Activate((RelicKind)99);relic.Activate(RelicKind.Haste);relic.Tick(float.NaN);
         Check(Math.Abs(relic.Remaining(RelicKind.Haste)-10)<.001f,"invalid relic timer delta");
+        relic.Reset();
         relic.Offer();Check(relic.Choose(PerkKind.Strider)&&!relic.Choose(PerkKind.Strider)&&Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"one perk per milestone");
         relic.Activate(RelicKind.Haste);Check(Math.Abs(relic.SpeedMultiplier-1.35f)<.001f,"haste stacks with perk");
         relic.Tick(10.01f);Check(Math.Abs(relic.SpeedMultiplier-1.10f)<.001f,"haste expiry");
