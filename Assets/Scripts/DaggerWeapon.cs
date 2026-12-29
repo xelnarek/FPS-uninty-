@@ -8,10 +8,10 @@ namespace EmberArena
         PlayerController player;
         Light handLight;
         Material handMaterial;
-        Renderer crystalRenderer;
-        Transform flare;
-        readonly Transform[] blades=new Transform[3];
-        GameObject ring,castRing;Renderer castRenderer;float castPulse;
+        Transform flare,focusArt,rankRing;
+        readonly Transform[] forms=new Transform[5],spinners=new Transform[5];
+        readonly Transform[] talons=new Transform[3];
+        GameObject castRing;Renderer castRenderer;float castPulse;
         float holdTime,carry,quiet,modeCooldown,recoil;
         bool previous,spraying;
         int lastLevel;
@@ -26,16 +26,86 @@ namespace EmberArena
         {
             game=manager;player=owner;handRest=player.Hand.localPosition;
             handMaterial=assets.Surface(new Color(.82f,.12f,.06f),new Color(2.4f,.12f,.035f));
-            var crystal=assets.MeshObject(player.Hand,"Focus crystal",assets.Gem,handMaterial,new Vector3(0,.11f,.05f));crystal.transform.localScale=Vector3.one*.36f;crystalRenderer=crystal.GetComponent<Renderer>();
-            ring=assets.MeshObject(player.Hand,"Focusing halo",assets.Gem,handMaterial,new Vector3(0,.12f,.06f));ring.transform.localScale=new Vector3(.52f,.055f,.52f);
+            BuildFocusArt(assets);
             castRing=assets.MeshObject(player.Hand,"Transient spell aperture",assets.IrisRim,assets.ProjectileEmber,new Vector3(0,.085f,.30f));castRing.transform.localRotation=Quaternion.Euler(-90,0,0);castRenderer=castRing.GetComponent<Renderer>();castRing.SetActive(false);handLight=RetroAssets.Glow(player.Hand,new Color(1,.15f,.05f),6,1.7f);
             flare=assets.MeshObject(castRing.transform,"Ślad zapłonu",assets.ImpactStar,assets.ProjectileCore,Vector3.zero).transform;
             flare.localRotation=Quaternion.Euler(90,0,0);
-            for(int i=0;i<3;i++){
-                var blade=assets.MeshObject(player.Hand,"Pióro rękawicy",assets.Dagger,assets.Metal,Vector3.zero);
-                blades[i]=blade.transform;
-            }
             ResetWeapon();
+        }
+        static int ArtIndex(FocusMode mode)=>mode==FocusMode.Lance?1:mode==FocusMode.Scythe?2:mode==FocusMode.EmberStar?3:mode==FocusMode.StormOrb?4:0;
+        static Transform Pivot(Transform parent,string name,Vector3 position)
+        {
+            var t=new GameObject(name).transform;t.SetParent(parent,false);t.localPosition=position;return t;
+        }
+        static Transform Part(RetroAssets a,Transform parent,string name,Mesh mesh,Material mat,Vector3 pos,Vector3 scale,Vector3 rotation)
+        {
+            var t=a.MeshObject(parent,name,mesh,mat,pos).transform;
+            t.localScale=scale;t.localRotation=Quaternion.Euler(rotation);return t;
+        }
+        // Original sculptural geometry: closed beveled/quadrilateral plate with a tapered spine.
+        // Generated once, then reused for every form; no physics objects or per-frame allocations.
+        static Mesh ForgedPlate()
+        {
+            var vertices=new[]{
+                new Vector3(-.72f,-.5f,-.58f),new Vector3(.72f,-.5f,-.58f),new Vector3(.44f,-.5f,.58f),new Vector3(-.44f,-.5f,.58f),
+                new Vector3(-1,0,-.35f),new Vector3(1,0,-.35f),new Vector3(.62f,0,.70f),new Vector3(-.62f,0,.70f),
+                new Vector3(-.48f,.5f,-.40f),new Vector3(.48f,.5f,-.40f),new Vector3(.25f,.5f,.46f),new Vector3(-.25f,.5f,.46f)};
+            int[] indices={0,1,2,0,2,3,8,10,9,8,11,10,
+                0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0,
+                4,8,9,4,9,5,5,9,10,5,10,6,6,10,11,6,11,7,7,11,8,7,8,4};
+            var mesh=new Mesh{name="Forged bevel plate",vertices=vertices,triangles=indices};
+            mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        }
+        void BuildFocusArt(RetroAssets a)
+        {
+            focusArt=Pivot(player.Hand,"Relic gauntlet focus",new Vector3(0,.082f,.09f));
+            var brass=a.Surface(new Color(.49f,.31f,.13f),new Color(.045f,.021f,.005f));
+            if(brass.HasProperty("_Metallic"))brass.SetFloat("_Metallic",.58f);
+            if(brass.HasProperty("_Glossiness"))brass.SetFloat("_Glossiness",.38f);
+            Mesh plate=a.Own(ForgedPlate());
+            Part(a,focusArt,"Raised forged socket",plate,a.Metal,Vector3.zero,new Vector3(.111f,.052f,.13f),Vector3.zero);
+            Part(a,focusArt,"Bronze socket bezel",a.IrisRim,brass,new Vector3(0,.032f,0),new Vector3(.094f,.073f,.094f),Vector3.zero);
+            Part(a,focusArt,"Ritual seal heart",a.Gem,handMaterial,new Vector3(0,.055f,0),new Vector3(.31f,.18f,.31f),Vector3.zero);
+            for(int i=0;i<5;i++){
+                var turn=Quaternion.Euler(0,72*i,0);
+                Part(a,focusArt,"Inlaid seal tooth",a.Gem,brass,new Vector3(0,.034f,0)+turn*Vector3.forward*.098f,Vector3.one*.092f,new Vector3(0,72*i,0));
+            }
+            rankRing=Part(a,focusArt,"Ascendant rune ring",a.IrisRim,handMaterial,new Vector3(0,.021f,0),new Vector3(.12f,.033f,.12f),Vector3.zero);
+            for(int i=0;i<forms.Length;i++){
+                forms[i]=Pivot(focusArt,"Relic form "+i,new Vector3(0,.055f,.015f));
+                spinners[i]=Pivot(forms[i],"Kinetic spell assembly",Vector3.zero);
+            }
+            Transform t=forms[0];
+            for(int i=0;i<3;i++){
+                float x=(i-1)*.067f;float shift=i==1?.035f:0;
+                talons[i]=Pivot(t,"Retractable ember talon "+i,new Vector3(x,.015f,.075f+shift));
+                Part(a,talons[i],"Forged talon spine",a.Dagger,a.Metal,new Vector3(0,.03f,.05f),new Vector3(.42f,.44f,.42f),new Vector3(64,0,0));
+                Part(a,talons[i],"Inset glowing edge",a.Dagger,handMaterial,new Vector3(0,.052f,.08f),new Vector3(.18f,.36f,.18f),new Vector3(64,0,0));
+            }
+            t=forms[1];
+            Part(a,t,"Long void prism",a.Dagger,handMaterial,new Vector3(0,.015f,.12f),new Vector3(.53f,.78f,.53f),new Vector3(89,0,0));
+            for(int i=-1;i<=1;i+=2)
+                Part(a,t,"Braced lance channel",a.Dagger,brass,new Vector3(i*.047f,0,.066f),new Vector3(.32f,.48f,.22f),new Vector3(89,0,i*8));
+            Part(a,spinners[1],"Closed lance chamber",a.IrisRim,a.Metal,new Vector3(0,.0f,.10f),new Vector3(.08f,.055f,.08f),new Vector3(90,0,0));
+            Part(a,spinners[1],"Narrow luminous chamber",a.IrisRim,handMaterial,new Vector3(0,0,.13f),new Vector3(.069f,.04f,.069f),new Vector3(90,0,0));
+            t=spinners[2];
+            // Twin crescents, metallic body and thin luminous cutting edge, never a full flash disk.
+            for(int i=-1;i<=1;i+=2){
+                Part(a,t,"Reaper crescent steel",a.Crescent,a.Metal,new Vector3(i*.078f,.025f,.075f),new Vector3(.42f,.47f,.42f),new Vector3(-28,0,i*67));
+                Part(a,t,"Emerald crescent edge",a.Crescent,handMaterial,new Vector3(i*.078f,.027f,.08f),new Vector3(.34f,.31f,.34f),new Vector3(-28,0,i*67));
+            }
+            Part(a,forms[2],"Reaper spindle",a.Gem,brass,new Vector3(0,.025f,.055f),new Vector3(.26f,.42f,.26f),new Vector3(45,0,0));
+            t=spinners[3];
+            Part(a,t,"Hammered star medallion",a.ImpactStar,brass,new Vector3(0,.005f,.06f),Vector3.one*.089f,new Vector3(-28,0,0));
+            Part(a,t,"Ember star inlay",a.ImpactStar,handMaterial,new Vector3(0,.012f,.056f),Vector3.one*.063f,new Vector3(-28,0,23));
+            for(int i=0;i<4;i++){var r=Quaternion.Euler(0,0,90*i);
+                Part(a,t,"Solar filament",a.Dagger,a.Metal,new Vector3(0,.005f,.05f)+r*Vector3.up*.075f,new Vector3(.12f,.22f,.12f),new Vector3(0,0,90*i));
+            }
+            t=spinners[4];
+            Part(a,t,"Storm heart",a.Gem,handMaterial,new Vector3(0,.039f,.055f),Vector3.one*.38f,Vector3.zero);
+            Part(a,t,"Bronze gyroscope cage",a.IrisRim,brass,new Vector3(0,.039f,.055f),new Vector3(.105f,.068f,.105f),new Vector3(52,0,37));
+            Part(a,t,"Obsidian gyroscope cage",a.IrisRim,a.Metal,new Vector3(0,.039f,.055f),new Vector3(.116f,.075f,.116f),new Vector3(-40,0,-50));
+            Part(a,t,"Ion filament",a.IrisRim,handMaterial,new Vector3(0,.039f,.055f),new Vector3(.086f,.021f,.086f),new Vector3(90,0,0));
         }
         public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=recoil=castPulse=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;ApplyLevel();}
         void ApplyLevel()
@@ -45,7 +115,9 @@ namespace EmberArena
             if(Mode==FocusMode.Lance)color=new Color(.18f,.72f,1f);else if(Mode==FocusMode.Scythe)color=new Color(.25f,1f,.42f);else if(Mode==FocusMode.EmberStar)color=new Color(1f,.75f,.08f);else if(Mode==FocusMode.StormOrb)color=new Color(.76f,.40f,1f);
             if(handMaterial.HasProperty("_Color"))handMaterial.color=color;if(handMaterial.HasProperty("_EmissionColor"))handMaterial.SetColor("_EmissionColor",color*(1.7f+lastLevel*.4f));
             handLight.color=color;handLight.intensity=1.35f+lastLevel*.34f;handLight.range=5+lastLevel;
-            ring.SetActive(lastLevel>=2);ring.transform.localScale=new Vector3(.42f+lastLevel*.06f,.055f,.42f+lastLevel*.06f);
+            int index=ArtIndex(Mode);
+            for(int i=0;i<forms.Length;i++)forms[i].gameObject.SetActive(i==index);
+            rankRing.gameObject.SetActive(lastLevel>=2);rankRing.localScale=new Vector3(.105f+lastLevel*.009f,.033f,.105f+lastLevel*.009f);
         }
         public void Tick(float dt,bool fire,bool homing)
         {
@@ -70,23 +142,25 @@ namespace EmberArena
             }
             else game.HomingAccumulator=0;
             previous=Mode==FocusMode.Daggers&&fire;
-            if(ring.activeSelf)ring.transform.Rotate(0,(game.Score.Overdrive?180:90)*dt,0);
+            float motion=player.ReduceMotion?.15f:1f,time=game.GameTime;
+            int art=ArtIndex(Mode);
+            float action=Mathf.Clamp01(recoil);
+            focusArt.localPosition=new Vector3(0,.082f+Mathf.Sin(time*4)*.009f*motion,.09f-action*.028f*motion);
+            if(rankRing.gameObject.activeSelf)rankRing.Rotate(0,(game.Score.Overdrive?130:55)*dt*motion,0);
+            spinners[art].localRotation=art==4?Quaternion.Euler(time*54*motion,0,time*78*motion):
+                art==3?Quaternion.Euler(0,0,time*64*motion):art==2?Quaternion.Euler(-15*action*motion,0,12*Mathf.Sin(time*3)*motion):
+                art==1?Quaternion.Euler(0,0,time*95*motion):Quaternion.identity;
+            spinners[art].localScale=Vector3.one*(1+action*.06f*motion);
+            if(art==0)for(int i=0;i<talons.Length;i++)talons[i].localRotation=Quaternion.Euler(-action*24*motion,0,(i-1)*(12+action*24*motion));
             float flash=player.ReduceMotion?0:Mathf.Clamp01(castPulse/.16f);
             handLight.intensity=1.35f+lastLevel*.34f+flash*flash*1.6f;
             castPulse=Mathf.Max(0,castPulse-dt);if(castRing.activeSelf!=(castPulse>0))castRing.SetActive(castPulse>0);if(castRing.activeSelf){float outwards=1-castPulse/.16f;float size=.09f+outwards*.19f;castRing.transform.localScale=new Vector3(size,.16f,Mode==FocusMode.Lance?size*.72f:size);castRing.transform.localPosition=new Vector3(0,.085f,.25f+outwards*.22f);}
             if(castRing.activeSelf){
                 float t=castPulse/.16f;
-                flare.localScale=Vector3.one*t*(player.ReduceMotion?.48f:1.18f);
+                flare.localScale=Vector3.one*t*(player.ReduceMotion?.35f:.85f);
                 flare.localRotation=Quaternion.Euler(90,t*56,0);
             }
-            for(int i=0;i<3;i++){
-                float fan=Mode==FocusMode.Scythe?66:Mode==FocusMode.Lance?10:Mode==FocusMode.EmberStar?42:Mode==FocusMode.StormOrb?85:29;
-                var turn=Quaternion.Euler(0,0,(i-1)*fan);
-                blades[i].localPosition=new Vector3(0,.044f,.058f)+turn*Vector3.up*(.091f+recoil*.024f);
-                blades[i].localRotation=turn*Quaternion.Euler(58-24*recoil,0,0);
-                blades[i].localScale=new Vector3(.20f,Mode==FocusMode.Lance&&i==1?.59f:.29f,.19f);
-            }
-            player.Hand.localPosition=Vector3.Lerp(player.Hand.localPosition,handRest+new Vector3(0,recoil*.022f,-recoil*.075f),Mathf.Min(1,dt*18));player.PoseHand(dt,Firing,recoil);
+            player.Hand.localPosition=Vector3.Lerp(player.Hand.localPosition,handRest+new Vector3(0,recoil*.032f*motion,-recoil*.105f*motion),Mathf.Min(1,dt*18));player.PoseHand(dt,Firing,recoil);
         }
         void Pulse(){
             castPulse=.16f;
