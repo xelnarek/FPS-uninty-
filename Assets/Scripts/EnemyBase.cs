@@ -41,7 +41,7 @@ namespace EmberArena
             transform.SetPositionAndRotation(p,Quaternion.identity);
             Active=true;gameObject.SetActive(true);Age=0;Telegraph=.7f;Flash=0;Health=HP;
             if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.Play();}
-            OnSpawn();warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.Play(Sfx.SpawnBass,p,.35f);
+            OnSpawn();warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
         }
         public void Tick(float dt)
         {

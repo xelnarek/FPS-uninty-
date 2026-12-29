@@ -36,7 +36,7 @@ namespace EmberArena
         protected override void Step(float dt)
         {
             var target=Game.Player.transform.position+Vector3.up*1.35f;
-            cycle+=dt;if(cycle>=5.6f)cycle=0;
+            cycle+=dt;if(cycle>=5.6f){cycle=0;Game.Audio.Play(Sfx.BossCue,transform.position,.75f,.91f);}
             Vector3 dir=target-transform.position;dir.y=0;dir=dir.normalized;
             // Warm-up for a short visible lunge. Eye closes while winding up.
             if(cycle<.75f){burstDirection=dir;core.localScale=Vector3.one*.5f;}

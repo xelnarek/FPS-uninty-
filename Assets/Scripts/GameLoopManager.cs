@@ -81,10 +81,19 @@ namespace EmberArena
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"05-perks.png"));
             yield return new WaitForSecondsRealtime(.35f);SelectPerk(PerkKind.Strider);
             if(!Playing||Relics.Rank(PerkKind.Strider)!=1){Debug.LogError("EMBER SMOKE FAIL: perk selection");Application.Quit(9);yield break;}
+            Pool.ResetAll();director.Reset();Pool.SpawnEnemy(EnemyKind.VeilBoss,new Vector3(0,1.5f,14));director.Tick(105);
+            if(!director.PendingOracle||!Pool.ActiveBoss||Pool.ActiveBoss.Kind!=EnemyKind.VeilBoss){Debug.LogError("EMBER SMOKE FAIL: delayed oracle queue");Application.Quit(10);yield break;}
+            Pool.ReturnEnemy(Pool.ActiveBoss);director.Tick(105.1f);
+            if(director.PendingOracle||!Pool.ActiveBoss||Pool.ActiveBoss.Kind!=EnemyKind.OracleBoss){Debug.LogError("EMBER SMOKE FAIL: queued oracle release");Application.Quit(11);yield break;}
+            var released=Pool.ActiveBoss;director.Tick(105.2f);
+            if(Pool.ActiveBoss!=released){Debug.LogError("EMBER SMOKE FAIL: duplicate oracle");Application.Quit(12);yield break;}
+            for(int i=0;i<42;i++)Audio.Play(Sfx.SprayShot,Player.transform.position,.2f,1,true);
+            if(!Audio.CriticalPlaying){Debug.LogError("EMBER SMOKE FAIL: boss cue evicted by bursts");Application.Quit(13);yield break;}
+            Pool.ResetAll();director.Reset();
             Die("PRÓBA ZAKOŃCZONA");yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"06-finale.png"));
             yield return new WaitForSecondsRealtime(.35f);Restart();
             if(!Playing||Rules.Gems!=0||Rules.Level!=1||Pool.ActiveEnemies!=0||Relics.Picks!=0){Debug.LogError("EMBER SMOKE FAIL: restart");Application.Quit(5);yield break;}
-            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, death, restart");Application.Quit(0);
+            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
         void CaptureFrame(string path)
@@ -126,8 +135,11 @@ namespace EmberArena
                     glow.transform.localScale=Vector3.one*1.7f;
                 }
             }
+            // Soft global directional fill keeps silhouettes readable without flattening the night.
+            var fill=new GameObject("Moonlit soft fill");fill.transform.SetParent(transform,false);fill.transform.rotation=Quaternion.Euler(48,-35,0);
+            var ambient=fill.AddComponent<Light>();ambient.type=LightType.Directional;ambient.color=new Color(.61f,.72f,1);ambient.intensity=.57f;ambient.shadows=LightShadows.None;
             // Four atmospheric low-intensity beacons: depth cues, not obstacles.
-            for(int i=0;i<4;i++){float a=i*Mathf.PI/2+.5f;var node=new GameObject("Arena beacon");node.transform.SetParent(transform,false);node.transform.localPosition=new Vector3(Mathf.Cos(a)*19,2.4f,Mathf.Sin(a)*19);RetroAssets.Glow(node.transform,i%2==0?new Color(.75f,.2f,.07f):new Color(.08f,.38f,.46f),11,1.15f);}
+            for(int i=0;i<4;i++){float a=i*Mathf.PI/2+.5f;var node=new GameObject("Arena beacon");node.transform.SetParent(transform,false);node.transform.localPosition=new Vector3(Mathf.Cos(a)*19,2.4f,Mathf.Sin(a)*19);RetroAssets.Glow(node.transform,i%2==0?new Color(.75f,.2f,.07f):new Color(.08f,.38f,.46f),13,1.6f);}
             // Original eldritch symbols form a ritual boundary, but never block the player.
             for(int i=0;i<24;i++){
                 float a=i*Mathf.PI/12;var rune=Assets.MeshObject(transform,"Ritual seal",Assets.Dagger,i%3==0?Assets.Violet:Assets.Verdigris,new Vector3(Mathf.Cos(a)*22.5f,.025f,Mathf.Sin(a)*22.5f));rune.transform.localRotation=Quaternion.Euler(90,-a*Mathf.Rad2Deg,0);rune.transform.localScale=new Vector3(1.7f,1.8f,.3f);

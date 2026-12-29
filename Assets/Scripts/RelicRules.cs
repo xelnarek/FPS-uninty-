@@ -3,6 +3,13 @@ namespace EmberArena
 {
     public enum RelicKind { Veil, Haste, Gravity }
     public enum PerkKind { Strider, Resonance, Focus }
+    public sealed class BossDebutQueue
+    {
+        public bool Pending {get;private set;}
+        public bool Request(bool bossActive){if(!bossActive)return true;Pending=true;return false;}
+        public bool Release(bool bossActive){if(!Pending||bossActive)return false;Pending=false;return true;}
+        public void Reset(){Pending=false;}
+    }
     public sealed class RelicRules
     {
         readonly int[] ranks=new int[3];

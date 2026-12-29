@@ -10,9 +10,9 @@ namespace EmberArena
         RenderTexture target;Camera world;GameObject canvasObject;RawImage output; public int Quality {get;private set;}
         public void Setup(Camera camera)
         {
-            world=camera;world.clearFlags=CameraClearFlags.SolidColor;world.backgroundColor=Color.black;world.allowHDR=false;world.allowMSAA=false;world.nearClipPlane=.07f;world.farClipPlane=85;
+            world=camera;world.clearFlags=CameraClearFlags.SolidColor;world.backgroundColor=new Color(.009f,.010f,.023f);world.allowHDR=false;world.allowMSAA=false;world.nearClipPlane=.07f;world.farClipPlane=85;
 
-            RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=Color.black;RenderSettings.ambientIntensity=0;RenderSettings.reflectionIntensity=0;RenderSettings.skybox=null;RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;RenderSettings.fogColor=Color.black;RenderSettings.fogDensity=.052f;
+            RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.24f,.27f,.36f);RenderSettings.ambientIntensity=1f;RenderSettings.reflectionIntensity=0;RenderSettings.skybox=null;RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;RenderSettings.fogColor=new Color(.018f,.018f,.032f);RenderSettings.fogDensity=.038f;
             QualitySettings.shadows=ShadowQuality.Disable;QualitySettings.antiAliasing=0;QualitySettings.pixelLightCount=Application.isMobilePlatform?8:16;
             canvasObject=new GameObject("Retro output",typeof(RectTransform),typeof(Canvas));var c=canvasObject.GetComponent<Canvas>();c.renderMode=RenderMode.ScreenSpaceOverlay;c.sortingOrder=0;
             var black=new GameObject("Letterbox",typeof(RectTransform),typeof(Image));black.transform.SetParent(c.transform,false);Stretch(black.GetComponent<RectTransform>());black.GetComponent<Image>().color=Color.black;black.GetComponent<Image>().raycastTarget=false;

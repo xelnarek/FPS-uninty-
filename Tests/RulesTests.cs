@@ -33,6 +33,10 @@ static class RulesTests
         Check(relic.AbsorbContact(),"ward brief grace");relic.Tick(1.11f);Check(!relic.AbsorbContact(),"grace expiry");
         relic.Offer();Check(relic.Choose(PerkKind.Focus)&&Math.Abs(relic.AccuracyMultiplier-.88f)<.001f,"focus");
         relic.Reset();Check(relic.Picks==0&&relic.SpeedMultiplier==1&&relic.MagnetRadius==10&&!relic.ChoicePending&&!relic.AbsorbContact(),"relic reset");
-        Console.WriteLine("Arena and relic rules PASS");
+        var bossQueue=new BossDebutQueue();Check(bossQueue.Request(false)&&!bossQueue.Pending,"on-time oracle");
+        Check(!bossQueue.Request(true)&&bossQueue.Pending&&!bossQueue.Release(true),"busy boss queue");
+        Check(bossQueue.Release(false)&&!bossQueue.Release(false),"deferred oracle exactly once");
+        bossQueue.Request(true);bossQueue.Reset();Check(!bossQueue.Pending&&!bossQueue.Release(false),"restart clears boss queue");
+        Console.WriteLine("Arena, relic and boss queue rules PASS");
     }
 }

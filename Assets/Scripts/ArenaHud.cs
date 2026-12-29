@@ -5,7 +5,7 @@ namespace EmberArena
 {
     public sealed class ArenaHud:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets assets;Canvas canvas;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText;Image bossRail,bossFill;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        GameLoopManager game;RetroAssets assets;Canvas canvas;RectTransform safeRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText;Image bossRail,bossFill;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
         int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
         public void Setup(GameLoopManager owner,RetroAssets a,PlayerController player)
@@ -13,25 +13,26 @@ namespace EmberArena
             game=owner;assets=a;
             canvas=gameObject.AddComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=10;gameObject.AddComponent<GraphicRaycaster>();
             var scaler=gameObject.AddComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(960,540);scaler.matchWidthOrHeight=.5f;
+            var area=new GameObject("Safe gameplay area",typeof(RectTransform));area.transform.SetParent(transform,false);safeRoot=area.GetComponent<RectTransform>();ApplySafeArea();
             for(int i=0;i<glyphs.Length;i++)glyphs[i]=MakeGlyph(i);
-            var timer=Panel(transform,"Clock",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-29),new Vector2(282,48),new Color(0,0,0,.62f));timer.raycastTarget=false;
+            var timer=Panel(safeRoot,"Clock",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-29),new Vector2(282,48),new Color(0,0,0,.62f));timer.raycastTarget=false;
             Digits(timer.transform,clock,new Vector2(2,0),35,12);
-            var high=Panel(transform,"Best",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-75),new Vector2(208,27),new Color(0,0,0,.56f));high.raycastTarget=false;
+            var high=Panel(safeRoot,"Best",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-75),new Vector2(208,27),new Color(0,0,0,.56f));high.raycastTarget=false;
             Label(high.transform,"BEST",10,ivory,new Vector2(-72,0),new Vector2(60,25));
             Digits(high.transform,best,new Vector2(28,0),18,9);
-            for(int i=0;i<4;i++){reticle[i]=Panel(transform,"Aim ray "+i,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,i<2?new Vector2(6,2):new Vector2(2,6),ivory);reticle[i].raycastTarget=false;}
-            Panel(transform,"Aim dot",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(2,2),ivory).raycastTarget=false;
-            gemFeedback=Panel(transform,"Gem feedback",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-29),new Vector2(36,3),new Color(.2f,1,.65f,0));gemFeedback.raycastTarget=false;
-            var progress=Panel(transform,"Power progression",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-47),new Vector2(204,70),new Color(.025f,.012f,.02f,.82f));progress.raycastTarget=false;
+            for(int i=0;i<4;i++){reticle[i]=Panel(safeRoot,"Aim ray "+i,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,i<2?new Vector2(6,2):new Vector2(2,6),ivory);reticle[i].raycastTarget=false;}
+            Panel(safeRoot,"Aim dot",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(2,2),ivory).raycastTarget=false;
+            gemFeedback=Panel(safeRoot,"Gem feedback",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-29),new Vector2(36,3),new Color(.2f,1,.65f,0));gemFeedback.raycastTarget=false;
+            var progress=Panel(safeRoot,"Power progression",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-47),new Vector2(204,70),new Color(.025f,.012f,.02f,.82f));progress.raycastTarget=false;
             progressLabel=Label(progress.transform,"",15,ivory,new Vector2(0,10),new Vector2(198,45));
             var rail=Panel(progress.transform,"Power track",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-23),new Vector2(180,5),new Color(.18f,.12f,.10f));rail.raycastTarget=false;
             progressFill=Panel(rail.transform,"Power fill",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,new Color(1,.48f,.10f));progressFill.rectTransform.pivot=new Vector2(0,.5f);progressFill.raycastTarget=false;
-            var relicStatus=Panel(transform,"Relic status",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-111),new Vector2(204,49),new Color(.025f,.012f,.02f,.75f));relicStatus.raycastTarget=false;
+            var relicStatus=Panel(safeRoot,"Relic status",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-111),new Vector2(204,49),new Color(.025f,.012f,.02f,.75f));relicStatus.raycastTarget=false;
             relicText=Label(relicStatus.transform,"",13,new Color(.63f,.91f,.81f),Vector2.zero,new Vector2(198,45));
-            bossRail=Panel(transform,"Boss bar",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-120),new Vector2(248,7),new Color(.09f,.04f,.14f));bossRail.raycastTarget=false;
+            bossRail=Panel(safeRoot,"Boss bar",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-120),new Vector2(248,7),new Color(.09f,.04f,.14f));bossRail.raycastTarget=false;
             bossFill=Panel(bossRail.transform,"Veil health",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,new Color(.65f,.2f,.98f));bossFill.rectTransform.pivot=new Vector2(0,.5f);bossFill.raycastTarget=false;
             bossText=Label(bossRail.transform,"STRAŻNIK ZASŁONY",12,new Color(.83f,.63f,1),new Vector2(0,15),new Vector2(250,22));bossRail.gameObject.SetActive(false);
-            touch=new GameObject("Touch controls",typeof(RectTransform));touch.transform.SetParent(transform,false);RetroRenderer.Stretch(touch.GetComponent<RectTransform>());
+            touch=new GameObject("Touch controls",typeof(RectTransform));touch.transform.SetParent(safeRoot,false);RetroRenderer.Stretch(touch.GetComponent<RectTransform>());
             DragZone(touch.transform,"MOVE",new Vector2(0,0),new Vector2(.47f,.68f),MobileHoldTrigger.Kind.Move,player,new Color(.3f,.6f,.7f,.06f));
             DragZone(touch.transform,"LOOK",new Vector2(.47f,0),new Vector2(1,.68f),MobileHoldTrigger.Kind.Look,player,new Color(.3f,.6f,.7f,.035f));
             ButtonZone(touch.transform,"FIRE",new Vector2(.91f,.24f),new Vector2(108,96),MobileHoldTrigger.Kind.Fire,player);
@@ -42,11 +43,13 @@ namespace EmberArena
             touch.SetActive(player.TouchMode);
             overlay=new GameObject("State screen",typeof(RectTransform),typeof(Image));
             overlay.transform.SetParent(transform,false);RetroRenderer.Stretch(overlay.GetComponent<RectTransform>());
-            overlay.GetComponent<Image>().color=new Color(.012f,.008f,.016f,.70f);
-            menuCard=Panel(overlay.transform,"Ember Deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,385),new Color(.035f,.023f,.038f,.96f)).gameObject;
+            overlay.GetComponent<Image>().color=new Color(.012f,.008f,.016f,.46f);
+            menuCard=Panel(overlay.transform,"Ember Deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,385),new Color(.035f,.023f,.038f,.88f)).gameObject;
             Panel(menuCard.transform,"Copper header",new Vector2(0,1),new Vector2(1,1),Vector2.zero,new Vector2(0,3),copper).raycastTarget=false;
             Label(menuCard.transform,"P O D Z I E M I A   /   P R Ó B A   N R   0 1",12,new Color(.78f,.51f,.31f),new Vector2(0,158),new Vector2(640,28));
             var title=Label(menuCard.transform,"EMBER ABYSS",50,new Color(1,.72f,.28f),new Vector2(0,113),new Vector2(650,70));title.fontStyle=FontStyle.Bold;
+            var seal=MakeSeal();
+            for(int sign=-1;sign<=1;sign+=2){var sigil=Panel(menuCard.transform,"Astral seal",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(sign*285,113),new Vector2(59,59),new Color(.94f,.44f,.14f,.8f));sigil.sprite=seal;sigil.raycastTarget=false;}
             Label(menuCard.transform,"ARENA • PRZETRWANIE • OFFLINE",13,new Color(.75f,.61f,.52f),new Vector2(0,72),new Vector2(630,30));
             reason=Label(menuCard.transform,"Przetrwaj noc. Za zasłoną coś czeka. Zbieraj żar pomiędzy salwami.",19,ivory,new Vector2(0,25),new Vector2(620,66));
             actionLabel=MenuButton(menuCard.transform,"GRAJ",new Vector2(0,-42),new Vector2(560,56),copper,Color.black,game.BeginOrRestart);
@@ -90,6 +93,17 @@ namespace EmberArena
         void RefreshSettings(){qualityText.text="OBRAZ  /  "+(game.Renderer.Quality==0?"KLASYCZNY 480×270":game.Renderer.Quality==1?"WYRAŹNY 640×360":"SZCZEGÓŁOWY 960×540");volumeText.text="DŹWIĘK  /  "+Mathf.RoundToInt(AudioListener.volume*100)+"%";}
         void ChangeQuality(){int q=(game.Renderer.Quality+1)%3;game.Renderer.SetQuality(q);PlayerPrefs.SetInt("emberarena.render",q);PlayerPrefs.Save();RefreshSettings();}
         void ChangeVolume(){float v=AudioListener.volume-.25f;if(v<-.01f)v=1;AudioListener.volume=Mathf.Clamp01(v);PlayerPrefs.SetFloat("emberarena.volume",AudioListener.volume);PlayerPrefs.Save();RefreshSettings();}
+        Sprite MakeSeal()
+        {
+            const int w=128;var tex=assets.Own(new Texture2D(w,w,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;var pixels=new Color32[w*w];
+            for(int y=0;y<w;y++)for(int x=0;x<w;x++){
+                float dx=(x-63.5f)/63.5f,dy=(y-63.5f)/63.5f,r=Mathf.Sqrt(dx*dx+dy*dy),a=Mathf.Atan2(dy,dx);
+                bool mark=Mathf.Abs(r-.84f)<.024f||Mathf.Abs(r-.67f)<.018f||(r>.72f&&r<.82f&&Mathf.Abs(Mathf.Sin(a*8))<.14f);
+                bool eye=Mathf.Abs(Mathf.Sqrt(dx*dx+(dy*2.15f)*(dy*2.15f))-.48f)<.04f||Mathf.Abs(r-.20f)<.025f||(Mathf.Abs(dx)<.045f&&Mathf.Abs(dy)<.18f);
+                if(mark||eye)pixels[y*w+x]=new Color32(255,255,255,255);
+            }
+            tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,w,w),new Vector2(.5f,.5f),1));
+        }
         Sprite MakeGlyph(int n)
         {
             const int w=18,h=30;
@@ -130,6 +144,8 @@ namespace EmberArena
             var trigger=btn.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
             Label(btn.transform,label,16,ivory,Vector2.zero,size);
         }
+        void ApplySafeArea(){if(!safeRoot||Screen.width<=0||Screen.height<=0)return;Rect area=Screen.safeArea;var size=new Vector2Int(Screen.width,Screen.height);if(area==lastSafe&&size==lastScreen)return;lastSafe=area;lastScreen=size;safeRoot.anchorMin=new Vector2(area.xMin/size.x,area.yMin/size.y);safeRoot.anchorMax=new Vector2(area.xMax/size.x,area.yMax/size.y);safeRoot.offsetMin=safeRoot.offsetMax=Vector2.zero;}
+        void Update(){ApplySafeArea();}
         public void SetTouch(bool visible){if(touch)touch.SetActive(visible);}
         public void MarkHit(){hitPulse=.15f;}
         public void MarkGem(){gemPulse=.34f;}
