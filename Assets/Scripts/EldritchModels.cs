@@ -8,32 +8,32 @@ namespace EmberArena
             new Vector3(.055f,-.41f,.09f),new Vector3(.23f,-.34f,.23f),new Vector3(.30f,-.19f,.29f),
             new Vector3(.37f,-.05f,.34f),new Vector3(.34f,.10f,.34f),new Vector3(.36f,.25f,.31f),
             new Vector3(.28f,.37f,.26f),new Vector3(.13f,.425f,.13f),new Vector3(.025f,.44f,.025f)
-        },20, .026f,3, .025f,true);
+        },44, .016f,3, .008f,true);
         public static Mesh Squid()=>Lathe("Scalloped abyssal mantle",new[]{
             new Vector3(.21f,-.76f,.20f),new Vector3(.43f,-.62f,.35f),new Vector3(.57f,-.35f,.48f),
             new Vector3(.62f,-.06f,.55f),new Vector3(.56f,.25f,.53f),new Vector3(.46f,.49f,.43f),
             new Vector3(.24f,.72f,.24f),new Vector3(.035f,.80f,.035f)
-        },24,.10f,6,.12f,false);
+        },44,.10f,6,.055f,false);
         public static Mesh Spider()=>Lathe("Ribbed arachnid carapace",new[]{
             new Vector3(.06f,-.34f,.08f),new Vector3(.28f,-.26f,.32f),new Vector3(.46f,-.10f,.42f),
             new Vector3(.51f,.03f,.43f),new Vector3(.43f,.19f,.36f),new Vector3(.27f,.30f,.24f),new Vector3(.02f,.35f,.02f)
-        },20,.065f,5,.04f,false);
+        },36,.065f,5,.022f,false);
         public static Mesh Centipede()=>Lathe("Segmented chitin shell",new[]{
             new Vector3(.07f,-.30f,.08f),new Vector3(.32f,-.23f,.25f),new Vector3(.44f,-.09f,.35f),
             new Vector3(.47f,.08f,.37f),new Vector3(.36f,.25f,.29f),new Vector3(.06f,.32f,.06f)
-        },16,.09f,4,.02f,false);
+        },28,.09f,4,.012f,false);
         public static Mesh Veil()=>Lathe("Veil Guardian obsidian mask",new[]{
             new Vector3(.22f,-1.10f,.25f),new Vector3(.65f,-.93f,.48f),new Vector3(.92f,-.50f,.68f),
             new Vector3(1.13f,-.11f,.76f),new Vector3(1.01f,.35f,.82f),new Vector3(.83f,.78f,.62f),
             new Vector3(.43f,1.10f,.36f),new Vector3(.045f,1.22f,.045f)
-        },24,.08f,5,.04f,false);
+        },44,.08f,5,.022f,false);
         public static Mesh Oracle()=>Lathe("Oracle ridged starseed",new[]{
             new Vector3(.10f,-.95f,.13f),new Vector3(.49f,-.76f,.44f),new Vector3(.80f,-.39f,.64f),
             new Vector3(.87f,.0f,.74f),new Vector3(.78f,.40f,.60f),new Vector3(.45f,.73f,.39f),new Vector3(.05f,.93f,.05f)
-        },28,.12f,7,.13f,false);
+        },48,.12f,7,.055f,false);
         static Mesh Lathe(string name,Vector3[] profile,int sides,float lobe,int harmonics,float twist,bool skull)
         {
-            int rings=profile.Length,n=rings*sides;var v=new Vector3[n+2];var uv=new Vector2[n+2];
+            var points=new Vector3[(profile.Length-1)*3+1];for(int i=0;i<points.Length;i++){float f=i/3f;int a=Mathf.Min((int)f,profile.Length-2);float t=f-a;points[i]=Vector3.Lerp(profile[a],profile[a+1],t);} profile=points;int rings=profile.Length,n=rings*sides;var v=new Vector3[n+2];var uv=new Vector2[n+2];
             var indices=new int[((rings-1)*sides*2+sides*2)*3];int k=0;
             for(int y=0;y<rings;y++)for(int x=0;x<sides;x++){
                 float walk=x*(Mathf.PI*2/sides)+twist*y;float ax=Mathf.Cos(walk),az=Mathf.Sin(walk);
@@ -49,7 +49,7 @@ namespace EmberArena
         }
         public static Mesh Tendril()
         {
-            const int rings=12,sides=8;var v=new Vector3[rings*sides+2];var tri=new int[((rings-1)*sides*2+sides*2)*3];int at=0;
+            const int rings=20,sides=12;var v=new Vector3[rings*sides+2];var tri=new int[((rings-1)*sides*2+sides*2)*3];int at=0;
             for(int i=0;i<rings;i++){float t=i/(float)(rings-1);float y=.49f-t*1.04f;float center=.19f*t*t;float r=Mathf.Lerp(.104f,.022f,t)*(1+.09f*Mathf.Cos(t*10*Mathf.PI));
                 for(int j=0;j<sides;j++){float a=j*Mathf.PI*2/sides;v[i*sides+j]=new Vector3(center+r*Mathf.Cos(a),y,r*Mathf.Sin(a));}}
             // Rings travel top to bottom unlike the lathe above; reverse the side winding.
@@ -57,6 +57,12 @@ namespace EmberArena
             int cap=rings*sides;v[cap]=new Vector3(0,.49f,0);v[cap+1]=new Vector3(.19f,-.55f,0);
             for(int j=0;j<sides;j++){int nx=(j+1)%sides;tri[at++]=cap;tri[at++]=nx;tri[at++]=j;tri[at++]=cap+1;tri[at++]=(rings-1)*sides+j;tri[at++]=(rings-1)*sides+nx;}
             var m=new Mesh{name="Curved segmented tendril"};m.vertices=v;m.triangles=tri;m.RecalculateNormals();m.RecalculateBounds();return m;
+        }
+        public static Mesh Torus()
+        {
+            const int n=32,m=8;var v=new Vector3[n*m];var uv=new Vector2[n*m];var t=new int[n*m*6];int k=0;
+            for(int i=0;i<n;i++){float a=i*2*Mathf.PI/n;for(int j=0;j<m;j++){float b=j*2*Mathf.PI/m;float r=1+.12f*Mathf.Cos(b);int x=i*m+j;v[x]=new Vector3(Mathf.Cos(a)*r,.12f*Mathf.Sin(b),Mathf.Sin(a)*r);uv[x]=new Vector2(i/(float)n,j/(float)m);int c=((i+1)%n)*m+j,d=i*m+(j+1)%m,e=((i+1)%n)*m+(j+1)%m;t[k++]=x;t[k++]=d;t[k++]=c;t[k++]=d;t[k++]=e;t[k++]=c;}}
+            var mesh=new Mesh{name="Chased bronze iris ring"};mesh.vertices=v;mesh.uv=uv;mesh.triangles=t;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
         }
         public static Mesh PlatformEdge(float radius)
         {

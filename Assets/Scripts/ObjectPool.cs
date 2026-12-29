@@ -56,7 +56,7 @@ namespace EmberArena
         readonly List<GemPickup> gems=new List<GemPickup>(160);
         readonly List<SparkFX> sparks=new List<SparkFX>(192);
         readonly List<EnemyBase> enemies=new List<EnemyBase>(224);
-        readonly int[] capacities={8,100,35,6,16,24,24,3,3};
+        readonly int[] capacities={8,24,24,6,16,24,24,3,3}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
         int lightSerial;
         public int ActiveEnemies=>enemies.Count;public int ActiveDaggers=>daggers.Count;public int VisibleDaggers{get{int n=0;foreach(var e in daggers)if(e.VisibleTracer)n++;return n;}}
         public EnemyBase ActiveBoss {get{for(int i=0;i<enemies.Count;i++)if(enemies[i].BossTitle!=null)return enemies[i];return null;}}

@@ -8,7 +8,7 @@ namespace EmberArena
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
         public Material Stone, Bone, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
         public Material ProjectileEmber,ProjectileAmber,ProjectileViolet,ProjectileCyan,ProjectileGreen,ProjectileCore;
-        public Mesh Dagger, Gem, Platform, Ring, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, Tendril, StoneRim;
+        public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, Tendril, StoneRim;
         public Font Font { get; private set; }
         public void Build()
         {
@@ -23,7 +23,7 @@ namespace EmberArena
             Ash = Surface(new Color(.31f,.29f,.30f),new Color(.13f,.08f,.1f));
             Obsidian=Surface(new Color(.07f,.065f,.08f),new Color(.018f,.012f,.026f));
             Verdigris=Surface(new Color(.16f,.34f,.33f),new Color(.02f,.15f,.12f));
-            ProjectileEmber=Unlit(new Color(1,.27f,.045f));ProjectileAmber=Unlit(new Color(1,.72f,.08f));ProjectileViolet=Unlit(new Color(.8f,.42f,1));ProjectileCyan=Unlit(new Color(.25f,.9f,1));ProjectileGreen=Unlit(new Color(.28f,1,.48f));ProjectileCore=Unlit(new Color(1,.97f,.78f));
+            Texture2D boneGrain=Grain("Weathered ossuary",0);Texture2D chitinGrain=Grain("Living chitin",1);Texture2D metalGrain=Grain("Tarnished ritual metal",2);Bone.mainTexture=boneGrain;Ash.mainTexture=chitinGrain;Verdigris.mainTexture=chitinGrain;Obsidian.mainTexture=metalGrain;Metal.mainTexture=metalGrain;Metal.SetFloat("_Glossiness",.37f);Obsidian.SetFloat("_Glossiness",.42f);Verdigris.SetFloat("_Glossiness",.32f);IrisRim=Own(EldritchModels.Torus());ProjectileEmber=Unlit(new Color(1,.27f,.045f));ProjectileAmber=Unlit(new Color(1,.72f,.08f));ProjectileViolet=Unlit(new Color(.8f,.42f,1));ProjectileCyan=Unlit(new Color(.25f,.9f,1));ProjectileGreen=Unlit(new Color(.28f,1,.48f));ProjectileCore=Unlit(new Color(1,.97f,.78f));
             Texture2D tiles = Own(new Texture2D(128,128,TextureFormat.RGBA32,false));
             tiles.name="Procedural stone"; tiles.filterMode=FilterMode.Point; tiles.wrapMode=TextureWrapMode.Repeat;
             var px = new Color32[128*128];var rng=new System.Random(263);
@@ -45,6 +45,22 @@ namespace EmberArena
             Tendril=Own(EldritchModels.Tendril());StoneRim=Own(EldritchModels.PlatformEdge(ArenaRules.Radius));
         }
         public T Own<T>(T resource) where T:UnityEngine.Object { owned.Add(resource);return resource; }
+        Texture2D Grain(string name,int kind)
+        {
+            const int w=128;var tex=Own(new Texture2D(w,w,TextureFormat.RGBA32,true));tex.name=name;
+            tex.wrapMode=TextureWrapMode.Repeat;tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=2;
+            var px=new Color32[w*w];var rng=new System.Random(184+kind);
+            for(int y=0;y<w;y++)for(int x=0;x<w;x++){
+                float u=x/(float)w,v=y/(float)w;
+                float coarse=Mathf.PerlinNoise(u*4+kind*7,v*4+2),fine=Mathf.PerlinNoise(u*19+3,v*19+kind*3),grain=(float)rng.NextDouble();
+                float veins=Mathf.Pow(Mathf.Abs(Mathf.Sin((u+coarse*.14f)*Mathf.PI*14+Mathf.Sin(v*10)*1.3f)),.32f);
+                float tone=kind==0?.58f+.30f*coarse+.10f*fine:kind==1?.40f+.34f*coarse+.16f*veins:.60f+.23f*coarse+.10f*fine;
+                tone=Mathf.Clamp01(tone+(grain-.5f)*.09f);
+                var color=kind==0?new Color(tone,tone*.94f,tone*.81f):kind==1?new Color(tone*.77f,tone,tone*.91f):new Color(tone,tone*.94f,tone*.87f);
+                px[x+y*w]=(Color32)color;
+            }
+            tex.SetPixels32(px);tex.Apply(true,true);return tex;
+        }
         Material Unlit(Color color){Shader shader=Shader.Find("Unlit/Color");if(!shader)shader=Shader.Find("Sprites/Default");var material=Own(new Material(shader));if(material.HasProperty("_Color"))material.color=color;return material;}
         public Material Surface(Color baseColor,Color glow)
         {
@@ -87,7 +103,7 @@ namespace EmberArena
         {
             var g=new GameObject(name);g.transform.SetParent(parent,false);g.transform.localPosition=pos;
             g.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=mat;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;return g;
+            var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=mat;renderer.shadowCastingMode=!Application.isMobilePlatform&&(mesh==SkullShell||mesh==SquidShell||mesh==SpiderShell||mesh==CentipedeShell||mesh==VeilShell||mesh==OracleShell)?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;return g;
         }
         public GameObject Primitive(Transform parent,PrimitiveType type,string name,Material mat,Vector3 pos,Vector3 scale)
         {
