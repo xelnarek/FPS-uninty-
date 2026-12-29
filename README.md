@@ -42,3 +42,6 @@ Original dagger path remains unchanged. Level II adds the concentrated fictional
 
 ### 0.8.0 — Android responsiveness and projectile visibility
 Report-driven hotfix: adaptive mobile render aspect and safe-area menus, no gesture drag threshold, screen-height-normalized look and visible move joystick. Unlit pooled projectile cores and bounded streaks make shots visible without extra mobile point lights. Deterministic aspect checks and real Unity EventSystem multi-pointer routing smoke; hardware Android retest remains required.
+
+### 0.9.0 — Atmosphere and boss phase
+Selected ideas from AI Studio FPS-unity-wersja-2- (27e63d8c52d5fc42f3488af8aa18d39de2a9c026): original non-musical arena noise and danger pulse with separate volumes; one-time boss fury below 35% with visible cue and measured behavior change; four cosmetic bracer palettes unlocked by offline personal records (0/30/60/120 s). Tier colors, shot visibility, input routing and established progression remain unchanged.

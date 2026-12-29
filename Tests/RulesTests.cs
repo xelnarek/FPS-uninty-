@@ -58,6 +58,10 @@ static class RulesTests
         Check(MobileDisplayRules.WidthMatch(1080,2400)&&!MobileDisplayRules.WidthMatch(2400,1080),"menu safe scaling axis");
         Check(Math.Abs(MobileDisplayRules.TouchLookScale(1440)-.5f)<.001f&&Math.Abs(MobileDisplayRules.TouchLookScale(720)-1f)<.001f,"normalized touch look");
         Check(MobileDisplayRules.StreakLength(0,46)==0&&MobileDisplayRules.StreakLength(.08f,46)>1f&&MobileDisplayRules.StreakLength(3,46)<=1.4f,"bounded tracer at spawn and travel");
+        Check(!AtmosphereRules.Enrage(.36f,false)&&AtmosphereRules.Enrage(.35f,false)&&!AtmosphereRules.Enrage(.20f,true)&&!AtmosphereRules.Enrage(0,false),"single boss phase");
+        Check(AtmosphereRules.ThreatIntensity(.8f,.2f,false)==.8f&&AtmosphereRules.ThreatIntensity(.1f,.2f,true)==.45f,"ambient threat");
+        Check(AtmosphereRules.NextPalette(0,0)==0&&AtmosphereRules.NextPalette(0,30)==1&&AtmosphereRules.NextPalette(1,60)==2&&AtmosphereRules.NextPalette(2,120)==3,"palette unlock cycle");
+        Check(!AtmosphereRules.PaletteUnlocked(3,119)&&AtmosphereRules.PaletteUnlocked(3,120),"palette record threshold");
         Console.WriteLine("Arena, relic, boss queue, controls, score and focus rules PASS");
     }
 }

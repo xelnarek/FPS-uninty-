@@ -40,12 +40,12 @@ namespace EmberArena
             Vector3 dir=target-transform.position;dir.y=0;dir=dir.normalized;
             // Warm-up for a short visible lunge. Eye closes while winding up.
             if(cycle<.75f){burstDirection=dir;core.localScale=Vector3.one*.5f;}
-            else if(cycle<1.65f){transform.position+=burstDirection*dt*7.7f;core.localScale=Vector3.one*2.35f;}
-            else{transform.position+=dir*dt*1.9f;core.localScale=Vector3.one*2.35f;}
+            else if(cycle<1.65f){transform.position+=burstDirection*dt*7.7f*(Enraged?1.16f:1f);core.localScale=Vector3.one*2.35f;}
+            else{transform.position+=dir*dt*1.9f*(Enraged?1.13f:1f);core.localScale=Vector3.one*2.35f;}
             Vector3 p=transform.position;Vector2 clamped=Vector2.ClampMagnitude(new Vector2(p.x,p.z),21.5f);transform.position=new Vector3(clamped.x,1.65f+Mathf.Sin(Age*2)*.24f,clamped.y);
             Face(new Vector3(target.x,transform.position.y,target.z),dt,5);
-            crown.Rotate(0,30*dt,0);for(int i=0;i<feelers.Length;i++)feelers[i].localRotation=Quaternion.Euler(Mathf.Sin(Age*3+i)*30,0,i*35+Mathf.Cos(Age*2+i)*16);
-            if(Age>=nextSummon){nextSummon=Age+9;for(int i=0;i<3;i++)Game.Pool.SpawnEnemy(EnemyKind.SkullI,transform.position+Random.insideUnitSphere*2);}
+            crown.Rotate(0,(Enraged?55:30)*dt,0);for(int i=0;i<feelers.Length;i++)feelers[i].localRotation=Quaternion.Euler(Mathf.Sin(Age*3+i)*30,0,i*35+Mathf.Cos(Age*2+i)*16);
+            if(Age>=nextSummon){nextSummon=Age+(Enraged?7.5f:9f);for(int i=0;i<3;i++)Game.Pool.SpawnEnemy(EnemyKind.SkullI,transform.position+Random.insideUnitSphere*2);}
         }
         protected override bool Damage(float amount,EnemyHitbox box)
         {
