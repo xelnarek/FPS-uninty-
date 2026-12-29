@@ -23,6 +23,8 @@ namespace EmberArena
                 float a=i*Mathf.PI/5;Vector3 v=new Vector3(Mathf.Cos(a)*1.25f,Mathf.Sin(a)*1.25f,.2f);
                 var talon=Assets.MeshObject(orbit,"Stellar talon",Assets.Dagger,i%2==0?Assets.Amber:Assets.Verdigris,v);talon.transform.localRotation=Quaternion.Euler(0,0,a*Mathf.Rad2Deg-90);talon.transform.localScale=new Vector3(1.35f,1.7f,1.35f);
             }
+                        var ring=Assets.MeshObject(Visual,"Oracle carved aperture",Assets.IrisRim,Assets.Metal,new Vector3(0,.15f,.81f));ring.transform.localRotation=Quaternion.Euler(90,0,0);ring.transform.localScale=Vector3.one*.52f;
+            for(int j=0;j<8;j++){float a=j*Mathf.PI*.25f;var vein=Assets.MeshObject(Visual,"Twisted carapace crest",Assets.Tendril,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.56f,Mathf.Sin(a)*.68f,.42f));vein.transform.localRotation=Quaternion.Euler(25,0,a*Mathf.Rad2Deg-90);vein.transform.localScale=new Vector3(.77f,.64f,.77f);}
             RetroAssets.Glow(gem.transform,new Color(.15f,.85f,.55f),7,1.8f);
         }
         protected override void OnSpawn(){angle=Mathf.Atan2(transform.position.z,transform.position.x);nextBrood=6;wake=0;}

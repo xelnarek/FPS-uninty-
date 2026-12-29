@@ -62,7 +62,7 @@ namespace EmberArena
             yield return new WaitForSecondsRealtime(.35f);
             hud.OpenSmokeDetails(2);if(!Renderer.VerifySmokeAspect()){Debug.LogError("EMBER SMOKE FAIL: adaptive render aspect");Application.Quit(21);yield break;}if(!hud.VerifySmokeControls()||!Player.VerifySmokePalette()){Debug.LogError("EMBER SMOKE FAIL: control presets");Application.Quit(14);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
             yield return new WaitForSecondsRealtime(.35f);
-            Renderer.SetQuality(2);Player.TouchActivated();BeginOrRestart();yield return new WaitForEndOfFrame();if(!hud.VerifySmokePointers()){Debug.LogError("EMBER SMOKE FAIL: actual pointer routing");Application.Quit(22);yield break;}CaptureFrame(Path.Combine(directory,"07-mobile-controls.png"));hud.SetTouch(false);
+            Renderer.SetQuality(2);if(!Renderer.VerifyArt()||Assets.SkullShell.vertexCount<800||Assets.IrisRim.vertexCount!=256){Debug.LogError("EMBER SMOKE FAIL: art shader and mesh fidelity");Application.Quit(28);yield break;}Player.TouchActivated();BeginOrRestart();yield return new WaitForEndOfFrame();if(!hud.VerifySmokePointers()){Debug.LogError("EMBER SMOKE FAIL: actual pointer routing");Application.Quit(22);yield break;}CaptureFrame(Path.Combine(directory,"07-mobile-controls.png"));hud.SetTouch(false);
             yield return new WaitForSecondsRealtime(.2f);var origin=Player.transform.position;Player.TouchMove=new Vector2(0,1);
             yield return new WaitForSecondsRealtime(.4f);Player.TouchMove=Vector2.zero;
             if((Player.transform.position-origin).sqrMagnitude<.1f){Debug.LogError("EMBER SMOKE FAIL: movement");Application.Quit(1);yield break;}
@@ -73,7 +73,7 @@ namespace EmberArena
             for(int i=0;i<9;i++){float x=(i-4)*1.5f;Pool.SpawnEnemy((EnemyKind)i,new Vector3(x,1.3f,Player.transform.position.z+8+(i%2)*2));}
             if(Pool.ActiveEnemies!=9){Debug.LogError("EMBER SMOKE FAIL: 9 enemy types");Application.Quit(3);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"04-arena.png"));
-            yield return new WaitForSecondsRealtime(.35f);Pool.ResetAll();
+            yield return new WaitForSecondsRealtime(1.05f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"09-armed-creatures.png"));Pool.ResetAll();
             Pool.SpawnGem(Player.transform.position+Vector3.up*.92f);float limit=Time.realtimeSinceStartup+2;
             while(Rules.Gems==0&&Time.realtimeSinceStartup<limit)yield return null;
             if(Rules.Gems==0){Debug.LogError("EMBER SMOKE FAIL: gem collection");Application.Quit(4);yield break;}
@@ -110,7 +110,7 @@ namespace EmberArena
             Die("PRÓBA ZAKOŃCZONA");yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"06-finale.png"));
             yield return new WaitForSecondsRealtime(.35f);Restart();
             if(!Playing||Rules.Gems!=0||Rules.Level!=1||Pool.ActiveEnemies!=0||Relics.Picks!=0||Score.Kills!=0||Player.Weapon.Mode!=FocusMode.Daggers){Debug.LogError("EMBER SMOKE FAIL: restart");Application.Quit(5);yield break;}
-            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, death, restart");Application.Quit(0);
+            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
         void CaptureFrame(string path)
@@ -140,12 +140,12 @@ namespace EmberArena
         }
         void BuildArena()
         {
-            Arena=Assets.MeshObject(transform,"Arena floor",Assets.Platform,Assets.Stone,Vector3.zero);Arena.AddComponent<MeshCollider>().sharedMesh=Assets.Platform;Assets.MeshObject(transform,"Stone platform cliff edge",Assets.StoneRim,Assets.Stone,Vector3.zero);
+            Arena=Assets.MeshObject(transform,"Arena floor",Assets.Platform,Assets.Stone,Vector3.zero);Arena.GetComponent<Renderer>().receiveShadows=true;Arena.AddComponent<MeshCollider>().sharedMesh=Assets.Platform;Assets.MeshObject(transform,"Stone platform cliff edge",Assets.StoneRim,Assets.Stone,Vector3.zero);
             for(int i=0;i<64;i++){float a=i*2*Mathf.PI/64;var p=new Vector3(Mathf.Cos(a)*23.75f,.025f,Mathf.Sin(a)*23.75f);var mark=Assets.Primitive(transform,PrimitiveType.Cube,"Edge mark",i%8==0?Assets.Amber:Assets.Metal,p,new Vector3(.5f,.04f,.20f));mark.transform.localRotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg+90,0);}
             ArenaScenery.Build(transform,Assets);
             // Soft global directional fill keeps silhouettes readable without flattening the night.
             var fill=new GameObject("Moonlit soft fill");fill.transform.SetParent(transform,false);fill.transform.rotation=Quaternion.Euler(48,-35,0);
-            var ambient=fill.AddComponent<Light>();ambient.type=LightType.Directional;ambient.color=new Color(.61f,.72f,1);ambient.intensity=.82f;ambient.shadows=LightShadows.None;
+            var ambient=fill.AddComponent<Light>();ambient.type=LightType.Directional;ambient.color=new Color(1f,.78f,.60f);ambient.intensity=1.16f;ambient.shadows=Application.isMobilePlatform?LightShadows.None:LightShadows.Soft;ambient.shadowStrength=.66f;var rim=new GameObject("Cold rim light");rim.transform.SetParent(transform,false);rim.transform.rotation=Quaternion.Euler(25,145,0);var fillLight=rim.AddComponent<Light>();fillLight.type=LightType.Directional;fillLight.color=new Color(.30f,.58f,.91f);fillLight.intensity=.56f;
             // Four atmospheric low-intensity beacons: depth cues, not obstacles.
             for(int i=0;i<4;i++){float a=i*Mathf.PI/2+.5f;var node=new GameObject("Arena beacon");node.transform.SetParent(transform,false);node.transform.localPosition=new Vector3(Mathf.Cos(a)*19,2.4f,Mathf.Sin(a)*19);RetroAssets.Glow(node.transform,i%2==0?new Color(.75f,.2f,.07f):new Color(.08f,.38f,.46f),13,1.6f);}
             // Original eldritch symbols form a ritual boundary, but never block the player.

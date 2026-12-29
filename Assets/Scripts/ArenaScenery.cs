@@ -62,7 +62,7 @@ namespace EmberArena
             var ashlar=assets.Surface(new Color(.54f,.42f,.39f),new Color(.035f,.023f,.019f));
             var relief=assets.Surface(new Color(.66f,.58f,.52f),new Color(.049f,.035f,.029f));
             var bronze=assets.Surface(new Color(.63f,.39f,.20f),new Color(.16f,.075f,.022f));
-            var shadow=assets.Surface(new Color(.13f,.106f,.18f),new Color(.028f,.018f,.045f));
+            var shadow=assets.Surface(new Color(.13f,.106f,.18f),new Color(.028f,.018f,.045f)); ashlar.mainTexture=assets.Stone.mainTexture;relief.mainTexture=assets.Stone.mainTexture;ashlar.SetFloat("_Glossiness",.1f);
             const int bays=12;const float radius=28.7f;
             for(int i=0;i<bays;i++){
                 float a=i*2*Mathf.PI/bays,b=(i+1)*2*Mathf.PI/bays;var p=Direction(a)*radius;var next=Direction(b)*radius;
@@ -97,6 +97,20 @@ namespace EmberArena
                     }
                 }
                 // Secondary high arch crest and suspended sigil: distinct silhouettes behind the combat lane.
+                                // Narrow tracery and suspended bronze reliquary, built as the same static batches.
+                for(int window=-1;window<=1;window++){
+                    var centre=mid+across*(window*half*.52f)+outward*.65f;
+                    float span=half*.19f;
+                    for(int side=-1;side<=1;side+=2){
+                        var foot=centre+across*side*span+Vector3.up*1.1f;var spring=foot+Vector3.up*3.9f;
+                        masonry.Beam(foot,spring,.19f,.32f,outward);
+                        for(int j=0;j<6;j++){float u=j/6f,v=(j+1)/6f;var x=centre+across*side*span*Mathf.Cos(u*Mathf.PI*.5f)+Vector3.up*(5+2.2f*u);var y=centre+across*side*span*Mathf.Cos(v*Mathf.PI*.5f)+Vector3.up*(5+2.2f*v);pale.Beam(x,y,.23f,.25f,outward);}
+                    }
+                    var sill=centre+Vector3.up*1.05f;dark.Beam(sill-across*span,sill+across*span,.36f,.42f,outward);
+                    var bead=centre+Vector3.up*4.8f;var face=Quaternion.LookRotation(outward,Vector3.up);
+                    filigree.Box(bead,new Vector3(.6f,.60f,.13f),face*Quaternion.Euler(0,0,45));
+                    (window==0?magenta:copper).Box(bead,new Vector3(.26f,.26f,.17f),face*Quaternion.Euler(0,0,45));
+                }
                 var crest=mid+Vector3.up*11.7f;
                 copper.Box(crest,new Vector3(.82f,.86f,.22f),Quaternion.LookRotation(outward,Vector3.up)*Quaternion.Euler(0,0,45));
                 magenta.Box(mid+Vector3.up*10.4f,new Vector3(.19f,.8f,.18f),Quaternion.LookRotation(outward,Vector3.up));
