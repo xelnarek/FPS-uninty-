@@ -39,8 +39,8 @@ namespace EmberArena
             modeLabel=Label(safeRoot,"",13,new Color(.95f,.77f,.46f),Vector2.zero,new Vector2(220,28));modeLabel.rectTransform.anchorMin=modeLabel.rectTransform.anchorMax=new Vector2(0,1);modeLabel.rectTransform.anchoredPosition=new Vector2(121,-151);
             threatLabel=Label(safeRoot,"",18,new Color(1,.52f,.22f),Vector2.zero,new Vector2(340,30));threatLabel.rectTransform.anchorMin=threatLabel.rectTransform.anchorMax=new Vector2(.5f,1);threatLabel.rectTransform.anchoredPosition=new Vector2(0,-154);threatLabel.fontStyle=FontStyle.Bold;
             touch=new GameObject("Touch controls",typeof(RectTransform),typeof(CanvasGroup));touchGroup=touch.GetComponent<CanvasGroup>();touch.transform.SetParent(safeRoot,false);RetroRenderer.Stretch(touch.GetComponent<RectTransform>());
-            moveZone=DragZone(touch.transform,"RUCH",new Vector2(0,0),new Vector2(.47f,.68f),MobileHoldTrigger.Kind.Move,player,new Color(.3f,.6f,.7f,.06f));
-            lookZone=DragZone(touch.transform,"KAMERA",new Vector2(.47f,0),new Vector2(1,.68f),MobileHoldTrigger.Kind.Look,player,new Color(.3f,.6f,.7f,.035f));
+            moveZone=DragZone(touch.transform,"RUCH",new Vector2(0,0),new Vector2(.47f,.68f),MobileHoldTrigger.Kind.Move,player,new Color(.3f,.6f,.7f,.012f));
+            lookZone=DragZone(touch.transform,"KAMERA",new Vector2(.47f,0),new Vector2(1,.68f),MobileHoldTrigger.Kind.Look,player,new Color(.3f,.6f,.7f,.008f));
             ButtonZone(touch.transform,"ATAK",new Vector2(.91f,.24f),new Vector2(108,96),MobileHoldTrigger.Kind.Fire,player);
             ButtonZone(touch.transform,"MOC",new Vector2(.78f,.15f),new Vector2(110,66),MobileHoldTrigger.Kind.Homing,player);
             ButtonZone(touch.transform,"SKOK",new Vector2(.65f,.14f),new Vector2(92,64),MobileHoldTrigger.Kind.Jump,player);
@@ -174,7 +174,7 @@ namespace EmberArena
         {
             var zone=Panel(root,label,min,max,Vector2.zero,Vector2.zero,c);
             var trigger=zone.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
-            Label(zone.transform,label,15,new Color(.8f,.9f,.96f,.75f),new Vector2(0,-112),new Vector2(160,28));
+            Label(zone.transform,label,15,new Color(.8f,.9f,.96f,.75f),new Vector2(0,kind==MobileHoldTrigger.Kind.Move?-112:55),new Vector2(160,28));
             if(kind==MobileHoldTrigger.Kind.Move){var ring=Panel(zone.transform,"Touch joystick ring",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-55),new Vector2(100,100),new Color(.65f,.92f,.9f,.8f));ring.sprite=MakeTouchCircle(false);ring.raycastTarget=false;var knob=Panel(ring.transform,"Touch joystick thumb",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(42,42),new Color(.8f,1,.95f,.95f));knob.sprite=MakeTouchCircle(true);knob.raycastTarget=false;trigger.ThumbBase=ring.rectTransform;trigger.ThumbKnob=knob.rectTransform;}
             return zone.rectTransform;
         }

@@ -5,19 +5,19 @@ namespace EmberArena
 {
     public sealed class DaggerProjectile:MonoBehaviour
     {
-        GameLoopManager game;GameObject mesh,tracer;Light glow;RetroAssets style;Renderer shardRenderer;public Vector3 Direction {get;private set;}
-        public bool VisibleTracer=>tracer&&tracer.activeInHierarchy&&tracer.transform.localScale.z>.04f&&shardRenderer.sharedMaterial==style.ProjectileCore;
+        GameLoopManager game;GameObject mesh,tracer;Light glow;RetroAssets style;Renderer shardRenderer,tracerRenderer;Vector3 formScale;public Vector3 Direction {get;private set;}
+        public bool VisibleTracer=>tracer&&tracer.activeInHierarchy&&tracer.transform.localScale.y>.06f&&shardRenderer.sharedMaterial==style.ProjectileCore;
         bool homing;float age,damage;public int PoolIndex {get;set;}=-1;
         readonly RaycastHit[] hits=new RaycastHit[24];
         public void Setup(GameLoopManager owner,RetroAssets assets)
-        {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.Primitive(transform,PrimitiveType.Cube,"Unlit projectile streak",assets.ProjectileEmber,Vector3.zero,new Vector3(.10f,.10f,.01f));glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
+        {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.MeshObject(transform,"Tapered unlit projectile streak",assets.Dagger,assets.ProjectileEmber,Vector3.zero);tracer.transform.localRotation=Quaternion.Euler(90,0,0);tracerRenderer=tracer.GetComponent<Renderer>();glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
         public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers)
         {transform.position=p;Direction=d.normalized;homing=guided;damage=power;age=0;glow.enabled=light&&!Application.isMobilePlatform;glow.color=guided?new Color(.72f,.2f,1):game.Rules.Level==4?new Color(.15f,.9f,1):game.Rules.Level==3?new Color(.68f,.24f,1):game.Rules.Level==2?new Color(1,.54f,.08f):new Color(1,.13f,.04f);
             shardRenderer.sharedMaterial=style.ProjectileCore;
-            mesh.transform.localScale=form==FocusMode.Lance?new Vector3(1.25f,2.4f,1.25f):form==FocusMode.Scythe?new Vector3(1.7f,1.05f,1.55f):Vector3.one*1.6f;
+            formScale=form==FocusMode.Lance?new Vector3(1.25f,2.4f,1.25f):form==FocusMode.Scythe?new Vector3(1.7f,1.05f,1.55f):Vector3.one*1.6f;
             Material tint=guided||game.Rules.Level==3?style.ProjectileViolet:game.Rules.Level==4?style.ProjectileCyan:game.Rules.Level==2?style.ProjectileAmber:style.ProjectileEmber;
             if(form==FocusMode.Lance)tint=style.ProjectileCyan;else if(form==FocusMode.Scythe)tint=style.ProjectileGreen;
-            tracer.GetComponent<Renderer>().sharedMaterial=tint;tracer.transform.localScale=new Vector3(.10f,.10f,.01f);tracer.transform.localPosition=Vector3.zero;
+            mesh.transform.localScale=formScale*.5f;tracerRenderer.sharedMaterial=tint;tracer.transform.localScale=new Vector3(.22f,.01f,.22f);tracer.transform.localPosition=Vector3.zero;
             transform.rotation=Quaternion.LookRotation(Direction);gameObject.SetActive(true);}
         public void Tick(float dt)
         {
@@ -34,7 +34,7 @@ namespace EmberArena
             }
             if(chosen||floor){if(chosen)chosen.Owner.Hit(damage,chosen,where);else game.Pool.Sparks(where,1);game.Pool.ReturnDagger(this);return;}
             transform.position=p+Direction*distance;transform.rotation=Quaternion.LookRotation(Direction);
-            float length=MobileDisplayRules.StreakLength(age,homing?32:46);tracer.transform.localScale=new Vector3(.10f,.10f,Mathf.Max(.01f,length));tracer.transform.localPosition=Vector3.back*(length*.5f);
+            float length=MobileDisplayRules.StreakLength(age,homing?32:46),t=Mathf.Clamp01(age*7),width=Mathf.Lerp(.04f,.12f,t);mesh.transform.localScale=formScale*Mathf.Lerp(.5f,1f,t);tracer.transform.localScale=new Vector3(width/.15f,Mathf.Max(.01f,length/.66f),width/.15f);tracer.transform.localPosition=Vector3.back*(length*.5f);
             if(age>2.8f||transform.position.y<-8||transform.position.sqrMagnitude>95*95)game.Pool.ReturnDagger(this);
         }
     }
