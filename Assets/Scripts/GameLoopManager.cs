@@ -10,6 +10,7 @@ namespace EmberArena
     {
         public ArenaRules Rules {get;private set;}
         public RelicRules Relics {get;private set;}
+        public RunScore Score{get;private set;}
         public RelicField Powerups {get;private set;}
         public RetroAssets Assets {get;private set;}
         public ProceduralAudio Audio {get;private set;}
@@ -36,7 +37,7 @@ namespace EmberArena
         }
         void Awake()
         {
-            Time.timeScale=1;state=State.Ready;Application.targetFrameRate=Application.isMobilePlatform?60:120;Rules=new ArenaRules();Relics=new RelicRules();best=PlayerPrefs.GetFloat(BestKey,0);
+            Time.timeScale=1;state=State.Ready;Application.targetFrameRate=Application.isMobilePlatform?60:120;Rules=new ArenaRules();Relics=new RelicRules();Score=new RunScore();best=PlayerPrefs.GetFloat(BestKey,0);
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
             Player=new GameObject("Player").AddComponent<PlayerController>();Player.transform.SetParent(transform,false);Player.Setup(this,Assets);
@@ -58,7 +59,7 @@ namespace EmberArena
             yield return new WaitForSecondsRealtime(.35f);
             hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"02-arsenal.png"));
             yield return new WaitForSecondsRealtime(.35f);
-            hud.OpenSmokeDetails(2);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
+            hud.OpenSmokeDetails(2);if(!hud.VerifySmokeControls()){Debug.LogError("EMBER SMOKE FAIL: control presets");Application.Quit(14);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
             yield return new WaitForSecondsRealtime(.35f);
             Renderer.SetQuality(2);Player.TouchActivated();BeginOrRestart();hud.SetTouch(false);
             yield return new WaitForSecondsRealtime(.2f);var origin=Player.transform.position;Player.TouchMove=new Vector2(0,1);
@@ -91,11 +92,11 @@ namespace EmberArena
             if(Pool.ActiveBoss!=released){Debug.LogError("EMBER SMOKE FAIL: duplicate oracle");Application.Quit(12);yield break;}
             for(int i=0;i<42;i++)Audio.Play(Sfx.SprayShot,Player.transform.position,.2f,1,true);
             if(!Audio.CriticalPlaying){Debug.LogError("EMBER SMOKE FAIL: boss cue evicted by bursts");Application.Quit(13);yield break;}
-            Pool.ResetAll();director.Reset();
+            Pool.ResetAll();director.Reset();Score.Reset();RegisterKill();RegisterKill();if(Score.Combo!=2||Score.PeakCombo!=2){Debug.LogError("EMBER SMOKE FAIL: combo");Application.Quit(15);yield break;}
             Die("PRÓBA ZAKOŃCZONA");yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"06-finale.png"));
             yield return new WaitForSecondsRealtime(.35f);Restart();
-            if(!Playing||Rules.Gems!=0||Rules.Level!=1||Pool.ActiveEnemies!=0||Relics.Picks!=0){Debug.LogError("EMBER SMOKE FAIL: restart");Application.Quit(5);yield break;}
-            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, death, restart");Application.Quit(0);
+            if(!Playing||Rules.Gems!=0||Rules.Level!=1||Pool.ActiveEnemies!=0||Relics.Picks!=0||Score.Kills!=0){Debug.LogError("EMBER SMOKE FAIL: restart");Application.Quit(5);yield break;}
+            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, combo, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
         void CaptureFrame(string path)
@@ -170,7 +171,7 @@ namespace EmberArena
         }
         void ResetRun()
         {
-            Time.timeScale=1;AudioListener.pause=false;Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.Tick(0,best);Physics.SyncTransforms();
+            Time.timeScale=1;AudioListener.pause=false;Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Score.Reset();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.Tick(0,best);Physics.SyncTransforms();
         }
         void Update()
         {
@@ -184,7 +185,7 @@ namespace EmberArena
             if(Input.GetKeyDown(KeyCode.Escape)&&!Player.TouchMode){Pause();return;}
             if(!Player.TouchMode&&Cursor.lockState!=CursorLockMode.Locked){Pause();return;}
             if(slowLeft>0){slowLeft-=Time.unscaledDeltaTime;if(slowLeft<=0)Time.timeScale=1;}
-            float dt=ArenaRules.ClampFrame(Time.deltaTime);GameTime+=dt;
+            float dt=ArenaRules.ClampFrame(Time.deltaTime);GameTime+=dt;Score.Tick(dt);
             Player.Tick(dt);if(!Playing)return;
             Relics.Tick(dt);Powerups.Tick(dt);director.Tick(GameTime);Pool.Tick(dt);hud.Tick(GameTime,best);
         }
@@ -201,6 +202,7 @@ namespace EmberArena
             if(state!=State.PerkChoice||!Relics.Choose(perk))return;state=State.Playing;Time.timeScale=1;slowLeft=.24f;Time.timeScale=.26f;
             if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}hud.ScreenState("","",false);
         }
+        public void RegisterKill(){Score.Kill();}
         public void HitFeedback(){hud.MarkHit();}
         public void EnemyContact(Vector3 position)
         {
@@ -213,7 +215,7 @@ namespace EmberArena
             if(!Playing)return;state=State.Dead;Time.timeScale=0;slowLeft=0;
             AudioListener.pause=false;Pool.StopEnemyAudio();Audio.ResetAudio();Audio.Play(Sfx.PlayerDeath,Player.transform.position,.8f,1,true);
             if(!SmokeMode&&GameTime>best){best=GameTime;PlayerPrefs.SetFloat(BestKey,best);PlayerPrefs.Save();}
-            hud.Tick(GameTime,best);hud.ScreenState(why+"  •  [R] kolejna próba","ZAGRAJ PONOWNIE",true);
+            hud.Tick(GameTime,best);hud.ScreenState(why+"  •  [R] kolejna próba\nPokonani: "+Score.Kills+"  |  Seria: "+Score.PeakCombo+"  |  Klejnoty: "+Rules.Gems,"ZAGRAJ PONOWNIE",true);
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
         }
         public void TogglePause(){if(Playing)Pause();else if(state==State.Paused)BeginOrRestart();}

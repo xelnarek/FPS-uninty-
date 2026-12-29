@@ -16,13 +16,17 @@ namespace EmberArena
         public Vector3 Velocity { get; private set; }
         public float LookSensitivity {get;private set;}=1;
         public bool ReduceMotion {get;private set;}
+        public bool InvertY {get;private set;}
+        public float FieldOfView {get;private set;}=86;
+        public float TouchOpacity {get;private set;}=.78f;
+        public int TouchLayout {get;private set;}
         public float groundFriction=8, groundAccel=42, airAccel=15, moveSpeed=8.5f, gravity=24, jumpSpeed=8.1f;
         float pitch,jumpBuffer,shake;
         public void Setup(GameLoopManager game,RetroAssets assets)
         {
-            Game=game;LookSensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("emberarena.sensitivity",1),.7f,1.35f);ReduceMotion=PlayerPrefs.GetInt("emberarena.reduceMotion",0)!=0;Body=gameObject.AddComponent<CharacterController>();Body.height=1.75f;Body.radius=.34f;Body.center=new Vector3(0,.875f,0);Body.stepOffset=.32f;Body.minMoveDistance=0;
+            Game=game;FieldOfView=ArenaControlRules.Fov(PlayerPrefs.GetFloat("emberarena.fov",86));InvertY=PlayerPrefs.GetInt("emberarena.invertY",0)!=0;TouchLayout=ArenaControlRules.Layout(PlayerPrefs.GetInt("emberarena.touchLayout",0));TouchOpacity=ArenaControlRules.Opacity(PlayerPrefs.GetFloat("emberarena.touchOpacity",.78f));LookSensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("emberarena.sensitivity",1),.7f,1.35f);ReduceMotion=PlayerPrefs.GetInt("emberarena.reduceMotion",0)!=0;Body=gameObject.AddComponent<CharacterController>();Body.height=1.75f;Body.radius=.34f;Body.center=new Vector3(0,.875f,0);Body.stepOffset=.32f;Body.minMoveDistance=0;
             var c=new GameObject("First person").transform;c.SetParent(transform,false);c.localPosition=new Vector3(0,1.56f,0);
-            View=c.gameObject.AddComponent<Camera>();View.fieldOfView=86;c.gameObject.AddComponent<AudioListener>();
+            View=c.gameObject.AddComponent<Camera>();View.fieldOfView=FieldOfView;c.gameObject.AddComponent<AudioListener>();
             Hand=new GameObject("Ember hand").transform;Hand.SetParent(c,false);Hand.localPosition=new Vector3(.43f,-.41f,.84f);
             var palm=assets.Primitive(Hand,PrimitiveType.Sphere,"Palm",assets.Ash,Vector3.zero,new Vector3(.20f,.22f,.33f));palm.transform.localRotation=Quaternion.Euler(18,0,20);
             for(int i=0;i<4;i++){var finger=assets.Primitive(Hand,PrimitiveType.Capsule,"Finger",assets.Ash,new Vector3(-.085f+i*.052f,.04f,.16f),new Vector3(.045f,.095f,.045f));finger.transform.localRotation=Quaternion.Euler(76,0,0);}
@@ -45,6 +49,10 @@ namespace EmberArena
         }
         public void SetSensitivity(float value){LookSensitivity=Mathf.Clamp(value,.7f,1.35f);PlayerPrefs.SetFloat("emberarena.sensitivity",LookSensitivity);PlayerPrefs.Save();}
         public void SetReduceMotion(bool value){ReduceMotion=value;PlayerPrefs.SetInt("emberarena.reduceMotion",value?1:0);PlayerPrefs.Save();}
+        public void SetFov(float value){FieldOfView=ArenaControlRules.Fov(value);View.fieldOfView=FieldOfView;if(!Game.SmokeMode){PlayerPrefs.SetFloat("emberarena.fov",FieldOfView);PlayerPrefs.Save();}}
+        public void SetInvertY(bool value){InvertY=value;if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.invertY",value?1:0);PlayerPrefs.Save();}}
+        public void SetTouchLayout(int value){TouchLayout=ArenaControlRules.Layout(value);if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.touchLayout",TouchLayout);PlayerPrefs.Save();}}
+        public void SetTouchOpacity(float value){TouchOpacity=ArenaControlRules.Opacity(value);if(!Game.SmokeMode){PlayerPrefs.SetFloat("emberarena.touchOpacity",TouchOpacity);PlayerPrefs.Save();}}
         public void Kick(float amount){shake=Mathf.Max(shake,amount*(ReduceMotion?.24f:1f));}
         public void DaggerJump(Vector3 direction)
         {
@@ -60,7 +68,7 @@ namespace EmberArena
             Vector2 look=TouchMode?TouchLook*.13f:new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*2.15f;
             look*=LookSensitivity;TouchLook=Vector2.zero;
             transform.Rotate(0,look.x,0);
-            pitch=Mathf.Clamp(pitch-look.y,-88f,88f);
+            pitch=Mathf.Clamp(pitch-(InvertY?-look.y:look.y),-88f,88f);
             shake=Mathf.MoveTowards(shake,0,16f*dt);float wave=Mathf.Sin(Game.GameTime*77)*shake;
             View.transform.localRotation=Quaternion.Euler(pitch+wave,0,wave*.3f);
             Vector2 axis=TouchMode?TouchMove:new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));

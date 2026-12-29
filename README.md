@@ -33,3 +33,6 @@ Testy logiki niezależnej od Unity: `dotnet run --project Tests/RulesTests.cspro
 Opcjonalny test natywnego gracza: uruchom EXE z argumentem `-arena-smoke <katalog wyników>`; testuje rozruch, modele, menu, ruch, pociski, klejnot, śmierć i restart oraz zapisuje ujęcia do wskazanego katalogu. Nie zmienia rekordu gracza.
 
 Paczka źródłowa nie jest binarnym wydaniem gry. Gotowe wydanie powstaje dopiero po udanej kompilacji Unity i sprawdzeniu artefaktów.
+
+### 0.6.0 — best of both versions
+Ported selected Android companion design features from FPS-unity-wersja-2- (a514125900cb62f16af35e12a8bc2b77608ea310): adjustable field of view, inverted vertical look, four touch layouts and opacity, a run kill/combo summary, and warning near the arena edge. Native Unity remains the single game engine; AI Studio Kotlin code and signing are not mixed into its build. Existing physics, tier thresholds, bosses, relics and offline mode are preserved.
