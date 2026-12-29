@@ -87,7 +87,7 @@ namespace EmberArena
                 float r=(BossTitle==null?.86f:1.55f)+.10f*Mathf.Sin(Age*18);
                 warning.transform.localScale=new Vector3(r,1,r);
             }else if(warning.activeSelf)warning.SetActive(false);
-            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f,from))Game.EnemyContact(transform.position,Kind==EnemyKind.Centipede||Kind==EnemyKind.Maw||BossTitle!=null?55:Kind==EnemyKind.Squid||Kind==EnemyKind.SkullII||Kind==EnemyKind.Wraith?45:34);
+            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f,from))Game.EnemyContact(transform.position,Kind==EnemyKind.Centipede||Kind==EnemyKind.Maw||BossTitle!=null?55:Kind==EnemyKind.Squid||Kind==EnemyKind.SkullII||Kind==EnemyKind.Wraith||Kind==EnemyKind.RiftMoth?45:34);
             if(Active&&transform.position.y<-8f)Game.Pool.ReturnEnemy(this);
         }
         protected virtual bool CanContact(Vector3 player,Vector3 from)

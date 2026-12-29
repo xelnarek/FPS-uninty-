@@ -136,8 +136,17 @@ static class RulesTests
             float angleA=deckA.Jitter(30),angleB=deckB.Jitter(30);
             Check(angleA==angleB&&Math.Abs(angleA)<=30,"bounded deterministic angle");deckC.Jitter(30);
         }
-        Check(different&&seen.Contains(EnemyKind.Wraith)&&seen.Contains(EnemyKind.Maw)&&seen.Contains(EnemyKind.Squid)&&seen.Contains(EnemyKind.Centipede),"different seeds and diverse late waves");
+        Check(different&&seen.Contains(EnemyKind.Wraith)&&seen.Contains(EnemyKind.Maw)&&seen.Contains(EnemyKind.Squid)&&seen.Contains(EnemyKind.Centipede)&&seen.Contains(EnemyKind.RiftMoth)&&seen.Contains(EnemyKind.BellPriest),"different seeds and diverse late waves");
         for(int i=0;i<100;i++){var early=deckA.Pick(8);Check(early==EnemyKind.SkullI||early==EnemyKind.Squid,"early pressure gate");}
+        var themeA=new EncounterDeck(71);var themeB=new EncounterDeck(71);
+        WaveTheme? previous=null;
+        for(int round=0;round<6;round++){
+            var bag=new System.Collections.Generic.HashSet<WaveTheme>();
+            for(int i=0;i<4;i++){var a=themeA.NextWaveTheme();var b=themeB.NextWaveTheme();Check(a==b&&previous!=a,"deterministic distinct consecutive themes");previous=a;bag.Add(a);}
+            Check(bag.Count==4,"balanced four-theme bag");
+        }
+        Check(themeA.PickForWave(150,WaveTheme.Hunt,0)==EnemyKind.RiftMoth&&themeA.PickForWave(150,WaveTheme.Ritual,0)==EnemyKind.BellPriest&&themeA.PickForWave(150,WaveTheme.Siege,1)==EnemyKind.Wraith,"distinct late wave identities");
+        for(int i=0;i<400;i++){var k=themeA.Pick(58);Check(k!=EnemyKind.RiftMoth&&k!=EnemyKind.BellPriest,"new enemy first debut gate");Check(themeA.Pick(75)!=EnemyKind.BellPriest,"priest debut gate");}
         var relicBag=new EncounterDeck(17);for(int cycle=0;cycle<6;cycle++){var bag=new System.Collections.Generic.HashSet<int>();for(int i=0;i<3;i++)bag.Add(relicBag.NextRelic());Check(bag.Count==3,"balanced random relic bag");}
         var vitality=new RunVitality();
         Check(vitality.Hp==100&&vitality.TakeHit(34)&&vitality.Hp==66,"first hit is survivable");
