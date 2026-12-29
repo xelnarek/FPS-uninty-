@@ -138,7 +138,7 @@ namespace EmberArena
         {
             var g=new GameObject(name);g.transform.SetParent(parent,false);g.transform.localPosition=pos;
             g.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=mat;renderer.shadowCastingMode=!Application.isMobilePlatform&&(mesh==SkullShell||mesh==SquidShell||mesh==SpiderShell||mesh==CentipedeShell||mesh==VeilShell||mesh==OracleShell)?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;return g;
+            var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=mat;renderer.shadowCastingMode=(mesh==SkullShell||mesh==SquidShell||mesh==SpiderShell||mesh==CentipedeShell||mesh==VeilShell||mesh==OracleShell)?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;return g;
         }
         public GameObject Primitive(Transform parent,PrimitiveType type,string name,Material mat,Vector3 pos,Vector3 scale)
         {
