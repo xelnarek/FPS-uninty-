@@ -25,7 +25,7 @@ namespace EmberArena
             Vector3 p=transform.position+dir.normalized*(Small?8.1f:gem?5.8f:4.6f)*dt;p.y=(Small?.28f:.55f)+hop*(Small?.55f:1f);transform.position=p;
             if(gem&&(gem.transform.position-p).sqrMagnitude<1.6f){stolen++;Game.Pool.ReturnGem(gem);}
             Face(new Vector3(target.x,p.y,target.z),dt);for(int i=0;i<legs.Length;i++){int side=i<4?-1:1;legs[i].localRotation=Quaternion.Euler(Mathf.Sin(phase*2+i)*18,20*(i%4-1),side*(63+12*Mathf.Cos(phase*2+i)));}
-            if(!Small&&Age>=nextEgg){nextEgg=Age+6f;Game.Pool.SpawnEnemy(EnemyKind.SpiderEgg,new Vector3(p.x,.32f,p.z));Game.Audio.Play(Sfx.SpiderHop,p,.7f);}
+            if(!Small&&Age>=nextEgg){nextEgg=Age+6f;Game.Pool.TrySummon(EnemyKind.SpiderEgg,new Vector3(p.x,.32f,p.z));Game.Audio.Play(Sfx.SpiderHop,p,.7f);}
         }
     }
 }

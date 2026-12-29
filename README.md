@@ -45,3 +45,6 @@ Report-driven hotfix: adaptive mobile render aspect and safe-area menus, no gest
 
 ### 0.9.0 — Atmosphere and boss phase
 Selected ideas from AI Studio FPS-unity-wersja-2- (27e63d8c52d5fc42f3488af8aa18d39de2a9c026): original non-musical arena noise and danger pulse with separate volumes; one-time boss fury below 35% with visible cue and measured behavior change; four cosmetic bracer palettes unlocked by offline personal records (0/30/60/120 s). Tier colors, shot visibility, input routing and established progression remain unchanged.
+
+### 1.0.0 — encounter pacing and feel rework
+Bounded normal-enemy queue, one release per interval, active pressure caps shared by summons, fewer squid brood spawns, safer spawn distance, early periodic rewards, clearer wave HUD. Ground/air movement and jump buffer/coyote time follow the AI Studio reference values with preserved progression. First attack now responds immediately; a quick tap still totals the original burst count. Smaller articulated claw gauntlet with animated fingers, recoil, sway and optional subtle movement bob. Existing offline/mobile hotfixes and palette/audio/boss phase preserved.

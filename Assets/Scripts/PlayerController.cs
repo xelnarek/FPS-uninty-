@@ -22,32 +22,41 @@ namespace EmberArena
         public int TouchLayout {get;private set;}
         public int Palette{get;private set;}public string PaletteName=>new[]{"OBSYDIAN","MIEDŹ","SZMARAGD","AMETYST"}[Palette];
         Material bracerStyle;static readonly Color[] paletteColors={new Color(.07f,.065f,.08f),new Color(.46f,.23f,.08f),new Color(.08f,.42f,.29f),new Color(.39f,.17f,.52f)};
-        public float groundFriction=8, groundAccel=42, airAccel=15, moveSpeed=8.5f, gravity=24, jumpSpeed=8.1f;
-        float pitch,jumpBuffer,shake;
+        public float groundFriction=MotionRules.GroundFriction, groundAccel=MotionRules.GroundAcceleration, airAccel=MotionRules.AirAcceleration, moveSpeed=MotionRules.GroundSpeed, gravity=24, jumpSpeed=MotionRules.JumpSpeed;
+        float pitch,jumpBuffer,shake,coyote,bobPhase;Vector2 handSway;readonly Transform[] fingers=new Transform[4];
         public void Setup(GameLoopManager game,RetroAssets assets)
         {
             Game=game;FieldOfView=ArenaControlRules.Fov(PlayerPrefs.GetFloat("emberarena.fov",86));InvertY=PlayerPrefs.GetInt("emberarena.invertY",0)!=0;TouchLayout=ArenaControlRules.Layout(PlayerPrefs.GetInt("emberarena.touchLayout",0));TouchOpacity=ArenaControlRules.Opacity(PlayerPrefs.GetFloat("emberarena.touchOpacity",.78f));LookSensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("emberarena.sensitivity",1),.7f,1.35f);ReduceMotion=PlayerPrefs.GetInt("emberarena.reduceMotion",0)!=0;Body=gameObject.AddComponent<CharacterController>();Body.height=1.75f;Body.radius=.34f;Body.center=new Vector3(0,.875f,0);Body.stepOffset=.32f;Body.minMoveDistance=0;
             var c=new GameObject("First person").transform;c.SetParent(transform,false);c.localPosition=new Vector3(0,1.56f,0);
             View=c.gameObject.AddComponent<Camera>();View.fieldOfView=FieldOfView;c.gameObject.AddComponent<AudioListener>();
-            Hand=new GameObject("Ember hand").transform;Hand.SetParent(c,false);Hand.localPosition=new Vector3(.43f,-.41f,.84f);
-            var palm=assets.Primitive(Hand,PrimitiveType.Sphere,"Palm",assets.Ash,Vector3.zero,new Vector3(.20f,.22f,.33f));palm.transform.localRotation=Quaternion.Euler(18,0,20);
-            for(int i=0;i<4;i++){var finger=assets.Primitive(Hand,PrimitiveType.Capsule,"Finger",assets.Ash,new Vector3(-.085f+i*.052f,.04f,.16f),new Vector3(.045f,.095f,.045f));finger.transform.localRotation=Quaternion.Euler(76,0,0);}
-            var wrist=assets.Primitive(Hand,PrimitiveType.Cube,"Obsidian bracer",assets.Obsidian,new Vector3(0,-.06f,-.15f),new Vector3(.25f,.19f,.17f));wrist.transform.localRotation=Quaternion.Euler(4,0,14);bracerStyle=assets.Own(new Material(assets.Obsidian));wrist.GetComponent<Renderer>().sharedMaterial=bracerStyle;SetPalette(0,Game.BestTime,false);SetPalette(PlayerPrefs.GetInt("emberarena.palette",0),Game.BestTime,false);
-            for(int i=-1;i<=1;i+=2){var inlay=assets.MeshObject(Hand,"Copper guard",assets.Dagger,assets.Amber,new Vector3(i*.105f,.025f,-.13f));inlay.transform.localScale=new Vector3(.5f,.4f,.55f);}
+            Hand=new GameObject("Articulated ember gauntlet").transform;Hand.SetParent(c,false);Hand.localPosition=new Vector3(.43f,-.48f,.94f);Hand.localScale=Vector3.one*.81f;Hand.localRotation=Quaternion.Euler(8,-7,11);
+            var forearm=assets.Primitive(Hand,PrimitiveType.Capsule,"Tapered leather forearm",assets.Ash,new Vector3(0,-.045f,-.23f),new Vector3(.14f,.155f,.14f));forearm.transform.localRotation=Quaternion.Euler(90,0,0);
+            var palm=assets.Primitive(Hand,PrimitiveType.Sphere,"Armored fingerless palm",assets.Obsidian,new Vector3(0,0,.035f),new Vector3(.205f,.13f,.29f));palm.transform.localRotation=Quaternion.Euler(8,0,10);
+            for(int i=0;i<4;i++){
+                var joint=new GameObject("Finger joint "+i).transform;joint.SetParent(Hand,false);joint.localPosition=new Vector3(-.083f+i*.054f,.012f,.16f);fingers[i]=joint;
+                var proximal=assets.Primitive(joint,PrimitiveType.Capsule,"Glove first phalanx",assets.Ash,new Vector3(0,0,.043f),new Vector3(.045f,.055f,.045f));proximal.transform.localRotation=Quaternion.Euler(90,0,0);
+                var knuckle=assets.Primitive(joint,PrimitiveType.Sphere,"Copper knuckle guard",assets.Metal,new Vector3(0,.024f,.074f),new Vector3(.046f,.035f,.055f));
+                var tip=assets.Primitive(joint,PrimitiveType.Capsule,"Curved finger tip",assets.Obsidian,new Vector3(0,-.018f,.108f),new Vector3(.038f,.045f,.038f));tip.transform.localRotation=Quaternion.Euler(115,0,0);
+                var claw=assets.MeshObject(joint,"Small glint of talon",assets.Dagger,assets.Amber,new Vector3(0,-.032f,.145f));claw.transform.localRotation=Quaternion.Euler(110,0,0);claw.transform.localScale=new Vector3(.20f,.14f,.20f);
+            }
+            var thumb=assets.Primitive(Hand,PrimitiveType.Capsule,"Articulated thumb",assets.Ash,new Vector3(-.13f,-.013f,.06f),new Vector3(.06f,.09f,.06f));thumb.transform.localRotation=Quaternion.Euler(65,32,-35);
+            var wrist=assets.Primitive(Hand,PrimitiveType.Cube,"Faceted gauntlet cuff",assets.Obsidian,new Vector3(0,-.045f,-.16f),new Vector3(.24f,.18f,.18f));wrist.transform.localRotation=Quaternion.Euler(4,0,12);bracerStyle=assets.Own(new Material(assets.Obsidian));wrist.GetComponent<Renderer>().sharedMaterial=bracerStyle;SetPalette(0,Game.BestTime,false);SetPalette(PlayerPrefs.GetInt("emberarena.palette",0),Game.BestTime,false);
+            for(int i=-1;i<=1;i+=2){var inlay=assets.MeshObject(Hand,"Copper guard",assets.Dagger,assets.Amber,new Vector3(i*.11f,.025f,-.13f));inlay.transform.localScale=new Vector3(.43f,.36f,.48f);}
+            var emblem=assets.MeshObject(Hand,"Gauntlet rune",assets.Gem,assets.Verdigris,new Vector3(0,.063f,-.16f));emblem.transform.localScale=new Vector3(.28f,.12f,.29f);
             Weapon=gameObject.AddComponent<DaggerWeapon>();Weapon.Setup(game,this,assets);
             TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;
             if(Application.isMobilePlatform){Screen.autorotateToPortrait=false;Screen.autorotateToPortraitUpsideDown=false;Screen.autorotateToLandscapeLeft=true;Screen.autorotateToLandscapeRight=true;Screen.orientation=ScreenOrientation.AutoRotation;}
             ResetPlayer();
         }
         public void TouchActivated(){TouchMode=true;Game.ActivateTouch();}
-        public void QueueJump(){jumpBuffer=.14f;}
+        public void QueueJump(){jumpBuffer=MotionRules.JumpBuffer;}
         public void RequestRestart(){Game.Restart();}
         public void ResetPlayer()
         {
             if(Body)Body.enabled=false;transform.position=new Vector3(0,.12f,0);transform.rotation=Quaternion.identity;
             if(Body)Body.enabled=true;
-            Velocity=Vector3.zero;pitch=jumpBuffer=shake=0;TouchMove=TouchLook=Vector2.zero;TouchFire=TouchHoming=false;
-            if(View)View.transform.localRotation=Quaternion.identity;
+            Velocity=Vector3.zero;pitch=jumpBuffer=shake=coyote=bobPhase=0;handSway=Vector2.zero;TouchMove=TouchLook=Vector2.zero;TouchFire=TouchHoming=false;
+            if(View){View.transform.localRotation=Quaternion.identity;View.transform.localPosition=new Vector3(0,1.56f,0);}
         }
         public void SetSensitivity(float value){LookSensitivity=Mathf.Clamp(value,.7f,1.35f);PlayerPrefs.SetFloat("emberarena.sensitivity",LookSensitivity);PlayerPrefs.Save();}
         public void SetReduceMotion(bool value){ReduceMotion=value;PlayerPrefs.SetInt("emberarena.reduceMotion",value?1:0);PlayerPrefs.Save();}
@@ -62,8 +71,15 @@ namespace EmberArena
         public void Kick(float amount){shake=Mathf.Max(shake,amount*(ReduceMotion?.24f:1f));}
         public void DaggerJump(Vector3 direction)
         {
-            if(Vector3.Dot(direction,Vector3.down)<=.42f)return;
-            var v=Velocity;v.y=Mathf.Max(v.y,0)+11f;v-=new Vector3(direction.x,0,direction.z)*5.5f;Velocity=v;Kick(2.4f);
+            float downward=Vector3.Dot(direction,Vector3.down);if(downward<=.42f)return;
+            var v=Velocity;v.y=Mathf.Min(17,Mathf.Max(v.y,0)+11.8f+downward*3.1f);v-=new Vector3(direction.x,0,direction.z)*5.5f;Velocity=v;Kick(2.4f);
+        }
+        public void PoseHand(float dt,bool firing,float recoil)
+        {
+            float motion=ReduceMotion?.2f:1f;float flow=Velocity.magnitude;float arc=Mathf.Sin(bobPhase)*Mathf.Min(1,flow/8)*motion;
+            Quaternion pose=Quaternion.Euler(8-recoil*11+arc*2, -7+handSway.x*1.6f*motion,11+handSway.y*.7f*motion+arc*2);
+            Hand.localRotation=Quaternion.Slerp(Hand.localRotation,pose,Mathf.Min(1,dt*11));
+            for(int i=0;i<fingers.Length;i++)if(fingers[i]){float curl=22+(firing?17:0)+recoil*37+Mathf.Sin(Game.GameTime*3+i*.8f)*2;fingers[i].localRotation=Quaternion.Slerp(fingers[i].localRotation,Quaternion.Euler(curl,(i-1.5f)*3,0),Mathf.Min(1,dt*17));}
         }
         public void Tick(float dt)
         {
@@ -76,24 +92,26 @@ namespace EmberArena
             else if(Input.GetKeyDown(KeyCode.Alpha2))Weapon.SelectMode(FocusMode.Lance);
             else if(Input.GetKeyDown(KeyCode.Alpha3))Weapon.SelectMode(FocusMode.Scythe);
             Vector2 look=TouchMode?TouchLook*(.19f*MobileDisplayRules.TouchLookScale(Mathf.RoundToInt(Screen.safeArea.height))):new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*2.15f;
-            look*=LookSensitivity;TouchLook=Vector2.zero;
+            look*=LookSensitivity;TouchLook=Vector2.zero;handSway=Vector2.Lerp(handSway,Vector2.ClampMagnitude(look,10),Mathf.Min(1,dt*12));
             transform.Rotate(0,look.x,0);
             pitch=Mathf.Clamp(pitch-(InvertY?-look.y:look.y),-88f,88f);
             shake=Mathf.MoveTowards(shake,0,16f*dt);float wave=Mathf.Sin(Game.GameTime*77)*shake;
+            float flatSpeed=new Vector2(Velocity.x,Velocity.z).magnitude;bobPhase+=dt*Mathf.Min(14,flatSpeed*1.25f);float bob=(ReduceMotion?.006f:.035f)*Mathf.Clamp01(flatSpeed/8)*(Body.isGrounded?1:0);
+            View.transform.localPosition=Vector3.Lerp(View.transform.localPosition,new Vector3(Mathf.Sin(bobPhase*.5f)*bob*.5f,1.56f+Mathf.Sin(bobPhase)*bob,0),Mathf.Min(1,dt*14));
             View.transform.localRotation=Quaternion.Euler(pitch+wave,0,wave*.3f);
             Vector2 axis=TouchMode?TouchMove:new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
             axis=Vector2.ClampMagnitude(axis,1);
             Vector3 wish=transform.right*axis.x+transform.forward*axis.y;
             if(Input.GetKeyDown(KeyCode.Space))QueueJump();
             jumpBuffer=Mathf.Max(0,jumpBuffer-dt);
-            bool ground=Body.isGrounded;
+            bool ground=Body.isGrounded&&Velocity.y<=0;if(ground)coyote=MotionRules.CoyoteWindow;else coyote=Mathf.Max(0,coyote-dt);
             Vector3 v=Velocity,flat=new Vector3(v.x,0,v.z);
             if(ground){float speed=flat.magnitude;if(speed>0){float dec=Mathf.Max(speed,2)*groundFriction*dt;flat*=Mathf.Max(0,speed-dec)/speed;}if(v.y<=0)v.y=-1f;}
             float speedMax=moveSpeed*Game.Relics.SpeedMultiplier;
-            float add=speedMax*wish.magnitude-Vector3.Dot(flat,wish.normalized);
-            if(add>0)flat+=wish.normalized*Mathf.Min(add,(ground?groundAccel:airAccel)*speedMax*dt);
-            flat=Vector3.ClampMagnitude(flat,22f);
-            if(ground&&jumpBuffer>0){v.y=jumpSpeed;jumpBuffer=0;}
+            float desired=MotionRules.WishSpeed(ground,wish.magnitude,speedMax);float add=desired-Vector3.Dot(flat,wish.normalized);
+            if(add>0)flat+=wish.normalized*Mathf.Min(add,(ground?groundAccel:airAccel)*desired*dt);
+            flat=Vector3.ClampMagnitude(flat,19.5f);
+            if(MotionRules.CanJump(jumpBuffer,ground,coyote)){v.y=jumpSpeed;jumpBuffer=coyote=0;}
             else if(!ground)v.y-=gravity*dt;
             v.x=flat.x;v.z=flat.z;
             var hit=Body.Move(v*dt);if((hit&CollisionFlags.Above)!=0&&v.y>0)v.y=0;Velocity=v;

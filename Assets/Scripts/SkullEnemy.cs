@@ -15,8 +15,8 @@ namespace EmberArena
             var head=Assets.MeshObject(Visual,elite?"Horned skull":"Ossuary skull",Assets.SkullShell,elite?Assets.Ash:Assets.Bone,Vector3.zero);
             MainRenderer=head.GetComponent<Renderer>();
             jaw=new GameObject("Jaw hinge").transform;jaw.SetParent(Visual,false);jaw.localPosition=new Vector3(0,-.26f,.11f);
-            Assets.Primitive(jaw,PrimitiveType.Cube,"Jawbone",Assets.Bone,new Vector3(0,-.07f,.04f),new Vector3(.47f,.15f,.34f));
-            for(int i=-2;i<=2;i++){Assets.Primitive(jaw,PrimitiveType.Cube,"Ivory tooth",Assets.Bone,new Vector3(i*.077f,.03f,.20f),new Vector3(.057f,.12f,.06f));}
+            Assets.Primitive(jaw,PrimitiveType.Sphere,"Sculpted jawbone",Assets.Bone,new Vector3(0,-.07f,.04f),new Vector3(.47f,.17f,.36f));
+            for(int i=-2;i<=2;i++){var tooth=Assets.MeshObject(jaw,"Tapered lower tooth",Assets.Dagger,Assets.Bone,new Vector3(i*.077f,.027f,.18f));tooth.transform.localScale=new Vector3(.31f,.18f,.31f);var upper=Part(PrimitiveType.Sphere,"Upper tooth",Assets.Bone,new Vector3(i*.078f,-.245f,.29f),new Vector3(.055f,.09f,.055f));}
             Part(PrimitiveType.Sphere,"Nose recess",Assets.Obsidian,new Vector3(0,-.12f,.33f),new Vector3(.10f,.12f,.06f));
             for(int i=-1;i<=1;i+=2){Part(PrimitiveType.Sphere,"Eye socket",Assets.Obsidian,new Vector3(i*.15f,.08f,.31f),new Vector3(.23f,.22f,.13f));Part(PrimitiveType.Sphere,"Eye",elite?Assets.Violet:Assets.Ember,new Vector3(i*.15f,.08f,.385f),new Vector3(.105f,.11f,.08f));if(elite){var horn=Assets.MeshObject(Visual,"Curved horn",Assets.Tendril,Assets.Metal,new Vector3(i*.31f,.48f,0));horn.transform.localScale=new Vector3(.6f,.68f,.6f);horn.transform.localRotation=Quaternion.Euler(0,0,180+i*25);}}
             AttachHit(Visual.gameObject,.45f);

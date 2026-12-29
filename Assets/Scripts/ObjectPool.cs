@@ -78,6 +78,9 @@ namespace EmberArena
         }
         GameObject New(string name){var o=new GameObject(name);o.transform.SetParent(transform,false);return o;}
         public bool SpawnEnemy(EnemyKind kind,Vector3 p){var stack=freeEnemies[(int)kind];if(stack.Count==0)return false;var e=stack.Pop();e.PoolIndex=enemies.Count;enemies.Add(e);e.Spawn(p);return true;}
+        public bool TrySummon(EnemyKind kind,Vector3 position){if(enemies.Count>=WaveBudget.Cap(game.GameTime))return false;
+            var gap=position-game.Player.transform.position;gap.y=0;if(gap.sqrMagnitude<16f)return false;return SpawnEnemy(kind,position);
+        }
         public void ReturnEnemy(EnemyBase e){int i=e.PoolIndex;if(i<0)return;int last=enemies.Count-1;var tail=enemies[last];enemies[i]=tail;tail.PoolIndex=i;enemies.RemoveAt(last);freeEnemies[(int)e.Kind].Push(e);e.Despawn();}
         public void SpawnDagger(Vector3 p,Vector3 d,bool homing,float power,bool light,FocusMode form=FocusMode.Daggers)
         {
