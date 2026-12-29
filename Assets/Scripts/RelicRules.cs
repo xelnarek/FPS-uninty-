@@ -33,8 +33,8 @@ namespace EmberArena
         }
         public int Picks {get;private set;}
         public bool ChoicePending {get;private set;}
-        public int Rank(PerkKind kind)=>ranks[(int)kind];
-        public float Remaining(RelicKind kind)=>remaining[(int)kind];
+        public int Rank(PerkKind kind)=>(uint)kind<ranks.Length?ranks[(int)kind]:0;
+        public float Remaining(RelicKind kind)=>(uint)kind<remaining.Length?remaining[(int)kind]:0f;
         public float SpeedMultiplier=>1f+.10f*Rank(PerkKind.Strider)+(Remaining(RelicKind.Haste)>0?.25f:0);
         public float MagnetRadius=>10f+2f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?5f:0);
         public float MagnetAcceleration=>1f+.16f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?.5f:0);
@@ -43,7 +43,10 @@ namespace EmberArena
             for(int i=0;i<ranks.Length;i++)if(CanChoose((PerkKind)i)){ChoicePending=true;break;}
         }
         public bool Choose(PerkKind kind){if(!ChoicePending||!CanChoose(kind))return false;ranks[(int)kind]++;Picks++;ChoicePending=false;return true;}
-        public void Activate(RelicKind kind){remaining[(int)kind]=kind==RelicKind.Veil?14:kind==RelicKind.Haste?10:12;}
+        public void Activate(RelicKind kind){
+            if((uint)kind>=remaining.Length)return;
+            remaining[(int)kind]=kind==RelicKind.Veil?14:kind==RelicKind.Haste?10:12;
+        }
         public bool AbsorbContact()
         {
             if(wardGrace>0)return true;
@@ -53,7 +56,11 @@ namespace EmberArena
             else return false;
             wardGrace=1.1f;return true;
         }
-        public void Tick(float dt){for(int i=0;i<remaining.Length;i++)remaining[i]=Math.Max(0,remaining[i]-dt);wardGrace=Math.Max(0,wardGrace-dt);}
+        public void Tick(float dt){
+            if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<0)dt=0;
+            for(int i=0;i<remaining.Length;i++)remaining[i]=Math.Max(0,remaining[i]-dt);
+            wardGrace=Math.Max(0,wardGrace-dt);
+        }
         public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);wardGrace=0;lastWave=1;Picks=0;ChoicePending=false;}
     }
 }
