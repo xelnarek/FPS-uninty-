@@ -11,7 +11,7 @@ namespace EmberArena
         // Cast buffers are shared by the sequential pool update. A dense swarm
         // retries with a larger buffer since NonAlloc does not sort contacts.
         static readonly RaycastHit[] hits=new RaycastHit[24],dense=new RaycastHit[384];
-        static readonly Collider[] overlaps=new Collider[64];
+        static readonly Collider[] overlaps=new Collider[64],denseOverlaps=new Collider[1024];
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shape=mesh.GetComponent<MeshFilter>();shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.MeshObject(transform,"Tapered unlit projectile streak",assets.Dagger,assets.ProjectileEmber,Vector3.zero);tracer.transform.localRotation=Quaternion.Euler(90,0,0);tracerRenderer=tracer.GetComponent<Renderer>();shardRenderer.shadowCastingMode=tracerRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;if(!Application.isMobilePlatform)glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
         public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers)
@@ -41,10 +41,18 @@ namespace EmberArena
             }
             float best=float.PositiveInfinity;EnemyHitbox chosen=null;bool floor=false;Vector3 where=p;
             if(age<=dt){
-                int n=Physics.OverlapSphereNonAlloc(source,radius,overlaps,~0,QueryTriggerInteraction.Collide);
+                var candidates=overlaps;
+                int n=Physics.OverlapSphereNonAlloc(source,radius,candidates,~0,QueryTriggerInteraction.Collide);
+                // NonAlloc results are truncated when the buffer fills. Retry with
+                // enough room for the hitboxes of a dense end-game encounter.
+                if(n==candidates.Length){
+                    candidates=denseOverlaps;
+                    n=Physics.OverlapSphereNonAlloc(source,radius,candidates,~0,QueryTriggerInteraction.Collide);
+                }
                 for(int i=0;i<n;i++){
-                    if(!overlaps[i].TryGetComponent<EnemyHitbox>(out var box)||!box.Owner.Active)continue;
-                    float gap=(overlaps[i].bounds.center-source).sqrMagnitude;
+                    var candidate=candidates[i];
+                    if(!candidate||!candidate.TryGetComponent<EnemyHitbox>(out var box)||!box.Owner.Active)continue;
+                    float gap=(candidate.bounds.center-source).sqrMagnitude;
                     if(gap<best){best=gap;chosen=box;where=source;}
                 }
             }
