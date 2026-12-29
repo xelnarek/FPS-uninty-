@@ -1,0 +1,206 @@
+using UnityEngine;
+using UnityEngine.UI;
+using System;
+
+namespace EmberArena
+{
+    // One staged sequence in the live arena. No gameplay spawn, timer, profile or
+    // currency mutation while watching; only an independent "seen" flag on exit.
+    public sealed class EmberPrologue : MonoBehaviour
+    {
+        const string SeenKey = "emberarena.prologue.seen.v1";
+        static readonly string[] Lines = {
+            "Kiedy zegary w mieście stanęły, pod kamieniem otworzyła się szczelina.",
+            "To, co spało pod światem, zaczęło śnić o nas.",
+            "Jesteś ostatnim Strażnikiem Iskry.",
+            "Każdy kryształ karmi twoją moc.",
+            "Każdy upadek zostawia echo.",
+            "Nie pozwól, aby Otchłań zgasiła ostatnie światło."
+        };
+        static readonly float[] Starts = {0, 4.1f, 7.8f, 10.1f, 12.5f, 14.35f};
+        static readonly string[] Chapters = {"I / PĘKNIĘCIE", "II / PRZEBUDZENIE", "III / OSTATNIA ISKRA"};
+        GameLoopManager game;
+        GameObject stage, screen, hud;
+        Transform seal, inner, oracle, spark;
+        Transform[] fragments;
+        CanvasScaler scaler;
+        Image blackout, progress;
+        RectTransform safe;
+        Text caption, chapter;
+        AudioSource narrator;
+        Camera view;
+        Action onComplete;
+        Vector3 oldPosition;
+        Quaternion oldRotation;
+        float oldFov, elapsed, duration;
+        bool oldHud, oldShowcase, markSeen;
+        public bool Active {get; private set;}
+        readonly Vector3 center = new Vector3(0, 0, 8);
+        static Color Gold => new Color(1f, .73f, .30f);
+        static Color Ink => new Color(.015f,.012f,.026f,.96f);
+        public void Setup(GameLoopManager owner, GameObject gameHud)
+        {
+            game = owner; hud = gameHud; view=game.Player.View;
+            narrator=gameObject.AddComponent<AudioSource>(); narrator.playOnAwake=false;
+            narrator.spatialBlend=0; narrator.loop=false; narrator.priority=0;
+            narrator.clip=Resources.Load<AudioClip>("EmberPrologue");
+        }
+        public bool TryPlay(Action completed, bool replay=false)
+        {
+            if(Active || !game.MainMenu ||
+                (!replay && (game.SmokeMode || PlayerPrefs.GetInt(SeenKey,0)!=0))) return false;
+            if(!stage) BuildStage();
+            if(!screen) BuildScreen();
+            elapsed=0; duration=Mathf.Max(18.4f,narrator.clip?narrator.clip.length+.5f:0);
+            onComplete=completed; markSeen=!game.SmokeMode;
+            oldPosition=view.transform.localPosition; oldRotation=view.transform.localRotation; oldFov=view.fieldOfView;
+            oldHud=hud.activeSelf; oldShowcase=game.Showcase.Visible;
+            hud.SetActive(false); game.Showcase.SetVisible(false);
+            stage.SetActive(true); screen.SetActive(true); Active=true;
+            narrator.volume=game.Audio.SfxVolume;
+            if(narrator.clip && narrator.volume>0 && !game.SmokeMode) narrator.Play();
+            Frame(0);
+            return true;
+        }
+        void BuildStage()
+        {
+            var a=game.Assets;
+            stage=new GameObject("Prologue / ritual projection");
+            stage.transform.SetParent(game.transform,false);
+            stage.transform.localPosition=center;
+            seal=a.MeshObject(stage.transform,"Outer sign",a.Ring,a.Verdigris,new Vector3(0,.08f,0)).transform;
+            seal.localScale=new Vector3(3.2f,1,3.2f);
+            inner=a.MeshObject(stage.transform,"Inner amber seal",a.Ring,a.Amber,new Vector3(0,.15f,0)).transform;
+            inner.localScale=new Vector3(1.7f,1,1.7f);
+            spark=a.MeshObject(stage.transform,"Last ember",a.Gem,a.Amber,new Vector3(0,1.65f,0)).transform;
+            RetroAssets.Glow(spark,new Color(1,.4f,.13f),6,4f);
+            oracle=new GameObject("Sleeping presence").transform;
+            oracle.SetParent(stage.transform,false);
+            oracle.localPosition=new Vector3(0,3.6f,0);
+            a.MeshObject(oracle,"Ancient shell",a.OracleShell,a.Obsidian,Vector3.zero).transform.localScale=Vector3.one*2.35f;
+            a.MeshObject(oracle,"Eye",a.Gem,a.Violet,new Vector3(0,.32f,-1.7f)).transform.localScale=Vector3.one*4;
+            RetroAssets.Glow(oracle,new Color(.34f,.13f,.64f),8,2.4f);
+            for(int i=0;i<8;i++){
+                float angle=i*Mathf.PI/4f;
+                var t=a.MeshObject(oracle,"Presence tendril",a.Tendril,a.Metal,new Vector3(Mathf.Cos(angle)*1.45f,-1.7f,Mathf.Sin(angle)*1.4f)).transform;
+                t.localRotation=Quaternion.Euler(Mathf.Sin(angle)*23,0,Mathf.Cos(angle)*20);
+                t.localScale=Vector3.one*1.6f;
+            }
+            fragments=new Transform[12];
+            for(int i=0;i<fragments.Length;i++)
+                fragments[i]=a.MeshObject(stage.transform,"Ritual fragment",a.Dagger,i%3==0?a.Violet:a.Verdigris,Vector3.zero).transform;
+            stage.SetActive(false);
+        }
+        void BuildScreen()
+        {
+            screen=new GameObject("Prologue / title and captions",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
+            var c=screen.GetComponent<Canvas>();c.renderMode=RenderMode.ScreenSpaceOverlay;c.sortingOrder=30;
+            scaler=screen.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution=new Vector2(960,540);
+            safe=new GameObject("Safe area",typeof(RectTransform)).GetComponent<RectTransform>();
+            safe.SetParent(screen.transform,false);
+            Panel(safe,"Top bar",new Vector2(0,.85f),Vector2.one,Ink);
+            Panel(safe,"Bottom caption bar",Vector2.zero,new Vector2(1,.24f),Ink);
+            Panel(safe,"Caption rule",new Vector2(.04f,.236f),new Vector2(.96f,.239f),new Color(.44f,.24f,.13f));
+            chapter=Label("Chapter",new Vector2(.045f,.885f),new Vector2(.72f,.955f),22,Gold,TextAnchor.MiddleLeft);
+            var skip=Panel(safe,"Skip",new Vector2(.75f,.865f),new Vector2(.965f,.98f),new Color(.27f,.10f,.12f,1));
+            skip.raycastTarget=true;var button=skip.gameObject.AddComponent<Button>();button.onClick.AddListener(Finish);
+            var t=MakeLabel(skip.transform,"POMIŃ  ›",Vector2.zero,Vector2.one,20,Color.white,TextAnchor.MiddleCenter);
+            t.fontStyle=FontStyle.Bold;
+            caption=Label("Caption",new Vector2(.05f,.035f),new Vector2(.95f,.220f),26,Color.white,TextAnchor.MiddleCenter);
+            progress=Panel(safe,"Progress",new Vector2(.04f,.022f),new Vector2(.96f,.030f),Gold);
+            // The dark frame masks shot transitions, not input.
+            blackout=Panel(screen.transform,"Fade",Vector2.zero,Vector2.one,Color.black);
+            blackout.raycastTarget=false;
+            // Keep the whole screen modal even where the camera can be seen.
+            var blocking=Panel(screen.transform,"Modal raycast",Vector2.zero,Vector2.one,Color.clear);
+            blocking.raycastTarget=true;blocking.transform.SetAsFirstSibling();
+            screen.SetActive(false);
+        }
+        Image Panel(Transform parent,string name,Vector2 a,Vector2 b,Color color)
+        {
+            var go=new GameObject(name,typeof(RectTransform),typeof(Image));
+            go.transform.SetParent(parent,false);var x=go.GetComponent<Image>();x.color=color;x.raycastTarget=false;
+            RectTransform r=x.rectTransform;r.anchorMin=a;r.anchorMax=b;r.offsetMin=r.offsetMax=Vector2.zero;return x;
+        }
+        Text MakeLabel(Transform parent,string value,Vector2 a,Vector2 b,int size,Color color,TextAnchor alignment)
+        {
+            var go=new GameObject(value,typeof(RectTransform),typeof(Text));go.transform.SetParent(parent,false);
+            var t=go.GetComponent<Text>();t.text=value;t.font=game.Assets.Font;t.fontSize=size;t.alignment=alignment;t.color=color;t.raycastTarget=false;
+            t.resizeTextForBestFit=true;t.resizeTextMinSize=14;t.resizeTextMaxSize=size;
+            t.rectTransform.anchorMin=a;t.rectTransform.anchorMax=b;t.rectTransform.offsetMin=t.rectTransform.offsetMax=Vector2.zero;
+            return t;
+        }
+        Text Label(string value,Vector2 a,Vector2 b,int size,Color color,TextAnchor alignment)
+            => MakeLabel(safe,value,a,b,size,color,alignment);
+        void Layout()
+        {
+            var r=Screen.safeArea;
+            safe.anchorMin=new Vector2(r.xMin/Mathf.Max(1,Screen.width),r.yMin/Mathf.Max(1,Screen.height));
+            safe.anchorMax=new Vector2(r.xMax/Mathf.Max(1,Screen.width),r.yMax/Mathf.Max(1,Screen.height));
+            safe.offsetMin=safe.offsetMax=Vector2.zero;
+            scaler.matchWidthOrHeight=Screen.width<Screen.height?0:1;
+        }
+        public void Tick(float dt)
+        {
+            if(!Active)return;
+            if(Input.GetKeyDown(KeyCode.Escape)){Finish();return;}
+            elapsed+=Mathf.Min(.15f,Mathf.Max(0,dt));
+            // Follow the recording precisely, including application suspension.
+            if(narrator.isPlaying && narrator.time>elapsed+.15f)elapsed=narrator.time;
+            if(elapsed>=duration){Finish();return;}
+            Frame(elapsed);
+        }
+        void Frame(float t)
+        {
+            Layout();int shot=t<7.8f?0:t<14.35f?1:2;
+            float u=shot==0?t/7.8f:shot==1?(t-7.8f)/6.55f:(t-14.35f)/Mathf.Max(.1f,duration-14.35f);
+            float motion=game.Player.ReduceMotion?0:1;
+            float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(u))*motion;
+            Vector3 from=shot==0?new Vector3(-11,7,-10):shot==1?new Vector3(-5,3,-8):new Vector3(6,2.8f,-7);
+            Vector3 to=shot==0?new Vector3(-6,4,-9):shot==1?new Vector3(-1,2.6f,-6):new Vector3(2,2,-5.7f);
+            view.transform.position=center+Vector3.Lerp(from,to,blend);
+            view.transform.rotation=Quaternion.LookRotation(center+Vector3.up*(shot==1?3.1f:1.55f)-view.transform.position);
+            view.fieldOfView=shot==0?56:shot==1?49:45;
+            seal.localRotation=Quaternion.Euler(0,t*11*motion,0);inner.localRotation=Quaternion.Euler(0,-t*18*motion,0);
+            oracle.gameObject.SetActive(shot==1);oracle.localRotation=Quaternion.Euler(0,Mathf.Sin(t*.5f)*14*motion,0);
+            oracle.localPosition=new Vector3(0,3.7f+Mathf.Sin(t)*.18f*motion,0);
+            spark.localPosition=new Vector3(0,1.1f+.24f*Mathf.Sin(t*1.4f)*motion,0);
+            spark.localRotation=Quaternion.Euler(0,t*36*motion,27);spark.localScale=Vector3.one*(shot==2?5:3);
+            float spread=shot==0?3.2f:shot==1?2.45f:1.5f;
+            for(int i=0;i<fragments.Length;i++){
+                float a=i*Mathf.PI/6+t*.36f*motion;
+                fragments[i].localPosition=new Vector3(Mathf.Cos(a)*spread,1.35f+Mathf.Sin(a*2)*.7f,Mathf.Sin(a)*spread);
+                fragments[i].localRotation=Quaternion.Euler(25,a*Mathf.Rad2Deg,20);fragments[i].localScale=Vector3.one*(shot==2?1.3f:2);
+            }
+            int line=0;while(line+1<Starts.Length && t>=Starts[line+1])line++;
+            caption.text=Lines[line];chapter.text="EMBER ABYSS   ·   "+Chapters[shot];
+            progress.rectTransform.anchorMax=new Vector2(Mathf.Lerp(.04f,.96f,t/duration),.030f);
+            float nearest=Mathf.Min(Mathf.Abs(t-7.8f),Mathf.Abs(t-14.35f));
+            float fade=Mathf.Max(1-Mathf.Clamp01(t/.65f),1-Mathf.Clamp01(nearest/.22f),1-Mathf.Clamp01((duration-t)/.55f));
+            blackout.color=new Color(0,0,0,fade);
+        }
+        public void Finish()
+        {
+            if(!Active)return;
+            Active=false;narrator.Stop();screen.SetActive(false);stage.SetActive(false);
+            view.transform.localPosition=oldPosition;view.transform.localRotation=oldRotation;view.fieldOfView=oldFov;
+            hud.SetActive(oldHud);game.Showcase.SetVisible(oldShowcase);
+            if(markSeen){PlayerPrefs.SetInt(SeenKey,1);PlayerPrefs.Save();}
+            var completed=onComplete;onComplete=null;completed?.Invoke();
+        }
+        // Native smoke: exercise time, shot transition, skip, state and camera restoration.
+        public bool VerifySmoke()
+        {
+            if(!game.SmokeMode)return false;
+            var p=view.transform.localPosition;var q=view.transform.localRotation;var f=view.fieldOfView;
+            var callbackCount=0;bool visible=hud.activeSelf;
+            if(!TryPlay(()=>callbackCount++,true))return false;
+            Frame(9);bool second=oracle.gameObject.activeSelf && caption.text==Lines[2] && !hud.activeSelf;
+            Frame(16);bool third=!oracle.gameObject.activeSelf && caption.text==Lines[5];
+            Finish();Finish();
+            return second&&third&&!Active&&callbackCount==1&&hud.activeSelf==visible&&view.transform.localPosition==p&&view.transform.localRotation==q&&view.fieldOfView==f&&narrator.clip;
+        }
+        void OnDestroy(){if(screen)Destroy(screen);if(stage)Destroy(stage);}
+    }
+}

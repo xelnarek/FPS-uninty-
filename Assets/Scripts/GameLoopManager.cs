@@ -49,6 +49,7 @@ namespace EmberArena
         public bool Playing=>state==State.Playing;
         public bool MainMenu=>state==State.Ready;
         public MenuShowcase Showcase {get;private set;}
+        public EmberPrologue Prologue {get;private set;}
         public bool SmokeMode {get;private set;}
         public ArenaRandom Random {get;private set;} public ArenaRandom PerkRandom {get;private set;}
         int NewRunSeed()=>SmokeMode?0x454D4245:unchecked(System.Environment.TickCount^(int)DateTime.UtcNow.Ticks);
@@ -77,6 +78,7 @@ namespace EmberArena
             Pool=gameObject.AddComponent<ObjectPool>();Pool.Setup(this,Assets);director=new SpawnDirector(this);Powerups=new RelicField(this,Assets);
             if(!FindAnyObjectByType<EventSystem>()){var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(transform,false);}
             hud=new GameObject("Crisp HUD",typeof(RectTransform)).AddComponent<ArenaHud>();hud.transform.SetParent(transform,false);hud.Setup(this,Assets,Player);
+            Prologue=gameObject.AddComponent<EmberPrologue>();Prologue.Setup(this,hud.gameObject);
         }
         void Start(){
             Pool.PrewarmAll();initialized=true;Showcase.SetVisible(true);Showcase.Tick(0);Player.Hand.gameObject.SetActive(false);hud.Tick(0,best);Debug.Log("EMBER READY: arena + pools + HUD");
@@ -88,6 +90,7 @@ namespace EmberArena
             Directory.CreateDirectory(directory);
             // QA is opt-in and does not change player records or options.
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"01-menu.png"));
+            if(!Prologue.VerifySmoke()){Debug.LogError("EMBER SMOKE FAIL: prologue restore and recorded narration");Application.Quit(81);yield break;}Debug.Log("EMBER PROLOGUE PASS: shot transitions, subtitles, skip-once, restored camera, recorded voice");
             yield return new WaitForSecondsRealtime(.35f);
             hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"02-arsenal.png"));
             yield return new WaitForSecondsRealtime(.35f);
@@ -300,9 +303,11 @@ namespace EmberArena
             for(int i=0;i<8;i++){float a=i*Mathf.PI/4;Assets.Primitive(transform,PrimitiveType.Cube,"Origin rune",Assets.Metal,new Vector3(Mathf.Cos(a)*2,.01f,Mathf.Sin(a)*2),new Vector3(.35f,.025f,.11f)).transform.rotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg,0);}
         }
         public void ActivateTouch(){if(hud)hud.SetTouch(true);Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
+        public void ReplayPrologue(){if(initialized&&MainMenu)Prologue.TryPlay(null,true);}
         public void BeginOrRestart()
         {
-            if(!initialized)return;
+            if(!initialized||Prologue.Active)return;
+            if(MainMenu&&Prologue.TryPlay(BeginOrRestart))return;
             if(state==State.Dead||state==State.Ready){ResetRun();}
             state=State.Playing;Showcase.SetVisible(false);Player.Hand.gameObject.SetActive(true);Time.timeScale=1;AudioListener.pause=false;
             if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}else{Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
@@ -325,6 +330,7 @@ namespace EmberArena
         void Update()
         {
             if(!initialized)return;
+            if(Prologue.Active){Prologue.Tick(Time.unscaledDeltaTime);return;}
             Showcase.SetVisible(MainMenu);Showcase.Tick(Time.unscaledTime);
             if(Player.Hand.gameObject.activeSelf==MainMenu)Player.Hand.gameObject.SetActive(!MainMenu);
             if(Input.touchCount>0&&!Player.TouchMode)Player.TouchActivated();

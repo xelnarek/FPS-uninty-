@@ -142,8 +142,9 @@ namespace EmberArena
             actionLabel=MenuButton(menu.transform,"WEJDŹ DO OTCHŁANI",new Vector2(0,-40),new Vector2(400,55),Gold,Ink,game.BeginOrRestart);
             skillLink=MenuButton(menu.transform,"ROZWÓJ POSTACI",new Vector2(0,-99),new Vector2(400,45),new Color(.06f,.23f,.25f),Ice,()=>{if(game.AtRest)OpenTraining();else game.Retire();});
             skillLink.fontSize=16;
-            MenuButton(menu.transform,"ARSENAŁ",new Vector2(-102,-152),new Vector2(194,43),Slate,ivory,()=>ShowDetails(1)).fontSize=15;
-            MenuButton(menu.transform,"OPCJE",new Vector2(102,-152),new Vector2(194,43),Slate,ivory,()=>ShowDetails(2)).fontSize=15;
+            MenuButton(menu.transform,"ARSENAŁ",new Vector2(-134,-152),new Vector2(126,43),Slate,ivory,()=>ShowDetails(1)).fontSize=15;
+            MenuButton(menu.transform,"OPCJE",new Vector2(134,-152),new Vector2(126,43),Slate,ivory,()=>ShowDetails(2)).fontSize=15;
+            MenuButton(menu.transform,"PROLOG",new Vector2(0,-152),new Vector2(126,43),Slate,Gold,game.ReplayPrologue).fontSize=15;
             Label(menu.transform,player.TouchMode?"Lewy kciuk • ruch      Prawy • celowanie":"WASD   /   LPM   /   F  unik   /   Q  forma   /   Esc",13,new Color(.79f,.76f,.85f),new Vector2(0,-199),new Vector2(428,29));
             BuildTraining();
             RefreshAccount();
