@@ -11,7 +11,7 @@ namespace EmberArena
         public int Charges { get; private set; }
         public int SprayRate => Level < 3 ? 20 : Level == 3 ? 40 : 100;
         public int BurstCount => Level == 1 ? 10 : Level == 2 ? 20 : Level == 3 ? 40 : 60;
-        public bool HomingEnabled => Level >= 3;
+        public bool HomingEnabled => Level >= 3;public bool HomingReady => HomingEnabled && Charges>0;
         public bool Collect()
         {
             int before = Level; Gems++;
@@ -26,7 +26,7 @@ namespace EmberArena
         }
         public bool SpendHoming()
         {
-            if (!HomingEnabled || Charges <= 0) return false;
+            if (!HomingReady) return false;
             Charges--; return true;
         }
         public void Reset() { Level = 1; Gems = 0; Charges = 0; }
