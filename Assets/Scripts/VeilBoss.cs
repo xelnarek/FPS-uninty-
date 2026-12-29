@@ -12,7 +12,7 @@ namespace EmberArena
         public override string BossTitle=>"STRAŻNIK ZASŁONY";
         protected override void Build()
         {
-            var carapace=Part(PrimitiveType.Sphere,"Veil carapace",Assets.Obsidian,Vector3.zero,new Vector3(2.2f,2.4f,1.55f));MainRenderer=carapace.GetComponent<Renderer>();
+            var carapace=Assets.MeshObject(Visual,"Veil ancient mask",Assets.VeilShell,Assets.Obsidian,Vector3.zero);MainRenderer=carapace.GetComponent<Renderer>();
             AttachHit(Visual.gameObject,1.1f);
             var socket=Part(PrimitiveType.Sphere,"Hollow eye socket",Assets.Verdigris,new Vector3(0,.35f,.83f),new Vector3(1.05f,.91f,.38f));
             var weak=Assets.MeshObject(Visual,"Veil eye",Assets.Gem,Assets.Violet,new Vector3(0,.35f,1.13f));weak.transform.localScale=Vector3.one*2.35f;core=weak.transform;
@@ -22,7 +22,7 @@ namespace EmberArena
             crown=new GameObject("Eldritch halo").transform;crown.SetParent(Visual,false);crown.localPosition=Vector3.up*1.55f;
             for(int i=0;i<8;i++){
                 float a=i*Mathf.PI/4;
-                feelers[i]=Part(PrimitiveType.Capsule,"Veil tendril",Assets.Metal,new Vector3(Mathf.Cos(a)*.9f,-1,Mathf.Sin(a)*.69f),new Vector3(.20f,.75f,.20f)).transform;
+                feelers[i]=Assets.MeshObject(Visual,"Veil curved tendril",Assets.Tendril,Assets.Metal,new Vector3(Mathf.Cos(a)*.9f,-1,Mathf.Sin(a)*.69f)).transform;feelers[i].localScale=new Vector3(1.1f,1.45f,1.1f);
                 var shard=Assets.MeshObject(crown,"Crown spike",Assets.Dagger,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.75f,0,Mathf.Sin(a)*.75f));shard.transform.localScale=new Vector3(1.2f,1.8f,1.2f);
             }
         }

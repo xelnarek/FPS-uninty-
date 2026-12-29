@@ -1,0 +1,72 @@
+using UnityEngine;
+namespace EmberArena
+{
+    // Shared, deliberately authored silhouettes. No external model or runtime per-enemy mesh allocation.
+    public static class EldritchModels
+    {
+        public static Mesh Skull()=>Lathe("Ossuary cranium",new[]{
+            new Vector3(.055f,-.41f,.09f),new Vector3(.23f,-.34f,.23f),new Vector3(.30f,-.19f,.29f),
+            new Vector3(.37f,-.05f,.34f),new Vector3(.34f,.10f,.34f),new Vector3(.36f,.25f,.31f),
+            new Vector3(.28f,.37f,.26f),new Vector3(.13f,.425f,.13f),new Vector3(.025f,.44f,.025f)
+        },20, .026f,3, .025f,true);
+        public static Mesh Squid()=>Lathe("Scalloped abyssal mantle",new[]{
+            new Vector3(.21f,-.76f,.20f),new Vector3(.43f,-.62f,.35f),new Vector3(.57f,-.35f,.48f),
+            new Vector3(.62f,-.06f,.55f),new Vector3(.56f,.25f,.53f),new Vector3(.46f,.49f,.43f),
+            new Vector3(.24f,.72f,.24f),new Vector3(.035f,.80f,.035f)
+        },24,.10f,6,.12f,false);
+        public static Mesh Spider()=>Lathe("Ribbed arachnid carapace",new[]{
+            new Vector3(.06f,-.34f,.08f),new Vector3(.28f,-.26f,.32f),new Vector3(.46f,-.10f,.42f),
+            new Vector3(.51f,.03f,.43f),new Vector3(.43f,.19f,.36f),new Vector3(.27f,.30f,.24f),new Vector3(.02f,.35f,.02f)
+        },20,.065f,5,.04f,false);
+        public static Mesh Centipede()=>Lathe("Segmented chitin shell",new[]{
+            new Vector3(.07f,-.30f,.08f),new Vector3(.32f,-.23f,.25f),new Vector3(.44f,-.09f,.35f),
+            new Vector3(.47f,.08f,.37f),new Vector3(.36f,.25f,.29f),new Vector3(.06f,.32f,.06f)
+        },16,.09f,4,.02f,false);
+        public static Mesh Veil()=>Lathe("Veil Guardian obsidian mask",new[]{
+            new Vector3(.22f,-1.10f,.25f),new Vector3(.65f,-.93f,.48f),new Vector3(.92f,-.50f,.68f),
+            new Vector3(1.13f,-.11f,.76f),new Vector3(1.01f,.35f,.82f),new Vector3(.83f,.78f,.62f),
+            new Vector3(.43f,1.10f,.36f),new Vector3(.045f,1.22f,.045f)
+        },24,.08f,5,.04f,false);
+        public static Mesh Oracle()=>Lathe("Oracle ridged starseed",new[]{
+            new Vector3(.10f,-.95f,.13f),new Vector3(.49f,-.76f,.44f),new Vector3(.80f,-.39f,.64f),
+            new Vector3(.87f,.0f,.74f),new Vector3(.78f,.40f,.60f),new Vector3(.45f,.73f,.39f),new Vector3(.05f,.93f,.05f)
+        },28,.12f,7,.13f,false);
+        static Mesh Lathe(string name,Vector3[] profile,int sides,float lobe,int harmonics,float twist,bool skull)
+        {
+            int rings=profile.Length,n=rings*sides;var v=new Vector3[n+2];var uv=new Vector2[n+2];
+            var indices=new int[((rings-1)*sides*2+sides*2)*3];int k=0;
+            for(int y=0;y<rings;y++)for(int x=0;x<sides;x++){
+                float walk=x*(Mathf.PI*2/sides)+twist*y;float ax=Mathf.Cos(walk),az=Mathf.Sin(walk);
+                float ripple=1+lobe*Mathf.Cos(walk*harmonics+y*.45f);var spec=profile[y];
+                var p=new Vector3(ax*spec.x*ripple,spec.y,az*spec.z*ripple);
+                if(skull&&p.z>0){float eye=Mathf.Exp(-Mathf.Pow((Mathf.Abs(p.x)-.16f)/.10f,2)-Mathf.Pow((p.y-.09f)/.11f,2));p.z-=eye*.105f;float cheek=Mathf.Exp(-Mathf.Pow((Mathf.Abs(p.x)-.27f)/.12f,2)-Mathf.Pow((p.y+.11f)/.13f,2));p.z+=cheek*.055f;}
+                int i=y*sides+x;v[i]=p;uv[i]=new Vector2(x/(float)sides,y/(float)(rings-1));
+            }
+            for(int y=0;y<rings-1;y++)for(int x=0;x<sides;x++){int a=y*sides+x,b=y*sides+(x+1)%sides,c=a+sides,d=b+sides;indices[k++]=a;indices[k++]=c;indices[k++]=b;indices[k++]=b;indices[k++]=c;indices[k++]=d;}
+            int bottom=n,top=n+1;v[bottom]=new Vector3(0,profile[0].y,0);v[top]=new Vector3(0,profile[rings-1].y,0);
+            for(int x=0;x<sides;x++){int nx=(x+1)%sides;indices[k++]=bottom;indices[k++]=x;indices[k++]=nx;indices[k++]=top;indices[k++]=(rings-1)*sides+nx;indices[k++]=(rings-1)*sides+x;}
+            var mesh=new Mesh{name=name};mesh.vertices=v;mesh.uv=uv;mesh.triangles=indices;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        }
+        public static Mesh Tendril()
+        {
+            const int rings=12,sides=8;var v=new Vector3[rings*sides+2];var tri=new int[((rings-1)*sides*2+sides*2)*3];int at=0;
+            for(int i=0;i<rings;i++){float t=i/(float)(rings-1);float y=.49f-t*1.04f;float center=.19f*t*t;float r=Mathf.Lerp(.104f,.022f,t)*(1+.09f*Mathf.Cos(t*10*Mathf.PI));
+                for(int j=0;j<sides;j++){float a=j*Mathf.PI*2/sides;v[i*sides+j]=new Vector3(center+r*Mathf.Cos(a),y,r*Mathf.Sin(a));}}
+            // Rings travel top to bottom unlike the lathe above; reverse the side winding.
+            for(int i=0;i<rings-1;i++)for(int j=0;j<sides;j++){int a=i*sides+j,b=i*sides+(j+1)%sides,c=a+sides,d=b+sides;tri[at++]=a;tri[at++]=b;tri[at++]=c;tri[at++]=b;tri[at++]=d;tri[at++]=c;}
+            int cap=rings*sides;v[cap]=new Vector3(0,.49f,0);v[cap+1]=new Vector3(.19f,-.55f,0);
+            for(int j=0;j<sides;j++){int nx=(j+1)%sides;tri[at++]=cap;tri[at++]=nx;tri[at++]=j;tri[at++]=cap+1;tri[at++]=(rings-1)*sides+j;tri[at++]=(rings-1)*sides+nx;}
+            var m=new Mesh{name="Curved segmented tendril"};m.vertices=v;m.triangles=tri;m.RecalculateNormals();m.RecalculateBounds();return m;
+        }
+        public static Mesh PlatformEdge(float radius)
+        {
+            const int n=96;var v=new Vector3[n*4];var uv=new Vector2[n*4];var tri=new int[n*6];
+            for(int i=0;i<n;i++){float a=i*Mathf.PI*2/n,b=(i+1)*Mathf.PI*2/n;var d0=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));var d1=new Vector3(Mathf.Cos(b),0,Mathf.Sin(b));int k=i*4;
+                v[k]=d0*radius;v[k+1]=d1*radius;v[k+2]=d0*(radius-.25f)+Vector3.down*(1.15f+.22f*Mathf.Sin(i*.73f));v[k+3]=d1*(radius-.25f)+Vector3.down*(1.15f+.22f*Mathf.Sin((i+1)*.73f));
+                uv[k]=new Vector2(i*.3f,1);uv[k+1]=new Vector2((i+1)*.3f,1);uv[k+2]=new Vector2(i*.3f,0);uv[k+3]=new Vector2((i+1)*.3f,0);
+                int t=i*6;tri[t]=k;tri[t+1]=k+1;tri[t+2]=k+2;tri[t+3]=k+1;tri[t+4]=k+3;tri[t+5]=k+2;
+            }
+            var m=new Mesh{name="Floating arena stone rim"};m.vertices=v;m.uv=uv;m.triangles=tri;m.RecalculateNormals();m.RecalculateBounds();return m;
+        }
+    }
+}

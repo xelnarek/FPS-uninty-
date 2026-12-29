@@ -5,9 +5,9 @@ namespace EmberArena
 {
     public sealed class ArenaHud:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets assets;Canvas canvas;RectTransform safeRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText;Image bossRail,bossFill;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        GameLoopManager game;RetroAssets assets;Canvas canvas;RectTransform safeRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel;Image bossRail,bossFill;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
-        int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
+        int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1,menuBest=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
         public void Setup(GameLoopManager owner,RetroAssets a,PlayerController player)
         {
             game=owner;assets=a;
@@ -46,7 +46,7 @@ namespace EmberArena
             overlay.GetComponent<Image>().color=new Color(.012f,.008f,.016f,.46f);
             menuCard=Panel(overlay.transform,"Ember Deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,385),new Color(.035f,.023f,.038f,.88f)).gameObject;
             Panel(menuCard.transform,"Copper header",new Vector2(0,1),new Vector2(1,1),Vector2.zero,new Vector2(0,3),copper).raycastTarget=false;
-            Label(menuCard.transform,"P O D Z I E M I A   /   P R Ó B A   N R   0 1",12,new Color(.78f,.51f,.31f),new Vector2(0,158),new Vector2(640,28));
+            recordLabel=Label(menuCard.transform,"P O D Z I E M I A   /   R E K O R D   0.000 s",12,new Color(.78f,.51f,.31f),new Vector2(0,158),new Vector2(640,28));
             var title=Label(menuCard.transform,"EMBER ABYSS",50,new Color(1,.72f,.28f),new Vector2(0,113),new Vector2(650,70));title.fontStyle=FontStyle.Bold;
             var seal=MakeSeal();
             for(int sign=-1;sign<=1;sign+=2){var sigil=Panel(menuCard.transform,"Astral seal",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(sign*285,113),new Vector2(59,59),new Color(.94f,.44f,.14f,.8f));sigil.sprite=seal;sigil.raycastTarget=false;}
@@ -60,8 +60,10 @@ namespace EmberArena
             detailTitle=Label(detailCard.transform,"ARSENAŁ",29,copper,new Vector2(0,143),new Vector2(650,48));detailTitle.fontStyle=FontStyle.Bold;
             detailBody=Label(detailCard.transform,"",17,ivory,new Vector2(0,18),new Vector2(610,225));
             MenuButton(detailCard.transform,"WRÓĆ",new Vector2(0,-146),new Vector2(230,49),new Color(.16f,.12f,.18f),ivory,()=>{detailCard.SetActive(false);menuCard.SetActive(true);});
-            qualityText=MenuButton(detailCard.transform,"OBRAZ",new Vector2(0,22),new Vector2(420,60),new Color(.15f,.12f,.18f),ivory,ChangeQuality);
-            volumeText=MenuButton(detailCard.transform,"DŹWIĘK",new Vector2(0,-54),new Vector2(420,60),new Color(.15f,.12f,.18f),ivory,ChangeVolume);
+            qualityText=MenuButton(detailCard.transform,"OBRAZ",new Vector2(0,48),new Vector2(470,42),new Color(.15f,.12f,.18f),ivory,ChangeQuality);
+            volumeText=MenuButton(detailCard.transform,"DŹWIĘK",new Vector2(0,-1),new Vector2(470,42),new Color(.15f,.12f,.18f),ivory,ChangeVolume);
+            sensitivityText=MenuButton(detailCard.transform,"CZUŁOŚĆ",new Vector2(0,-50),new Vector2(470,42),new Color(.15f,.12f,.18f),ivory,ChangeSensitivity);
+            motionText=MenuButton(detailCard.transform,"RUCH KAMERY",new Vector2(0,-99),new Vector2(470,42),new Color(.15f,.12f,.18f),ivory,ChangeMotion);
             AudioListener.volume=Mathf.Clamp01(PlayerPrefs.GetFloat("emberarena.volume",1));
             detailCard.SetActive(false);
             perkCard=Panel(overlay.transform,"Perk deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,385),new Color(.025f,.018f,.05f,.98f)).gameObject;
@@ -70,7 +72,7 @@ namespace EmberArena
             MenuButton(perkCard.transform,"1  WĘDROWIEC  •  +10% prędkości",new Vector2(0,35),new Vector2(590,58),new Color(.13f,.29f,.22f),ivory,()=>game.SelectPerk(PerkKind.Strider));
             MenuButton(perkCard.transform,"2  REZONANS  •  +2 m przyciągania",new Vector2(0,-35),new Vector2(590,58),new Color(.24f,.15f,.34f),ivory,()=>game.SelectPerk(PerkKind.Resonance));
             MenuButton(perkCard.transform,"3  SKUPIENIE  •  −12% rozrzutu",new Vector2(0,-105),new Vector2(590,58),new Color(.29f,.16f,.10f),ivory,()=>game.SelectPerk(PerkKind.Focus));
-            perkCard.SetActive(false);
+            perkCard.SetActive(false);safeRoot.gameObject.SetActive(false);UpdateMenuLayout();
         }
         Text MenuButton(Transform parent,string label,Vector2 at,Vector2 size,Color bg,Color fg,UnityEngine.Events.UnityAction onClick)
         {
@@ -84,14 +86,16 @@ namespace EmberArena
         {
             menuCard.SetActive(false);detailCard.SetActive(true);
             bool settings=page==2;detailTitle.text=settings?"USTAWIENIA":"ARSENAŁ / CZTERY STOPNIE MOCY";
-            qualityText.transform.parent.gameObject.SetActive(settings);volumeText.transform.parent.gameObject.SetActive(settings);
+            qualityText.transform.parent.gameObject.SetActive(settings);volumeText.transform.parent.gameObject.SetActive(settings);sensitivityText.transform.parent.gameObject.SetActive(settings);motionText.transform.parent.gameObject.SetActive(settings);
             detailBody.text=settings?"Dopasuj obraz i dźwięk do swojego urządzenia.": "I   ŻAR       •   10 odłamków w salwie\nII  PŁOMIEŃ   •   20 odłamków / 10 klejnotów\nIII FIOLET     •   atak naprowadzany / 70 klejnotów\nIV  PRYZMAT   •   100/s / 150 niewydanych ładunków\n\nKrótki nacisk: salwa. Przytrzymaj: strumień.\nZbieraj klejnoty, gdy przestajesz strzelać.";
-            detailBody.rectTransform.anchoredPosition=settings?new Vector2(0,91):new Vector2(0,14);
+            detailBody.rectTransform.anchoredPosition=settings?new Vector2(0,94):new Vector2(0,14);
             detailBody.rectTransform.sizeDelta=settings?new Vector2(610,55):new Vector2(610,225);
             RefreshSettings();
         }
-        void RefreshSettings(){qualityText.text="OBRAZ  /  "+(game.Renderer.Quality==0?"KLASYCZNY 480×270":game.Renderer.Quality==1?"WYRAŹNY 640×360":"SZCZEGÓŁOWY 960×540");volumeText.text="DŹWIĘK  /  "+Mathf.RoundToInt(AudioListener.volume*100)+"%";}
+        void RefreshSettings(){qualityText.text="OBRAZ  /  "+(game.Renderer.Quality==0?"KLASYCZNY 480×270":game.Renderer.Quality==1?"WYRAŹNY 640×360":"SZCZEGÓŁOWY 960×540");volumeText.text="DŹWIĘK  /  "+Mathf.RoundToInt(AudioListener.volume*100)+"%";sensitivityText.text="CZUŁOŚĆ  /  "+Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text="WSTRZĄSY  /  "+(game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE");}
         void ChangeQuality(){int q=(game.Renderer.Quality+1)%3;game.Renderer.SetQuality(q);PlayerPrefs.SetInt("emberarena.render",q);PlayerPrefs.Save();RefreshSettings();}
+        void ChangeSensitivity(){float next=game.Player.LookSensitivity<.9f?1:game.Player.LookSensitivity<1.1f?1.35f:.7f;game.Player.SetSensitivity(next);RefreshSettings();}
+        void ChangeMotion(){game.Player.SetReduceMotion(!game.Player.ReduceMotion);RefreshSettings();}
         void ChangeVolume(){float v=AudioListener.volume-.25f;if(v<-.01f)v=1;AudioListener.volume=Mathf.Clamp01(v);PlayerPrefs.SetFloat("emberarena.volume",AudioListener.volume);PlayerPrefs.Save();RefreshSettings();}
         Sprite MakeSeal()
         {
@@ -145,7 +149,8 @@ namespace EmberArena
             Label(btn.transform,label,16,ivory,Vector2.zero,size);
         }
         void ApplySafeArea(){if(!safeRoot||Screen.width<=0||Screen.height<=0)return;Rect area=Screen.safeArea;var size=new Vector2Int(Screen.width,Screen.height);if(area==lastSafe&&size==lastScreen)return;lastSafe=area;lastScreen=size;safeRoot.anchorMin=new Vector2(area.xMin/size.x,area.yMin/size.y);safeRoot.anchorMax=new Vector2(area.xMax/size.x,area.yMax/size.y);safeRoot.offsetMin=safeRoot.offsetMax=Vector2.zero;}
-        void Update(){ApplySafeArea();}
+        void Update(){ApplySafeArea();UpdateMenuLayout();}
+        void UpdateMenuLayout(){if(!menuCard||!game)return;float x=game.MainMenu&&((float)Screen.width/Mathf.Max(1,Screen.height))>=1.55f?-110:0;var r=menuCard.GetComponent<RectTransform>();if(Mathf.Abs(r.anchoredPosition.x-x)>1)r.anchoredPosition=new Vector2(x,0);}
         public void SetTouch(bool visible){if(touch)touch.SetActive(visible);}
         public void MarkHit(){hitPulse=.15f;}
         public void MarkGem(){gemPulse=.34f;}
@@ -154,7 +159,7 @@ namespace EmberArena
             float gap=game.Player.Weapon.Firing?10:6;gap+=hitPulse*36;
             for(int i=0;i<4;i++){reticle[i].rectTransform.anchoredPosition=i==0?new Vector2(-gap,0):i==1?new Vector2(gap,0):i==2?new Vector2(0,-gap):new Vector2(0,gap);reticle[i].color=hitPulse>0?new Color(1,.48f,.12f):ivory;}
             gemFeedback.color=new Color(.2f,1,.65f,gemPulse/.34f);
-            Number(clock,Mathf.FloorToInt(time*1000),ref shown);Number(best,Mathf.FloorToInt(record*1000),ref shownBest);
+            Number(clock,Mathf.FloorToInt(time*1000),ref shown);Number(best,Mathf.FloorToInt(record*1000),ref shownBest);int value=Mathf.FloorToInt(record*1000);if(menuBest!=value){menuBest=value;recordLabel.text="R E K O R D   "+record.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" s";}
             var effects=game.Relics;int veil=Mathf.CeilToInt(effects.Remaining(RelicKind.Veil)),haste=Mathf.CeilToInt(effects.Remaining(RelicKind.Haste)),gravity=Mathf.CeilToInt(effects.Remaining(RelicKind.Gravity));int status=veil+32*haste+1024*gravity+32768*effects.Picks;
             if(lastRelic!=status){lastRelic=status;relicText.text="PERKI  "+effects.Picks+"  /  RELIKTY\n"+(veil>0?"OSŁONA "+veil+"s  ":"")+(haste>0?"PĘD "+haste+"s  ":"")+(gravity>0?"MAGNES "+gravity+"s":"");}
             var boss=game.Pool.ActiveBoss;int hp=boss?Mathf.CeilToInt(boss.HealthFraction*100):-1;
@@ -166,10 +171,10 @@ namespace EmberArena
             float fraction=rules.Level==1?rules.Gems/10f:rules.Level==2?(rules.Gems-10)/60f:rules.Level==3?rules.Charges/150f:1;
             progressFill.rectTransform.sizeDelta=new Vector2(180*Mathf.Clamp01(fraction),0);
         }
-        public void ShowPerks(){overlay.SetActive(true);menuCard.SetActive(false);detailCard.SetActive(false);perkCard.SetActive(true);}
+        public void ShowPerks(){safeRoot.gameObject.SetActive(false);overlay.SetActive(true);menuCard.SetActive(false);detailCard.SetActive(false);perkCard.SetActive(true);}
         public void ScreenState(string text,string action,bool display)
         {
-            overlay.SetActive(display);if(display){menuCard.SetActive(true);detailCard.SetActive(false);perkCard.SetActive(false);reason.text=text;actionLabel.text=action;}
+            safeRoot.gameObject.SetActive(!display);overlay.SetActive(display);UpdateMenuLayout();if(display){menuCard.SetActive(true);detailCard.SetActive(false);perkCard.SetActive(false);reason.text=text;actionLabel.text=action;}
         }
     }
 }

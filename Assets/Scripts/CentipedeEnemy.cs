@@ -17,7 +17,7 @@ namespace EmberArena
             for(int i=0;i<Segments;i++){
                 var node=new GameObject("Centipede segment "+i);node.transform.SetParent(Visual,false);
                 var part=node.AddComponent<CentipedeSegment>();parts[i]=part;
-                Assets.Primitive(node.transform,PrimitiveType.Sphere,"Carapace",Assets.Metal,Vector3.zero,new Vector3(.9f,.62f,.72f));
+                Assets.MeshObject(node.transform,"Ridged chitin",Assets.CentipedeShell,Assets.Metal,Vector3.zero);
                 Assets.MeshObject(node.transform,"Segment gem",Assets.Gem,Assets.Ember,new Vector3(0,.35f,0));
                 for(int sign=-1;sign<=1;sign+=2){
                     var spine=Assets.MeshObject(node.transform,"Razor shell",Assets.Dagger,Assets.Verdigris,new Vector3(sign*.43f,.04f,0));spine.transform.localRotation=Quaternion.Euler(0,0,sign*62);

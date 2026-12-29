@@ -20,6 +20,8 @@ namespace EmberArena
         public float GameTime {get;private set;}
         public float HomingAccumulator {get;set;}
         public bool Playing=>state==State.Playing;
+        public bool MainMenu=>state==State.Ready;
+        public MenuShowcase Showcase {get;private set;}
         public bool SmokeMode {get;private set;}
         enum State { Ready,Playing,Paused,Dead,PerkChoice }
         State state;
@@ -34,17 +36,17 @@ namespace EmberArena
         }
         void Awake()
         {
-            Time.timeScale=1;state=State.Ready;Rules=new ArenaRules();Relics=new RelicRules();best=PlayerPrefs.GetFloat(BestKey,0);
+            Time.timeScale=1;state=State.Ready;Application.targetFrameRate=Application.isMobilePlatform?60:120;Rules=new ArenaRules();Relics=new RelicRules();best=PlayerPrefs.GetFloat(BestKey,0);
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
             Player=new GameObject("Player").AddComponent<PlayerController>();Player.transform.SetParent(transform,false);Player.Setup(this,Assets);
-            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);
+            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);Showcase=new MenuShowcase(this,Assets);
             Pool=gameObject.AddComponent<ObjectPool>();Pool.Setup(this,Assets);director=new SpawnDirector(this);Powerups=new RelicField(this,Assets);
             if(!FindFirstObjectByType<EventSystem>()){var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(transform,false);}
             hud=new GameObject("Crisp HUD",typeof(RectTransform)).AddComponent<ArenaHud>();hud.transform.SetParent(transform,false);hud.Setup(this,Assets,Player);
         }
         void Start(){
-            Pool.PrewarmAll();initialized=true;hud.Tick(0,best);Debug.Log("EMBER READY: arena + pools + HUD");
+            Pool.PrewarmAll();initialized=true;Showcase.SetVisible(true);Showcase.Tick(0);Player.Hand.gameObject.SetActive(false);hud.Tick(0,best);Debug.Log("EMBER READY: arena + pools + HUD");
             var arguments=System.Environment.GetCommandLineArgs();int flag=Array.IndexOf(arguments,"-arena-smoke");
             if(flag>=0&&flag+1<arguments.Length){SmokeMode=true;Application.runInBackground=true;StartCoroutine(Smoke(arguments[flag+1]));}
         }
@@ -123,7 +125,7 @@ namespace EmberArena
         }
         void BuildArena()
         {
-            Arena=Assets.MeshObject(transform,"Arena floor",Assets.Platform,Assets.Stone,Vector3.zero);Arena.AddComponent<MeshCollider>().sharedMesh=Assets.Platform;
+            Arena=Assets.MeshObject(transform,"Arena floor",Assets.Platform,Assets.Stone,Vector3.zero);Arena.AddComponent<MeshCollider>().sharedMesh=Assets.Platform;Assets.MeshObject(transform,"Stone platform cliff edge",Assets.StoneRim,Assets.Stone,Vector3.zero);
             for(int i=0;i<64;i++){float a=i*2*Mathf.PI/64;var p=new Vector3(Mathf.Cos(a)*23.75f,.025f,Mathf.Sin(a)*23.75f);var mark=Assets.Primitive(transform,PrimitiveType.Cube,"Edge mark",i%8==0?Assets.Amber:Assets.Metal,p,new Vector3(.5f,.04f,.20f));mark.transform.localRotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg+90,0);}
             // Silhouettes outside the platform make distance and edge readable; no gameplay collision.
             for(int i=0;i<16;i++){
@@ -152,7 +154,7 @@ namespace EmberArena
         {
             if(!initialized)return;
             if(state==State.Dead||state==State.Ready){ResetRun();}
-            state=State.Playing;Time.timeScale=1;AudioListener.pause=false;
+            state=State.Playing;Showcase.SetVisible(false);Player.Hand.gameObject.SetActive(true);Time.timeScale=1;AudioListener.pause=false;
             if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}else{Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
             hud.ScreenState("","",false);
         }
@@ -163,7 +165,7 @@ namespace EmberArena
             #if UNITY_WEBGL
             if(!Player.TouchMode&&Cursor.lockState!=CursorLockMode.Locked){state=State.Ready;hud.ScreenState("Gotowy na kolejną próbę.","GRAJ",true);return;}
 #endif
-            state=State.Playing;AudioListener.pause=false;hud.ScreenState("","",false);
+            state=State.Playing;Showcase.SetVisible(false);Player.Hand.gameObject.SetActive(true);AudioListener.pause=false;hud.ScreenState("","",false);
             if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
         }
         void ResetRun()
@@ -173,6 +175,8 @@ namespace EmberArena
         void Update()
         {
             if(!initialized)return;
+            Showcase.SetVisible(MainMenu);Showcase.Tick(Time.unscaledTime);
+            Player.Hand.gameObject.SetActive(!MainMenu);
             if(Input.touchCount>0&&!Player.TouchMode)Player.TouchActivated();
             if(Input.GetKeyDown(KeyCode.R)){Restart();return;}
             if(state==State.PerkChoice){if(Input.GetKeyDown(KeyCode.Alpha1))SelectPerk(PerkKind.Strider);else if(Input.GetKeyDown(KeyCode.Alpha2))SelectPerk(PerkKind.Resonance);else if(Input.GetKeyDown(KeyCode.Alpha3))SelectPerk(PerkKind.Focus);return;}
