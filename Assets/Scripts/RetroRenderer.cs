@@ -9,7 +9,10 @@ namespace EmberArena
     {
         RenderTexture target;Material sky;Camera world;GameObject canvasObject;RawImage output;AspectRatioFitter fit;int screenW,screenH;bool adaptive;
         ShadowQuality previousShadows;ShadowResolution previousShadowResolution;AnisotropicFiltering previousAnisotropic;
-        float previousShadowDistance;int previousShadowCascades,previousAntiAliasing,previousPixelLights;bool capturedQuality;
+        AmbientMode previousAmbientMode;FogMode previousFogMode;Material previousSkybox;
+        Color previousAmbientSky,previousAmbientEquator,previousAmbientGround,previousFogColor;
+        float previousShadowDistance,previousAmbientIntensity,previousReflectionIntensity,previousFogDensity;
+        int previousShadowCascades,previousAntiAliasing,previousPixelLights;bool capturedQuality,capturedRenderSettings;
         public int Width=>target?target.width:0;public int Height=>target?target.height:0;public int Quality {get;private set;}
         public string QualityName=>Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
@@ -37,6 +40,11 @@ namespace EmberArena
             previousShadowResolution=QualitySettings.shadowResolution;previousShadowCascades=QualitySettings.shadowCascades;
             previousAntiAliasing=QualitySettings.antiAliasing;previousPixelLights=QualitySettings.pixelLightCount;
             previousAnisotropic=QualitySettings.anisotropicFiltering;capturedQuality=true;
+            previousAmbientMode=RenderSettings.ambientMode;previousAmbientSky=RenderSettings.ambientSkyColor;
+            previousAmbientEquator=RenderSettings.ambientEquatorColor;previousAmbientGround=RenderSettings.ambientGroundColor;
+            previousAmbientIntensity=RenderSettings.ambientIntensity;previousReflectionIntensity=RenderSettings.reflectionIntensity;
+            previousFog=RenderSettings.fog;previousFogMode=RenderSettings.fogMode;previousFogColor=RenderSettings.fogColor;
+            previousFogDensity=RenderSettings.fogDensity;previousSkybox=RenderSettings.skybox;capturedRenderSettings=true;
             world.clearFlags=CameraClearFlags.Skybox;world.backgroundColor=new Color(.055f,.040f,.071f);world.allowHDR=false;world.nearClipPlane=.07f;world.farClipPlane=85;
 
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.49f,.52f,.63f);RenderSettings.ambientEquatorColor=new Color(.30f,.32f,.40f);RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f);RenderSettings.ambientIntensity=1f;RenderSettings.reflectionIntensity=0;var horizon=Resources.Load<Shader>("AbyssHorizon");if(horizon){sky=new Material(horizon);RenderSettings.skybox=sky;}else{RenderSettings.skybox=null;world.clearFlags=CameraClearFlags.SolidColor;}RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;RenderSettings.fogColor=new Color(.055f,.040f,.071f);RenderSettings.fogDensity=.022f;
@@ -83,6 +91,17 @@ namespace EmberArena
         }
         void Update(){if(adaptive&&(Screen.width!=screenW||Screen.height!=screenH))Resize(Screen.width,Screen.height,true);}
         public bool VerifySmokeAspect(){int q=Quality;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1200)<=2&&Height==540;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-243)<=2&&Height==540;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;Resize(Screen.width,Screen.height,adaptive);return pass;}
+        public bool VerifySmokeLighting()
+        {
+            int before=Quality;
+            SetQuality(0);
+            bool pass=QualitySettings.shadows==ShadowQuality.Disable&&QualitySettings.pixelLightCount>0;
+            SetQuality(2);
+            pass&=QualitySettings.shadowDistance>0&&QualitySettings.pixelLightCount>=4;
+            pass&=QualitySettings.shadows==(adaptive?ShadowQuality.HardOnly:ShadowQuality.All);
+            SetQuality(before);
+            return pass;
+        }
         public bool VerifyArt()=>sky&&sky.shader.isSupported&&Width>=1280&&Height>=720;public static void Stretch(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
         void OnDestroy(){
             if(sky)Destroy(sky);
@@ -94,6 +113,13 @@ namespace EmberArena
                 QualitySettings.shadowResolution=previousShadowResolution;QualitySettings.shadowCascades=previousShadowCascades;
                 QualitySettings.antiAliasing=previousAntiAliasing;QualitySettings.pixelLightCount=previousPixelLights;
                 QualitySettings.anisotropicFiltering=previousAnisotropic;
+            }
+            if(capturedRenderSettings){
+                RenderSettings.ambientMode=previousAmbientMode;RenderSettings.ambientSkyColor=previousAmbientSky;
+                RenderSettings.ambientEquatorColor=previousAmbientEquator;RenderSettings.ambientGroundColor=previousAmbientGround;
+                RenderSettings.ambientIntensity=previousAmbientIntensity;RenderSettings.reflectionIntensity=previousReflectionIntensity;
+                RenderSettings.fog=previousFog;RenderSettings.fogMode=previousFogMode;RenderSettings.fogColor=previousFogColor;
+                RenderSettings.fogDensity=previousFogDensity;RenderSettings.skybox=previousSkybox;
             }
         }
     }
