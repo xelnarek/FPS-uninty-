@@ -3,6 +3,10 @@ namespace EmberArena
 {
     public sealed class SkullEnemy : EnemyBase
     {
+        Vector3 lunge;
+        readonly Transform[] fins=new Transform[2];
+        float strike,cooldown;
+        public override bool WindingUp=>Armed&&strike>.68f;
         Vector3 velocity,dodge;
         float nextDodge;
         bool elite;Transform jaw, skullVisual;
@@ -12,6 +16,16 @@ namespace EmberArena
         protected override void Build()
         {
             elite=Kind==EnemyKind.SkullII;
+            if(elite){
+                // Split vanes close like the arms of a crossbow just before release.
+                for(int s=0;s<2;s++){
+                    int side=s==0?-1:1;
+                    var fin=Assets.MeshObject(Visual,"Skrzydło łowcy",Assets.Tendril,Assets.Verdigris,new Vector3(.26f*side,.025f,-.11f)).transform;
+                    fins[s]=fin;fin.localScale=new Vector3(.75f,.91f,.8f);
+                    var blade=Assets.MeshObject(fin,"Kolec łowcy",Assets.Dagger,Assets.ProjectileViolet,Vector3.down*.5f);
+                    blade.transform.localScale=new Vector3(.63f,1.1f,.5f);
+                }
+            }
             var head=Assets.MeshObject(Visual,elite?"Horned skull":"Ossuary skull",Assets.SkullShell,Assets.ImportedSkull?(elite?Assets.RelicElite:Assets.RelicBone):(elite?Assets.Ash:Assets.Bone),Vector3.zero);
                         MainRenderer=head.GetComponent<Renderer>();skullVisual=head.transform;
             if(Assets.ImportedSkull){
@@ -36,10 +50,39 @@ namespace EmberArena
             for(int i=-3;i<=3;i++){var tooth=Part(PrimitiveType.Capsule,"Narrow ivory tooth",Assets.Bone,new Vector3(i*.047f,-.235f,.315f-Mathf.Abs(i)*.005f),new Vector3(.037f,.047f,.035f));tooth.transform.localRotation=Quaternion.Euler(0,0,i*3);}
             AttachHit(Visual.gameObject,.45f);
         }
-        protected override void OnSpawn(){velocity=dodge=Vector3.zero;nextDodge=0;if(jaw)jaw.localRotation=Quaternion.identity;if(skullVisual)skullVisual.localRotation=Quaternion.identity;}
+        protected override void OnSpawn(){
+            velocity=dodge=lunge=Vector3.zero;nextDodge=strike=0;cooldown=.45f;
+            if(jaw)jaw.localRotation=Quaternion.identity;
+            if(skullVisual)skullVisual.localRotation=Quaternion.identity;
+            if(elite)PoseFins(0);
+        }
+        void PoseFins(float tension){
+            float spread=77f+Mathf.Sin(Age*6f)*9f+tension*66;
+            fins[0].localRotation=Quaternion.Euler(-28,0,-spread);
+            fins[1].localRotation=Quaternion.Euler(-28,0,spread);
+        }
         protected override void Step(float dt)
         {
             var target=Game.Player.transform.position+Vector3.up*1.25f;Vector3 dir=(target-transform.position).normalized;
+            cooldown=Mathf.Max(0,cooldown-dt);
+            float gap=(target-transform.position).sqrMagnitude;
+            if(elite&&cooldown<=0&&strike<=0&&gap>13&&gap<58){
+                lunge=dir;strike=1.28f;cooldown=3.35f;
+                Game.Audio.Play(Sfx.SpiderHop,transform.position,.6f,.68f);
+            }
+            if(elite){
+                PoseFins(strike>.68f?Mathf.Clamp01((1.28f-strike)/.6f):0);
+                if(strike>0){
+                    strike=Mathf.Max(0,strike-dt);
+                    // Commit to one direction, then expose the flank to a counter.
+                    float speed=strike>.68f?-1.35f:strike>.27f?17.8f:1.75f;
+                    velocity=lunge*speed;
+                    var pos=transform.position+velocity*dt;pos.y=Mathf.Clamp(pos.y,.65f,5.4f);
+                    transform.position=pos;Face(pos+lunge,dt,16f);
+                    skullVisual.localRotation=Quaternion.Euler(strike>.68f?-18:10,0,Mathf.Sin(strike*6)*12);
+                    return;
+                }
+            }
             if(elite&&Age>=nextDodge){nextDodge=Age+.15f;if(Game.Pool.TryIncoming(transform.position,2.1f,out var incoming)){dodge=Vector3.Cross(Vector3.up,incoming).normalized*(Random.value>.5f?1f:-1f);}}
             dodge=Vector3.MoveTowards(dodge,Vector3.zero,dt*1.7f);
             velocity=Vector3.MoveTowards(velocity,(dir+dodge*.75f).normalized*(elite?7.4f:4.7f),dt*18f);

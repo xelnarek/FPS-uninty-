@@ -5,7 +5,7 @@ namespace EmberArena
 {
     public sealed class MobileHoldTrigger : MonoBehaviour,IPointerDownHandler,IPointerUpHandler,IDragHandler,IInitializePotentialDragHandler
     {
-        public enum Kind { Move,Look,Fire,Homing,Jump,Restart,Pause,Mode }
+        public enum Kind { Move,Look,Fire,Homing,Jump,Pause,Mode,Dash }
         public Kind Control;
         public PlayerController Player;
         int pointer=int.MinValue;
@@ -16,7 +16,7 @@ namespace EmberArena
             if(pointer!=int.MinValue)return;
             pointer=e.pointerId;start=e.position;Player.TouchActivated();
             if(Control==Kind.Move&&ThumbBase){RectTransform r=transform as RectTransform;if(RectTransformUtility.ScreenPointToLocalPointInRectangle(r,start,e.pressEventCamera,out var where)){ThumbBase.anchoredPosition=where;ThumbKnob.anchoredPosition=Vector2.zero;}}
-            switch(Control){case Kind.Fire:Player.TouchFire=true;break;case Kind.Homing:Player.TouchHoming=true;break;case Kind.Jump:Player.QueueJump();break;case Kind.Restart:Player.RequestRestart();break;case Kind.Pause:Player.Game.TogglePause();break;case Kind.Mode:Player.Weapon.CycleMode();break;}
+            switch(Control){case Kind.Dash:Player.QueueDash();break;case Kind.Fire:Player.TouchFire=true;break;case Kind.Homing:Player.TouchHoming=true;break;case Kind.Jump:Player.QueueJump();break;case Kind.Pause:Player.Game.TogglePause();break;case Kind.Mode:Player.Weapon.CycleMode();break;}
         }
         public void OnDrag(PointerEventData e)
         {

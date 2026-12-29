@@ -8,6 +8,21 @@ namespace EmberArena
     public sealed class RetroRenderer : MonoBehaviour
     {
         RenderTexture target;Material sky;Camera world;GameObject canvasObject;RawImage output;AspectRatioFitter fit;int screenW,screenH;bool adaptive; public int Width=>target?target.width:0;public int Height=>target?target.height:0;public int Quality {get;private set;}
+        static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
+        float heat;
+        public void ResetEclipse(){
+            heat=0;
+            if(sky)sky.SetFloat(EclipseId,0);
+        }
+        public void Eclipse(float dt,float seconds,bool boss,bool overdrive,bool reducedMotion){
+            if(!sky)return;
+            // Color grading reuses the horizon noise. No per-camera post process.
+            float target=Mathf.Min(.48f,seconds/240f)+(boss?.22f:0);
+            if(overdrive&&!reducedMotion)target+=.30f;
+            if(Mathf.Approximately(heat,target))return;
+            heat=Mathf.MoveTowards(heat,target,dt*.65f);
+            sky.SetFloat(EclipseId,heat);
+        }
         public void Setup(Camera camera)
         {
             world=camera;adaptive=Application.isMobilePlatform;world.clearFlags=CameraClearFlags.Skybox;world.backgroundColor=new Color(.055f,.040f,.071f);world.allowHDR=false;world.allowMSAA=!adaptive;world.nearClipPlane=.07f;world.farClipPlane=85;

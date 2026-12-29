@@ -9,6 +9,7 @@ namespace EmberArena
         protected override int Drops=>11;
         protected override float HitRadius=>1.15f;
         protected override Sfx Voice=>Sfx.SquidLoop;
+        public override string PhaseLabel=>!Armed?"PRZYWOŁANIE":wake<1.1f?"PANCERZ":wake>5.8f?"ZAMYKA OKO":"CELUJ W OKO";
         public override string BossTitle=>"WYROCZNIA GŁĘBIN";
         public override Vector3 Aim=>eye?eye.position:transform.position;
         protected override void Build()
@@ -31,12 +32,12 @@ namespace EmberArena
         public override void Hit(float amount,EnemyHitbox box,Vector3 where)
         {
             if(!Active)return;
-            if(box==null||!box.isWeakPoint||wake<1.1f){Game.Audio.Play(Sfx.EnemyDeflect,where,.5f);Game.Pool.Sparks(where,2);return;}
+            if(box==null||!box.isWeakPoint||wake<1.1f){Deflect(where);return;}
             base.Hit(amount,box,where);
         }
         protected override void Step(float dt)
         {
-            float prior=wake;wake=(wake+dt)%6.5f;if(wake<prior)Game.Audio.Play(Sfx.BossCue,transform.position,.75f,1.12f);eye.localScale=Vector3.one*(wake<1.1f?.55f:2.7f);
+            float prior=wake;wake=(wake+dt)%6.5f;if(prior<2.2f&&wake>=2.2f)Game.Pool.CastBolt(this);if(wake<prior)Game.Audio.Play(Sfx.BossCue,transform.position,.75f,1.12f);eye.localScale=Vector3.one*(wake<1.1f?.55f:2.7f);
             angle+=.22f*dt*(Enraged?1.18f:1f);float radius=13+Mathf.Sin(Age*.7f)*3.2f;
             transform.position=new Vector3(Mathf.Cos(angle)*radius,2.0f+Mathf.Sin(Age*2)*.6f,Mathf.Sin(angle)*radius);
             Face(Game.Player.transform.position+Vector3.up*1.35f,dt,4);orbit.Rotate(0,0,(Enraged?76:45)*dt);

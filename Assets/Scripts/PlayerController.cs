@@ -51,12 +51,17 @@ namespace EmberArena
             ResetPlayer();
         }
         public void TouchActivated(){TouchMode=true;Game.ActivateTouch();}
+        bool dashRequested;
+        Vector3 dashDirection;
+        public void QueueDash(){if(Game.Playing)dashRequested=true;}
+        public void CancelDashInput(){dashRequested=false;}
         public void QueueJump(){jumpBuffer=MotionRules.JumpBuffer;}
-        public void RequestRestart(){Game.Restart();}
+        public Vector3 FrameDisplacement {get; private set;}
         public void ResetPlayer()
         {
             if(Body)Body.enabled=false;transform.position=new Vector3(0,.12f,0);transform.rotation=Quaternion.identity;
             if(Body)Body.enabled=true;
+            CancelDashInput();dashDirection=FrameDisplacement=Vector3.zero;
             Velocity=Vector3.zero;pitch=jumpBuffer=shake=coyote=bobPhase=0;handSway=Vector2.zero;TouchMove=TouchLook=Vector2.zero;TouchFire=TouchHoming=false;
             if(View){View.transform.localRotation=Quaternion.identity;View.transform.localPosition=new Vector3(0,1.56f,0);}
         }
@@ -79,14 +84,14 @@ namespace EmberArena
         public void PoseHand(float dt,bool firing,float recoil)
         {
             float motion=ReduceMotion?.2f:1f;float flow=Velocity.magnitude;float arc=Mathf.Sin(bobPhase)*Mathf.Min(1,flow/8)*motion;
-            Quaternion pose=Quaternion.Euler(8-recoil*11+arc*2, -7+handSway.x*1.6f*motion,11+handSway.y*.7f*motion+arc*2);
+            float slip=Game.Dash.Remaining/RiftStep.Duration*motion;
+            Quaternion pose=Quaternion.Euler(8-recoil*11+arc*2+slip*27,-7+handSway.x*1.6f*motion,11+handSway.y*.7f*motion+arc*2-slip*32);
             Hand.localRotation=Quaternion.Slerp(Hand.localRotation,pose,Mathf.Min(1,dt*11));
             for(int i=0;i<fingers.Length;i++)if(fingers[i]){float curl=22+(firing?17:0)+recoil*37+Mathf.Sin(Game.GameTime*3+i*.8f)*2;fingers[i].localRotation=Quaternion.Slerp(fingers[i].localRotation,Quaternion.Euler(curl,(i-1.5f)*3,0),Mathf.Min(1,dt*17));}
         }
         public void Tick(float dt)
         {
             if(Input.touchCount>0&&!TouchMode)TouchActivated();
-            if(Input.GetKeyDown(KeyCode.R)){RequestRestart();return;}
             if(!Game.Playing){TouchLook=Vector2.zero;return;}
             if(!TouchMode&&Cursor.lockState!=CursorLockMode.Locked)return;
             if(Input.GetKeyDown(KeyCode.Q))Weapon.CycleMode();
@@ -104,19 +109,32 @@ namespace EmberArena
             Vector2 axis=TouchMode?TouchMove:new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
             axis=Vector2.ClampMagnitude(axis,1);
             Vector3 wish=transform.right*axis.x+transform.forward*axis.y;
+            if((dashRequested||Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.LeftControl))&&Game.Dash.Begin(Game.Profile.DashSeconds)){
+                dashDirection=wish.sqrMagnitude>.04f?wish.normalized:transform.forward;
+                Game.Pool.Sparks(transform.position+Vector3.up*.48f,7);
+                Game.Audio.Play(Sfx.HomingShot,transform.position,.53f,.72f,true);
+                Kick(1.05f);
+            }
+            dashRequested=false;
+            float dashStep=Game.Dash.Tick(dt);
             if(Input.GetKeyDown(KeyCode.Space))QueueJump();
             jumpBuffer=Mathf.Max(0,jumpBuffer-dt);
             bool ground=Body.isGrounded&&Velocity.y<=0;if(ground)coyote=MotionRules.CoyoteWindow;else coyote=Mathf.Max(0,coyote-dt);
             Vector3 v=Velocity,flat=new Vector3(v.x,0,v.z);
             if(ground){float speed=flat.magnitude;if(speed>0){float dec=Mathf.Max(speed,2)*groundFriction*dt;flat*=Mathf.Max(0,speed-dec)/speed;}if(v.y<=0)v.y=-1f;}
-            float speedMax=moveSpeed*Game.Relics.SpeedMultiplier;
+            float speedMax=moveSpeed*Game.Relics.SpeedMultiplier*Game.Profile.Agility;
             float desired=MotionRules.WishSpeed(ground,wish.magnitude,speedMax);float add=desired-Vector3.Dot(flat,wish.normalized);
             if(add>0)flat+=wish.normalized*Mathf.Min(add,(ground?groundAccel:airAccel)*desired*dt);
             flat=Vector3.ClampMagnitude(flat,19.5f);
             if(MotionRules.CanJump(jumpBuffer,ground,coyote)){v.y=jumpSpeed;jumpBuffer=coyote=0;}
             else if(!ground)v.y-=gravity*dt;
             v.x=flat.x;v.z=flat.z;
-            var hit=Body.Move(v*dt);if((hit&CollisionFlags.Above)!=0&&v.y>0)v.y=0;Velocity=v;
+            // Do not compound dash distance with the current strafe velocity.
+            Vector3 step=dashStep>0?dashDirection*dashStep+Vector3.up*(v.y*dt):v*dt;
+            var previous=transform.position;
+            var hit=Body.Move(step);
+            FrameDisplacement=transform.position-previous;
+            if((hit&CollisionFlags.Above)!=0&&v.y>0)v.y=0;Velocity=v;
             if(ArenaRules.FallDeath(transform.position.y)){Game.Die("VOID");return;}
             bool fire=TouchMode?TouchFire:Input.GetMouseButton(0);
             bool homing=TouchMode?TouchHoming:Input.GetMouseButton(1)||Input.GetKey(KeyCode.E)||Input.GetKey(KeyCode.LeftShift);

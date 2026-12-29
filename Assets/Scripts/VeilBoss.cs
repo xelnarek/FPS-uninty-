@@ -9,6 +9,8 @@ namespace EmberArena
         protected override float HitRadius=>1.35f;
         protected override Sfx Voice=>Sfx.CentipedeLoop;
         public override Vector3 Aim=>core?core.position:transform.position;
+        public override bool WindingUp=>Armed&&cycle<.75f;
+        public override string PhaseLabel=>!Armed?"PRZYWOŁANIE":WindingUp?"SZARŻA":cycle<1.65f?"UNIK":"CELUJ W OKO";
         public override string BossTitle=>"STRAŻNIK ZASŁONY";
         protected override void Build()
         {
@@ -32,7 +34,7 @@ namespace EmberArena
         public override void Hit(float amount,EnemyHitbox box,Vector3 where)
         {
             if(!Active)return;
-            if(box==null||!box.isWeakPoint||cycle<.75f){Game.Audio.Play(Sfx.EnemyDeflect,where,.5f);Game.Pool.Sparks(where,2);return;}
+            if(box==null||!box.isWeakPoint||cycle<.75f){Deflect(where);return;}
             base.Hit(amount,box,where);
         }
         protected override void Step(float dt)
@@ -41,7 +43,10 @@ namespace EmberArena
             cycle+=dt;if(cycle>=5.6f){cycle=0;Game.Audio.Play(Sfx.BossCue,transform.position,.75f,.91f);}
             Vector3 dir=target-transform.position;dir.y=0;dir=dir.normalized;
             // Warm-up for a short visible lunge. Eye closes while winding up.
-            if(cycle<.75f){burstDirection=dir;core.localScale=Vector3.one*.5f;}
+            if(cycle<.75f){
+                if(cycle<.23f||burstDirection==Vector3.zero)burstDirection=dir;
+                core.localScale=Vector3.one*(.48f+Mathf.Sin(cycle*14)*.09f);
+            }
             else if(cycle<1.65f){transform.position+=burstDirection*dt*7.7f*(Enraged?1.16f:1f);core.localScale=Vector3.one*2.35f;}
             else{transform.position+=dir*dt*1.9f*(Enraged?1.13f:1f);core.localScale=Vector3.one*2.35f;}
             Vector3 p=transform.position;Vector2 clamped=Vector2.ClampMagnitude(new Vector2(p.x,p.z),21.5f);transform.position=new Vector3(clamped.x,1.65f+Mathf.Sin(Age*2)*.24f,clamped.y);

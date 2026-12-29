@@ -6,6 +6,7 @@ namespace EmberArena
         const int Segments=9,History=256;
         readonly Vector3[] path=new Vector3[History];
         readonly CentipedeSegment[] parts=new CentipedeSegment[Segments];
+        readonly Vector3[] previous=new Vector3[Segments];
         int cursor,left;
         float accum,heading;
         Vector3 head;
@@ -35,6 +36,7 @@ namespace EmberArena
         }
         protected override void Step(float dt)
         {
+            for(int i=0;i<Segments;i++)previous[i]=parts[i].transform.position;
             var target=Game.Player.transform.position;
             float aim=Mathf.Atan2(target.x-head.x,target.z-head.z);heading=Mathf.Deg2Rad*Mathf.MoveTowardsAngle(heading*Mathf.Rad2Deg,aim*Mathf.Rad2Deg,40*dt);
             heading+=Mathf.Sin(Age*2.7f)*2.8f*dt;
@@ -44,7 +46,12 @@ namespace EmberArena
             for(int i=0;i<Segments;i++){var part=parts[i];if(!part.Alive)continue;int at=(cursor-i*9+History)%History;var along=i==0?head:Vector3.Lerp(path[at],path[(at+1)%History],accum);part.transform.position=along;var dir=path[(at+3)%History]-path[at];if(dir.sqrMagnitude>.0001f)part.transform.rotation=Quaternion.Slerp(part.transform.rotation,Quaternion.LookRotation(dir),Mathf.Clamp01(14*dt));}
             if(!ArenaRules.AtFloor(head.x,head.z)){heading+=Mathf.PI;head=Vector3.ClampMagnitude(head,23f);}
         }
-        protected override bool CanContact(Vector3 p){for(int i=0;i<Segments;i++)if(parts[i].Alive&&(parts[i].transform.position-p).sqrMagnitude<.66f*.66f)return true;return false;}
+        protected override bool CanContact(Vector3 player,Vector3 from)
+        {
+            for(int i=0;i<Segments;i++)
+                if(parts[i].Alive&&CrossedPlayer(player,previous[i],parts[i].transform.position,.66f))return true;
+            return false;
+        }
         protected override bool Damage(float amount,EnemyHitbox hit)
         {
             if(hit==null||hit.Segment<0||hit.Segment>=Segments||!parts[hit.Segment].Alive)return false;

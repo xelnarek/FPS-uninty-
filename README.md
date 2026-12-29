@@ -2,6 +2,26 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.3.0 — Zaćmienie
+
+Broń, klejnoty i dary zmieniają przebieg jednej próby. **Po śmierci** zdobyte PD zostają z postacią. Na ekranie wyniku otwórz **Rozwój postaci** i rozdziel punkty. Po pierwszych 30 PD dostajesz pierwszy punkt. Poziom 26 pozwala wykupić wszystkie 25 rang. Punkty można odzyskać bez utraty PD, po potwierdzeniu.
+
+| Źródło | PD |
+| --- | --- |
+| Pokonany przeciwnik | 6 oraz do 4 za serię |
+| Boss | dodatkowe 44 |
+| Klejnot | 2 |
+| Pełne 10 sekund przeżycia | 4 |
+
+Każdy z pięciu talentów ma pięć rang. Za rangę otrzymujesz +6% obrażeń, +3% szybkości, +1 m przyciągania lub skrócenie odnowienia uniku o 0,16 s. Piąty talent daje dodatkowy klejnot co 12, 10, 8, 6 lub 4 pokonanych wrogów. Osobny zapis lokalny `emberarena.echo.v1` obejmuje PD, talenty, zgony, zabójstwa, bossów i rekord serii. Dotychczasowy rekord czasu pozostaje w swoim kluczu. Wyjście z aplikacji w trakcie walki pomija rozliczenie. Aby wcześniej odebrać PD, w pauzie wybierz **Zakończ próbę**. To liczy się jako śmierć.
+
+### Jak utrzymać serię
+
+- Pięć zabójstw z przerwami poniżej 2,8 s rozpala Żar. Kolejne pociski zadają o 25% więcej obrażeń do wygaśnięcia serii.
+- Unik przesuwa cię o 3,65 m w 0,18 s. Gdy w tym czasie przejdziesz przez atak, odnowienie skraca się do maksymalnie 1,3 s. Przez 1,7 s kontra dodaje 50% obrażeń. Uważaj na krawędź.
+- Dwie smugi na ziemi pokazują tor ataku dystansowego. Zejdź z linii, przerwij przygotowanie, zabijając napastnika, albo przetnij już wystrzeloną kulę Sierpem Żniwiarza i zbierz klejnot.
+- Zwolnij spust między salwami, aby przyciągnąć klejnoty. Kolor rozbłysku rozróżnia słaby punkt, odbicie od pancerza i zabójstwo.
+
 ## Oprawa i menu
 Trzy rzeczywiste tryby rozdzielczości obrazu (480×270, 640×360 i 960×540), ostre HUD i sterowanie niezależne od rozdzielczości sceny, ekran arsenału, opcje głośności dostępne również w pauzie. Tekstura kamienia i mapa normalnych z Poly Haven CC0 są zawarte lokalnie; patrz [licencje i źródła](docs/asset-credits.md).
 
@@ -9,7 +29,11 @@ Trzy rzeczywiste tryby rozdzielczości obrazu (480×270, 640×360 i 960×540), o
 Własne współdzielone siatki sześciu rodzin potworów: model czaszki z oczodołami, ryflowany płaszcz Squida, pancerze stawonogów, dwie odrębne bryły bossów i zakrzywione macki. Animowany ekran startowy przedstawia rzeczywisty model Wyroczni Głębin, nie reklamowy obrazek. Ustawienia czułości i ograniczonych wstrząsów są dostępne podczas pauzy.
 
 ## Zasłona i relikty
-Co 24 sekundy na arenie pojawia się czasowy relikt: Osłona (jedno trafienie i 1,1 s ochrony), Pęd (+25% ruchu przez 10 s) lub Grawitacja (dodatkowy zasięg przyciągania przez 12 s). Przy wzroście mocy wybierasz perk do końca próby: Wędrowiec, Rezonans lub Skupienie. Strażnik Zasłony (od 63 s) ma zamykające się oko, sygnalizowaną szarżę i wsparcie. Wyrocznia Głębin (od 105 s, jeśli nie ma aktywnego bossa) krąży po arenie, okresowo chroni oko i wypuszcza małe pająki. W falach bez końca rodzaje minibossów przeplatają się. Trafienie w pancerz nie zadaje obrażeń. Wszystkie bonusy resetują się przy nowej próbie; oryginalne progi czterech poziomów mocy pozostają.
+Co 24 s pojawia się relikt. Osłona zatrzymuje jedno trafienie i daje 1,1 s ochrony, Pęd zwiększa prędkość o 25% na 10 s, a Grawitacja wzmacnia przyciąganie na 12 s.
+
+Przy wzroście mocy i na początku parzystych fal wybierasz jeden z dostępnych darów. Wędrowiec przyspiesza ruch, Rezonans wzmacnia magnes, Skupienie zmniejsza rozrzut, Szybkostrzał przyspiesza atak. Kondensator odzyskuje ładunek za zabójstwo pociskiem naprowadzanym od III poziomu mocy. Do awansu z III na IV nadal trzeba zdobyć ostatni klejnot. Tarcza Otchłani przejmuje jedno uderzenie po wyczerpaniu Osłony. Można ją wybrać ponownie po zużyciu.
+
+Strażnik Zasłony (od 70 s) zamyka oko i szarżuje. Wyrocznia Głębin (od 105 s, kiedy nie ma aktywnego bossa) krąży nad areną, chroni oko, przywołuje pająki i strzela. Trafienia w pancerz odbijają się. Kolejne fale przyspieszają z zachowaniem limitów populacji i odstępu między pojawieniami.
 
 ## Sterowanie
 | PC | Funkcja |
@@ -18,9 +42,13 @@ Co 24 sekundy na arenie pojawia się czasowy relikt: Osłona (jedno trafienie i 
 | Spacja | skok |
 | Krótki LPM / przytrzymanie | salwa / strumień |
 | PPM, E lub Shift | magiczny atak naprowadzany od poziomu 3 |
-| R / Escape | restart / pauza |
+| Q lub 1–3 | zmiana formy broni |
+| F lub lewy Ctrl | unik w kierunku ruchu lub do przodu |
+| 1–6 na ekranie darów | wybór daru |
+| Esc | pauza lub powrót |
+| R | w walce otwiera pauzę, w pauzie rozlicza próbę, po śmierci rozpoczyna kolejną |
 
-Na Androidzie: osobne obszary ruchu i kamery, przyciski FIRE, HOMING, JUMP, R oraz pauza. Zbieranie klejnotów odbywa się pomiędzy salwami. Cztery poziomy mocy i zapis najlepszego czasu lokalnie.
+Na Androidzie: osobne obszary ruchu i kamery, przyciski ATAK, MOC, SKOK, ZMIANA, UNIK oraz pauza. Zbieranie klejnotów odbywa się pomiędzy salwami. Cztery poziomy mocy i zapis najlepszego czasu lokalnie.
 
 ## Uruchomienie i kompilacja
 Otwórz projekt w **Unity 6000.6.12f1** z modułami Windows Build Support (Mono) oraz Android Build Support (SDK/NDK i OpenJDK).
@@ -30,9 +58,13 @@ Menu **Build Android APK** tworzy `Builds/Android/EmberAbyss.apk` (ARM64, Androi
 Opcjonalny WebGL nie jest wymagany do gry offline.
 
 Testy logiki niezależnej od Unity: `dotnet run --project Tests/RulesTests.csproj`.
-Opcjonalny test natywnego gracza: uruchom EXE z argumentem `-arena-smoke <katalog wyników>`; testuje rozruch, modele, menu, ruch, pociski, klejnot, śmierć i restart oraz zapisuje ujęcia do wskazanego katalogu. Nie zmienia rekordu gracza.
+Opcjonalny test natywnego gracza: uruchom EXE z argumentem `-arena-smoke <katalog wyników>`; testuje rozruch, modele, menu, ruch, pociski, klejnot, śmierć, przyznanie PD, zakup talentu, restart, unik i kontrę oraz zapisuje ujęcia do wskazanego katalogu. Nie zmienia rekordu gracza.
 
 Paczka źródłowa nie jest binarnym wydaniem gry. Gotowe wydanie powstaje dopiero po udanej kompilacji Unity i sprawdzeniu artefaktów.
+
+### Źródła techniczne wersji 1.3
+
+W [projekcie Android v2](https://github.com/xelnarek/FPS-unity-wersja-2-/tree/84665d87d43bdcf2aa7f9a823b1574ab162e29da) przejrzano symulację, HUD i przewodnik portowania. W Unity wykorzystano m.in. sprawdzanie odcinka ruchu dla szybkich pocisków oraz sygnały ostrzegawcze. Kod Kotlin i moduły Android z drugiego repozytorium pozostają poza kompilacją Unity. Przy projekcie interfejsu wykorzystano zalecenia [Unity o podziale Canvas](https://unity.com/how-to/unity-ui-optimization-tips), [XAG 102](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/102) i [XAG 103](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/103).
 
 ### 0.6.0 — best of both versions
 Ported selected Android companion design features from FPS-unity-wersja-2- (a514125900cb62f16af35e12a8bc2b77608ea310): adjustable field of view, inverted vertical look, four touch layouts and opacity, a run kill/combo summary, and warning near the arena edge. Native Unity remains the single game engine; AI Studio Kotlin code and signing are not mixed into its build. Existing physics, tier thresholds, bosses, relics and offline mode are preserved.

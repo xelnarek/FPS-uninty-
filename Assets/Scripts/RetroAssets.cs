@@ -8,6 +8,7 @@ namespace EmberArena
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
         public Material Stone, Bone, RelicBone, RelicElite, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
         public Material ProjectileEmber,ProjectileAmber,ProjectileViolet,ProjectileCyan,ProjectileGreen,ProjectileCore;
+        public Mesh Crescent,ImpactStar;
         public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, Tendril, StoneRim;
         public Font Font { get; private set; } public bool ImportedSkull{get;private set;}
         public void Build()
@@ -38,6 +39,7 @@ namespace EmberArena
             if(!sourced)Stone.color=new Color(.48f,.46f,.50f);
             var normal=Resources.Load<Texture2D>("ArenaStoneNormal");
             if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.65f);}
+            Crescent=Own(SpellMesh(false));ImpactStar=Own(SpellMesh(true));
             Dagger=Own(Crystal("Ember shard",.075f,.33f));Gem=Own(Crystal("Heart gem",.17f,.22f));
             Platform=Own(Disk(ArenaRules.Radius,96));Ring=Own(Annulus());
                         var imported=Resources.Load<Mesh>("RelicSkull");var skullColor=Resources.Load<Texture2D>("RelicSkullColor");var skullNormal=Resources.Load<Texture2D>("RelicSkullNormal");
@@ -88,6 +90,32 @@ namespace EmberArena
             for(int i=0;i<4;i++){int a=i+1,b=(i+1)%4+1;verts[n++]=p[0];verts[n++]=p[b];verts[n++]=p[a];verts[n++]=p[5];verts[n++]=p[a];verts[n++]=p[b];}
             for(int i=0;i<indices.Length;i++)indices[i]=i;
             mesh.vertices=verts;mesh.triangles=indices;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        }
+        // Paired front/back faces survive both camera-facing flashes and banking blades.
+        static Mesh SpellMesh(bool star){
+            int n=star?12:18;
+            var v=new Vector3[n*4];var tri=new int[n*12];
+            Vector3 Arc(float t,float depth){
+                float x=t*2-1;
+                return new Vector3(x*.25f,.19f*(1-x*x)-.1f-depth*(1-x*x),0);
+            }
+            Vector3 Ray(float angle,float length)=>Quaternion.Euler(0,0,angle)*Vector3.up*length;
+            for(int i=0;i<n;i++){
+                int j=i*4;
+                if(star){
+                    float a=360f*i/n;
+                    v[j]=Ray(a-9,.31f);v[j+1]=Ray(a,.18f);
+                    v[j+2]=Ray(a+9,.31f);v[j+3]=Ray(a,i%3==0?1:.62f);
+                }else{
+                    float t=(float)i/n,u=(float)(i+1)/n;
+                    v[j]=Arc(t,0);v[j+1]=Arc(u,0);v[j+2]=Arc(u,.085f);v[j+3]=Arc(t,.085f);
+                }
+                int k=i*12;
+                tri[k]=j;tri[k+1]=j+1;tri[k+2]=j+2;tri[k+3]=j;tri[k+4]=j+2;tri[k+5]=j+3;
+                for(int q=0;q<6;q++)tri[k+6+q]=tri[k+5-q];
+            }
+            var m=new Mesh{name=star?"Rozbłysk":"Ostrze sierpa"};
+            m.vertices=v;m.triangles=tri;m.RecalculateNormals();m.RecalculateBounds();return m;
         }
         static Mesh Annulus()
         {

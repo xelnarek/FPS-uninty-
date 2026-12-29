@@ -7,14 +7,21 @@ namespace EmberArena
     {
         GameLoopManager game;GameObject mesh,tracer;Light glow;RetroAssets style;Renderer shardRenderer,tracerRenderer;Vector3 formScale;public Vector3 Direction {get;private set;}
         public bool VisibleTracer=>tracer&&tracer.activeInHierarchy&&tracer.transform.localScale.y>.06f&&shardRenderer.sharedMaterial==style.ProjectileCore;
-        bool homing;float age,damage;public int PoolIndex {get;set;}=-1;
-        readonly RaycastHit[] hits=new RaycastHit[24];
+        bool homing,scythe,lance;MeshFilter shape;float age,damage;public int PoolIndex {get;set;}=-1;
+        // Cast buffers are shared by the sequential pool update. A dense swarm
+        // retries with a larger buffer since NonAlloc does not sort contacts.
+        static readonly RaycastHit[] hits=new RaycastHit[24],dense=new RaycastHit[384];
+        static readonly Collider[] overlaps=new Collider[64];
         public void Setup(GameLoopManager owner,RetroAssets assets)
-        {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.MeshObject(transform,"Tapered unlit projectile streak",assets.Dagger,assets.ProjectileEmber,Vector3.zero);tracer.transform.localRotation=Quaternion.Euler(90,0,0);tracerRenderer=tracer.GetComponent<Renderer>();glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
+        {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shape=mesh.GetComponent<MeshFilter>();shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.MeshObject(transform,"Tapered unlit projectile streak",assets.Dagger,assets.ProjectileEmber,Vector3.zero);tracer.transform.localRotation=Quaternion.Euler(90,0,0);tracerRenderer=tracer.GetComponent<Renderer>();shardRenderer.shadowCastingMode=tracerRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;if(!Application.isMobilePlatform)glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
         public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers)
-        {transform.position=p;Direction=d.normalized;homing=guided;damage=power;age=0;glow.enabled=light&&!Application.isMobilePlatform;glow.color=guided?new Color(.72f,.2f,1):game.Rules.Level==4?new Color(.15f,.9f,1):game.Rules.Level==3?new Color(.68f,.24f,1):game.Rules.Level==2?new Color(1,.54f,.08f):new Color(1,.13f,.04f);
+        {transform.position=p;Direction=d.normalized;homing=guided;scythe=form==FocusMode.Scythe;damage=power*game.Score.DamageScale*game.Profile.Power*(game.Dash.Riposte>0?1.5f:1f);age=0;
+            if(glow){glow.enabled=light;glow.color=guided?new Color(.72f,.2f,1):game.Rules.Level==4?new Color(.15f,.9f,1):game.Rules.Level==3?new Color(.68f,.24f,1):game.Rules.Level==2?new Color(1,.54f,.08f):new Color(1,.13f,.04f);}
+            lance=form==FocusMode.Lance;
+            shape.sharedMesh=scythe?style.Crescent:style.Dagger;
+            mesh.transform.localRotation=scythe?Quaternion.identity:Quaternion.Euler(90,0,0);
             shardRenderer.sharedMaterial=style.ProjectileCore;
-            formScale=form==FocusMode.Lance?new Vector3(1.25f,2.4f,1.25f):form==FocusMode.Scythe?new Vector3(1.7f,1.05f,1.55f):Vector3.one*1.6f;
+            formScale=lance?new Vector3(1.52f,3.35f,1.52f):scythe?Vector3.one*1.14f:Vector3.one*1.6f;
             Material tint=guided||game.Rules.Level==3?style.ProjectileViolet:game.Rules.Level==4?style.ProjectileCyan:game.Rules.Level==2?style.ProjectileAmber:style.ProjectileEmber;
             if(form==FocusMode.Lance)tint=style.ProjectileCyan;else if(form==FocusMode.Scythe)tint=style.ProjectileGreen;
             mesh.transform.localScale=formScale*.5f;tracerRenderer.sharedMaterial=tint;tracer.transform.localScale=new Vector3(.22f,.01f,.22f);tracer.transform.localPosition=Vector3.zero;
@@ -22,19 +29,63 @@ namespace EmberArena
         public void Tick(float dt)
         {
             age+=dt;Vector3 p=transform.position;
-            if(homing){EnemyBase e=game.Pool.NearestEnemy(p);if(e)Direction=Vector3.RotateTowards(Direction,(e.Aim-p).normalized,9*dt,0).normalized;}
-            float distance=(homing?32f:46f)*dt;
-            // Continuous swept collision. Ignore player/visuals; compare nearest relevant hit.
-            int count=Physics.SphereCastNonAlloc(p,.065f,Direction,hits,distance,~0,QueryTriggerInteraction.Collide);
-            float best=float.PositiveInfinity;EnemyHitbox chosen=null;bool floor=false;Vector3 where=p;
-            for(int i=0;i<count;i++){
-                var h=hits[i];var hit=h.collider;if(!hit)continue;
-                var box=hit.GetComponent<EnemyHitbox>();bool arena=hit.gameObject==game.Arena;
-                if((box&&box.Owner.Active)||arena){if(h.distance<best){best=h.distance;chosen=box;floor=arena;where=h.point;}}
+            if(homing&&age>dt){EnemyBase e=game.Pool.NearestEnemy(p);if(e)Direction=Vector3.RotateTowards(Direction,(e.Aim-p).normalized,9*dt,0).normalized;}
+            float speed=homing?32f:lance?62f:46f;
+            float distance=speed*dt,radius=scythe?.145f:lance?.092f:.065f;
+            // A sphere cast alone ignores colliders containing its origin, including
+            // an enemy already touching the hand. Sweep from the eye on first tick.
+            Vector3 source=p;float extent=distance;
+            if(age<=dt){
+                float back=Mathf.Min(.65f,Vector3.Distance(p,game.Player.View.transform.position));
+                source=p-Direction*back;extent+=back;
             }
-            if(chosen||floor){if(chosen)chosen.Owner.Hit(damage,chosen,where);else game.Pool.Sparks(where,1);game.Pool.ReturnDagger(this);return;}
+            float best=float.PositiveInfinity;EnemyHitbox chosen=null;bool floor=false;Vector3 where=p;
+            if(age<=dt){
+                int n=Physics.OverlapSphereNonAlloc(source,radius,overlaps,~0,QueryTriggerInteraction.Collide);
+                for(int i=0;i<n;i++){
+                    if(!overlaps[i].TryGetComponent<EnemyHitbox>(out var box)||!box.Owner.Active)continue;
+                    float gap=(overlaps[i].bounds.center-source).sqrMagnitude;
+                    if(gap<best){best=gap;chosen=box;where=source;}
+                }
+            }
+            if(chosen)best=0;
+            else{
+                var results=hits;
+                int count=Physics.SphereCastNonAlloc(source,radius,Direction,results,extent,~0,QueryTriggerInteraction.Collide);
+                if(count==hits.Length){
+                    results=dense;
+                    count=Physics.SphereCastNonAlloc(source,radius,Direction,results,extent,~0,QueryTriggerInteraction.Collide);
+                }
+                for(int i=0;i<count;i++){
+                    var h=results[i];var hit=h.collider;if(!hit||h.distance>=best)continue;
+                    bool arena=hit.gameObject==game.Arena;
+                    hit.TryGetComponent<EnemyHitbox>(out var box);
+                    if(!arena&&(!box||!box.Owner.Active))continue;
+                    best=h.distance;chosen=box;floor=arena;where=h.point;
+                }
+            }
+            if(scythe){
+                // The initial eye-to-muzzle gap is traversed at t=0. Only
+                // advance the hostile projectile for actual flight time.
+                float barrel=extent-distance;
+                bool cut=barrel>0&&game.Pool.CutBolt(source,Direction*Mathf.Min(barrel,best),0);
+                if(!cut&&best>barrel){
+                    float flight=Mathf.Min(distance,best-barrel);
+                    game.Pool.CutBolt(p,Direction*flight,flight/speed);
+                }
+            }
+            if(chosen||floor){
+                if(chosen){
+                    int kills=game.Score.Kills;
+                    chosen.Owner.Hit(damage,chosen,where);
+                    if(game.Rules.RefundHoming(homing&&game.Score.Kills>kills,game.Relics.Refunds))
+                        game.Audio.Play(Sfx.GemChime,where,.25f,1.4f);
+                }else{game.Pool.Sparks(where,1);if(lance)game.Pool.Impact(where,style.ProjectileCyan,.64f);}
+                game.Pool.ReturnDagger(this);return;
+            }
             transform.position=p+Direction*distance;transform.rotation=Quaternion.LookRotation(Direction);
-            float length=MobileDisplayRules.StreakLength(age,homing?32:46),t=Mathf.Clamp01(age*7),width=Mathf.Lerp(.04f,.12f,t);mesh.transform.localScale=formScale*Mathf.Lerp(.5f,1f,t);tracer.transform.localScale=new Vector3(width/.15f,Mathf.Max(.01f,length/.66f),width/.15f);tracer.transform.localPosition=Vector3.back*(length*.5f);
+            if(scythe)mesh.transform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(age*14)*32);
+            float length=MobileDisplayRules.StreakLength(age,speed)*(lance?1.55f:scythe?.56f:1),t=Mathf.Clamp01(age*7),width=Mathf.Lerp(.04f,.12f,t);mesh.transform.localScale=formScale*Mathf.Lerp(.5f,1f,t);tracer.transform.localScale=new Vector3(width/.15f,Mathf.Max(.01f,length/.66f),width/.15f);tracer.transform.localPosition=Vector3.back*(length*.5f);
             if(age>2.8f||transform.position.y<-8||transform.position.sqrMagnitude>95*95)game.Pool.ReturnDagger(this);
         }
     }
@@ -45,9 +96,139 @@ namespace EmberArena
         public void Spawn(Vector3 p){transform.position=p;velocity=Random.insideUnitSphere*5+Vector3.up*1.6f;left=.34f+Random.value*.2f;transform.localScale=Vector3.one;gameObject.SetActive(true);}
         public void Tick(float dt){left-=dt;if(left<=0){game.Pool.ReturnSpark(this);return;}velocity.y-=12*dt;transform.position+=velocity*dt;transform.localScale=Vector3.one*Mathf.Clamp01(left*3);}
     }
+    // A warning stays on the marked trajectory. The projectile cannot retarget
+    // after the player reacts, and killing the caster during wind-up cancels it.
+    sealed class RiftBolt
+    {
+        readonly Transform root,core,orbit,guide;
+        readonly GameLoopManager game;
+        EnemyBase caster;
+        Vector3 velocity;
+        float age;
+        const float Windup=1.05f;
+        public bool Active=>root.gameObject.activeSelf;
+        public bool Incoming=>Active&&age<Windup;
+        public Vector3 Position=>root.position;
+        public RiftBolt(Transform parent,GameLoopManager owner,RetroAssets a){
+            game=owner;
+            root=new GameObject("Zwiastun / łza szczeliny").transform;root.SetParent(parent,false);
+            core=a.MeshObject(root,"Gorejący rdzeń",a.Gem,a.ProjectileEmber,Vector3.zero).transform;
+            orbit=a.MeshObject(root,"Pulsar",a.Ring,a.ProjectileAmber,Vector3.zero).transform;
+            for(int i=0;i<3;i++){
+                var turn=Quaternion.Euler(0,0,i*120);
+                var thorn=a.MeshObject(core,"Rozszczepienie",a.Dagger,a.ProjectileAmber,turn*Vector3.right*.13f).transform;
+                thorn.localRotation=turn*Quaternion.Euler(25,0,0);thorn.localScale=new Vector3(.45f,.68f,.55f);
+            }
+            guide=new GameObject("Korytarz uderzenia").transform;guide.SetParent(parent,false);
+            for(int s=-1;s<=1;s+=2){
+                var edge=a.Primitive(guide,PrimitiveType.Cube,"Ślad",a.ProjectileEmber,new Vector3(.39f*s,0,.5f),new Vector3(.035f,.015f,1));
+                edge.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            Hide();
+        }
+        public void Cast(EnemyBase source,Vector3 target){
+            caster=source;age=0;
+            Vector3 start=source.transform.position;
+            target.y=1.1f;
+            velocity=(target-start).normalized*10.8f;
+            root.SetPositionAndRotation(start,Quaternion.LookRotation(velocity));
+            root.gameObject.SetActive(true);
+            var direction=target-start;direction.y=0;
+            guide.localScale=new Vector3(1,1,direction.magnitude);
+            guide.SetPositionAndRotation(new Vector3(start.x,.065f,start.z),Quaternion.LookRotation(direction));
+            guide.gameObject.SetActive(true);
+            core.localScale=Vector3.one*.5f;orbit.localScale=Vector3.one*.8f;
+            game.Audio.Play(Sfx.SpawnBass,start,.68f,1.4f);
+        }
+        public void Cancel(EnemyBase source){if(caster==source&&Incoming)Hide();}
+        public void Hide(){root.gameObject.SetActive(false);guide.gameObject.SetActive(false);caster=null;}
+        public bool Cut(Vector3 p,Vector3 sweep,float flight){
+            if(!Active||Incoming)return false;
+            Vector3 gap=p-root.position;
+            sweep-=velocity*flight;
+            if(!RiftRules.Intersects(gap.x,gap.y,gap.z,sweep.x,sweep.y,sweep.z,.64f))return false;
+            game.Pool.Impact(Position,game.Assets.ProjectileGreen,.92f);game.Pool.Sparks(Position,10);game.Pool.SpawnGem(Position);
+            game.Audio.Play(Sfx.EnemyDeflect,Position,.7f,1.35f);Hide();return true;
+        }
+        public void Tick(float dt){
+            float prior=age,frame=dt;age+=dt;
+            orbit.localRotation=Quaternion.AngleAxis(age*210,Vector3.forward)*Quaternion.Euler(90,0,0);
+            core.localRotation=Quaternion.Euler(0,0,-age*245);
+            if(age<Windup){
+                float charge=age/Windup;
+                core.localScale=Vector3.one*(.5f+.9f*charge);
+                orbit.localScale=Vector3.one*(1.12f-.70f*charge);
+                return;
+            }
+            if(prior<Windup){
+                guide.gameObject.SetActive(false);caster=null;
+                game.Audio.Play(Sfx.SprayShot,Position,.65f,.62f);dt=age-Windup;
+            }
+            var delta=velocity*dt;
+            var playerTravel=game.Player.FrameDisplacement*(frame>0?dt/frame:0);
+            var gap=Position-(game.Player.transform.position+Vector3.up*1.05f)+playerTravel;
+            var relative=delta-playerTravel;
+            if(RiftRules.Intersects(gap.x,gap.y,gap.z,relative.x,relative.y,relative.z,.63f)){
+                game.EnemyContact(Position);Hide();return;
+            }
+            root.position+=delta;
+            if(age>6||Position.y<0||Position.sqrMagnitude>27*27)Hide();
+        }
+    }
+
     public sealed class ObjectPool:MonoBehaviour
     {
         GameLoopManager game;RetroAssets assets;
+        // Ring and star share a lifetime and never create lights or colliders.
+        sealed class Flash
+        {
+            public Transform root,ring,star;
+            public Renderer ink;
+            public float remaining,size;
+        }
+        readonly Flash[] flashes=new Flash[18];
+        int flashIndex;
+        public void Impact(Vector3 where,Material tint,float size){
+            var fx=flashes[flashIndex++%flashes.Length];
+            fx.remaining=.19f;fx.size=size*(game.Player.ReduceMotion?.58f:1f);
+            var toward=where-game.Player.View.transform.position;
+            fx.root.SetPositionAndRotation(where-(toward.normalized*.14f),toward.sqrMagnitude>.0001f?Quaternion.LookRotation(toward):Quaternion.identity);
+            fx.ink.sharedMaterial=tint;
+            fx.star.localScale=Vector3.one*fx.size;
+            fx.ring.localScale=Vector3.one*(fx.size*.12f);
+            fx.root.gameObject.SetActive(true);
+        }
+        void AnimateImpacts(float dt){
+            foreach(var fx in flashes){
+                if(fx.remaining<=0)continue;
+                fx.remaining-=dt;
+                if(fx.remaining<=0){fx.root.gameObject.SetActive(false);continue;}
+                float t=fx.remaining/.19f;
+                fx.ring.localScale=Vector3.one*(fx.size*(.12f+.64f*(1-t*t)));
+                fx.star.localScale=Vector3.one*(fx.size*t*t);
+                fx.star.localRotation=Quaternion.Euler(0,0,25*t);
+            }
+        }
+        readonly RiftBolt[] bolts=new RiftBolt[4];
+        float nextBolt;
+        public bool CastBolt(EnemyBase source){
+            var target=game.Player.transform.position;
+            var gap=target-source.transform.position;gap.y=0;
+            if(game.GameTime<nextBolt||gap.sqrMagnitude<36||gap.sqrMagnitude>32*32)return false;
+            foreach(var bolt in bolts)if(!bolt.Active){
+                bolt.Cast(source,target);nextBolt=game.GameTime+2.6f;return true;
+            }
+            return false;
+        }
+        public bool CutBolt(Vector3 p,Vector3 sweep,float flight){
+            foreach(var bolt in bolts)if(bolt.Cut(p,sweep,flight))return true;
+            return false;
+        }
+        public Vector3 IncomingDirection(Vector3 player){
+            foreach(var bolt in bolts)if(bolt.Incoming)return bolt.Position-player;
+            foreach(var e in enemies)if(e.WindingUp)return e.transform.position-player;
+            return Vector3.zero;
+        }
         readonly Stack<DaggerProjectile> freeDaggers=new Stack<DaggerProjectile>(320);
         readonly Stack<GemPickup> freeGems=new Stack<GemPickup>(160);
         readonly Stack<SparkFX> freeSparks=new Stack<SparkFX>(192);
@@ -67,6 +248,16 @@ namespace EmberArena
         public void Setup(GameLoopManager owner,RetroAssets a){game=owner;assets=a;}
         public void PrewarmAll()
         {
+            for(int i=0;i<flashes.Length;i++){
+                var fx=flashes[i]=new Flash{root=New("Powidok zaklęcia").transform};
+                fx.star=assets.MeshObject(fx.root,"Odpryski",assets.ImpactStar,assets.ProjectileCore,Vector3.zero).transform;
+                fx.ring=assets.MeshObject(fx.root,"Fala",assets.Ring,assets.ProjectileAmber,Vector3.zero).transform;
+                fx.ring.localRotation=Quaternion.Euler(-90,0,0);
+                fx.ink=fx.ring.GetComponent<Renderer>();
+                fx.ink.shadowCastingMode=fx.star.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                fx.root.gameObject.SetActive(false);
+            }
+            for(int i=0;i<bolts.Length;i++)bolts[i]=new RiftBolt(transform,game,assets);
             // GameLoopManager.Start calls this after audio Init.
             for(int i=0;i<320;i++){var o=New("Pooled shard");var b=o.AddComponent<DaggerProjectile>();b.Setup(game,assets);freeDaggers.Push(b);}
             for(int i=0;i<160;i++){var o=New("Pooled gem");var b=o.AddComponent<GemPickup>();b.Setup(game,assets);freeGems.Push(b);}
@@ -85,7 +276,7 @@ namespace EmberArena
         public bool TrySummon(EnemyKind kind,Vector3 position){if(enemies.Count+summons.Count>=WaveBudget.Cap(game.GameTime)||summons.Count>=6)return false;
             var gap=position-game.Player.transform.position;gap.y=0;if(gap.sqrMagnitude<16f)return false;summons.Enqueue(new SummonRequest(kind,position,game.GameTime+3f));return true;
         }
-        public void ReturnEnemy(EnemyBase e){int i=e.PoolIndex;if(i<0)return;int last=enemies.Count-1;var tail=enemies[last];enemies[i]=tail;tail.PoolIndex=i;enemies.RemoveAt(last);freeEnemies[(int)e.Kind].Push(e);e.Despawn();}
+        public void ReturnEnemy(EnemyBase e){foreach(var bolt in bolts)bolt.Cancel(e);int i=e.PoolIndex;if(i<0)return;int last=enemies.Count-1;var tail=enemies[last];enemies[i]=tail;tail.PoolIndex=i;enemies.RemoveAt(last);freeEnemies[(int)e.Kind].Push(e);e.Despawn();}
         public void SpawnDagger(Vector3 p,Vector3 d,bool homing,float power,bool light,FocusMode form=FocusMode.Daggers)
         {
             if(freeDaggers.Count==0)return;
@@ -118,6 +309,7 @@ namespace EmberArena
         }
         public void Tick(float dt)
         {
+            AnimateImpacts(dt);
             if(summons.Count>0&&CanReleaseNormal(game.GameTime)&&enemies.Count<WaveBudget.Cap(game.GameTime)){
                 var request=summons.Dequeue();var gap=request.Position-game.Player.transform.position;gap.y=0;
                 if(request.Until>=game.GameTime&&gap.sqrMagnitude>=16f)SpawnEnemy(request.Kind,request.Position);
@@ -125,10 +317,11 @@ namespace EmberArena
             for(int i=enemies.Count-1;i>=0&&game.Playing;i--)if(i<enemies.Count)enemies[i].Tick(dt);
             Physics.SyncTransforms();
             for(int i=daggers.Count-1;i>=0&&game.Playing;i--)if(i<daggers.Count)daggers[i].Tick(dt);
+            foreach(var bolt in bolts)if(game.Playing&&bolt.Active)bolt.Tick(dt);
             for(int i=gems.Count-1;i>=0&&game.Playing;i--)if(i<gems.Count)gems[i].Tick(dt);
             for(int i=sparks.Count-1;i>=0;i--)sparks[i].Tick(dt);
         }
         public void StopEnemyAudio(){for(int i=0;i<enemies.Count;i++)enemies[i].StopLoop();}
-        public void ResetAll(){while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
+        public void ResetAll(){flashIndex=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
     }
 }

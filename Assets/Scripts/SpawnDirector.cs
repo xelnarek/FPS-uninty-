@@ -18,7 +18,7 @@ namespace EmberArena
             public Pending(EnemyKind kind,float angle){Kind=kind;Angle=angle;}
         }
         static readonly SpawnEvent[] Events={
-            new SpawnEvent(2,EnemyKind.Squid,25),new SpawnEvent(7,EnemyKind.SkullI,180,2),
+            new SpawnEvent(1.5f,EnemyKind.SkullI,85),new SpawnEvent(3.2f,EnemyKind.Squid,25),new SpawnEvent(7,EnemyKind.SkullI,180,2),
             new SpawnEvent(15,EnemyKind.SkullI,105,4),new SpawnEvent(22,EnemyKind.Squid,205),
             new SpawnEvent(28,EnemyKind.SkullII,290,2),new SpawnEvent(35,EnemyKind.SkullI,150,5),
             new SpawnEvent(40,EnemyKind.Spider,335),new SpawnEvent(46,EnemyKind.Squid,80),
@@ -29,12 +29,12 @@ namespace EmberArena
             new SpawnEvent(105,EnemyKind.OracleBoss,70),new SpawnEvent(113,EnemyKind.Spider,210,2),new SpawnEvent(119,EnemyKind.Squid,15),
             new SpawnEvent(125,EnemyKind.Centipede,340,1),new SpawnEvent(132,EnemyKind.SkullII,120,7)};
         readonly Queue<Pending> waiting=new Queue<Pending>(28);
-        int at,wave;float next,nextRelease;bool pendingVeil;readonly BossDebutQueue oracle=new BossDebutQueue();
+        int at,wave;float next,nextRelease,nextReinforcement;bool pendingVeil;readonly BossDebutQueue oracle=new BossDebutQueue();
         public bool PendingOracle=>oracle.Pending;
         public int PendingCount=>waiting.Count;
         public int WaveNumber=>Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
         public SpawnDirector(GameLoopManager owner){game=owner;Reset();}
-        public void Reset(){at=wave=0;next=142;nextRelease=0;pendingVeil=false;waiting.Clear();oracle.Reset();}
+        public void Reset(){at=wave=0;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=false;waiting.Clear();oracle.Reset();}
         public void Tick(float time)
         {
             while(at<Events.Length&&time>=Events[at].Time){
@@ -45,8 +45,15 @@ namespace EmberArena
             }
             if(pendingVeil&&!game.Pool.ActiveBoss){pendingVeil=false;SpawnBoss(EnemyKind.VeilBoss,325);}
             if(oracle.Release(game.Pool.ActiveBoss!=null))SpawnBoss(EnemyKind.OracleBoss,70);
+            // Reinforce only a cleared arena between authored beats. Preserve
+            // the common spawn distance, queue and release budget.
+            if(time>12&&time>=nextReinforcement&&waiting.Count==0&&game.Pool.ActiveEnemies<2&&
+                at<Events.Length&&Events[at].Time-time>3f){
+                nextReinforcement=time+6;
+                Enqueue(time>45?EnemyKind.SkullII:EnemyKind.SkullI,(time*83)%360,1,time);
+            }
             if(at==Events.Length&&time>=next){
-                wave++;next=time+Mathf.Max(8,14-wave*.17f);float angle=(wave*137.5f)%360;
+                wave++;next=time+Mathf.Max(7.5f,12-wave*.27f);float angle=(wave*137.5f)%360;
                 Enqueue(EnemyKind.SkullI,angle,Mathf.Min(12,5+wave),time);Enqueue(EnemyKind.SkullII,angle+100,Mathf.Min(7,2+wave/2),time);
                 if(wave%2==0)Enqueue(EnemyKind.Squid,angle+60,1,time);if(wave%3==0)Enqueue(EnemyKind.Centipede,angle+210,1,time);if(wave%4==0)Enqueue(EnemyKind.Spider,angle+90,1,time);
                 if(wave%5==0&&!game.Pool.ActiveBoss)SpawnBoss(wave%10==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss,angle+200);

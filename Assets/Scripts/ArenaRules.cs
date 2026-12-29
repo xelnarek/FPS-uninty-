@@ -24,6 +24,12 @@ namespace EmberArena
             }
             return before != Level;
         }
+        // A refund replaces a spent charge, never a gem or a tier milestone.
+        public bool RefundHoming(bool guidedKill,bool capacitor)
+        {
+            if(!guidedKill||!capacitor||!HomingEnabled||(Level==3&&Charges>=149))return false;
+            Charges++;return true;
+        }
         public bool SpendHoming()
         {
             if (!HomingReady) return false;
@@ -52,6 +58,9 @@ namespace EmberArena
         public int Combo{get;private set;}
         public int PeakCombo{get;private set;}
         public float Remaining{get;private set;}
+        public const int OverdriveThreshold=5;
+        public bool Overdrive=>Combo>=OverdriveThreshold;
+        public float DamageScale=>Overdrive?1.25f:1;
         public void Kill(){Kills++;Combo++;PeakCombo=Math.Max(PeakCombo,Combo);Remaining=2.8f;}
         public void Tick(float dt){Remaining=Math.Max(0f,Remaining-Math.Max(0f,dt));if(Remaining==0)Combo=0;}
         public void Reset(){Kills=Combo=PeakCombo=0;Remaining=0;}
@@ -98,6 +107,111 @@ namespace EmberArena
         public static bool NormalReleaseAllowed(float time,float next,int active)=>time>=next&&active<Cap(time);
         public static bool BonusGem(int kills,int power)=>kills>0&&kills%4==0&&power<3;
     }
+    // Field-only save format works with Unity JsonUtility. It never contains
+    // pending rewards, combat state, active relics, or a reference to a scene.
+    [Serializable]
+    public sealed class EmberProfile
+    {
+        public const int Skills=5,MaxRank=5,MaxLevel=1+Skills*MaxRank;
+        public int version=1,experience,deaths,bestCombo,totalKills,bosses;
+        public int[] ranks=new int[Skills];
+        public int Level{
+            get{int level=1;while(level<MaxLevel&&experience>=Threshold(level+1))level++;return level;}
+        }
+        public static int Threshold(int level){
+            int n=Math.Max(0,Math.Min(level,MaxLevel)-1);
+            return 30*n+6*n*(n-1);
+        }
+        public int Points{get{int free=Level-1;foreach(int rank in ranks)free-=rank;return free;}}
+        public int Current=>experience-Threshold(Level);
+        public int Required=>Threshold(Level+1)-Threshold(Level);
+        public float Power=>1+.06f*ranks[0];
+        public float Agility=>1+.03f*ranks[1];
+        public float Magnet=>ranks[2];
+        public float DashSeconds=>RiftStep.Cooldown-.16f*ranks[3];
+        public int BountyInterval=>ranks[4]==0?0:14-2*ranks[4];
+        public bool ExtraGem(int kills)=>BountyInterval>0&&kills>0&&kills%BountyInterval==0;
+        public bool Spend(int index){
+            if(index<0||index>=Skills||Points<=0||ranks[index]>=MaxRank)return false;
+            ranks[index]++;return true;
+        }
+        public void Respec(){Array.Clear(ranks,0,ranks.Length);}
+        public void Repair(){
+            experience=Math.Max(0,experience);deaths=Math.Max(0,deaths);
+            totalKills=Math.Max(0,totalKills);bosses=Math.Max(0,bosses);bestCombo=Math.Max(0,bestCombo);
+            if(ranks==null||ranks.Length!=Skills)ranks=new int[Skills];
+            foreach(int n in ranks)if(n<0||n>MaxRank){Respec();return;}
+            if(Points<0)Respec();
+        }
+    }
+
+    public sealed class RunRewards
+    {
+        public int Kills{get;private set;}
+        public int Bosses{get;private set;}
+        public int Earned{get;private set;}
+        public int LevelsGained{get;private set;}
+        public bool Banked{get;private set;}
+        public void Begin(){Kills=Bosses=Earned=LevelsGained=0;Banked=false;}
+        public void Kill(bool boss,int combo){
+            if(Banked)return;
+            Kills++;if(boss)Bosses++;
+            Earned+=6+Math.Min(4,Math.Max(0,combo-1))+(boss?44:0);
+        }
+        public void Gem(){if(!Banked)Earned+=2;}
+        public int Preview(float seconds)=>Banked?Earned:Earned+Math.Max(0,(int)seconds/10)*4;
+        static int Add(int a,int b)=>(int)Math.Min(int.MaxValue,(long)a+b);
+        public bool Bank(EmberProfile profile,float seconds,int peak){
+            if(Banked)return false;
+            int old=profile.Level;
+            Earned=Preview(seconds);Banked=true;
+            profile.experience=Add(profile.experience,Earned);
+            profile.totalKills=Add(profile.totalKills,Kills);
+            profile.deaths=Add(profile.deaths,1);profile.bosses=Add(profile.bosses,Bosses);
+            profile.bestCombo=Math.Max(profile.bestCombo,peak);
+            LevelsGained=profile.Level-old;return true;
+        }
+    }
+
+    public sealed class RiftStep
+    {
+        public const float Duration=.18f,Distance=3.65f,Cooldown=2.6f;
+        public float Remaining{get;private set;}
+        public float Recharge{get;private set;}
+        public float Riposte{get;private set;}
+        public bool Dodging=>Remaining>0;
+        bool rewarded;
+        public bool Begin(float seconds=Cooldown){
+            if(Recharge>0)return false;
+            Remaining=Duration;Recharge=Math.Max(Duration,seconds);rewarded=false;return true;
+        }
+        public bool Evade(){
+            if(!Dodging)return false;
+            if(!rewarded){rewarded=true;Recharge=Math.Min(Recharge,1.3f);Riposte=1.7f;}
+            return true;
+        }
+        public float Tick(float dt){
+            dt=ArenaRules.ClampFrame(dt);
+            float before=Remaining/Duration;
+            Remaining=Math.Max(0,Remaining-dt);Recharge=Math.Max(0,Recharge-dt);Riposte=Math.Max(0,Riposte-dt);
+            float after=Remaining/Duration;
+            return Distance*(before*before-after*after);
+        }
+        public void Reset(){Remaining=Recharge=Riposte=0;rewarded=false;}
+    }
+
+    public static class RiftRules
+    {
+        // Relative swept test against the player or a scythe blade in flight.
+        public static bool Intersects(float x,float y,float z,float dx,float dy,float dz,float radius)
+        {
+            float length=dx*dx+dy*dy+dz*dz;
+            float t=length<.000001f?0:Math.Min(1,Math.Max(0,-(x*dx+y*dy+z*dz)/length));
+            x+=dx*t;y+=dy*t;z+=dz*t;
+            return x*x+y*y+z*z<=radius*radius;
+        }
+    }
+
     public static class MotionRules
     {
         public const float GroundFriction=7.8f,GroundAcceleration=11.5f,AirAcceleration=14.2f,GroundSpeed=11.4f,AirWishSpeed=2.8f,JumpSpeed=9.4f,CoyoteWindow=.085f,JumpBuffer=.12f;

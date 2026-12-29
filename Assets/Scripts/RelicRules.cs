@@ -2,7 +2,7 @@ using System;
 namespace EmberArena
 {
     public enum RelicKind { Veil, Haste, Gravity }
-    public enum PerkKind { Strider, Resonance, Focus }
+    public enum PerkKind { Strider, Resonance, Focus, Quickfire, Capacitor, Ward }
     public sealed class BossDebutQueue
     {
         public bool Pending {get;private set;}
@@ -12,9 +12,25 @@ namespace EmberArena
     }
     public sealed class RelicRules
     {
-        readonly int[] ranks=new int[3];
+        readonly int[] ranks=new int[6];
         readonly float[] remaining=new float[3];
         float wardGrace;
+        int lastWave=1;
+        public float FireRate=>1+.15f*Rank(PerkKind.Quickfire);
+        public bool WardReady=>Rank(PerkKind.Ward)>0;
+        public bool Refunds=>Rank(PerkKind.Capacitor)>0;
+        public bool CanChoose(PerkKind kind)
+        {
+            if((uint)kind>=ranks.Length)return false;
+            return Rank(kind)<(kind==PerkKind.Ward||kind==PerkKind.Capacitor?1:kind==PerkKind.Quickfire?2:3);
+        }
+        public bool WaveOffer(int wave)
+        {
+            if(wave<=lastWave||ChoicePending)return false;
+            lastWave=wave;
+            if(wave%2!=0)return false;
+            Offer();return ChoicePending;
+        }
         public int Picks {get;private set;}
         public bool ChoicePending {get;private set;}
         public int Rank(PerkKind kind)=>ranks[(int)kind];
@@ -23,16 +39,21 @@ namespace EmberArena
         public float MagnetRadius=>10f+2f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?5f:0);
         public float MagnetAcceleration=>1f+.16f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?.5f:0);
         public float AccuracyMultiplier=>Math.Max(.64f,1f-.12f*Rank(PerkKind.Focus));
-        public void Offer(){ChoicePending=true;}
-        public bool Choose(PerkKind kind){if(!ChoicePending||(int)kind<0||(int)kind>=ranks.Length)return false;ranks[(int)kind]++;Picks++;ChoicePending=false;return true;}
+        public void Offer(){
+            for(int i=0;i<ranks.Length;i++)if(CanChoose((PerkKind)i)){ChoicePending=true;break;}
+        }
+        public bool Choose(PerkKind kind){if(!ChoicePending||!CanChoose(kind))return false;ranks[(int)kind]++;Picks++;ChoicePending=false;return true;}
         public void Activate(RelicKind kind){remaining[(int)kind]=kind==RelicKind.Veil?14:kind==RelicKind.Haste?10:12;}
         public bool AbsorbContact()
         {
             if(wardGrace>0)return true;
-            if(Remaining(RelicKind.Veil)<=0)return false;
-            remaining[(int)RelicKind.Veil]=0;wardGrace=1.1f;return true;
+            // Spend the timed relic before the permanent reserve.
+            if(Remaining(RelicKind.Veil)>0)remaining[(int)RelicKind.Veil]=0;
+            else if(WardReady)ranks[(int)PerkKind.Ward]=0;
+            else return false;
+            wardGrace=1.1f;return true;
         }
         public void Tick(float dt){for(int i=0;i<remaining.Length;i++)remaining[i]=Math.Max(0,remaining[i]-dt);wardGrace=Math.Max(0,wardGrace-dt);}
-        public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);wardGrace=0;Picks=0;ChoicePending=false;}
+        public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);wardGrace=0;lastWave=1;Picks=0;ChoicePending=false;}
     }
 }
