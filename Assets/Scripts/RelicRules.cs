@@ -14,8 +14,17 @@ namespace EmberArena
     {
         readonly int[] ranks=new int[6];
         readonly float[] remaining=new float[3];
+        readonly PerkKind[] offered=new PerkKind[3];
         float wardGrace;
-        int lastWave=1;
+        int lastWave=1,offeredCount;
+        public int OfferedCount=>offeredCount;
+        public PerkKind OfferedAt(int index)=>index>=0&&index<offeredCount?offered[index]:(PerkKind)(-1);
+        public bool IsOffered(PerkKind kind)
+        {
+            if(!ChoicePending)return false;
+            for(int i=0;i<offeredCount;i++)if(offered[i]==kind)return true;
+            return false;
+        }
         public float FireRate=>1+.15f*Rank(PerkKind.Quickfire);
         public bool WardReady=>Rank(PerkKind.Ward)>0;
         public bool Refunds=>Rank(PerkKind.Capacitor)>0;
@@ -24,12 +33,13 @@ namespace EmberArena
             if((uint)kind>=ranks.Length)return false;
             return Rank(kind)<(kind==PerkKind.Ward||kind==PerkKind.Capacitor?1:kind==PerkKind.Quickfire?2:3);
         }
-        public bool WaveOffer(int wave)
+        public bool WaveOffer(int wave)=>WaveOffer(wave,null);
+        public bool WaveOffer(int wave,ArenaRandom random)
         {
             if(wave<=lastWave||ChoicePending)return false;
             lastWave=wave;
             if(wave%2!=0)return false;
-            Offer();return ChoicePending;
+            Offer(random);return ChoicePending;
         }
         public int Picks {get;private set;}
         public bool ChoicePending {get;private set;}
@@ -39,10 +49,30 @@ namespace EmberArena
         public float MagnetRadius=>10f+2f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?5f:0);
         public float MagnetAcceleration=>1f+.16f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?.5f:0);
         public float AccuracyMultiplier=>Math.Max(.64f,1f-.12f*Rank(PerkKind.Focus));
-        public void Offer(){
-            for(int i=0;i<ranks.Length;i++)if(CanChoose((PerkKind)i)){ChoicePending=true;break;}
+        public void Offer()
+        {
+            offeredCount=0;
+            for(int i=0;i<ranks.Length;i++)if(CanChoose((PerkKind)i))offered[offeredCount++%offered.Length]=(PerkKind)i;
+            ChoicePending=offeredCount>0;
         }
-        public bool Choose(PerkKind kind){if(!ChoicePending||!CanChoose(kind))return false;ranks[(int)kind]++;Picks++;ChoicePending=false;return true;}
+        public void Offer(ArenaRandom random)
+        {
+            if(random==null){Offer();return;}
+            var eligible=new PerkKind[ranks.Length];int count=0;
+            for(int i=0;i<ranks.Length;i++)if(CanChoose((PerkKind)i))eligible[count++]=(PerkKind)i;
+            for(int i=count-1;i>0;i--)
+            {
+                int j=random.Range(0,i+1);var swap=eligible[i];eligible[i]=eligible[j];eligible[j]=swap;
+            }
+            offeredCount=Math.Min(offered.Length,count);
+            for(int i=0;i<offeredCount;i++)offered[i]=eligible[i];
+            ChoicePending=offeredCount>0;
+        }
+        public bool Choose(PerkKind kind)
+        {
+            if(!ChoicePending||!CanChoose(kind)||!IsOffered(kind))return false;
+            ranks[(int)kind]++;Picks++;ChoicePending=false;return true;
+        }
         public void Activate(RelicKind kind){
             if((uint)kind>=remaining.Length)return;
             remaining[(int)kind]=kind==RelicKind.Veil?14:kind==RelicKind.Haste?10:12;
@@ -61,6 +91,6 @@ namespace EmberArena
             for(int i=0;i<remaining.Length;i++)remaining[i]=Math.Max(0,remaining[i]-dt);
             wardGrace=Math.Max(0,wardGrace-dt);
         }
-        public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);wardGrace=0;lastWave=1;Picks=0;ChoicePending=false;}
+        public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);Array.Clear(offered,0,offered.Length);wardGrace=0;lastWave=1;offeredCount=Picks=0;ChoicePending=false;}
     }
 }
