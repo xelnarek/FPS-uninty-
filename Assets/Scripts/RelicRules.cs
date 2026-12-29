@@ -77,6 +77,7 @@ namespace EmberArena
             if((uint)kind>=remaining.Length)return;
             remaining[(int)kind]=kind==RelicKind.Veil?14:kind==RelicKind.Haste?10:12;
         }
+        public void GrantStartWard(){ranks[(int)PerkKind.Ward]=1;}
         public bool AbsorbContact()
         {
             if(wardGrace>0)return true;

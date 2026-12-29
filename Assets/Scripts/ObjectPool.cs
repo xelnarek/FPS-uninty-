@@ -332,6 +332,16 @@ namespace EmberArena
         }
         public void Sparks(Vector3 p,int count){for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p);}}
         public void ReturnSpark(SparkFX b){int i=b.PoolIndex;if(i<0)return;int last=sparks.Count-1;var tail=sparks[last];sparks[i]=tail;tail.PoolIndex=i;sparks.RemoveAt(last);b.PoolIndex=-1;b.gameObject.SetActive(false);freeSparks.Push(b);}
+        public bool TryAimTarget(Vector3 origin,Vector3 forward,EnemyBase prior,out EnemyBase target){
+            target=null;float best=float.NegativeInfinity;
+            for(int i=0;i<enemies.Count;i++){
+                var e=enemies[i];if(!e.Armed)continue;
+                Vector3 delta=e.Aim-origin;float distance=delta.magnitude;if(distance<=.01f)continue;
+                float score=MobileAssistRules.AimScore(distance,Vector3.Dot(forward,delta/distance),e==prior);
+                if(score<=best)continue;best=score;target=e;
+            }
+            return target!=null;
+        }
         public EnemyBase NearestEnemy(Vector3 p){EnemyBase best=null;float d=float.PositiveInfinity;for(int i=0;i<enemies.Count;i++){var e=enemies[i];if(!e.Armed)continue;float n=(e.Aim-p).sqrMagnitude;if(n<d){best=e;d=n;}}return best;}
         public Vector3 Threats(Vector3 position,Vector3 forward,Vector3 right){
             Vector3 result=Vector3.zero;

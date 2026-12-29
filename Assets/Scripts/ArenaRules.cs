@@ -46,6 +46,52 @@ namespace EmberArena
         public static bool FallDeath(float y) => y < VoidY;
     }
     // Platform-neutral presentation/control rules adapted from the companion Android design.
+    public static class MobileAssistRules
+    {
+        public const float SafeRadius=22.9f;
+        public static bool Clamp(ref float x,ref float z){
+            float sq=x*x+z*z;
+            if(float.IsNaN(sq)||float.IsInfinity(sq)){x=z=0;return true;}
+            if(sq<=SafeRadius*SafeRadius)return false;
+            float m=SafeRadius/(float)Math.Sqrt(sq);x*=m;z*=m;return true;
+        }
+        public static float AimScore(float distance,float alignment,bool locked){
+            if(float.IsNaN(distance)||float.IsNaN(alignment)||distance<=0||distance>30||alignment<.72f)return float.NegativeInfinity;
+            return alignment*2-distance*.018f+(locked?.08f:0);
+        }
+    }
+    public sealed class MobileRenderGovernor
+    {
+        int count,fastWindows;float total;
+        public int Step{get;private set;}
+        public void Reset(){Step=count=fastWindows=0;total=0;}
+        public int Height(int quality,int screenHeight){
+            int target=quality==0?360:quality==1?720:900;
+            float factor=Step==0?1:Step==1?.85f:Step==2?.70f:.58f;
+            int value=(int)Math.Round(target*factor/2)*2;
+            return Math.Max(2,Math.Min(Math.Max(2,screenHeight/2*2),Math.Max(360,value)));
+        }
+        public bool Sample(float frame,int quality){
+            if(quality==0||float.IsNaN(frame)||float.IsInfinity(frame)||frame<=0)return false;
+            total+=Math.Min(.1f,frame);count++;
+            if(count<90)return false;
+            float average=total/count;count=0;total=0;
+            if(average>1f/43){fastWindows=0;if(Step<3){Step++;return true;}}
+            else if(average<1f/57){if(++fastWindows>=3&&Step>0){Step--;fastWindows=0;return true;}}
+            else fastWindows=0;
+            return false;
+        }
+    }
+    public sealed class ArenaStages
+    {
+        public int Stage{get;private set;}=1;
+        public bool Advance(float time,int bosses){
+            bool complete=Stage==1?time>=30:Stage==2?bosses>=1:Stage==3?bosses>=2:Stage==4?time>=150:false;
+            if(complete)Stage++;
+            return complete;
+        }
+        public void Reset(){Stage=1;}
+    }
     public static class ArenaControlRules
     {
         public const int LayoutCount=4;
@@ -147,7 +193,28 @@ namespace EmberArena
     {
         public const int Skills=5,MaxRank=5,MaxLevel=1+Skills*MaxRank;
         public int version=1,experience,deaths,bestCombo,totalKills,bosses;
-        public int[] ranks=new int[Skills];
+                public int[] ranks=new int[Skills];
+        public int credits,shopVersion,bestStage;
+        public int[] shopRanks=new int[3];
+        public const int ShopItems=3;
+        public int StartingHp=>100+15*shopRanks[0];
+        public int StartingGems=>2*shopRanks[1];
+        public bool StartingWard=>shopRanks[2]>0;
+        public int ShopCap(int index)=>index==2?1:index>=0&&index<2?3:0;
+        public int ShopCost(int index){
+            if(index<0||index>=ShopItems||shopRanks[index]>=ShopCap(index))return -1;
+            return index==2?28:index==0?10+10*shopRanks[index]:8+8*shopRanks[index];
+        }
+        public void RepairShop(){
+            credits=Math.Max(0,credits);bestStage=Math.Max(1,Math.Min(5,bestStage));
+            if(shopRanks==null||shopRanks.Length!=ShopItems)shopRanks=new int[ShopItems];
+            for(int i=0;i<ShopItems;i++)shopRanks[i]=Math.Max(0,Math.Min(shopRanks[i],ShopCap(i)));
+            if(shopVersion==0){credits=Math.Max(credits,Math.Max(0,experience)/3);shopVersion=1;}
+        }
+        public bool Buy(int index){
+            RepairShop();int cost=ShopCost(index);if(cost<0||credits<cost)return false;
+            credits-=cost;shopRanks[index]++;return true;
+        }
         public int Level{
             get{int level=1;while(level<MaxLevel&&experience>=Threshold(level+1))level++;return level;}
         }
@@ -170,7 +237,7 @@ namespace EmberArena
         }
         public void Respec(){Array.Clear(ranks,0,ranks.Length);}
         public void Repair(){
-            experience=Math.Max(0,experience);deaths=Math.Max(0,deaths);
+            experience=Math.Max(0,experience);RepairShop();deaths=Math.Max(0,deaths);
             totalKills=Math.Max(0,totalKills);bosses=Math.Max(0,bosses);bestCombo=Math.Max(0,bestCombo);
             if(ranks==null||ranks.Length!=Skills)ranks=new int[Skills];
             foreach(int n in ranks)if(n<0||n>MaxRank){Respec();return;}
@@ -183,21 +250,21 @@ namespace EmberArena
         public int Kills{get;private set;}
         public int Bosses{get;private set;}
         public int Earned{get;private set;}
-        public int LevelsGained{get;private set;}
+        public int LevelsGained{get;private set;} public int CreditsEarned{get;private set;}
         public bool Banked{get;private set;}
-        public void Begin(){Kills=Bosses=Earned=LevelsGained=0;Banked=false;}
+        public void Begin(){Kills=Bosses=Earned=LevelsGained=CreditsEarned=0;Banked=false;}
         public void Kill(bool boss,int combo){
             if(Banked)return;
             Kills++;if(boss)Bosses++;
             Earned+=6+Math.Min(4,Math.Max(0,combo-1))+(boss?44:0);
         }
-        public void Gem(){if(!Banked)Earned+=2;}
+        public void Gem(){if(!Banked)Earned+=2;} public void Milestone(){if(!Banked)Earned+=20;}
         public int Preview(float seconds)=>Banked?Earned:Earned+Math.Max(0,(int)seconds/10)*4;
         static int Add(int a,int b)=>(int)Math.Min(int.MaxValue,(long)a+b);
         public bool Bank(EmberProfile profile,float seconds,int peak){
             if(Banked)return false;
             int old=profile.Level;
-            Earned=Preview(seconds);Banked=true;
+            Earned=Preview(seconds);Banked=true;profile.RepairShop();CreditsEarned=Earned/3;profile.credits=Add(profile.credits,CreditsEarned);
             profile.experience=Add(profile.experience,Earned);
             profile.totalKills=Add(profile.totalKills,Kills);
             profile.deaths=Add(profile.deaths,1);profile.bosses=Add(profile.bosses,Bosses);
@@ -250,16 +317,16 @@ namespace EmberArena
     public sealed class RunVitality
     {
         public const int MaxHp=100;
-        public int Hp{get;private set;}=MaxHp;
+        public int Hp{get;private set;}=MaxHp; public int Capacity{get;private set;}=MaxHp;
         public float Grace{get;private set;}
         public float Flash{get;private set;}
         public bool TakeHit(int damage){
             if(Hp<=0||damage<=0||Grace>0)return false;
             Hp=Math.Max(0,Hp-damage);Grace=1.05f;Flash=1;return true;
         }
-        public void Heal(int amount){if(Hp>0&&amount>0)Hp=(int)Math.Min(MaxHp,(long)Hp+amount);}
+        public void Heal(int amount){if(Hp>0&&amount>0)Hp=(int)Math.Min(Capacity,(long)Hp+amount);}
         public void Tick(float dt){if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;Grace=Math.Max(0,Grace-dt);Flash=Math.Max(0,Flash-dt*2.8f);}
-        public void Reset(){Hp=MaxHp;Grace=Flash=0;}
+        public void Reset(int capacity=MaxHp){Capacity=Math.Max(MaxHp,Math.Min(145,capacity));Hp=Capacity;Grace=Flash=0;}
         public void End(){Hp=0;Grace=Flash=0;}
     }
     public sealed class RiftStep
