@@ -114,6 +114,21 @@ static class RulesTests
         for(int i=0;i<2;i++){relic.Offer();Check(relic.Choose(PerkKind.Quickfire),"quickfire");}
         Check(Math.Abs(relic.FireRate-1.3f)<.001f&&!relic.CanChoose(PerkKind.Quickfire),"fire rate cap");
         relic.Reset();Check(!relic.Refunds&&relic.FireRate==1&&!relic.WardReady&&relic.WaveOffer(2),"new run gear wipe");
-        Console.WriteLine("Arena, relic, boss queue, controls, score and focus rules PASS");
+        Check(!FocusRules.Unlocked(FocusMode.EmberStar,2)&&FocusRules.Unlocked(FocusMode.EmberStar,3),"ember star unlock");
+        Check(!FocusRules.Unlocked(FocusMode.StormOrb,3)&&FocusRules.Unlocked(FocusMode.StormOrb,4),"storm orb unlock");
+        Check(FocusRules.Next(FocusMode.Scythe,3)==FocusMode.EmberStar&&FocusRules.Next(FocusMode.EmberStar,3)==FocusMode.Daggers&&FocusRules.Next(FocusMode.EmberStar,4)==FocusMode.StormOrb&&FocusRules.Next(FocusMode.StormOrb,4)==FocusMode.Daggers,"five form cycle");
+        Check(FocusRules.Count(FocusMode.EmberStar)==4&&FocusRules.Count(FocusMode.StormOrb)==1&&FocusRules.Interval(FocusMode.StormOrb)>FocusRules.Interval(FocusMode.EmberStar),"distinct spell forms");
+        var deckA=new EncounterDeck(9123);var deckB=new EncounterDeck(9123);var deckC=new EncounterDeck(9119);
+        bool different=false;var seen=new System.Collections.Generic.HashSet<EnemyKind>();
+        for(int i=0;i<256;i++){
+            var a=deckA.Pick(90);var b=deckB.Pick(90);var c=deckC.Pick(90);
+            Check(a==b,"same seed same encounters");different|=a!=c;seen.Add(a);
+            float angleA=deckA.Jitter(30),angleB=deckB.Jitter(30);
+            Check(angleA==angleB&&Math.Abs(angleA)<=30,"bounded deterministic angle");deckC.Jitter(30);
+        }
+        Check(different&&seen.Contains(EnemyKind.Wraith)&&seen.Contains(EnemyKind.Maw)&&seen.Contains(EnemyKind.Squid)&&seen.Contains(EnemyKind.Centipede),"different seeds and diverse late waves");
+        for(int i=0;i<100;i++){var early=deckA.Pick(8);Check(early==EnemyKind.SkullI||early==EnemyKind.Squid,"early pressure gate");}
+        var relicBag=new EncounterDeck(17);for(int cycle=0;cycle<6;cycle++){var bag=new System.Collections.Generic.HashSet<int>();for(int i=0;i<3;i++)bag.Add(relicBag.NextRelic());Check(bag.Count==3,"balanced random relic bag");}
+        Console.WriteLine("Arena, relic, boss queue, controls, score, encounter RNG and focus rules PASS");
     }
 }

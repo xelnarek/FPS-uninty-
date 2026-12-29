@@ -2,6 +2,14 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.4.0 — Posłańcy chaosu (wersja kandydacka)
+
+- Losowanie z własnym ziarnem dla każdej próby. Pierwsze sekundy pozostają czytelne, później zmieniają się skład grup, kierunki i posiłki; momenty pierwszych bossów oraz limity jednoczesnych wrogów pozostają stałe.
+- Latarnik: widmowy przeciwnik krążący w dystansie, wykorzystuje czytelnie zapowiedziane zaklęcia. Paszcza: ciężki pancerz, widoczna szarża i słaby punkt odsłaniany po ataku.
+- Gwiazda Popiołu (III): krzyż czterech iskier. Oko Burzy (IV): wolniejsza kula z obszarowym rozbłyskiem, bez pomijania pancerza i podwójnego trafienia w bezpośredni cel.
+- Trzy relikty pojawiają się w losowanej kolejności, każda trójka zawiera wszystkie rodzaje. Oryginalne sztylety, lanca, sierp, homing i mobilne przełączanie pozostają.
+- Pokonani wrogowie rozpadają się w odmiennych kolorach, a boss ma większą falę i niższy dźwięk. Efekty korzystają z istniejących pul, na telefonie mają mniejszą liczbę fragmentów. Ekran śmierci ma krótkie wygaszenie (wyłączone przy ograniczonych wstrząsach).
+
 ## 1.3.2 - Potwierdzenie slabego punktu
 
 Trafienie w odsloniety slaby punkt pokazuje zolty X, napis SLABY PUNKT, oddzielny dzwiek i blysk. Nie zmienia obrazen ani odpornosci pancerza. Inspiracja: FPS-unity-wersja-2-, rewizja b877b0c.
@@ -46,7 +54,7 @@ Strażnik Zasłony (od 70 s) zamyka oko i szarżuje. Wyrocznia Głębin (od 105 
 | Spacja | skok |
 | Krótki LPM / przytrzymanie | salwa / strumień |
 | PPM, E lub Shift | magiczny atak naprowadzany od poziomu 3 |
-| Q lub 1–3 | zmiana formy broni |
+| Q lub 1–5 | zmiana formy broni |
 | F lub lewy Ctrl | unik w kierunku ruchu lub do przodu |
 | 1–6 na ekranie darów | wybór daru |
 | Esc | pauza lub powrót |

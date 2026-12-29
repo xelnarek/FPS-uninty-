@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace EmberArena
 {
-    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss }
     public abstract class EnemyBase : MonoBehaviour
     {
         protected GameLoopManager Game;
@@ -108,7 +107,7 @@ namespace EmberArena
         protected void Kill()
         {
             if(!Active)return;
-            Game.RegisterKill(BossTitle!=null);Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,.7f);Game.Pool.Sparks(p,8);Game.Pool.Impact(p,Assets.ProjectileAmber,BossTitle==null?.76f:1.75f);
+            Game.RegisterKill(BossTitle!=null);Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,BossTitle!=null?.9f:.7f,BossTitle!=null?.64f:Kind==EnemyKind.Wraith?1.27f:Kind==EnemyKind.Maw?.76f:1f);Game.Pool.DeathBurst(p,Kind,BossTitle!=null);
             int reward=Drops+(Game.Profile.ExtraGem(Game.Score.Kills)?1:0)+(Kind==EnemyKind.SkullI&&WaveBudget.BonusGem(Game.Score.Kills,Game.Rules.Level)?1:0);for(int i=0;i<reward;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
             Game.Pool.ReturnEnemy(this);
         }

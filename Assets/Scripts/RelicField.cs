@@ -9,10 +9,10 @@ namespace EmberArena
         readonly float[] expire=new float[3];
         readonly Vector3[] bases=new Vector3[3];
         float next=19;
-        int slot;
+        int slot; EncounterDeck deck;
         public RelicField(GameLoopManager owner,RetroAssets a)
         {
-            game=owner;
+            game=owner;deck=new EncounterDeck(owner.SmokeMode?8021:System.Guid.NewGuid().GetHashCode());
             for(int i=0;i<3;i++)
             {
                 var node=new GameObject("Eldritch relic "+(RelicKind)i);node.transform.SetParent(owner.transform,false);
@@ -33,7 +33,7 @@ namespace EmberArena
         public bool Available(RelicKind kind)=>nodes[(int)kind].activeSelf;
         public void Tick(float dt)
         {
-            if(game.GameTime>=next){float angle=(slot*137.5f+35)*Mathf.Deg2Rad;Place((RelicKind)(slot%3),new Vector3(Mathf.Cos(angle)*13,0,Mathf.Sin(angle)*13));slot++;next=game.GameTime+24;}
+            if(game.GameTime>=next){float angle=(slot*137.5f+35+deck.Jitter(60))*Mathf.Deg2Rad;Place((RelicKind)deck.NextRelic(),new Vector3(Mathf.Cos(angle)*13,0,Mathf.Sin(angle)*13));slot++;next=game.GameTime+24;}
             for(int i=0;i<3;i++){
                 if(!nodes[i].activeSelf)continue;
                 if(game.GameTime>=expire[i]){nodes[i].SetActive(false);continue;}
@@ -44,6 +44,6 @@ namespace EmberArena
                 }
             }
         }
-        public void Reset(){next=19;slot=0;for(int i=0;i<3;i++)nodes[i].SetActive(false);}
+        public void Reset(){deck=new EncounterDeck(game.SmokeMode?8021:System.Guid.NewGuid().GetHashCode());next=19;slot=0;for(int i=0;i<3;i++)nodes[i].SetActive(false);}
     }
 }

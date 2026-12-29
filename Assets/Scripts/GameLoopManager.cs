@@ -145,6 +145,32 @@ namespace EmberArena
             yield return new WaitForSecondsRealtime(.26f);
             if(!Player.TouchHoming||Player.Weapon.Firing||!Player.Weapon.AttractGems||!hud.VerifyHomingCaption("MOC\nBRAK")){Debug.LogError("EMBER SMOKE FAIL: empty homing blocks gem");Application.Quit(35);yield break;}
             if(!hud.SmokeHomingPress(false)){Debug.LogError("EMBER SMOKE FAIL: homing release");Application.Quit(36);yield break;}hud.SetTouch(false);
+            // New spell forms use the same mobile mode selector and direct PC selection.
+            Pool.ResetAll();if(!Player.Weapon.SelectMode(FocusMode.EmberStar)||Player.Weapon.SelectMode(FocusMode.StormOrb)){Debug.LogError("EMBER SMOKE FAIL: star/orb stage gate");Application.Quit(61);yield break;}
+            Player.TouchFire=true;yield return new WaitForSecondsRealtime(.55f);Player.TouchFire=false;
+            if(Pool.ActiveDaggers<4||Pool.VisibleDaggers<4){Debug.LogError("EMBER SMOKE FAIL: cross star");Application.Quit(62);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"14-ember-star.png"));
+            Pool.ResetAll();for(int i=0;i<150&&Rules.Level<4;i++)Rules.Collect();if(!Player.Weapon.SelectMode(FocusMode.StormOrb)){Debug.LogError("EMBER SMOKE FAIL: orb unlock");Application.Quit(63);yield break;}
+            Player.TouchFire=true;yield return new WaitForSecondsRealtime(.5f);Player.TouchFire=false;
+            if(Pool.ActiveDaggers<1||Pool.VisibleDaggers<1){Debug.LogError("EMBER SMOKE FAIL: orb visible");Application.Quit(64);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"15-storm-orb.png"));Pool.ResetAll();
+            Player.Weapon.SelectMode(FocusMode.Daggers);
+            var anchor=Player.transform.position+Player.transform.forward*12;
+            if(!Pool.SpawnEnemy(EnemyKind.Wraith,anchor+Player.transform.right*2+Vector3.up*2.9f)||!Pool.SpawnEnemy(EnemyKind.Maw,anchor-Player.transform.right*2+Vector3.up*.8f)){Debug.LogError("EMBER SMOKE FAIL: new enemy pools");Application.Quit(65);yield break;}
+            var wraith=FindAnyObjectByType<WraithEnemy>();var maw=FindAnyObjectByType<MawEnemy>();
+            float newEnemyDeadline=Time.realtimeSinceStartup+3;
+            while(wraith&&maw&&(!wraith.Armed||!maw.Armed)&&Time.realtimeSinceStartup<newEnemyDeadline)yield return null;
+            if(!wraith||!maw||!wraith.Armed||!maw.Armed){Debug.LogError("EMBER SMOKE FAIL: new enemy telegraph");Application.Quit(66);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"16-new-enemies.png"));
+            float wraithHp=wraith.HealthFraction,mawHp=maw.HealthFraction;
+            Pool.OrbSplash(wraith.Aim,wraith,1);if(wraith.HealthFraction!=wraithHp){Debug.LogError("EMBER SMOKE FAIL: splash duplicate direct");Application.Quit(67);yield break;}
+            Pool.OrbSplash(maw.Aim,null,1);if(maw.HealthFraction!=mawHp){Debug.LogError("EMBER SMOKE FAIL: splash armor bypass");Application.Quit(68);yield break;}
+            Pool.OrbSplash(wraith.Aim,null,1);if(wraith.HealthFraction>=wraithHp){Debug.LogError("EMBER SMOKE FAIL: splash unarmored");Application.Quit(69);yield break;}
+            int deathFx=Pool.DeathBurstCount;
+            wraith.Hit(10,null,wraith.Aim);
+            if(wraith.Active||Pool.DeathBurstCount!=deathFx+1){Debug.LogError("EMBER SMOKE FAIL: enemy death burst");Application.Quit(70);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"17-enemy-death.png"));
+            Debug.Log("EMBER CHAOS PASS: stage gates, four visible star shards, visible orb, two pooled enemies, armored/direct splash isolation and death burst");
             Pool.ResetAll();director.Reset();director.Tick(30);if(Pool.ActiveEnemies!=1||director.PendingCount<1){Debug.LogError("EMBER SMOKE FAIL: paced wave queue");Application.Quit(25);yield break;}director.Tick(30);if(Pool.ActiveEnemies!=1){Debug.LogError("EMBER SMOKE FAIL: burst repeat");Application.Quit(26);yield break;}
             Pool.ResetAll();for(int i=0;i<WaveBudget.Cap(GameTime);i++)Pool.SpawnEnemy(EnemyKind.SkullI,new Vector3(i*.25f,1.3f,16));if(Pool.TrySummon(EnemyKind.SkullI,new Vector3(0,1.3f,18))){Debug.LogError("EMBER SMOKE FAIL: summon cap");Application.Quit(27);yield break;}
                         Pool.ResetAll();if(!Pool.TrySummon(EnemyKind.SkullI,new Vector3(0,1.3f,18))||!Pool.TrySummon(EnemyKind.SkullI,new Vector3(1,1.3f,18))||Pool.PendingSummons!=2||Pool.ActiveEnemies!=0){Debug.LogError("EMBER SMOKE FAIL: queued summoners");Application.Quit(29);yield break;}Pool.Tick(.01f);if(Pool.ActiveEnemies!=1||Pool.PendingSummons!=1){Debug.LogError("EMBER SMOKE FAIL: summon single release");Application.Quit(30);yield break;}Pool.Tick(.01f);if(Pool.ActiveEnemies!=1){Debug.LogError("EMBER SMOKE FAIL: summoner burst");Application.Quit(31);yield break;}
