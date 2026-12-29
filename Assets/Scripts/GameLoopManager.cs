@@ -47,6 +47,8 @@ namespace EmberArena
         public bool MainMenu=>state==State.Ready;
         public MenuShowcase Showcase {get;private set;}
         public bool SmokeMode {get;private set;}
+        public ArenaRandom Random {get;private set;}
+        int NewRunSeed()=>SmokeMode?0x454D4245:unchecked(System.Environment.TickCount^(int)DateTime.UtcNow.Ticks);
         enum State { Ready,Playing,Paused,Dead,PerkChoice }
         State state;
         SpawnDirector director;ArenaHud hud;float best,slowLeft;
@@ -62,6 +64,7 @@ namespace EmberArena
         {
             Time.timeScale=1;state=State.Ready;Application.targetFrameRate=Application.isMobilePlatform?60:120;Rules=new ArenaRules();Relics=new RelicRules();Score=new RunScore();best=PlayerPrefs.GetFloat(BestKey,0);
             SmokeMode=Array.IndexOf(System.Environment.GetCommandLineArgs(),"-arena-smoke")>=0;
+            Random=new ArenaRandom(NewRunSeed());
             if(!SmokeMode)LoadProfile();
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
@@ -251,7 +254,7 @@ namespace EmberArena
         }
         void ResetRun()
         {
-            Time.timeScale=1;AudioListener.pause=false;Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,best);Physics.SyncTransforms();
+            Time.timeScale=1;AudioListener.pause=false;Random.Reseed(NewRunSeed());Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,best);Physics.SyncTransforms();
         }
         void Update()
         {
@@ -275,7 +278,7 @@ namespace EmberArena
             if(!Player.TouchMode&&Cursor.lockState!=CursorLockMode.Locked){Pause();return;}
             if(slowLeft>0){slowLeft-=Time.unscaledDeltaTime;if(slowLeft<=0)Time.timeScale=1;}
             float dt=ArenaRules.ClampFrame(Time.deltaTime);GameTime+=dt;Score.Tick(dt);
-            if(Relics.WaveOffer(WaveNumber)){OpenPerks();return;}
+            if(Relics.WaveOffer(WaveNumber,Random)){OpenPerks();return;}
             Player.Tick(dt);if(!Playing)return;
             Relics.Tick(dt);Powerups.Tick(dt);director.Tick(GameTime);Pool.Tick(dt);
             if(Playing){
@@ -292,7 +295,7 @@ namespace EmberArena
         {
             Rewards.Gem();Audio.Play(Sfx.GemChime,p,.65f,.95f+Rules.Level*.055f);hud.MarkGem();
             if(Rules.Collect()){Audio.Play(Sfx.LevelUpChord,p,.8f,1,true);Pool.Sparks(p,20);Player.Kick(2.2f);
-                Relics.Offer();if(Relics.ChoicePending)OpenPerks();
+                Relics.Offer(Random);if(Relics.ChoicePending)OpenPerks();
             }
         }
         void OpenPerks()
