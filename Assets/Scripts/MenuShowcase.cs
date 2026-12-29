@@ -6,11 +6,11 @@ namespace EmberArena
     {
         readonly GameObject root;readonly Transform orb,orbit,pedestal,eye;
         readonly Transform[] tendrils=new Transform[8];
-        readonly Light key,eyeGlow;readonly Camera view;
+        readonly Light key,eyeGlow;readonly Camera view;readonly PlayerController player;
         public bool Visible=>root.activeSelf;
         public MenuShowcase(GameLoopManager owner,RetroAssets a)
         {
-            view=owner.Player.View;root=new GameObject("Title showcase - not gameplay");root.transform.SetParent(owner.transform,false);
+            player=owner.Player;view=player.View;root=new GameObject("Title showcase - not gameplay");root.transform.SetParent(owner.transform,false);
             root.transform.position=view.ViewportToWorldPoint(new Vector3(.81f,.54f,10f));root.transform.localScale=Vector3.one*.85f;
             orb=new GameObject("Slumbering Oracle").transform;orb.SetParent(root.transform,false);
             a.MeshObject(orb,"Oracle ancient shell",a.OracleShell,a.Obsidian,Vector3.zero).transform.localScale=Vector3.one*2.35f;
@@ -30,20 +30,21 @@ namespace EmberArena
         public void Tick(float time)
         {
             if(!Visible)return;root.transform.position=view.ViewportToWorldPoint(new Vector3(.81f,.54f,10f));
-            float breath=Mathf.Sin(time*1.1f);
+            float motion=player.ReduceMotion?.28f:1f;
+            float breath=Mathf.Sin(time*1.1f)*motion;
             orb.localPosition=Vector3.up*(breath*.18f);
-            orb.localRotation=Quaternion.Euler(0,180+Mathf.Sin(time*.42f)*12,Mathf.Sin(time*.7f)*3);
+            orb.localRotation=Quaternion.Euler(0,180+Mathf.Sin(time*.42f)*12*motion,Mathf.Sin(time*.7f)*3*motion);
             orb.localScale=Vector3.one*(1f+breath*.012f);
-            eye.localScale=Vector3.one*(4f+Mathf.Sin(time*2.4f)*.12f);
-            eye.localRotation=Quaternion.Euler(0,Mathf.Sin(time*.65f)*9,Mathf.Sin(time*1.8f)*3);
+            eye.localScale=Vector3.one*(4f+Mathf.Sin(time*2.4f)*.12f*motion);
+            eye.localRotation=Quaternion.Euler(0,Mathf.Sin(time*.65f)*9*motion,Mathf.Sin(time*1.8f)*3*motion);
             for(int i=0;i<tendrils.Length;i++){
                 float phase=time*1.55f+i*.79f;
-                tendrils[i].localRotation=Quaternion.Euler(Mathf.Sin(phase)*13,Mathf.Cos(phase*.73f)*8,Mathf.Cos(phase)*11);
+                tendrils[i].localRotation=Quaternion.Euler(Mathf.Sin(phase)*13*motion,Mathf.Cos(phase*.73f)*8*motion,Mathf.Cos(phase)*11*motion);
             }
-            orbit.localRotation=Quaternion.Euler(0,0,time*11);
-            pedestal.localRotation=Quaternion.Euler(0,time*7,0);
-            key.intensity=4f+.4f*Mathf.Sin(time*2.1f);
-            eyeGlow.intensity=1.6f+.42f*Mathf.Sin(time*2.4f);
+            orbit.localRotation=Quaternion.Euler(0,0,time*11*motion);
+            pedestal.localRotation=Quaternion.Euler(0,time*7*motion,0);
+            key.intensity=4f+.4f*Mathf.Sin(time*2.1f)*motion;
+            eyeGlow.intensity=1.6f+.42f*Mathf.Sin(time*2.4f)*motion;
         }
     }
 }
