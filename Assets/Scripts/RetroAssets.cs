@@ -7,6 +7,7 @@ namespace EmberArena
     {
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
         public Material Stone, Bone, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
+        public Material ProjectileEmber,ProjectileAmber,ProjectileViolet,ProjectileCyan,ProjectileGreen,ProjectileCore;
         public Mesh Dagger, Gem, Platform, Ring, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, Tendril, StoneRim;
         public Font Font { get; private set; }
         public void Build()
@@ -22,6 +23,7 @@ namespace EmberArena
             Ash = Surface(new Color(.31f,.29f,.30f),new Color(.13f,.08f,.1f));
             Obsidian=Surface(new Color(.07f,.065f,.08f),new Color(.018f,.012f,.026f));
             Verdigris=Surface(new Color(.16f,.34f,.33f),new Color(.02f,.15f,.12f));
+            ProjectileEmber=Unlit(new Color(1,.27f,.045f));ProjectileAmber=Unlit(new Color(1,.72f,.08f));ProjectileViolet=Unlit(new Color(.8f,.42f,1));ProjectileCyan=Unlit(new Color(.25f,.9f,1));ProjectileGreen=Unlit(new Color(.28f,1,.48f));ProjectileCore=Unlit(new Color(1,.97f,.78f));
             Texture2D tiles = Own(new Texture2D(128,128,TextureFormat.RGBA32,false));
             tiles.name="Procedural stone"; tiles.filterMode=FilterMode.Point; tiles.wrapMode=TextureWrapMode.Repeat;
             var px = new Color32[128*128];var rng=new System.Random(263);
@@ -43,6 +45,7 @@ namespace EmberArena
             Tendril=Own(EldritchModels.Tendril());StoneRim=Own(EldritchModels.PlatformEdge(ArenaRules.Radius));
         }
         public T Own<T>(T resource) where T:UnityEngine.Object { owned.Add(resource);return resource; }
+        Material Unlit(Color color){Shader shader=Shader.Find("Unlit/Color");if(!shader)shader=Shader.Find("Sprites/Default");var material=Own(new Material(shader));if(material.HasProperty("_Color"))material.color=color;return material;}
         public Material Surface(Color baseColor,Color glow)
         {
             var anchor=Resources.Load<Material>("ArenaShaderAnchor");

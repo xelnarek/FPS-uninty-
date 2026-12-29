@@ -39,3 +39,6 @@ Ported selected Android companion design features from FPS-unity-wersja-2- (a514
 
 ### 0.7.0 — Combat depth
 Original dagger path remains unchanged. Level II adds the concentrated fictional Void Lance, Level III the wide Reaper Scythe; Q / 1–3 / ZMIANA cycles available forms, homing remains separate. Nearby hostile direction hints are sampled every 120 ms and only for close active enemies outside the forward view. Android versionCode increments for upgrades.
+
+### 0.8.0 — Android responsiveness and projectile visibility
+Report-driven hotfix: adaptive mobile render aspect and safe-area menus, no gesture drag threshold, screen-height-normalized look and visible move joystick. Unlit pooled projectile cores and bounded streaks make shots visible without extra mobile point lights. Deterministic aspect checks and real Unity EventSystem multi-pointer routing smoke; hardware Android retest remains required.
