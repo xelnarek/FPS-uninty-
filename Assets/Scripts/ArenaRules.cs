@@ -36,7 +36,11 @@ namespace EmberArena
             Charges--; return true;
         }
         public void Reset() { Level = 1; Gems = 0; Charges = 0; }
-        public static float ClampFrame(float dt) => Math.Max(0f, Math.Min(dt, .05f));
+        public static float ClampFrame(float dt)
+        {
+            if(float.IsNaN(dt))return 0f;
+            return Math.Max(0f,Math.Min(dt,.05f));
+        }
         public static bool AtFloor(float x, float z) => x*x + z*z <= Radius*Radius;
         public static bool Magnet(bool firing, float quiet, bool alive) => alive && !firing && quiet <= 0f;
         public static bool FallDeath(float y) => y < VoidY;
@@ -190,6 +194,7 @@ namespace EmberArena
         bool rewarded;
         public bool Begin(float seconds=Cooldown){
             if(Recharge>0)return false;
+            if(float.IsNaN(seconds)||float.IsInfinity(seconds))seconds=Cooldown;
             Remaining=Duration;Recharge=Math.Max(Duration,seconds);rewarded=false;return true;
         }
         public bool Evade(){
