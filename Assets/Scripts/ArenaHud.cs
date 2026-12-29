@@ -23,6 +23,7 @@ namespace EmberArena
         bool confirmRefund;
         Text refund;
         int previousXp=-1,previousDash=-1;
+        bool previousDashTouch;
         string previousPhase;
         Sprite plate;
         static readonly Vector2 Mid=new Vector2(.5f,.5f);
@@ -374,16 +375,30 @@ namespace EmberArena
         }
         void Update(){
             ApplySafeArea();
-            if(overlay&&overlay.activeInHierarchy){
-                var bounds=menuRoot.rect;
-                if(bounds.width>16&&bounds.height>16){
-                    FitCard(detailCard,bounds);FitCard(perkCard,bounds);FitCard(trainingCard,bounds);
-                }
-            }
+            ReflowMenu();
             if(menuCard&&menuCard.activeInHierarchy){
-                UpdateMenuLayout();
                 if(!game.Player.ReduceMotion)crest.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(Time.unscaledTime*.72f)*8);
             }
+        }
+        public void ReflowMenu(){
+            if(!overlay||!overlay.activeInHierarchy||!menuRoot)return;
+            var bounds=menuRoot.rect;
+            if(bounds.width<=16||bounds.height<=16)return;
+            FitCard(detailCard,bounds);FitCard(perkCard,bounds);FitCard(trainingCard,bounds);
+            if(menuCard&&menuCard.activeInHierarchy)UpdateMenuLayout();
+        }
+        public bool VerifySmokeMenuBounds(){
+            if(!game.SmokeMode||!overlay.activeInHierarchy)return true;
+            var corners=new Vector3[4];var bounds=menuRoot.rect;
+            foreach(var card in new[]{menuCard,detailCard,perkCard,trainingCard}){
+                if(!card||!card.activeInHierarchy)continue;
+                ((RectTransform)card.transform).GetWorldCorners(corners);
+                foreach(var corner in corners){
+                    Vector3 local=menuRoot.InverseTransformPoint(corner);
+                    if(local.x<bounds.xMin-.5f||local.x>bounds.xMax+.5f||local.y<bounds.yMin-.5f||local.y>bounds.yMax+.5f)return false;
+                }
+            }
+            return true;
         }
         static void FitCard(GameObject card,Rect bounds){
             if(!card||!card.activeSelf)return;
@@ -395,7 +410,7 @@ namespace EmberArena
             if(!menuCard||!game)return;
             var r=menuCard.GetComponent<RectTransform>();
             float width=menuRoot.rect.width,height=menuRoot.rect.height;
-            if(width<=1||height<=1)return;
+            if(width<=16||height<=16)return;
             float scale=Mathf.Min(1f,Mathf.Min((height-16)/464f,(width-16)/472f));
             float x=game.MainMenu&&width>=780?-width*.5f+width*.054f+236*scale:0;
             if(Mathf.Abs(r.anchoredPosition.x-x)>1)r.anchoredPosition=new Vector2(x,0);
@@ -443,9 +458,10 @@ namespace EmberArena
             int xp=game.Rewards.Preview(time);
             if(xp!=previousXp){runXp.text="+"+xp+" PD  /  po śmierci";previousXp=xp;}
             int state=dash.Riposte>0?-2:dash.Dodging?-1:Mathf.CeilToInt(dash.Recharge*10);
-            if(state!=previousDash){
+            bool touchMode=game.Player.TouchMode;
+            if(state!=previousDash||touchMode!=previousDashTouch){
                 stepState.text=state==-2?"KONTRA   +50%":state==-1?"USKOK":state>0?"UNIK    "+(state*.1f).ToString("0.0")+" s":game.Player.TouchMode?"UNIK GOTOWY":"[F]  UNIK GOTOWY";
-                dashFill.color=state<0?Gold:Ice;previousDash=state;
+                dashFill.color=state<0?Gold:Ice;previousDash=state;previousDashTouch=touchMode;
             }
             if(dashButton)dashButton.color=dash.Recharge>0?new Color(.6f,.68f,.71f):Ice;
             dashFill.rectTransform.sizeDelta=new Vector2(170*Mathf.Clamp01(1-dash.Recharge/game.Profile.DashSeconds),4);

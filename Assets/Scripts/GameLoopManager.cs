@@ -159,8 +159,13 @@ namespace EmberArena
             var beforeStep=Player.transform.position;Player.QueueDash();yield return null;
             if(!Dash.Dodging){Debug.LogError("EMBER SMOKE FAIL: dash");Application.Quit(41);yield break;}
             EnemyContact(Player.transform.position);
-            for(int i=0;i<180&&Dash.Dodging;i++)yield return null;
-            if(!Playing||Dash.Riposte<=0||(Player.transform.position-beforeStep).sqrMagnitude<9){Debug.LogError("EMBER SMOKE FAIL: riposte");Application.Quit(42);yield break;}
+            // The native player can run thousands of frames/s while hidden. Test elapsed time, not a frame count.
+            float stepDeadline=Time.realtimeSinceStartup+2f;
+            while(Dash.Dodging&&Time.realtimeSinceStartup<stepDeadline)yield return null;
+            var deltaStep=Player.transform.position-beforeStep;
+            float distance=new Vector2(deltaStep.x,deltaStep.z).magnitude;
+            Debug.Log("EMBER dodge distance="+distance.ToString("F3")+" remaining="+Dash.Remaining.ToString("F3")+" riposte="+Dash.Riposte.ToString("F3"));
+            if(!Playing||Dash.Dodging||Dash.Riposte<=0||distance<3f||distance>4.1f){Debug.LogError("EMBER SMOKE FAIL: riposte");Application.Quit(42);yield break;}
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
@@ -179,14 +184,16 @@ namespace EmberArena
                     foreach(var node in c.GetComponentsInChildren<Transform>(true)){layerMap[node.gameObject]=node.gameObject.layer;node.gameObject.layer=31;}
                     c.renderMode=RenderMode.ScreenSpaceCamera;c.worldCamera=uiCamera;c.planeDistance=1;
                 }
-                Canvas.ForceUpdateCanvases();uiCamera.Render();RenderTexture.active=rt;
+                Canvas.ForceUpdateCanvases();hud.ReflowMenu();Canvas.ForceUpdateCanvases();
+                if(!hud.VerifySmokeMenuBounds()){Debug.LogError("EMBER SMOKE FAIL: menu outside safe area");Application.Quit(43);return;}
+                uiCamera.Render();RenderTexture.active=rt;
                 var frame=new Texture2D(1280,720,TextureFormat.RGB24,false);frame.ReadPixels(new Rect(0,0,1280,720),0,0);frame.Apply();
                 File.WriteAllBytes(path,frame.EncodeToPNG());Destroy(frame);
             }finally{
                 RenderTexture.active=previous;
                 for(int i=0;i<canvases.Length;i++){var c=canvases[i];c.renderMode=priorMode[i];c.worldCamera=priorCamera[i];c.planeDistance=priorDistance[i];}
                 foreach(var e in layerMap)e.Key.layer=e.Value;
-                uiCamera.targetTexture=null;rt.Release();Destroy(rt);Destroy(cameraObject);Canvas.ForceUpdateCanvases();
+                uiCamera.targetTexture=null;rt.Release();Destroy(rt);Destroy(cameraObject);Canvas.ForceUpdateCanvases();hud.ReflowMenu();
             }
         }
         void BuildArena()
