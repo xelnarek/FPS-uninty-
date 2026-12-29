@@ -64,7 +64,7 @@ namespace EmberArena
             {
                 int j=random.Range(0,i+1);var swap=eligible[i];eligible[i]=eligible[j];eligible[j]=swap;
             }
-            offeredCount=Math.Min(offered.Length,count);
+            offeredCount=Math.Min(3,count);
             for(int i=0;i<offeredCount;i++)offered[i]=eligible[i];
             ChoicePending=offeredCount>0;
         }
