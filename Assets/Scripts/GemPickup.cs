@@ -9,7 +9,7 @@ namespace EmberArena
             game=owner;assets.MeshObject(transform,"Gem",assets.Gem,assets.Ember,Vector3.zero);glow=RetroAssets.Glow(transform,new Color(1,.03f,.025f),2.6f,.85f);gameObject.SetActive(false);
         }
         public void Spawn(Vector3 p)
-        {transform.position=p;velocity=Random.insideUnitSphere*2.7f+Vector3.up*2.6f;gameObject.SetActive(true);}
+        {transform.position=p;velocity=ArenaRandomVectors.InsideUnitSphere(game.Random)*2.7f+Vector3.up*2.6f;gameObject.SetActive(true);}
         public void Push(Vector3 v){velocity+=v;}
         public void Tick(float dt)
         {

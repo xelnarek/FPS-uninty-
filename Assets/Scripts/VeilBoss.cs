@@ -52,7 +52,7 @@ namespace EmberArena
             Vector3 p=transform.position;Vector2 clamped=Vector2.ClampMagnitude(new Vector2(p.x,p.z),21.5f);transform.position=new Vector3(clamped.x,1.65f+Mathf.Sin(Age*2)*.24f,clamped.y);
             Face(new Vector3(target.x,transform.position.y,target.z),dt,5);
             crown.Rotate(0,(Enraged?55:30)*dt,0);for(int i=0;i<feelers.Length;i++)feelers[i].localRotation=Quaternion.Euler(Mathf.Sin(Age*3+i)*30,0,i*35+Mathf.Cos(Age*2+i)*16);
-            if(Age>=nextSummon){nextSummon=Age+(Enraged?7.5f:9f);for(int i=0;i<3;i++)Game.Pool.TrySummon(EnemyKind.SkullI,transform.position+Random.insideUnitSphere*2);}
+            if(Age>=nextSummon){nextSummon=Age+(Enraged?7.5f:9f);for(int i=0;i<3;i++)Game.Pool.TrySummon(EnemyKind.SkullI,transform.position+ArenaRandomVectors.InsideUnitSphere(Game.Random)*2);}
         }
         protected override bool Damage(float amount,EnemyHitbox box)
         {

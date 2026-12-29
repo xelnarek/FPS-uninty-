@@ -2,7 +2,28 @@ using UnityEngine;
 
 namespace EmberArena
 {
-    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss }
+    internal static class ArenaRandomVectors
+    {
+        public static Vector2 InsideUnitCircle(ArenaRandom random)
+        {
+            for(int i=0;i<16;i++)
+            {
+                var point=new Vector2(random.Range(-1f,1f),random.Range(-1f,1f));
+                if(point.sqrMagnitude<=1f&&point.sqrMagnitude>.0001f)return point;
+            }
+            return Vector2.right*.25f;
+        }
+        public static Vector3 InsideUnitSphere(ArenaRandom random)
+        {
+            for(int i=0;i<16;i++)
+            {
+                var point=new Vector3(random.Range(-1f,1f),random.Range(-1f,1f),random.Range(-1f,1f));
+                if(point.sqrMagnitude<=1f&&point.sqrMagnitude>.0001f)return point;
+            }
+            return Vector3.up*.25f;
+        }
+    }
+
     public abstract class EnemyBase : MonoBehaviour
     {
         protected GameLoopManager Game;
@@ -66,7 +87,7 @@ namespace EmberArena
                 float r=(BossTitle==null?.86f:1.55f)+.10f*Mathf.Sin(Age*18);
                 warning.transform.localScale=new Vector3(r,1,r);
             }else if(warning.activeSelf)warning.SetActive(false);
-            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f,from))Game.EnemyContact(transform.position);
+            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f,from))Game.EnemyContact(transform.position,Kind==EnemyKind.Centipede||Kind==EnemyKind.Maw||BossTitle!=null?55:Kind==EnemyKind.Squid||Kind==EnemyKind.SkullII||Kind==EnemyKind.Wraith?45:34);
             if(Active&&transform.position.y<-8f)Game.Pool.ReturnEnemy(this);
         }
         protected virtual bool CanContact(Vector3 player,Vector3 from)
@@ -108,7 +129,7 @@ namespace EmberArena
         protected void Kill()
         {
             if(!Active)return;
-            Game.RegisterKill(BossTitle!=null);Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,.7f);Game.Pool.Sparks(p,8);Game.Pool.Impact(p,Assets.ProjectileAmber,BossTitle==null?.76f:1.75f);
+            Game.RegisterKill(BossTitle!=null);Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,BossTitle!=null?.9f:.7f,BossTitle!=null?.64f:Kind==EnemyKind.Wraith?1.27f:Kind==EnemyKind.Maw?.76f:1f);Game.Pool.DeathBurst(p,Kind,BossTitle!=null);
             int reward=Drops+(Game.Profile.ExtraGem(Game.Score.Kills)?1:0)+(Kind==EnemyKind.SkullI&&WaveBudget.BonusGem(Game.Score.Kills,Game.Rules.Level)?1:0);for(int i=0;i<reward;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
             Game.Pool.ReturnEnemy(this);
         }

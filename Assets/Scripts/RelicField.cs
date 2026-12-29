@@ -9,10 +9,10 @@ namespace EmberArena
         readonly float[] expire=new float[3];
         readonly Vector3[] bases=new Vector3[3];
         float next=19;
-        int slot;
+        int slot; EncounterDeck deck;
         public RelicField(GameLoopManager owner,RetroAssets a)
         {
-            game=owner;
+            game=owner;deck=new EncounterDeck(owner.Random.Seed^8021);
             for(int i=0;i<3;i++)
             {
                 var node=new GameObject("Eldritch relic "+(RelicKind)i);node.transform.SetParent(owner.transform,false);
@@ -33,17 +33,17 @@ namespace EmberArena
         public bool Available(RelicKind kind)=>nodes[(int)kind].activeSelf;
         public void Tick(float dt)
         {
-            if(game.GameTime>=next){float angle=(slot*137.5f+35)*Mathf.Deg2Rad;Place((RelicKind)(slot%3),new Vector3(Mathf.Cos(angle)*13,0,Mathf.Sin(angle)*13));slot++;next=game.GameTime+24;}
+            if(game.GameTime>=next){float angle=(slot*137.5f+35+deck.Jitter(60))*Mathf.Deg2Rad;Place((RelicKind)deck.NextRelic(),new Vector3(Mathf.Cos(angle)*13,0,Mathf.Sin(angle)*13));slot++;next=game.GameTime+24;}
             for(int i=0;i<3;i++){
                 if(!nodes[i].activeSelf)continue;
                 if(game.GameTime>=expire[i]){nodes[i].SetActive(false);continue;}
                 nodes[i].transform.position=bases[i]+Vector3.up*(Mathf.Sin(game.GameTime*3+i)*.16f);
                 nodes[i].transform.Rotate(0,42*dt,0);
                 if((nodes[i].transform.position-game.Player.transform.position-Vector3.up*.83f).sqrMagnitude<1.1f*1.1f){
-                    nodes[i].SetActive(false);game.Relics.Activate((RelicKind)i);game.Audio.Play(Sfx.LevelUpChord,nodes[i].transform.position,.6f,1.2f,true);game.Pool.Sparks(nodes[i].transform.position,14);
+                    nodes[i].SetActive(false);game.Relics.Activate((RelicKind)i);game.Vitality.Heal(i==(int)RelicKind.Veil?30:15);game.Audio.Play(Sfx.LevelUpChord,nodes[i].transform.position,.6f,1.2f,true);game.Pool.Sparks(nodes[i].transform.position,14);
                 }
             }
         }
-        public void Reset(){next=19;slot=0;for(int i=0;i<3;i++)nodes[i].SetActive(false);}
+        public void Reset(){deck=new EncounterDeck(game.Random.Seed^8021);next=19;slot=0;for(int i=0;i<3;i++)nodes[i].SetActive(false);}
     }
 }

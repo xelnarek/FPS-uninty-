@@ -4,7 +4,7 @@ namespace EmberArena
     // An original cosmic-horror sentry, distinct from the charging Veil Guardian.
     public sealed class OracleBoss:EnemyBase
     {
-        Transform eye,orbit;float angle,nextBrood,wake;
+        Transform eye,orbit;readonly Transform[] veins=new Transform[8];Light eyeGlow;float angle,nextBrood,wake;
         protected override float HP=>23;
         protected override int Drops=>11;
         protected override float HitRadius=>1.15f;
@@ -25,8 +25,8 @@ namespace EmberArena
                 var talon=Assets.MeshObject(orbit,"Stellar talon",Assets.Dagger,i%2==0?Assets.Amber:Assets.Verdigris,v);talon.transform.localRotation=Quaternion.Euler(0,0,a*Mathf.Rad2Deg-90);talon.transform.localScale=new Vector3(1.35f,1.7f,1.35f);
             }
                         var ring=Assets.MeshObject(Visual,"Oracle carved aperture",Assets.IrisRim,Assets.Metal,new Vector3(0,.15f,.81f));ring.transform.localRotation=Quaternion.Euler(90,0,0);ring.transform.localScale=Vector3.one*.52f;
-            for(int j=0;j<8;j++){float a=j*Mathf.PI*.25f;var vein=Assets.MeshObject(Visual,"Twisted carapace crest",Assets.Tendril,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.56f,Mathf.Sin(a)*.68f,.42f));vein.transform.localRotation=Quaternion.Euler(25,0,a*Mathf.Rad2Deg-90);vein.transform.localScale=new Vector3(.77f,.64f,.77f);}
-            RetroAssets.Glow(gem.transform,new Color(.15f,.85f,.55f),7,1.8f);
+            for(int j=0;j<8;j++){float a=j*Mathf.PI*.25f;var vein=Assets.MeshObject(Visual,"Twisted carapace crest",Assets.Tendril,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.56f,Mathf.Sin(a)*.68f,.42f));vein.transform.localRotation=Quaternion.Euler(25,0,a*Mathf.Rad2Deg-90);vein.transform.localScale=new Vector3(.77f,.64f,.77f);veins[j]=vein.transform;}
+            eyeGlow=RetroAssets.Glow(gem.transform,new Color(.15f,.85f,.55f),7,1.8f);
         }
         protected override void OnSpawn(){angle=Mathf.Atan2(transform.position.z,transform.position.x);nextBrood=6;wake=0;}
         public override void Hit(float amount,EnemyHitbox box,Vector3 where)
@@ -40,8 +40,22 @@ namespace EmberArena
             float prior=wake;wake=(wake+dt)%6.5f;if(prior<2.2f&&wake>=2.2f)Game.Pool.CastBolt(this);if(wake<prior)Game.Audio.Play(Sfx.BossCue,transform.position,.75f,1.12f);eye.localScale=Vector3.one*(wake<1.1f?.55f:2.7f);
             angle+=.22f*dt*(Enraged?1.18f:1f);float radius=13+Mathf.Sin(Age*.7f)*3.2f;
             transform.position=new Vector3(Mathf.Cos(angle)*radius,2.0f+Mathf.Sin(Age*2)*.6f,Mathf.Sin(angle)*radius);
-            Face(Game.Player.transform.position+Vector3.up*1.35f,dt,4);orbit.Rotate(0,0,(Enraged?76:45)*dt);
-            if(Age>=nextBrood){nextBrood=Age+(Enraged?6f:7f);for(int i=0;i<3;i++){float a=angle+i*2.094f;Game.Pool.TrySummon(EnemyKind.Spiderling,new Vector3(transform.position.x+Mathf.Cos(a)*1.8f,.3f,transform.position.z+Mathf.Sin(a)*1.8f));}}
+            Face(Game.Player.transform.position+Vector3.up*1.35f,dt,4);
+            orbit.Rotate(0,0,(Enraged?76:45)*dt);
+            float pulse=Mathf.Sin(Age*(Enraged?6.2f:3.1f));
+            eyeGlow.intensity=(Enraged?2.45f:1.8f)+pulse*.34f;
+            for(int i=0;i<veins.Length;i++){
+                float phase=Age*(Enraged?4.8f:2.7f)+i*.73f;
+                veins[i].localRotation=Quaternion.Euler(25+Mathf.Sin(phase)*17,Mathf.Cos(phase*.7f)*9,i*45+Mathf.Cos(phase)*13);
+            }
+            if(Age>=nextBrood){
+                nextBrood=Age+(Enraged?6f:7f);
+                for(int i=0;i<3;i++){
+                    float a=angle+i*2.094f+Game.Random.Range(-.18f,.18f);
+                    float broodRadius=Game.Random.Range(1.45f,2.15f);
+                    Game.Pool.TrySummon(EnemyKind.Spiderling,new Vector3(transform.position.x+Mathf.Cos(a)*broodRadius,.3f,transform.position.z+Mathf.Sin(a)*broodRadius));
+                }
+            }
         }
         protected override bool Damage(float amount,EnemyHitbox box)
         {

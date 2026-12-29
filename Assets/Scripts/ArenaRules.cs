@@ -36,7 +36,11 @@ namespace EmberArena
             Charges--; return true;
         }
         public void Reset() { Level = 1; Gems = 0; Charges = 0; }
-        public static float ClampFrame(float dt) => Math.Max(0f, Math.Min(dt, .05f));
+        public static float ClampFrame(float dt)
+        {
+            if(float.IsNaN(dt))return 0f;
+            return Math.Max(0f,Math.Min(dt,.05f));
+        }
         public static bool AtFloor(float x, float z) => x*x + z*z <= Radius*Radius;
         public static bool Magnet(bool firing, float quiet, bool alive) => alive && !firing && quiet <= 0f;
         public static bool FallDeath(float y) => y < VoidY;
@@ -46,8 +50,15 @@ namespace EmberArena
     {
         public const int LayoutCount=4;
         public static int Layout(int value)=>Math.Max(0,Math.Min(LayoutCount-1,value));
-        public static float Fov(float value)=>Math.Max(70f,Math.Min(110f,value));
-        public static float Opacity(float value)=>Math.Max(.35f,Math.Min(1f,value));
+        public static float Fov(float value)=>FiniteClamp(value,86f,70f,110f);
+        public static float Opacity(float value)=>FiniteClamp(value,.78f,.35f,1f);
+        public static float Sensitivity(float value)=>FiniteClamp(value,1f,.7f,1.35f);
+        public static float Volume(float value,float fallback)=>FiniteClamp(value,fallback,0f,1f);
+        static float FiniteClamp(float value,float fallback,float min,float max)
+        {
+            if(float.IsNaN(value)||float.IsInfinity(value))value=fallback;
+            return Math.Max(min,Math.Min(max,value));
+        }
         public static float ButtonScale(int layout)=>Layout(layout)==2?.8f:Layout(layout)==3?1.12f:1f;
         public static float TouchX(float x,int layout)=>Layout(layout)==1?1-x:x;
         public static float EdgeDanger(float x,float z)=>Math.Max(0f,Math.Min(1f,((float)Math.Sqrt(x*x+z*z)-20f)/4f));
@@ -65,14 +76,36 @@ namespace EmberArena
         public void Tick(float dt){Remaining=Math.Max(0f,Remaining-Math.Max(0f,dt));if(Remaining==0)Combo=0;}
         public void Reset(){Kills=Combo=PeakCombo=0;Remaining=0;}
     }
-    public enum FocusMode{Daggers,Lance,Scythe}
+    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw }
+    // Per-run RNG is isolated from particles and frame timing. A seed is enough to replay the encounter choices.
+    public sealed class EncounterDeck
+    {
+        readonly Random random;
+        readonly int[] relics={0,1,2};
+        int relicAt=3;
+        public EncounterDeck(int seed){random=new Random(seed);}
+        public float Jitter(float extent)=>(float)(random.NextDouble()*2-1)*Math.Max(0,extent);
+        public EnemyKind Pick(float seconds)
+        {
+            int roll=random.Next(100);
+            if(seconds<15)return roll<85?EnemyKind.SkullI:EnemyKind.Squid;
+            if(seconds<30)return roll<65?EnemyKind.SkullI:roll<85?EnemyKind.Squid:EnemyKind.SkullII;
+            if(seconds<50)return roll<36?EnemyKind.SkullI:roll<55?EnemyKind.SkullII:roll<73?EnemyKind.Squid:roll<88?EnemyKind.Wraith:EnemyKind.Spider;
+            return roll<25?EnemyKind.SkullI:roll<43?EnemyKind.SkullII:roll<55?EnemyKind.Squid:roll<67?EnemyKind.Wraith:roll<79?EnemyKind.Spider:roll<90?EnemyKind.Maw:EnemyKind.Centipede;
+        }
+        public int NextRelic(){
+            if(relicAt==3){for(int i=2;i>0;i--){int j=random.Next(i+1);int v=relics[i];relics[i]=relics[j];relics[j]=v;}relicAt=0;}
+            return relics[relicAt++];
+        }
+    }
+    public enum FocusMode{Daggers,Lance,Scythe,EmberStar,StormOrb}
     public static class FocusRules
     {
-        public static bool Unlocked(FocusMode mode,int level)=>mode==FocusMode.Daggers||mode==FocusMode.Lance&&level>=2||mode==FocusMode.Scythe&&level>=3;
-        public static FocusMode Next(FocusMode mode,int level){for(int i=1;i<=3;i++){var candidate=(FocusMode)(((int)mode+i)%3);if(Unlocked(candidate,level))return candidate;}return FocusMode.Daggers;}
-        public static float Interval(FocusMode mode)=>mode==FocusMode.Lance?.48f:mode==FocusMode.Scythe?.62f:.11f;
-        public static int Count(FocusMode mode)=>mode==FocusMode.Scythe?7:1;
-        public static float Strength(FocusMode mode)=>mode==FocusMode.Lance?4.8f:mode==FocusMode.Scythe?1.35f:1f;
+        public static bool Unlocked(FocusMode mode,int level)=>mode==FocusMode.Daggers||mode==FocusMode.Lance&&level>=2||(mode==FocusMode.Scythe||mode==FocusMode.EmberStar)&&level>=3||mode==FocusMode.StormOrb&&level>=4;
+        public static FocusMode Next(FocusMode mode,int level){for(int i=1;i<=5;i++){var candidate=(FocusMode)(((int)mode+i)%5);if(Unlocked(candidate,level))return candidate;}return FocusMode.Daggers;}
+        public static float Interval(FocusMode mode)=>mode==FocusMode.Lance?.48f:mode==FocusMode.Scythe?.62f:mode==FocusMode.EmberStar?.38f:mode==FocusMode.StormOrb?.95f:.11f;
+        public static int Count(FocusMode mode)=>mode==FocusMode.Scythe?7:mode==FocusMode.EmberStar?4:1;
+        public static float Strength(FocusMode mode)=>mode==FocusMode.Lance?4.8f:mode==FocusMode.Scythe?1.35f:mode==FocusMode.EmberStar?1.6f:mode==FocusMode.StormOrb?3.6f:1f;
         // Nearby hostile directions, excluding forward-visible and distant actors.
         public static int ThreatSector(float side,float forward,float distance)
         {
@@ -173,6 +206,22 @@ namespace EmberArena
         }
     }
 
+    // Run-local vitality: no regeneration after death, no carryover.
+    public sealed class RunVitality
+    {
+        public const int MaxHp=100;
+        public int Hp{get;private set;}=MaxHp;
+        public float Grace{get;private set;}
+        public float Flash{get;private set;}
+        public bool TakeHit(int damage){
+            if(Hp<=0||damage<=0||Grace>0)return false;
+            Hp=Math.Max(0,Hp-damage);Grace=1.05f;Flash=1;return true;
+        }
+        public void Heal(int amount){if(Hp>0&&amount>0)Hp=(int)Math.Min(MaxHp,(long)Hp+amount);}
+        public void Tick(float dt){if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;Grace=Math.Max(0,Grace-dt);Flash=Math.Max(0,Flash-dt*2.8f);}
+        public void Reset(){Hp=MaxHp;Grace=Flash=0;}
+        public void End(){Hp=0;Grace=Flash=0;}
+    }
     public sealed class RiftStep
     {
         public const float Duration=.18f,Distance=3.65f,Cooldown=2.6f;
@@ -183,6 +232,7 @@ namespace EmberArena
         bool rewarded;
         public bool Begin(float seconds=Cooldown){
             if(Recharge>0)return false;
+            if(float.IsNaN(seconds)||float.IsInfinity(seconds))seconds=Cooldown;
             Remaining=Duration;Recharge=Math.Max(Duration,seconds);rewarded=false;return true;
         }
         public bool Evade(){

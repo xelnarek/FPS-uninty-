@@ -51,7 +51,13 @@ namespace EmberArena
             {
                 if(vertices.Count==0)return;
                 var mesh=assets.Own(new Mesh{name=name});mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
-                assets.MeshObject(parent,name,mesh,material,Vector3.zero);
+                var piece=assets.MeshObject(parent,name,mesh,material,Vector3.zero);
+                var renderer=piece.GetComponent<MeshRenderer>();
+                bool architectural=name=="Cathedral ashlar and voussoirs"||name=="Carved ribs and capitals";
+                if(renderer&&architectural){
+                    renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+                    renderer.receiveShadows=true;
+                }
             }
         }
         static Vector3 Direction(float a)=>new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));

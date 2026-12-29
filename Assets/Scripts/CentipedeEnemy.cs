@@ -30,7 +30,7 @@ namespace EmberArena
         }
         protected override void OnSpawn()
         {
-            head=transform.position;head.y=-.4f;heading=Random.value*Mathf.PI*2;cursor=0;left=Segments;accum=0;
+            head=transform.position;head.y=-.4f;heading=Game.Random.Range(0f,Mathf.PI*2);cursor=0;left=Segments;accum=0;
             for(int i=0;i<History;i++)path[i]=head;
             for(int i=0;i<Segments;i++){parts[i].SetAlive(true);parts[i].transform.position=head;}
         }
