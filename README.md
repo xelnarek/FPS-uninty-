@@ -2,6 +2,10 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.3.2 - Potwierdzenie slabego punktu
+
+Trafienie w odsloniety slaby punkt pokazuje zolty X, napis SLABY PUNKT, oddzielny dzwiek i blysk. Nie zmienia obrazen ani odpornosci pancerza. Inspiracja: FPS-unity-wersja-2-, rewizja b877b0c.
+
 ## 1.3.0 — Zaćmienie
 
 Broń, klejnoty i dary zmieniają przebieg jednej próby. **Po śmierci** zdobyte PD zostają z postacią. Na ekranie wyniku otwórz **Rozwój postaci** i rozdziel punkty. Po pierwszych 30 PD dostajesz pierwszy punkt. Poziom 26 pozwala wykupić wszystkie 25 rang. Punkty można odzyskać bez utraty PD, po potwierdzeniu.

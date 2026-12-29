@@ -97,8 +97,11 @@ namespace EmberArena
         {
             if(!Active)return;
             if(!Armed){Deflect(position);return;}
-            if(Flash<=.03f)Game.Pool.Impact(position,box!=null&&box.isWeakPoint?Assets.ProjectileCyan:Assets.ProjectileEmber,box!=null&&box.isWeakPoint?.63f:.35f);
-            Flash=.11f;Game.HitFeedback();Game.Audio.Play(Sfx.EnemyHit,position,.37f);Game.Pool.Sparks(position,3);
+            bool weak=box!=null&&box.isWeakPoint;
+            bool criticalCue=Game.HitFeedback(weak);
+            if(criticalCue){Game.Pool.Impact(position,Assets.ProjectileAmber,1.04f);Game.Pool.Sparks(position,5);Game.Audio.Play(Sfx.CriticalHit,position,.55f,1,true);}
+            else if(Flash<=.03f){Game.Pool.Impact(position,weak?Assets.ProjectileCyan:Assets.ProjectileEmber,weak?.63f:.35f);Game.Pool.Sparks(position,3);}
+            Flash=.11f;if(!weak)Game.Audio.Play(Sfx.EnemyHit,position,.37f);
             Damage(amount,box);
         }
         protected virtual int Drops=>0;
