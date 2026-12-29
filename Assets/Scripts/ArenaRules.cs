@@ -56,4 +56,20 @@ namespace EmberArena
         public void Tick(float dt){Remaining=Math.Max(0f,Remaining-Math.Max(0f,dt));if(Remaining==0)Combo=0;}
         public void Reset(){Kills=Combo=PeakCombo=0;Remaining=0;}
     }
+    public enum FocusMode{Daggers,Lance,Scythe}
+    public static class FocusRules
+    {
+        public static bool Unlocked(FocusMode mode,int level)=>mode==FocusMode.Daggers||mode==FocusMode.Lance&&level>=2||mode==FocusMode.Scythe&&level>=3;
+        public static FocusMode Next(FocusMode mode,int level){for(int i=1;i<=3;i++){var candidate=(FocusMode)(((int)mode+i)%3);if(Unlocked(candidate,level))return candidate;}return FocusMode.Daggers;}
+        public static float Interval(FocusMode mode)=>mode==FocusMode.Lance?.48f:mode==FocusMode.Scythe?.62f:.11f;
+        public static int Count(FocusMode mode)=>mode==FocusMode.Scythe?7:1;
+        public static float Strength(FocusMode mode)=>mode==FocusMode.Lance?4.8f:mode==FocusMode.Scythe?1.35f:1f;
+        // Nearby hostile directions, excluding forward-visible and distant actors.
+        public static int ThreatSector(float side,float forward,float distance)
+        {
+            if(distance<=0||distance>8f||forward>=distance*.62f)return -1;
+            if(forward<-distance*.55f)return 2;
+            return side<0?0:1;
+        }
+    }
 }
