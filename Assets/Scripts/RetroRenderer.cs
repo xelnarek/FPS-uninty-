@@ -13,9 +13,10 @@ namespace EmberArena
         public int Width=>target?target.width:0;public int Height=>target?target.height:0;public int Quality {get;private set;}
         public string QualityName=>Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
-        float heat;
+        float heat,ambientBase=1f,fogBase=.022f;
         public void ResetEclipse(){
             heat=0;
+            RenderSettings.ambientIntensity=ambientBase;RenderSettings.fogDensity=fogBase;
             if(sky)sky.SetFloat(EclipseId,0);
         }
         public void Eclipse(float dt,float seconds,bool boss,bool overdrive,bool reducedMotion){
@@ -26,6 +27,8 @@ namespace EmberArena
             if(Mathf.Approximately(heat,target))return;
             heat=Mathf.MoveTowards(heat,target,dt*.65f);
             sky.SetFloat(EclipseId,heat);
+            RenderSettings.ambientIntensity=ambientBase*(1f-heat*.18f);
+            RenderSettings.fogDensity=fogBase+heat*.006f;
         }
         public void Setup(Camera camera)
         {
@@ -64,8 +67,10 @@ namespace EmberArena
             QualitySettings.anisotropicFiltering=Quality==0?AnisotropicFiltering.Disable:
                 Quality==1?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;
             world.allowMSAA=!adaptive&&Quality>0;
-            RenderSettings.ambientIntensity=Quality==0?.90f:Quality==1?1f:1.10f;
-            RenderSettings.fogDensity=Quality==0?.026f:.022f;
+            ambientBase=Quality==0?.90f:Quality==1?1f:1.10f;
+            fogBase=Quality==0?.026f:.022f;
+            RenderSettings.ambientIntensity=ambientBase;
+            RenderSettings.fogDensity=fogBase;
         }
         void Resize(int w,int h,bool adapt){
             int height=Quality==0?360:Quality==1?(adapt?540:720):(adapt?720:1080);int width=MobileDisplayRules.RenderWidth(height,w,h,adapt);screenW=w;screenH=h;
