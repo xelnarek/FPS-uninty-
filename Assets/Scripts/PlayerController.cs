@@ -69,7 +69,7 @@ namespace EmberArena
             else if(Input.GetKeyDown(KeyCode.Alpha1))Weapon.SelectMode(FocusMode.Daggers);
             else if(Input.GetKeyDown(KeyCode.Alpha2))Weapon.SelectMode(FocusMode.Lance);
             else if(Input.GetKeyDown(KeyCode.Alpha3))Weapon.SelectMode(FocusMode.Scythe);
-            Vector2 look=TouchMode?TouchLook*.13f:new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*2.15f;
+            Vector2 look=TouchMode?TouchLook*(.19f*MobileDisplayRules.TouchLookScale(Mathf.RoundToInt(Screen.safeArea.height))):new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*2.15f;
             look*=LookSensitivity;TouchLook=Vector2.zero;
             transform.Rotate(0,look.x,0);
             pitch=Mathf.Clamp(pitch-(InvertY?-look.y:look.y),-88f,88f);

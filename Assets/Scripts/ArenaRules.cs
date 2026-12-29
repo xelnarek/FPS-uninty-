@@ -72,4 +72,15 @@ namespace EmberArena
             return side<0?0:1;
         }
     }
+    public static class MobileDisplayRules
+    {
+        public static int RenderWidth(int height,int screenWidth,int screenHeight,bool adapt)
+        {
+            float ratio=adapt&&screenWidth>0&&screenHeight>0?Math.Max(.45f,Math.Min(2.7f,(float)screenWidth/screenHeight)):16f/9f;
+            return Math.Max(2,(int)Math.Round(height*ratio/2f)*2);
+        }
+        public static bool WidthMatch(int width,int height)=>height>0&&(float)width/height<16f/9f;
+        public static float TouchLookScale(int safeHeight)=>720f/Math.Max(360,safeHeight);
+        public static float StreakLength(float age,float speed)=>Math.Max(0,Math.Min(1.4f,age*speed*.8f));
+    }
 }

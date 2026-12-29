@@ -51,6 +51,13 @@ static class RulesTests
         Check(FocusRules.Count(FocusMode.Lance)==1&&FocusRules.Count(FocusMode.Scythe)==7&&FocusRules.Interval(FocusMode.Lance)<FocusRules.Interval(FocusMode.Scythe),"distinct attack rhythms");
         Check(FocusRules.ThreatSector(-5,0,5)==0&&FocusRules.ThreatSector(5,0,5)==1&&FocusRules.ThreatSector(0,-5,5)==2,"threat directions");
         Check(FocusRules.ThreatSector(0,5,5)==-1&&FocusRules.ThreatSector(9,0,9)==-1,"visible/distant suppression");
+        Check(MobileDisplayRules.RenderWidth(360,2400,1080,true)==800,"20:9 Android fills its aspect");
+        Check(MobileDisplayRules.RenderWidth(360,1080,2400,true)==162,"portrait fallback aspect");
+        Check(MobileDisplayRules.RenderWidth(360,2400,1080,false)==640,"desktop classic 16:9");
+        Check(MobileDisplayRules.RenderWidth(540,0,0,true)==960,"startup zero size");
+        Check(MobileDisplayRules.WidthMatch(1080,2400)&&!MobileDisplayRules.WidthMatch(2400,1080),"menu safe scaling axis");
+        Check(Math.Abs(MobileDisplayRules.TouchLookScale(1440)-.5f)<.001f&&Math.Abs(MobileDisplayRules.TouchLookScale(720)-1f)<.001f,"normalized touch look");
+        Check(MobileDisplayRules.StreakLength(0,46)==0&&MobileDisplayRules.StreakLength(.08f,46)>1f&&MobileDisplayRules.StreakLength(3,46)<=1.4f,"bounded tracer at spawn and travel");
         Console.WriteLine("Arena, relic, boss queue, controls, score and focus rules PASS");
     }
 }

@@ -1,11 +1,12 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace EmberArena
 {
     public sealed class ArenaHud:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets assets;Canvas canvas;RectTransform safeRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        GameLoopManager game;RetroAssets assets;Canvas canvas;CanvasScaler scaler;RectTransform safeRoot,menuRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
         readonly System.Collections.Generic.List<RectTransform> touchButtons=new System.Collections.Generic.List<RectTransform>();readonly System.Collections.Generic.List<Vector2> touchAnchors=new System.Collections.Generic.List<Vector2>();readonly System.Collections.Generic.List<Vector2> touchSizes=new System.Collections.Generic.List<Vector2>();RectTransform moveZone,lookZone;CanvasGroup touchGroup;int lastCombo=-1,lastKills=-1,lastEdge=-1,lastMode=-1;float threatAt;
         int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1,menuBest=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
@@ -13,7 +14,7 @@ namespace EmberArena
         {
             game=owner;assets=a;
             canvas=gameObject.AddComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=10;gameObject.AddComponent<GraphicRaycaster>();
-            var scaler=gameObject.AddComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(960,540);scaler.matchWidthOrHeight=.5f;
+            scaler=gameObject.AddComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(960,540);scaler.matchWidthOrHeight=MobileDisplayRules.WidthMatch(Screen.width,Screen.height)?0:1;
             var area=new GameObject("Safe gameplay area",typeof(RectTransform));area.transform.SetParent(transform,false);safeRoot=area.GetComponent<RectTransform>();ApplySafeArea();
             for(int i=0;i<glyphs.Length;i++)glyphs[i]=MakeGlyph(i);
             var timer=Panel(safeRoot,"Clock",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-29),new Vector2(282,48),new Color(0,0,0,.62f));timer.raycastTarget=false;
@@ -47,8 +48,9 @@ namespace EmberArena
             ButtonZone(touch.transform,"R",new Vector2(.95f,.91f),new Vector2(64,46),MobileHoldTrigger.Kind.Restart,player);
             ButtonZone(touch.transform,"II",new Vector2(.85f,.91f),new Vector2(64,46),MobileHoldTrigger.Kind.Pause,player);
             ApplyTouchLayout();SetTouch(player.TouchMode);
+            var safeMenu=new GameObject("Safe menus",typeof(RectTransform));safeMenu.transform.SetParent(transform,false);menuRoot=safeMenu.GetComponent<RectTransform>();SetSafeRoot(menuRoot,Screen.safeArea,new Vector2Int(Screen.width,Screen.height));
             overlay=new GameObject("State screen",typeof(RectTransform),typeof(Image));
-            overlay.transform.SetParent(transform,false);RetroRenderer.Stretch(overlay.GetComponent<RectTransform>());
+            overlay.transform.SetParent(menuRoot,false);RetroRenderer.Stretch(overlay.GetComponent<RectTransform>());
             overlay.GetComponent<Image>().color=new Color(.012f,.008f,.016f,.46f);
             menuCard=Panel(overlay.transform,"Ember Deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,385),new Color(.035f,.023f,.038f,.88f)).gameObject;
             Panel(menuCard.transform,"Copper header",new Vector2(0,1),new Vector2(1,1),Vector2.zero,new Vector2(0,3),copper).raycastTarget=false;
@@ -103,7 +105,7 @@ namespace EmberArena
             detailBody.rectTransform.sizeDelta=settings?new Vector2(610,55):new Vector2(610,225);
             RefreshSettings();
         }
-        void RefreshSettings(){qualityText.text="OBRAZ  /  "+(game.Renderer.Quality==0?"KLASYCZNY 480×270":game.Renderer.Quality==1?"WYRAŹNY 640×360":"SZCZEGÓŁOWY 960×540");volumeText.text="DŹWIĘK  /  "+Mathf.RoundToInt(AudioListener.volume*100)+"%";sensitivityText.text="CZUŁOŚĆ  /  "+Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text="WSTRZĄSY  /  "+(game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE");fovText.text="POLE WIDZENIA / "+Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text="ODWRÓĆ Y / "+(game.Player.InvertY?"TAK":"NIE");layoutText.text="DOTYK / "+new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text="PRZEZROCZ. / "+Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";}
+        void RefreshSettings(){qualityText.text="OBRAZ / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text="DŹWIĘK  /  "+Mathf.RoundToInt(AudioListener.volume*100)+"%";sensitivityText.text="CZUŁOŚĆ  /  "+Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text="WSTRZĄSY  /  "+(game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE");fovText.text="POLE WIDZENIA / "+Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text="ODWRÓĆ Y / "+(game.Player.InvertY?"TAK":"NIE");layoutText.text="DOTYK / "+new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text="PRZEZROCZ. / "+Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";}
         void ChangeQuality(){int q=(game.Renderer.Quality+1)%3;game.Renderer.SetQuality(q);PlayerPrefs.SetInt("emberarena.render",q);PlayerPrefs.Save();RefreshSettings();}
         void ChangeSensitivity(){float next=game.Player.LookSensitivity<.9f?1:game.Player.LookSensitivity<1.1f?1.35f:.7f;game.Player.SetSensitivity(next);RefreshSettings();}
         void ChangeMotion(){game.Player.SetReduceMotion(!game.Player.ReduceMotion);RefreshSettings();}
@@ -172,15 +174,48 @@ namespace EmberArena
         {
             var zone=Panel(root,label,min,max,Vector2.zero,Vector2.zero,c);
             var trigger=zone.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
-            Label(zone.transform,label,15,new Color(.8f,.9f,.96f,.37f),new Vector2(0,-95),new Vector2(160,28));return zone.rectTransform;
+            Label(zone.transform,label,15,new Color(.8f,.9f,.96f,.75f),new Vector2(0,-112),new Vector2(160,28));
+            if(kind==MobileHoldTrigger.Kind.Move){var ring=Panel(zone.transform,"Touch joystick ring",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-55),new Vector2(100,100),new Color(.65f,.92f,.9f,.8f));ring.sprite=MakeTouchCircle(false);ring.raycastTarget=false;var knob=Panel(ring.transform,"Touch joystick thumb",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(42,42),new Color(.8f,1,.95f,.95f));knob.sprite=MakeTouchCircle(true);knob.raycastTarget=false;trigger.ThumbBase=ring.rectTransform;trigger.ThumbKnob=knob.rectTransform;}
+            return zone.rectTransform;
         }
         void ButtonZone(Transform root,string label,Vector2 at,Vector2 size,MobileHoldTrigger.Kind kind,PlayerController player)
         {
-            var btn=Panel(root,label,at,at,Vector2.zero,size,new Color(.2f,.12f,.09f,.78f));
+            var btn=Panel(root,label,at,at,Vector2.zero,size,new Color(.24f,.105f,.055f,.94f));
             var trigger=btn.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
             Label(btn.transform,label,16,ivory,Vector2.zero,size);touchButtons.Add(btn.rectTransform);touchAnchors.Add(at);touchSizes.Add(size);
         }
-        void ApplySafeArea(){if(!safeRoot||Screen.width<=0||Screen.height<=0)return;Rect area=Screen.safeArea;var size=new Vector2Int(Screen.width,Screen.height);if(area==lastSafe&&size==lastScreen)return;lastSafe=area;lastScreen=size;safeRoot.anchorMin=new Vector2(area.xMin/size.x,area.yMin/size.y);safeRoot.anchorMax=new Vector2(area.xMax/size.x,area.yMax/size.y);safeRoot.offsetMin=safeRoot.offsetMax=Vector2.zero;}
+        Sprite MakeTouchCircle(bool filled){
+            const int size=64;var tex=assets.Own(new Texture2D(size,size,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[size*size];for(int y=0;y<size;y++)for(int x=0;x<size;x++){float dx=(x-31.5f)/31.5f,dy=(y-31.5f)/31.5f,d=Mathf.Sqrt(dx*dx+dy*dy);float alpha=filled?Mathf.Clamp01((.92f-d)*10):Mathf.Clamp01((.07f-Mathf.Abs(d-.86f))*18);pixels[y*size+x]=new Color32(255,255,255,(byte)(alpha*255));}
+            tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,size,size),new Vector2(.5f,.5f),1));
+        }
+        static void SetSafeRoot(RectTransform root,Rect area,Vector2Int size){if(!root||size.x<=0||size.y<=0)return;root.anchorMin=new Vector2(area.xMin/size.x,area.yMin/size.y);root.anchorMax=new Vector2(area.xMax/size.x,area.yMax/size.y);root.offsetMin=root.offsetMax=Vector2.zero;}
+        void ApplySafeArea(){
+            if(!safeRoot||Screen.width<=0||Screen.height<=0)return;Rect area=Screen.safeArea;var size=new Vector2Int(Screen.width,Screen.height);
+            if(area==lastSafe&&size==lastScreen)return;lastSafe=area;lastScreen=size;
+            scaler.matchWidthOrHeight=MobileDisplayRules.WidthMatch(Mathf.RoundToInt(area.width),Mathf.RoundToInt(area.height))?0:1;
+            SetSafeRoot(safeRoot,area,size);SetSafeRoot(menuRoot,area,size);
+        }
+        // Real EventSystem raycasts and independent pointer ownership; does not inject OS touch events.
+        bool RoutePointer(RectTransform zone,int id,MobileHoldTrigger.Kind kind,out PointerEventData data,out GameObject target){
+            data=new PointerEventData(EventSystem.current){pointerId=id,position=RectTransformUtility.WorldToScreenPoint(null,zone.TransformPoint(zone.rect.center)),button=PointerEventData.InputButton.Left};target=null;
+            var hits=new System.Collections.Generic.List<RaycastResult>();EventSystem.current.RaycastAll(data,hits);
+            foreach(var hit in hits){var go=ExecuteEvents.GetEventHandler<IPointerDownHandler>(hit.gameObject);if(!go)continue;var control=go.GetComponent<MobileHoldTrigger>();if(!control||control.Control!=kind)return false;target=go;data.pointerPressRaycast=hit;ExecuteEvents.Execute(target,data,ExecuteEvents.pointerDownHandler);ExecuteEvents.Execute(target,data,ExecuteEvents.initializePotentialDrag);return !data.useDragThreshold;}
+            return false;
+        }
+        public bool VerifySmokePointers(){
+            if(!game.SmokeMode||!EventSystem.current)return false;var p=game.Player;int previous=p.TouchLayout;bool all=true;
+            foreach(int layout in new[]{0,1,2,3}){
+                p.SetTouchLayout(layout);ApplyTouchLayout();SetTouch(true);Canvas.ForceUpdateCanvases();
+                bool m=RoutePointer(moveZone,101,MobileHoldTrigger.Kind.Move,out var move,out var moveTarget);
+                bool l=RoutePointer(lookZone,102,MobileHoldTrigger.Kind.Look,out var look,out var lookTarget);
+                bool f=RoutePointer(touchButtons[0],103,MobileHoldTrigger.Kind.Fire,out var fire,out var fireTarget);
+                if(m&&l&&f){move.position+=new Vector2(20,65);move.delta=new Vector2(20,65);ExecuteEvents.Execute(moveTarget,move,ExecuteEvents.dragHandler);look.position+=new Vector2(24,7);look.delta=new Vector2(24,7);ExecuteEvents.Execute(lookTarget,look,ExecuteEvents.dragHandler);all&=p.TouchMove.y>.2f&&p.TouchLook.x>10&&p.TouchFire;ExecuteEvents.Execute(moveTarget,move,ExecuteEvents.pointerUpHandler);all&=p.TouchMove==Vector2.zero&&p.TouchFire;ExecuteEvents.Execute(fireTarget,fire,ExecuteEvents.pointerUpHandler);all&=!p.TouchFire;ExecuteEvents.Execute(lookTarget,look,ExecuteEvents.pointerUpHandler);}
+                else all=false;
+                foreach(var trigger in touch.GetComponentsInChildren<MobileHoldTrigger>(true))trigger.Release();p.TouchLook=Vector2.zero;
+            }
+            p.SetTouchLayout(previous);ApplyTouchLayout();return all;
+        }
         void Update(){ApplySafeArea();UpdateMenuLayout();}
         void UpdateMenuLayout(){if(!menuCard||!game)return;bool wide=game.MainMenu&&((float)Screen.width/Mathf.Max(1,Screen.height))>=1.55f;float x=wide?-170:0;var r=menuCard.GetComponent<RectTransform>();if(Mathf.Abs(r.anchoredPosition.x-x)>1)r.anchoredPosition=new Vector2(x,0);r.localScale=Vector3.one*(wide?.83f:1f);}
         public void SetTouch(bool visible){if(touch)touch.SetActive(visible);if(combatScore){combatScore.rectTransform.anchoredPosition=new Vector2(-126,visible?-93:-43);}}
