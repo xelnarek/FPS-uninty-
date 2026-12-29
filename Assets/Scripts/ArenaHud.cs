@@ -144,7 +144,7 @@ namespace EmberArena
             detailTitle=Label(detailCard.transform,"ARSENAŁ",29,copper,new Vector2(0,143),new Vector2(650,48));detailTitle.fontStyle=FontStyle.Bold;
             detailBody=Label(detailCard.transform,"",17,ivory,new Vector2(0,18),new Vector2(610,225));
             MenuButton(detailCard.transform,"WRÓĆ",new Vector2(0,-164),new Vector2(230,43),new Color(.16f,.12f,.18f),ivory,()=>{detailCard.SetActive(false);menuCard.SetActive(true);});
-            qualityText=MenuButton(detailCard.transform,"OBRAZ",new Vector2(-153,68),new Vector2(288,36),new Color(.15f,.12f,.18f),ivory,ChangeQuality);
+            qualityText=MenuButton(detailCard.transform,"JAKOŚĆ GRAFIKI",new Vector2(-153,68),new Vector2(288,36),new Color(.15f,.12f,.18f),ivory,ChangeQuality);
             volumeText=MenuButton(detailCard.transform,"DŹWIĘK",new Vector2(153,68),new Vector2(288,36),new Color(.15f,.12f,.18f),ivory,ChangeVolume);
             sensitivityText=MenuButton(detailCard.transform,"CZUŁOŚĆ",new Vector2(-153,25),new Vector2(288,36),new Color(.15f,.12f,.18f),ivory,ChangeSensitivity);
             motionText=MenuButton(detailCard.transform,"RUCH KAMERY",new Vector2(153,25),new Vector2(288,36),new Color(.15f,.12f,.18f),ivory,ChangeMotion);
@@ -158,8 +158,8 @@ namespace EmberArena
             AudioListener.volume=1;
             detailCard.SetActive(false);
             perkCard=Panel(overlay.transform,"Perk deck",Mid,Mid,Vector2.zero,new Vector2(792,400),Ink).gameObject;
-            Label(perkCard.transform,"WYBIERZ DAR",29,ivory,new Vector2(0,155),new Vector2(740,45)).fontStyle=FontStyle.Bold;
-            Label(perkCard.transform,"Działa do śmierci. Trwałe talenty rozwijasz między próbami.",15,Ice,new Vector2(0,120),new Vector2(740,30));
+            Label(perkCard.transform,"WYBIERZ 1 Z 3 DARÓW",29,ivory,new Vector2(0,155),new Vector2(740,45)).fontStyle=FontStyle.Bold;
+            Label(perkCard.transform,"Losowany zestaw w każdej próbie. Wybór działa do śmierci.",15,Ice,new Vector2(0,120),new Vector2(740,30));
             for(int i=0;i<6;i++){
                 int k=i;Color hue=i%3==0?Gold:i%3==1?Ice:new Color(.8f,.64f,1);
                 var tile=Panel(perkCard.transform,perks[i],Mid,Mid,new Vector2((i%3-1)*250,i<3?36:-99),new Vector2(239,126),Slate);
@@ -188,12 +188,12 @@ namespace EmberArena
             menuCard.SetActive(false);detailCard.SetActive(true);
             bool settings=page==2;detailTitle.text=settings?"USTAWIENIA":"ARSENAŁ / PIĘĆ FORM";
             qualityText.transform.parent.gameObject.SetActive(settings);volumeText.transform.parent.gameObject.SetActive(settings);sensitivityText.transform.parent.gameObject.SetActive(settings);motionText.transform.parent.gameObject.SetActive(settings);fovText.transform.parent.gameObject.SetActive(settings);invertText.transform.parent.gameObject.SetActive(settings);layoutText.transform.parent.gameObject.SetActive(settings);opacityText.transform.parent.gameObject.SetActive(settings);ambientText.transform.parent.gameObject.SetActive(settings);paletteText.transform.parent.gameObject.SetActive(settings);
-            detailBody.text=settings?"Dopasuj obraz, dotyk, dźwięk i skórkę.": "1  SZTYLETY — salwa / strumień\n2  LANCA PUSTKI — celny promień (poziom II)\n3  SIERP ŻNIWIARZA — wachlarz i cięcie kul (III)\n4  GWIAZDA POPIOŁU — krzyż czterech iskier (III)\n5  OKO BURZY — wolna kula, obszarowy wybuch (IV)\n\n10 / 70 klejnotów, potem 150 niewydanych ładunków.\nQ / ZMIANA: zmień formę. F / UNIK: kontra +50%.\nSeria 5 zabójstw rozpala Żar (+25% obrażeń).";
+            detailBody.text=settings?"Jakość steruje rozdzielczością, światłami, cieniami i filtrowaniem. Dopasuj też dotyk, dźwięk i wygląd.": "1  SZTYLETY — salwa / strumień\n2  LANCA PUSTKI — celny promień (poziom II)\n3  SIERP ŻNIWIARZA — wachlarz i cięcie kul (III)\n4  GWIAZDA POPIOŁU — krzyż czterech iskier (III)\n5  OKO BURZY — wolna kula, obszarowy wybuch (IV)\n\n10 / 70 klejnotów, potem 150 niewydanych ładunków.\nQ / ZMIANA: zmień formę. F / UNIK: kontra +50%.\nSeria 5 zabójstw rozpala Żar (+25% obrażeń).";
             detailBody.rectTransform.anchoredPosition=settings?new Vector2(0,101):new Vector2(0,14);
             detailBody.rectTransform.sizeDelta=settings?new Vector2(610,55):new Vector2(610,225);
             RefreshSettings();
         }
-        void RefreshSettings(){qualityText.text="OBRAZ / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text="EFEKTY / "+Mathf.RoundToInt(game.Audio.SfxVolume*100)+"%";sensitivityText.text="CZUŁOŚĆ  /  "+Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text="WSTRZĄSY  /  "+(game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE");fovText.text="POLE WIDZENIA / "+Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text="ODWRÓĆ Y / "+(game.Player.InvertY?"TAK":"NIE");layoutText.text="DOTYK / "+new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text="PRZEZROCZ. / "+Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";ambientText.text="TŁO / "+Mathf.RoundToInt(game.Audio.AmbientVolume*100)+"%";paletteText.text="SKÓRKA / "+game.Player.PaletteName+" ("+game.Player.NextPaletteHint+")";}
+        void RefreshSettings(){qualityText.text="GRAFIKA / "+game.Renderer.QualityName+" / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text="EFEKTY / "+Mathf.RoundToInt(game.Audio.SfxVolume*100)+"%";sensitivityText.text="CZUŁOŚĆ  /  "+Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text="WSTRZĄSY  /  "+(game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE");fovText.text="POLE WIDZENIA / "+Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text="ODWRÓĆ Y / "+(game.Player.InvertY?"TAK":"NIE");layoutText.text="DOTYK / "+new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text="PRZEZROCZ. / "+Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";ambientText.text="TŁO / "+Mathf.RoundToInt(game.Audio.AmbientVolume*100)+"%";paletteText.text="SKÓRKA / "+game.Player.PaletteName+" ("+game.Player.NextPaletteHint+")";}
         void ChangeQuality(){int q=(game.Renderer.Quality+1)%3;game.Renderer.SetQuality(q);PlayerPrefs.SetInt("emberarena.render",q);PlayerPrefs.Save();RefreshSettings();}
         void ChangeSensitivity(){float next=game.Player.LookSensitivity<.9f?1:game.Player.LookSensitivity<1.1f?1.35f:.7f;game.Player.SetSensitivity(next);RefreshSettings();}
         void ChangeMotion(){game.Player.SetReduceMotion(!game.Player.ReduceMotion);RefreshSettings();}
@@ -410,7 +410,17 @@ namespace EmberArena
                 else deathWash.color=new Color(.35f,.012f,.06f,Mathf.Clamp01(left/.55f)*.38f);
             }
             if(menuCard&&menuCard.activeInHierarchy){
-                if(!game.Player.ReduceMotion)crest.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(Time.unscaledTime*.72f)*8);
+                if(!game.Player.ReduceMotion){
+                    crest.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(Time.unscaledTime*.72f)*8);
+                    float pulse=.5f+.5f*Mathf.Sin(Time.unscaledTime*1.6f);
+                    crest.color=Color.Lerp(new Color(.82f,.55f,.19f),new Color(1,.92f,.65f),pulse);
+                }
+            }
+            if(perkCard&&perkCard.activeInHierarchy&&!game.Player.ReduceMotion){
+                for(int i=0;i<perkChoices.Length;i++)if(perkChoices[i].gameObject.activeSelf){
+                    float pulse=1f+Mathf.Sin(Time.unscaledTime*2.2f+i*.8f)*.012f;
+                    perkChoices[i].transform.localScale=Vector3.one*pulse;
+                }
             }
         }
         public void ReflowMenu(){
@@ -449,7 +459,7 @@ namespace EmberArena
             if(Mathf.Abs(r.anchoredPosition.x-x)>1)r.anchoredPosition=new Vector2(x,0);
             if(!Mathf.Approximately(r.localScale.x,scale))r.localScale=Vector3.one*scale;
         }
-        public void SetTouch(bool visible){if(touch)touch.SetActive(visible);if(combatScore){combatScore.rectTransform.anchoredPosition=new Vector2(-126,visible?-135:-76);if(healthPanel)healthPanel.rectTransform.anchoredPosition=new Vector2(-113,visible?-86:-28);}}
+        public void SetTouch(bool visible){if(touch)touch.SetActive(visible);if(combatScore){combatScore.rectTransform.anchoredPosition=new Vector2(-126,visible?-150:-76);if(healthPanel)healthPanel.rectTransform.anchoredPosition=new Vector2(-113,visible?-101:-28);}}
         // Feedback uses unscaled time so a brief dramatic slow-motion never stretches the hit marker.
         public bool MarkHit(bool weak=false){
             hitPulse=.15f;if(!weak)return false;
@@ -466,6 +476,7 @@ namespace EmberArena
             float alpha=Mathf.Clamp01(left/.11f);var tint=new Color(1,.86f,.36f,alpha);
             criticalCaption.color=tint;for(int i=0;i<criticalMarker.Length;i++)criticalMarker[i].color=tint;
         }
+        public bool VerifySmokeVitality(int hp)=>game.SmokeMode&&healthText.text.Contains(hp+" / "+RunVitality.MaxHp)&&(game.Player.ReduceMotion||damageVignette.color.a>0);
         public void MarkGem(){gemPulse=.34f;}
                 public bool SmokeHomingPress(bool pressed){
             if(!game.SmokeMode||!EventSystem.current)return false;
@@ -536,11 +547,19 @@ namespace EmberArena
         }
         void OnDestroy(){if(damageSprite)Destroy(damageSprite);if(damageTexture)Destroy(damageTexture);}
         public void ShowPerks(){
-            for(int i=0;i<6;i++){
-                var kind=(PerkKind)i;bool allowed=game.Relics.CanChoose(kind);
+            int total=game.Relics.OfferedCount;
+            for(int i=0;i<perkChoices.Length;i++)perkChoices[i].gameObject.SetActive(false);
+            for(int slot=0;slot<total;slot++){
+                var kind=game.Relics.OfferedAt(slot);int i=(int)kind;
+                if(i<0||i>=perkChoices.Length)continue;
+                var button=perkChoices[i];button.gameObject.SetActive(true);
                 int rank=game.Relics.Rank(kind);
-                perkChoices[i].interactable=allowed;perkNames[i].text=(i+1)+"   "+perks[i]+(rank==0?"":"  ×"+rank);
-                perkEffects[i].text=!allowed?"AKTYWNE  /  MAKS.":i==4&&!game.Rules.HomingEnabled?"Zwrot ładunku za zabójstwo\nod III poziomu mocy":effectsText[i];
+                var rect=button.transform as RectTransform;
+                rect.anchoredPosition=new Vector2((slot-(total-1)*.5f)*250f,-18f);
+                button.interactable=game.Relics.CanChoose(kind);
+                perkNames[i].text=(slot+1)+"   "+perks[i]+(rank==0?"":"  ×"+rank);
+                perkEffects[i].text=i==4&&!game.Rules.HomingEnabled?"Zwrot ładunku za zabójstwo\nod III poziomu mocy":effectsText[i];
+                rect.localScale=Vector3.one;
             }
             safeRoot.gameObject.SetActive(false);overlay.SetActive(true);menuCard.SetActive(false);
             trainingCard.SetActive(false);detailCard.SetActive(false);perkCard.SetActive(true);

@@ -25,7 +25,7 @@ namespace EmberArena
             }
             AttachHit(Visual.gameObject,.58f);
         }
-        protected override void OnSpawn(){fireAt=2.4f;orbitSide=Random.value<.5f?-1:1;crown.localRotation=Quaternion.Euler(84,0,0);}
+        protected override void OnSpawn(){fireAt=2.4f;orbitSide=Game.Random.Sign();crown.localRotation=Quaternion.Euler(84,0,0);}
         protected override void Step(float dt){
             Vector3 p=transform.position, target=Game.Player.transform.position;
             Vector3 toward=target-p;toward.y=0;float distance=toward.magnitude;

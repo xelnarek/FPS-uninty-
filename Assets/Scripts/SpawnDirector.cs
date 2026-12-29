@@ -34,7 +34,7 @@ namespace EmberArena
         public int PendingCount=>waiting.Count;
         public int WaveNumber=>Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
         public SpawnDirector(GameLoopManager owner){game=owner;Reset();}
-        public void Reset(){runSeed=game.SmokeMode?9123:System.Guid.NewGuid().GetHashCode();deck=new EncounterDeck(runSeed);at=wave=0;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=false;waiting.Clear();oracle.Reset();}
+        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);at=wave=0;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=false;waiting.Clear();oracle.Reset();}
         public void Tick(float time)
         {
             while(at<Events.Length&&time>=Events[at].Time){
@@ -67,14 +67,17 @@ namespace EmberArena
         }
         void Enqueue(EnemyKind kind,float angle,int count,float time){
             int limit=WaveBudget.QueueLimit(time);
-            for(int i=0;i<count&&waiting.Count<limit;i++)waiting.Enqueue(new Pending(kind,angle+(i-(count-1)*.5f)*14f));
+            for(int i=0;i<count&&waiting.Count<limit;i++){
+                float spread=(i-(count-1)*.5f)*14f+deck.Jitter(3.5f);
+                waiting.Enqueue(new Pending(kind,angle+spread));
+            }
         }
         void SpawnBoss(EnemyKind kind,float angle){if(!game.Pool.ActiveBoss)game.Pool.SpawnEnemy(kind,Position(kind,angle));}
         Vector3 Position(EnemyKind kind,float angle)
         {
             float radius=kind==EnemyKind.Squid?21.5f:kind==EnemyKind.VeilBoss||kind==EnemyKind.OracleBoss?17f:kind==EnemyKind.Centipede?19f:kind==EnemyKind.Wraith?19.5f:22.3f;
             float y=kind==EnemyKind.Spider?.55f:kind==EnemyKind.Maw?.8f:kind==EnemyKind.Wraith?2.9f:kind==EnemyKind.Squid?2.3f:kind==EnemyKind.Centipede?-.4f:1.55f;
-            Vector3 p=Vector3.zero;for(int attempt=0;attempt<6;attempt++){float a=(angle+attempt*65)*Mathf.Deg2Rad;p=new Vector3(Mathf.Cos(a)*radius,y,Mathf.Sin(a)*radius);Vector3 diff=p-game.Player.transform.position;diff.y=0;if(diff.sqrMagnitude>=144)break;}return p;
+            Vector3 p=Vector3.zero;for(int attempt=0;attempt<6;attempt++){float a=(angle+deck.Jitter(3)+attempt*65)*Mathf.Deg2Rad;p=new Vector3(Mathf.Cos(a)*radius,y,Mathf.Sin(a)*radius);Vector3 diff=p-game.Player.transform.position;diff.y=0;if(diff.sqrMagnitude>=144)break;}return p;
         }
     }
 }

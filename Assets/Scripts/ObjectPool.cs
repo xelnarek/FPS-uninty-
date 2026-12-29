@@ -21,7 +21,7 @@ namespace EmberArena
             shape.sharedMesh=orb?style.Gem:star?style.ImpactStar:scythe?style.Crescent:style.Dagger;
             mesh.transform.localRotation=scythe||orb?Quaternion.identity:Quaternion.Euler(90,0,0);
             shardRenderer.sharedMaterial=style.ProjectileCore;
-            formScale=orb?Vector3.one*2.35f:star?Vector3.one*1.35f:lance?new Vector3(1.52f,3.35f,1.52f):scythe?Vector3.one*1.14f:Vector3.one*1.6f;
+            formScale=orb?Vector3.one*.72f:star?Vector3.one*.19f:lance?new Vector3(1.52f,3.35f,1.52f):scythe?Vector3.one*1.14f:Vector3.one*1.6f;
             Material tint=guided||game.Rules.Level==3?style.ProjectileViolet:game.Rules.Level==4?style.ProjectileCyan:game.Rules.Level==2?style.ProjectileAmber:style.ProjectileEmber;
             if(form==FocusMode.Lance)tint=style.ProjectileCyan;else if(form==FocusMode.Scythe)tint=style.ProjectileGreen;else if(star)tint=style.ProjectileAmber;else if(orb)tint=style.ProjectileViolet;
             mesh.transform.localScale=formScale*.5f;tracerRenderer.sharedMaterial=tint;tracer.transform.localScale=new Vector3(.22f,.01f,.22f);tracer.transform.localPosition=Vector3.zero;

@@ -12,7 +12,7 @@ namespace EmberArena
         int slot; EncounterDeck deck;
         public RelicField(GameLoopManager owner,RetroAssets a)
         {
-            game=owner;deck=new EncounterDeck(owner.SmokeMode?8021:System.Guid.NewGuid().GetHashCode());
+            game=owner;deck=new EncounterDeck(owner.Random.Seed^8021);
             for(int i=0;i<3;i++)
             {
                 var node=new GameObject("Eldritch relic "+(RelicKind)i);node.transform.SetParent(owner.transform,false);
@@ -44,6 +44,6 @@ namespace EmberArena
                 }
             }
         }
-        public void Reset(){deck=new EncounterDeck(game.SmokeMode?8021:System.Guid.NewGuid().GetHashCode());next=19;slot=0;for(int i=0;i<3;i++)nodes[i].SetActive(false);}
+        public void Reset(){deck=new EncounterDeck(game.Random.Seed^8021);next=19;slot=0;for(int i=0;i<3;i++)nodes[i].SetActive(false);}
     }
 }

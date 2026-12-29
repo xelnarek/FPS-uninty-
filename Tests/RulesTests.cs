@@ -149,6 +149,21 @@ static class RulesTests
         vitality.Tick(1.06f);Check(vitality.TakeHit(100)&&vitality.Hp==0&&!vitality.TakeHit(1),"lethal damage");
         vitality.Heal(100);Check(vitality.Hp==0,"dead player cannot heal");
         vitality.Reset();Check(vitality.Hp==100&&vitality.Grace==0&&vitality.Flash==0,"fresh run full health");
-        Console.WriteLine("Arena, relic, boss queue, controls, score, vitality, encounter RNG and focus rules PASS");
+        var rngA=new ArenaRandom(123456);
+        var rngB=new ArenaRandom(123456);
+        bool same=true;for(int i=0;i<64;i++){same&=rngA.Range(0,100000)==rngB.Range(0,100000);}
+        Check(same,"seeded RNG reproducibility");
+        var rng=new ArenaRandom(987);bool rangeOk=true;
+        for(int i=0;i<256;i++){int n=rng.Range(-3,4);float f=rng.Range(-2f,3f);rangeOk&=n>=-3&&n<4&&f>=-2f&&f<3f&&rng.Value>=0&&rng.Value<1;}
+        Check(rangeOk&&rng.Range(5,5)==5&&rng.Range(2f,1f)==2f,"RNG bounds");
+        var draftA=new RelicRules();var draftB=new RelicRules();
+        draftA.Offer(new ArenaRandom(441));draftB.Offer(new ArenaRandom(441));
+        Check(draftA.ChoicePending&&draftA.OfferedCount==3&&draftB.OfferedCount==3,"three perk draft");
+        bool sameDraft=true;for(int i=0;i<3;i++)sameDraft&=draftA.OfferedAt(i)==draftB.OfferedAt(i);
+        Check(sameDraft&&draftA.OfferedAt(0)!=draftA.OfferedAt(1)&&draftA.OfferedAt(1)!=draftA.OfferedAt(2),"unique seeded perk draft");
+        bool rejected=false;for(int i=0;i<6;i++)if(!draftA.IsOffered((PerkKind)i)&&draftA.CanChoose((PerkKind)i))rejected|=!draftA.Choose((PerkKind)i);
+        Check(rejected&&draftA.Choose(draftA.OfferedAt(0)),"only offered perk can be selected");
+        draftA.Offer(new ArenaRandom(2));Check(draftA.ChoicePending&&draftA.OfferedCount==3,"perk draft refresh");
+        Console.WriteLine("Arena, relic, RNG, boss queue, controls, score, vitality, encounters and focus rules PASS");
     }
 }

@@ -2,6 +2,28 @@ using UnityEngine;
 
 namespace EmberArena
 {
+    internal static class ArenaRandomVectors
+    {
+        public static Vector2 InsideUnitCircle(ArenaRandom random)
+        {
+            for(int i=0;i<16;i++)
+            {
+                var point=new Vector2(random.Range(-1f,1f),random.Range(-1f,1f));
+                if(point.sqrMagnitude<=1f&&point.sqrMagnitude>.0001f)return point;
+            }
+            return Vector2.right*.25f;
+        }
+        public static Vector3 InsideUnitSphere(ArenaRandom random)
+        {
+            for(int i=0;i<16;i++)
+            {
+                var point=new Vector3(random.Range(-1f,1f),random.Range(-1f,1f),random.Range(-1f,1f));
+                if(point.sqrMagnitude<=1f&&point.sqrMagnitude>.0001f)return point;
+            }
+            return Vector3.up*.25f;
+        }
+    }
+
     public abstract class EnemyBase : MonoBehaviour
     {
         protected GameLoopManager Game;

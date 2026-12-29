@@ -48,6 +48,8 @@ namespace EmberArena
         public bool MainMenu=>state==State.Ready;
         public MenuShowcase Showcase {get;private set;}
         public bool SmokeMode {get;private set;}
+        public ArenaRandom Random {get;private set;} public ArenaRandom PerkRandom {get;private set;}
+        int NewRunSeed()=>SmokeMode?0x454D4245:unchecked(System.Environment.TickCount^(int)DateTime.UtcNow.Ticks);
         enum State { Ready,Playing,Paused,Dead,PerkChoice }
         State state;
         SpawnDirector director;ArenaHud hud;float best,classicBest,slowLeft;
@@ -64,6 +66,7 @@ namespace EmberArena
         {
             Time.timeScale=1;state=State.Ready;Application.targetFrameRate=Application.isMobilePlatform?60:120;Rules=new ArenaRules();Relics=new RelicRules();Score=new RunScore();best=PlayerPrefs.GetFloat(BestKey,0);classicBest=PlayerPrefs.GetFloat(ClassicBestKey,0);
             SmokeMode=Array.IndexOf(System.Environment.GetCommandLineArgs(),"-arena-smoke")>=0;
+            Random=new ArenaRandom(NewRunSeed());PerkRandom=new ArenaRandom(Random.Seed^0x636F7273);
             if(!SmokeMode)LoadProfile();
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
@@ -86,7 +89,7 @@ namespace EmberArena
             yield return new WaitForSecondsRealtime(.35f);
             hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"02-arsenal.png"));
             yield return new WaitForSecondsRealtime(.35f);
-            hud.OpenSmokeDetails(2);if(!Renderer.VerifySmokeAspect()){Debug.LogError("EMBER SMOKE FAIL: adaptive render aspect");Application.Quit(21);yield break;}if(!hud.VerifySmokeControls()||!Player.VerifySmokePalette()){Debug.LogError("EMBER SMOKE FAIL: control presets");Application.Quit(14);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
+            hud.OpenSmokeDetails(2);if(!Renderer.VerifySmokeAspect()){Debug.LogError("EMBER SMOKE FAIL: adaptive render aspect");Application.Quit(21);yield break;}if(!hud.VerifySmokeControls()||!Player.VerifySmokePalette()||!Renderer.VerifySmokeLighting()){Debug.LogError("EMBER SMOKE FAIL: control and graphics presets");Application.Quit(14);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
             yield return new WaitForSecondsRealtime(.35f);
             Renderer.SetQuality(2);if(!Renderer.VerifyArt()||!Assets.ImportedSkull||Assets.SkullShell.vertexCount<10000||Assets.IrisRim.vertexCount!=256){Debug.LogError("EMBER SMOKE FAIL: art shader and mesh fidelity");Application.Quit(28);yield break;}Player.TouchActivated();BeginOrRestart();yield return new WaitForEndOfFrame();if(!hud.VerifySmokePointers()){Debug.LogError("EMBER SMOKE FAIL: actual pointer routing");Application.Quit(22);yield break;}CaptureFrame(Path.Combine(directory,"07-mobile-controls.png"));hud.SetTouch(false);
             yield return new WaitForSecondsRealtime(.2f);var origin=Player.transform.position;Player.TouchMove=new Vector2(0,1);
@@ -129,15 +132,15 @@ namespace EmberArena
             for(int i=Rules.Gems;i<10;i++)CollectGem(Player.transform.position);
             if(!Relics.ChoicePending){Debug.LogError("EMBER SMOKE FAIL: perk offer");Application.Quit(8);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"05-perks.png"));
-            yield return new WaitForSecondsRealtime(.35f);SelectPerk(PerkKind.Strider);
-            if(!Playing||Relics.Rank(PerkKind.Strider)!=1){Debug.LogError("EMBER SMOKE FAIL: perk selection");Application.Quit(9);yield break;}
+            yield return new WaitForSecondsRealtime(.35f);var firstDraft=Relics.OfferedAt(0);SelectPerk(firstDraft);
+            if(!Playing||Relics.Rank(firstDraft)!=1){Debug.LogError("EMBER SMOKE FAIL: perk selection");Application.Quit(9);yield break;}
             Pool.ResetAll();Pool.SpawnEnemy(EnemyKind.SkullI,Player.transform.position-Player.transform.right*6+Vector3.up*1.35f);
             yield return new WaitForSecondsRealtime(1.2f);var directions=Pool.Threats(Player.transform.position,Player.transform.forward,Player.transform.right);
             if(directions.x<=.05f){Debug.LogError("EMBER SMOKE FAIL: nearby threat direction");Application.Quit(20);yield break;}
             Pool.ResetAll();if(!Player.Weapon.SelectMode(FocusMode.Lance)||Player.Weapon.SelectMode(FocusMode.Scythe)){Debug.LogError("EMBER SMOKE FAIL: focus unlock");Application.Quit(16);yield break;}
             Player.TouchFire=true;yield return new WaitForSecondsRealtime(.55f);Player.TouchFire=false;if(Pool.ActiveDaggers<1){Debug.LogError("EMBER SMOKE FAIL: lance");Application.Quit(17);yield break;}
             Pool.ResetAll();for(int i=Rules.Gems;i<70;i++)CollectGem(Player.transform.position);
-            SelectPerk(PerkKind.Focus);if(!Player.Weapon.SelectMode(FocusMode.Scythe)){Debug.LogError("EMBER SMOKE FAIL: scythe unlock");Application.Quit(18);yield break;}
+            SelectPerk(Relics.OfferedAt(0));if(!Player.Weapon.SelectMode(FocusMode.Scythe)){Debug.LogError("EMBER SMOKE FAIL: scythe unlock");Application.Quit(18);yield break;}
             Player.TouchFire=true;yield return new WaitForSecondsRealtime(.85f);Player.TouchFire=false;if(Pool.ActiveDaggers<7){Debug.LogError("EMBER SMOKE FAIL: scythe");Application.Quit(19);yield break;}
                         Player.Weapon.SelectMode(FocusMode.Daggers);
             Pool.ResetAll();yield return new WaitForSecondsRealtime(.32f);Rules.Collect();yield return null;
@@ -148,12 +151,16 @@ namespace EmberArena
             if(!Player.TouchHoming||Player.Weapon.Firing||!Player.Weapon.AttractGems||!hud.VerifyHomingCaption("MOC\nBRAK")){Debug.LogError("EMBER SMOKE FAIL: empty homing blocks gem");Application.Quit(35);yield break;}
             if(!hud.SmokeHomingPress(false)){Debug.LogError("EMBER SMOKE FAIL: homing release");Application.Quit(36);yield break;}hud.SetTouch(false);
             // New spell forms use the same mobile mode selector and direct PC selection.
-            Pool.ResetAll();if(!Player.Weapon.SelectMode(FocusMode.EmberStar)||Player.Weapon.SelectMode(FocusMode.StormOrb)){Debug.LogError("EMBER SMOKE FAIL: star/orb stage gate");Application.Quit(61);yield break;}
-            Player.TouchFire=true;yield return new WaitForSecondsRealtime(.55f);Player.TouchFire=false;
+            Pool.ResetAll();Player.ResetPlayer();Physics.SyncTransforms();if(!Player.Weapon.SelectMode(FocusMode.EmberStar)||Player.Weapon.SelectMode(FocusMode.StormOrb)){Debug.LogError("EMBER SMOKE FAIL: star/orb stage gate");Application.Quit(61);yield break;}
+            Player.TouchFire=true;float starDeadline=Time.realtimeSinceStartup+2.5f;
+            while((Pool.ActiveDaggers<4||Pool.VisibleDaggers<4)&&Time.realtimeSinceStartup<starDeadline)yield return null;
+            Player.TouchFire=false;Debug.Log("EMBER star active="+Pool.ActiveDaggers+" visible="+Pool.VisibleDaggers+" time="+GameTime);
             if(Pool.ActiveDaggers<4||Pool.VisibleDaggers<4){Debug.LogError("EMBER SMOKE FAIL: cross star");Application.Quit(62);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"14-ember-star.png"));
             Pool.ResetAll();for(int i=0;i<150&&Rules.Level<4;i++)Rules.Collect();if(!Player.Weapon.SelectMode(FocusMode.StormOrb)){Debug.LogError("EMBER SMOKE FAIL: orb unlock");Application.Quit(63);yield break;}
-            Player.TouchFire=true;yield return new WaitForSecondsRealtime(.5f);Player.TouchFire=false;
+            Player.TouchFire=true;float orbDeadline=Time.realtimeSinceStartup+2.5f;
+            while((Pool.ActiveDaggers<1||Pool.VisibleDaggers<1)&&Time.realtimeSinceStartup<orbDeadline)yield return null;
+            Player.TouchFire=false;Debug.Log("EMBER orb active="+Pool.ActiveDaggers+" visible="+Pool.VisibleDaggers);
             if(Pool.ActiveDaggers<1||Pool.VisibleDaggers<1){Debug.LogError("EMBER SMOKE FAIL: orb visible");Application.Quit(64);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"15-storm-orb.png"));Pool.ResetAll();
             Player.Weapon.SelectMode(FocusMode.Daggers);
@@ -214,7 +221,7 @@ namespace EmberArena
             if(Vitality.Hp!=100){Debug.LogError("EMBER SMOKE FAIL: dash took damage");Application.Quit(50);yield break;}
             EnemyContact(Player.transform.position);EnemyContact(Player.transform.position,55);
             if(!Playing||Vitality.Hp!=66){Debug.LogError("EMBER SMOKE FAIL: contact health/grace");Application.Quit(51);yield break;}
-            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"13-damage-feedback.png"));
+            yield return null;yield return new WaitForEndOfFrame();if(!hud.VerifySmokeVitality(66)){Debug.LogError("EMBER SMOKE FAIL: vitality HUD");Application.Quit(71);yield break;}CaptureFrame(Path.Combine(directory,"13-damage-feedback.png"));
             float vitalityDeadline=Time.realtimeSinceStartup+2.5f;
             while(Vitality.Grace>0&&Time.realtimeSinceStartup<vitalityDeadline)yield return null;
             EnemyContact(Player.transform.position,55);
@@ -265,7 +272,7 @@ namespace EmberArena
             ArenaScenery.Build(transform,Assets);
             // Soft global directional fill keeps silhouettes readable without flattening the night.
             var fill=new GameObject("Moonlit soft fill");fill.transform.SetParent(transform,false);fill.transform.rotation=Quaternion.Euler(48,-35,0);
-            var ambient=fill.AddComponent<Light>();ambient.type=LightType.Directional;ambient.color=new Color(1f,.78f,.60f);ambient.intensity=1.16f;ambient.shadows=Application.isMobilePlatform?LightShadows.None:LightShadows.Soft;ambient.shadowStrength=.66f;var rim=new GameObject("Cold rim light");rim.transform.SetParent(transform,false);rim.transform.rotation=Quaternion.Euler(25,145,0);var fillLight=rim.AddComponent<Light>();fillLight.type=LightType.Directional;fillLight.color=new Color(.30f,.58f,.91f);fillLight.intensity=.56f;
+            var ambient=fill.AddComponent<Light>();ambient.type=LightType.Directional;ambient.color=new Color(1f,.78f,.60f);ambient.intensity=1.16f;ambient.shadows=LightShadows.Soft;ambient.shadowStrength=.66f;var rim=new GameObject("Cold rim light");rim.transform.SetParent(transform,false);rim.transform.rotation=Quaternion.Euler(25,145,0);var fillLight=rim.AddComponent<Light>();fillLight.type=LightType.Directional;fillLight.color=new Color(.30f,.58f,.91f);fillLight.intensity=.56f;
             // Four atmospheric low-intensity beacons: depth cues, not obstacles.
             for(int i=0;i<4;i++){float a=i*Mathf.PI/2+.5f;var node=new GameObject("Arena beacon");node.transform.SetParent(transform,false);node.transform.localPosition=new Vector3(Mathf.Cos(a)*19,2.4f,Mathf.Sin(a)*19);RetroAssets.Glow(node.transform,i%2==0?new Color(.75f,.2f,.07f):new Color(.08f,.38f,.46f),13,1.6f);}
             // Original eldritch symbols form a ritual boundary, but never block the player.
@@ -296,7 +303,7 @@ namespace EmberArena
         }
         void ResetRun()
         {
-            Time.timeScale=1;AudioListener.pause=false;Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Vitality.Reset();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,best);Physics.SyncTransforms();
+            Time.timeScale=1;AudioListener.pause=false;Random.Reseed(NewRunSeed());PerkRandom.Reseed(Random.Seed^0x636F7273);Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Vitality.Reset();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,best);Physics.SyncTransforms();
         }
         void Update()
         {
@@ -312,7 +319,7 @@ namespace EmberArena
             }
             if(state==State.Paused&&Input.GetKeyDown(KeyCode.Escape)){BeginOrRestart();return;}
             if(state==State.PerkChoice){
-                for(int i=0;i<6;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){SelectPerk((PerkKind)i);break;}
+                for(int i=0;i<Relics.OfferedCount;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){SelectPerk(Relics.OfferedAt(i));break;}
                 return;
             }
             if(state!=State.Playing)return;
@@ -320,7 +327,7 @@ namespace EmberArena
             if(!Player.TouchMode&&Cursor.lockState!=CursorLockMode.Locked){Pause();return;}
             if(slowLeft>0){slowLeft-=Time.unscaledDeltaTime;if(slowLeft<=0)Time.timeScale=1;}
             float dt=ArenaRules.ClampFrame(Time.deltaTime);GameTime+=dt;Score.Tick(dt);
-            if(Relics.WaveOffer(WaveNumber)){OpenPerks();return;}
+            if(Relics.WaveOffer(WaveNumber,PerkRandom)){OpenPerks();return;}
             Player.Tick(dt);if(!Playing)return;
             Relics.Tick(dt);Vitality.Tick(dt);Powerups.Tick(dt);director.Tick(GameTime);Pool.Tick(dt);
             if(Playing){
@@ -337,7 +344,7 @@ namespace EmberArena
         {
             Rewards.Gem();Audio.Play(Sfx.GemChime,p,.65f,.95f+Rules.Level*.055f);hud.MarkGem();
             if(Rules.Collect()){Vitality.Heal(25);Audio.Play(Sfx.LevelUpChord,p,.8f,1,true);Pool.Sparks(p,20);Player.Kick(2.2f);
-                Relics.Offer();if(Relics.ChoicePending)OpenPerks();
+                Relics.Offer(PerkRandom);if(Relics.ChoicePending)OpenPerks();
             }
         }
         void OpenPerks()
