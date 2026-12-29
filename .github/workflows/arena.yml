@@ -28,11 +28,13 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         run: |
-          if [[ -n "$UNITY_LICENSE" || ( -n "$UNITY_SERIAL" && -n "$UNITY_EMAIL" && -n "$UNITY_PASSWORD" ) ]]; then
+          if [[ ( -n "$UNITY_LICENSE" || -n "$UNITY_SERIAL" ) && -n "$UNITY_EMAIL" && -n "$UNITY_PASSWORD" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Unity license is not configured in this repository; native build skipped. No secrets printed."
+            echo "::warning::Unity activation is incomplete. No EXE or APK will be built."
+            echo 'Only C# rules are checked. Configure Unity activation in repository Actions secrets for native builds.' >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then exit 1; fi
           fi
   native:
     needs: [rules, license]
@@ -59,23 +61,70 @@ jobs:
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         with:
           unityVersion: 6000.6.12f1
+          containerRegistryImageVersion: '4'
+          versioning: None
           targetPlatform: ${{ matrix.platform }}
           projectPath: .
           buildMethod: ${{ matrix.method }}
       - if: matrix.platform == 'StandaloneWindows64'
-        run: python scripts/package-windows.py
+        run: |
+          test -s Builds/Windows/EmberAbyss_Data/Managed/Assembly-CSharp.dll
+          mkdir -p dist/Builds
+          cd dist
+          python3 ../scripts/package-windows.py ../Builds/Windows
+          unzip -tq Builds/EmberAbyss-Windows-portable.zip
       - if: matrix.platform == 'Android'
         run: |
           test -s Builds/Android/EmberAbyss.apk
           unzip -tq Builds/Android/EmberAbyss.apk
-          cd Builds/Android
+          apk=Builds/Android/EmberAbyss.apk
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/entries"
+          for entry in AndroidManifest.xml classes.dex lib/arm64-v8a/libunity.so lib/arm64-v8a/libil2cpp.so; do
+            grep -Fxq "$entry" "$RUNNER_TEMP/entries"
+          done
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$signer" verify "$apk"
+          mkdir -p dist/Builds
+          cp "$apk" dist/Builds/
+          cd dist/Builds
           sha256sum EmberAbyss.apk > EmberAbyss.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           if-no-files-found: error
+          compression-level: 0
           path: |
-            Builds/EmberAbyss-Windows-portable.zip
-            Builds/EmberAbyss-Windows-portable.sha256
-            Builds/Android/EmberAbyss.apk
-            Builds/Android/EmberAbyss.apk.sha256
+            dist/Builds/EmberAbyss-Windows-portable.zip
+            dist/Builds/EmberAbyss-Windows-portable.sha256
+            dist/Builds/EmberAbyss.apk
+            dist/Builds/EmberAbyss.apk.sha256
+
+  smoke:
+    needs: [rules, license, native]
+    if: always() && !cancelled() && needs.license.outputs.ready == 'true' && needs.rules.result == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: EmberAbyss-Windows-portable
+      - name: Run game with software Direct3D and inspect results
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -Recurse -Filter EmberAbyss-Windows-portable.zip | Select-Object -First 1
+          Expand-Archive $archive.FullName -DestinationPath game
+          $out = New-Item -ItemType Directory -Path smoke
+          $log = Join-Path $out 'Player.log'
+          $argsList = @('-force-d3d11','-force-driver-type-warp','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log,'-arena-smoke',$out.FullName)
+          $p = Start-Process -FilePath '.\game\EmberAbyss\EmberAbyss.exe' -ArgumentList $argsList -PassThru
+          if (!$p.WaitForExit(240000)) { $p.Kill(); throw 'Timeout during native gameplay' }
+          Get-Content $log | Select-String 'EMBER|Exception|error' | Select-Object -Last 25
+          if ($p.ExitCode -ne 0 -or !(Select-String -Quiet 'EMBER SMOKE PASS' -Path $log)) { throw "Player failed ($($p.ExitCode))" }
+          if (Select-String -Quiet 'Exception:|EMBER SMOKE FAIL' -Path $log) { throw 'Unity runtime error' }
+          if ((Get-ChildItem smoke -Filter *.png | Where-Object Length -gt 0).Count -ne 11) { throw 'Missing captures' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: EmberAbyss-Windows-QA
+          path: smoke/*.png
+          if-no-files-found: warn

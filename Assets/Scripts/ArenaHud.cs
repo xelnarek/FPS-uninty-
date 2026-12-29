@@ -83,7 +83,7 @@ namespace EmberArena
             ButtonZone(touch.transform,"MOC",new Vector2(.78f,.15f),new Vector2(110,66),MobileHoldTrigger.Kind.Homing,player);
             ButtonZone(touch.transform,"SKOK",new Vector2(.65f,.14f),new Vector2(92,64),MobileHoldTrigger.Kind.Jump,player);
             ButtonZone(touch.transform,"ZMIANA",new Vector2(.58f,.34f),new Vector2(96,49),MobileHoldTrigger.Kind.Mode,player);
-            ButtonZone(touch.transform,"UNIK",new Vector2(.746f,.345f),new Vector2(100,58),MobileHoldTrigger.Kind.Dash,player);
+            ButtonZone(touch.transform,"UNIK",new Vector2(.838f,.478f),new Vector2(100,58),MobileHoldTrigger.Kind.Dash,player);
             ButtonZone(touch.transform,"II",new Vector2(.94f,.91f),new Vector2(76,50),MobileHoldTrigger.Kind.Pause,player);
             ApplyTouchLayout();SetTouch(player.TouchMode);
             var safeMenu=new GameObject("Safe menus",typeof(RectTransform));safeMenu.transform.SetParent(transform,false);menuRoot=safeMenu.GetComponent<RectTransform>();SetSafeRoot(menuRoot,Screen.safeArea,new Vector2Int(Screen.width,Screen.height));
