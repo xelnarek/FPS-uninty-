@@ -164,6 +164,23 @@ static class RulesTests
         bool rejected=false;for(int i=0;i<6;i++)if(!draftA.IsOffered((PerkKind)i)&&draftA.CanChoose((PerkKind)i))rejected|=!draftA.Choose((PerkKind)i);
         Check(rejected&&draftA.Choose(draftA.OfferedAt(0)),"only offered perk can be selected");
         draftA.Offer(new ArenaRandom(2));Check(draftA.ChoicePending&&draftA.OfferedCount==3,"perk draft refresh");
-        Console.WriteLine("Arena, relic, RNG, boss queue, controls, score, vitality, encounters and focus rules PASS");
+        var eventsA=new ArenaEventClock(991);var eventsB=new ArenaEventClock(991);
+        Check(eventsA.Advance(31)==ArenaEventTransition.None&&eventsA.Kind==ArenaEventKind.None,"opening protected from events");
+        Check(eventsA.Advance(32)==ArenaEventTransition.Warning&&eventsB.Advance(32)==ArenaEventTransition.Warning&&eventsA.Kind==eventsB.Kind,"seeded arena warning");
+        Check(eventsA.FireRate==1&&eventsA.Gravity==1&&eventsA.MagnetBonus==0,"warning does not activate bonuses");
+        Check(eventsA.Advance(34.99f)==ArenaEventTransition.None&&eventsA.Phase==ArenaEventPhase.Warning,"full warning time");
+        Check(eventsA.Advance(35)==ArenaEventTransition.Started&&eventsA.Phase==ArenaEventPhase.Active,"event begins");
+        var seenEvents=new System.Collections.Generic.HashSet<ArenaEventKind>();
+        float at=35;
+        for(int i=0;i<3;i++){
+            seenEvents.Add(eventsA.Kind);
+            Check((eventsA.FireRate>1?1:0)+(eventsA.Gravity<1?1:0)+(eventsA.MagnetBonus>0?1:0)==1,"one tactical bonus at a time");
+            Check(eventsA.Advance(at+11)==ArenaEventTransition.None&&eventsA.Remaining>0,"duration stable");
+            Check(eventsA.Advance(at+12)==ArenaEventTransition.Ended&&eventsA.FireRate==1&&eventsA.Gravity==1&&eventsA.MagnetBonus==0,"event expires");
+            if(i<2){at+=52;Check(eventsA.Advance(at)==ArenaEventTransition.Warning,"no missed warning after time jump");at+=3;Check(eventsA.Advance(at)==ArenaEventTransition.Started,"next event starts");}
+        }
+        Check(seenEvents.Count==3,"shuffle bag exposes all events");
+        eventsA.Reset(991);Check(eventsA.Kind==ArenaEventKind.None&&eventsA.Advance(float.NaN)==ArenaEventTransition.None&&eventsA.Advance(32)==ArenaEventTransition.Warning&&eventsA.Kind==eventsB.Kind,"restart and invalid time safe");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, score, vitality, encounters and focus rules PASS");
     }
 }

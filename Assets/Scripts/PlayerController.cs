@@ -129,7 +129,7 @@ namespace EmberArena
             if(add>0)flat+=wish.normalized*Mathf.Min(add,(ground?groundAccel:airAccel)*desired*dt);
             flat=Vector3.ClampMagnitude(flat,19.5f);
             if(MotionRules.CanJump(jumpBuffer,ground,coyote)){v.y=jumpSpeed;jumpBuffer=coyote=0;}
-            else if(!ground)v.y-=gravity*dt;
+            else if(!ground)v.y-=gravity*Game.ArenaEvents.Gravity*dt;
             v.x=flat.x;v.z=flat.z;
             // Do not compound dash distance with the current strafe velocity.
             Vector3 step=dashStep>0?dashDirection*dashStep+Vector3.up*(v.y*dt):v*dt;

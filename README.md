@@ -2,7 +2,11 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
-## 1.4.0 — Posłańcy chaosu (wersja kandydacka)
+## 1.4.1 — Pęknięcia otchłani
+
+Po 32 sekundach pojawia się 3-sekundowa zapowiedź losowego wydarzenia. Każde trwa 12 sekund: Krwawy Rezonans (+20% tempa ataku magicznego), Szczelina Grawitacyjna (-28% grawitacji gracza), Echo Kryształów (+4 m zasięgu przyciągania klejnotów). Losowanie obejmuje wszystkie trzy przed powtórką, bez dwóch takich samych pod rząd. Wydarzenia nie kumulują się, zatrzymują podczas pauzy oraz wyboru daru i nie naruszają zasad uniku, osłony ani końca areny. HUD pokazuje nazwę, efekt i pozostały czas.
+
+## 1.4.0 — Posłańcy chaosu
 
 **Zdrowie:** 100 PŻ, zwykłe/mocne trafienia odejmują 34/45/55 PŻ, przez 1,05 s kolejne trafienie nie zabiera życia. Unik i osłona zachowują pierwszeństwo. Leczenie: boss +40, awans mocy +25, dar +10 (tarcza +25), relikt +15 (osłona +30). Upadek w otchłań nadal kończy próbę. Nowy rekord PŻ jest zapisywany osobno; historyczny rekord i rozwój postaci są zachowane. HUD pokazuje zdrowie i łagodną czerwoną winietę (bez impulsu przy ograniczonej animacji).
 
