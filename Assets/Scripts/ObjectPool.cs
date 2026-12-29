@@ -45,15 +45,15 @@ namespace EmberArena
         readonly Stack<DaggerProjectile> freeDaggers=new Stack<DaggerProjectile>(320);
         readonly Stack<GemPickup> freeGems=new Stack<GemPickup>(160);
         readonly Stack<SparkFX> freeSparks=new Stack<SparkFX>(192);
-        readonly Stack<EnemyBase>[] freeEnemies=new Stack<EnemyBase>[8];
+        readonly Stack<EnemyBase>[] freeEnemies=new Stack<EnemyBase>[9];
         readonly List<DaggerProjectile> daggers=new List<DaggerProjectile>(320);
         readonly List<GemPickup> gems=new List<GemPickup>(160);
         readonly List<SparkFX> sparks=new List<SparkFX>(192);
         readonly List<EnemyBase> enemies=new List<EnemyBase>(224);
-        readonly int[] capacities={8,100,35,6,16,24,24,3};
+        readonly int[] capacities={8,100,35,6,16,24,24,3,3};
         int lightSerial;
         public int ActiveEnemies=>enemies.Count;public int ActiveDaggers=>daggers.Count;
-        public VeilBoss ActiveBoss {get{for(int i=0;i<enemies.Count;i++)if(enemies[i] is VeilBoss boss)return boss;return null;}}
+        public EnemyBase ActiveBoss {get{for(int i=0;i<enemies.Count;i++)if(enemies[i].BossTitle!=null)return enemies[i];return null;}}
         public void Setup(GameLoopManager owner,RetroAssets a){game=owner;assets=a;}
         public void PrewarmAll()
         {
@@ -65,7 +65,7 @@ namespace EmberArena
                 freeEnemies[k]=new Stack<EnemyBase>(capacities[k]);
                 for(int i=0;i<capacities[k];i++){
                     var o=New("Pooled enemy "+(EnemyKind)k);EnemyBase b;
-                    switch((EnemyKind)k){case EnemyKind.Squid:b=o.AddComponent<SquidEnemy>();break;case EnemyKind.SkullI:case EnemyKind.SkullII:b=o.AddComponent<SkullEnemy>();break;case EnemyKind.Centipede:b=o.AddComponent<CentipedeEnemy>();break;case EnemyKind.VeilBoss:b=o.AddComponent<VeilBoss>();break;case EnemyKind.Spider:case EnemyKind.Spiderling:b=o.AddComponent<SpiderEnemy>();break;default:b=o.AddComponent<SpiderEgg>();break;}
+                    switch((EnemyKind)k){case EnemyKind.Squid:b=o.AddComponent<SquidEnemy>();break;case EnemyKind.SkullI:case EnemyKind.SkullII:b=o.AddComponent<SkullEnemy>();break;case EnemyKind.Centipede:b=o.AddComponent<CentipedeEnemy>();break;case EnemyKind.VeilBoss:b=o.AddComponent<VeilBoss>();break;case EnemyKind.OracleBoss:b=o.AddComponent<OracleBoss>();break;case EnemyKind.Spider:case EnemyKind.Spiderling:b=o.AddComponent<SpiderEnemy>();break;default:b=o.AddComponent<SpiderEgg>();break;}
                     b.Setup(game,assets,(EnemyKind)k);freeEnemies[k].Push(b);
                 }
             }

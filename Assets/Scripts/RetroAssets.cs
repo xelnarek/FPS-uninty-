@@ -7,7 +7,7 @@ namespace EmberArena
     {
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
         public Material Stone, Bone, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
-        public Mesh Dagger, Gem, Platform;
+        public Mesh Dagger, Gem, Platform, Ring;
         public Font Font { get; private set; }
         public void Build()
         {
@@ -37,7 +37,7 @@ namespace EmberArena
             var normal=Resources.Load<Texture2D>("ArenaStoneNormal");
             if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.65f);}
             Dagger=Own(Crystal("Ember shard",.075f,.33f));Gem=Own(Crystal("Heart gem",.17f,.22f));
-            Platform=Own(Disk(ArenaRules.Radius,96));
+            Platform=Own(Disk(ArenaRules.Radius,96));Ring=Own(Annulus());
         }
         public T Own<T>(T resource) where T:UnityEngine.Object { owned.Add(resource);return resource; }
         public Material Surface(Color baseColor,Color glow)
@@ -62,6 +62,13 @@ namespace EmberArena
             for(int i=0;i<4;i++){int a=i+1,b=(i+1)%4+1;verts[n++]=p[0];verts[n++]=p[b];verts[n++]=p[a];verts[n++]=p[5];verts[n++]=p[a];verts[n++]=p[b];}
             for(int i=0;i<indices.Length;i++)indices[i]=i;
             mesh.vertices=verts;mesh.triangles=indices;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        }
+        static Mesh Annulus()
+        {
+            const int n=48;var mesh=new Mesh{name="Ritual warning ring"};var v=new Vector3[n*2];var tri=new int[n*6];
+            for(int i=0;i<n;i++){float a=i*2*Mathf.PI/n;Vector3 dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));v[i*2]=dir*.86f;v[i*2+1]=dir;}
+            for(int i=0;i<n;i++){int a=i*2,b=((i+1)%n)*2;int k=i*6;tri[k]=a;tri[k+1]=b;tri[k+2]=a+1;tri[k+3]=a+1;tri[k+4]=b;tri[k+5]=b+1;}
+            mesh.vertices=v;mesh.triangles=tri;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
         }
         static Mesh Disk(float radius,int count)
         {

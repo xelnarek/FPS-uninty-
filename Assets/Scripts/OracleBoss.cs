@@ -1,0 +1,49 @@
+using UnityEngine;
+namespace EmberArena
+{
+    // An original cosmic-horror sentry, distinct from the charging Veil Guardian.
+    public sealed class OracleBoss:EnemyBase
+    {
+        Transform eye,orbit;float angle,nextBrood,wake;
+        protected override float HP=>23;
+        protected override int Drops=>11;
+        protected override float HitRadius=>1.15f;
+        protected override Sfx Voice=>Sfx.SquidLoop;
+        public override string BossTitle=>"WYROCZNIA GŁĘBIN";
+        public override Vector3 Aim=>eye?eye.position:transform.position;
+        protected override void Build()
+        {
+            var body=Part(PrimitiveType.Sphere,"Oracle obsidian body",Assets.Obsidian,Vector3.zero,new Vector3(1.7f,1.9f,1.45f));MainRenderer=body.GetComponent<Renderer>();
+            AttachHit(Visual.gameObject,.88f);
+            Part(PrimitiveType.Sphere,"Oracle iris socket",Assets.Verdigris,new Vector3(0,.15f,.67f),new Vector3(.94f,.99f,.29f));
+            var gem=Assets.MeshObject(Visual,"Oracle amber iris",Assets.Gem,Assets.Amber,new Vector3(0,.15f,.88f));gem.transform.localScale=Vector3.one*2.7f;eye=gem.transform;
+            var hit=new GameObject("Oracle iris weak spot");hit.transform.SetParent(Visual,false);hit.transform.localPosition=eye.localPosition;AttachHit(hit,.46f,true);
+            orbit=new GameObject("Oracle constellation").transform;orbit.SetParent(Visual,false);
+            for(int i=0;i<10;i++){
+                float a=i*Mathf.PI/5;Vector3 v=new Vector3(Mathf.Cos(a)*1.25f,Mathf.Sin(a)*1.25f,.2f);
+                var talon=Assets.MeshObject(orbit,"Stellar talon",Assets.Dagger,i%2==0?Assets.Amber:Assets.Verdigris,v);talon.transform.localRotation=Quaternion.Euler(0,0,a*Mathf.Rad2Deg-90);talon.transform.localScale=new Vector3(1.35f,1.7f,1.35f);
+            }
+            RetroAssets.Glow(gem.transform,new Color(.15f,.85f,.55f),7,1.8f);
+        }
+        protected override void OnSpawn(){angle=Mathf.Atan2(transform.position.z,transform.position.x);nextBrood=6;wake=0;}
+        public override void Hit(float amount,EnemyHitbox box,Vector3 where)
+        {
+            if(!Active)return;
+            if(box==null||!box.isWeakPoint||wake<1.1f){Game.Audio.Play(Sfx.EnemyDeflect,where,.5f);Game.Pool.Sparks(where,2);return;}
+            base.Hit(amount,box,where);
+        }
+        protected override void Step(float dt)
+        {
+            wake=(wake+dt)%6.5f;eye.localScale=Vector3.one*(wake<1.1f?.55f:2.7f);
+            angle+=.22f*dt;float radius=13+Mathf.Sin(Age*.7f)*3.2f;
+            transform.position=new Vector3(Mathf.Cos(angle)*radius,2.0f+Mathf.Sin(Age*2)*.6f,Mathf.Sin(angle)*radius);
+            Face(Game.Player.transform.position+Vector3.up*1.35f,dt,4);orbit.Rotate(0,0,45*dt);
+            if(Age>=nextBrood){nextBrood=Age+7;for(int i=0;i<3;i++){float a=angle+i*2.094f;Game.Pool.SpawnEnemy(EnemyKind.Spiderling,new Vector3(transform.position.x+Mathf.Cos(a)*1.8f,.3f,transform.position.z+Mathf.Sin(a)*1.8f));}}
+        }
+        protected override bool Damage(float amount,EnemyHitbox box)
+        {
+            if(Health-amount<=0)Game.Powerups.Place(RelicKind.Gravity,transform.position);
+            return base.Damage(amount,box);
+        }
+    }
+}

@@ -6,7 +6,7 @@ Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne 
 Trzy rzeczywiste tryby rozdzielczości obrazu (480×270, 640×360 i 960×540), ostre HUD i sterowanie niezależne od rozdzielczości sceny, ekran arsenału, opcje głośności dostępne również w pauzie. Tekstura kamienia i mapa normalnych z Poly Haven CC0 są zawarte lokalnie; patrz [licencje i źródła](docs/asset-credits.md).
 
 ## Zasłona i relikty
-Co 24 sekundy na arenie pojawia się czasowy relikt: Osłona (jedno trafienie i 1,1 s ochrony), Pęd (+25% ruchu przez 10 s) lub Grawitacja (dodatkowy zasięg przyciągania przez 12 s). Przy wzroście mocy wybierasz perk do końca próby: Wędrowiec, Rezonans lub Skupienie. Strażnik Zasłony (od 63 s, później kolejne starcia) ma zamykające się oko, sygnalizowaną szarżę, wsparcie i pulę zdrowia. Trafienie w pancerz nie zadaje obrażeń. Wszystkie bonusy resetują się przy nowej próbie; oryginalne progi czterech poziomów mocy pozostają.
+Co 24 sekundy na arenie pojawia się czasowy relikt: Osłona (jedno trafienie i 1,1 s ochrony), Pęd (+25% ruchu przez 10 s) lub Grawitacja (dodatkowy zasięg przyciągania przez 12 s). Przy wzroście mocy wybierasz perk do końca próby: Wędrowiec, Rezonans lub Skupienie. Strażnik Zasłony (od 63 s) ma zamykające się oko, sygnalizowaną szarżę i wsparcie. Wyrocznia Głębin (od 105 s, jeśli nie ma aktywnego bossa) krąży po arenie, okresowo chroni oko i wypuszcza małe pająki. W falach bez końca rodzaje minibossów przeplatają się. Trafienie w pancerz nie zadaje obrażeń. Wszystkie bonusy resetują się przy nowej próbie; oryginalne progi czterech poziomów mocy pozostają.
 
 ## Sterowanie
 | PC | Funkcja |

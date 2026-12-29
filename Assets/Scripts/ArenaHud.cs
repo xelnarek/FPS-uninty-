@@ -5,9 +5,9 @@ namespace EmberArena
 {
     public sealed class ArenaHud:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets assets;Canvas canvas;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText;Image bossRail,bossFill;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        GameLoopManager game;RetroAssets assets;Canvas canvas;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText;Image bossRail,bossFill;Image[] reticle=new Image[4];float hitPulse,gemPulse;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
-        int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
+        int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
         public void Setup(GameLoopManager owner,RetroAssets a,PlayerController player)
         {
             game=owner;assets=a;
@@ -19,8 +19,9 @@ namespace EmberArena
             var high=Panel(transform,"Best",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-75),new Vector2(208,27),new Color(0,0,0,.56f));high.raycastTarget=false;
             Label(high.transform,"BEST",10,ivory,new Vector2(-72,0),new Vector2(60,25));
             Digits(high.transform,best,new Vector2(28,0),18,9);
-            Panel(transform,"Crosshair horizontal",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(11,2),ivory).raycastTarget=false;
-            Panel(transform,"Crosshair vertical",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(2,11),ivory).raycastTarget=false;
+            for(int i=0;i<4;i++){reticle[i]=Panel(transform,"Aim ray "+i,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,i<2?new Vector2(6,2):new Vector2(2,6),ivory);reticle[i].raycastTarget=false;}
+            Panel(transform,"Aim dot",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(2,2),ivory).raycastTarget=false;
+            gemFeedback=Panel(transform,"Gem feedback",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-29),new Vector2(36,3),new Color(.2f,1,.65f,0));gemFeedback.raycastTarget=false;
             var progress=Panel(transform,"Power progression",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-47),new Vector2(204,70),new Color(.025f,.012f,.02f,.82f));progress.raycastTarget=false;
             progressLabel=Label(progress.transform,"",15,ivory,new Vector2(0,10),new Vector2(198,45));
             var rail=Panel(progress.transform,"Power track",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-23),new Vector2(180,5),new Color(.18f,.12f,.10f));rail.raycastTarget=false;
@@ -130,12 +131,18 @@ namespace EmberArena
             Label(btn.transform,label,16,ivory,Vector2.zero,size);
         }
         public void SetTouch(bool visible){if(touch)touch.SetActive(visible);}
+        public void MarkHit(){hitPulse=.15f;}
+        public void MarkGem(){gemPulse=.34f;}
         public void Tick(float time,float record){
+            hitPulse=Mathf.Max(0,hitPulse-Time.deltaTime);gemPulse=Mathf.Max(0,gemPulse-Time.deltaTime);
+            float gap=game.Player.Weapon.Firing?10:6;gap+=hitPulse*36;
+            for(int i=0;i<4;i++){reticle[i].rectTransform.anchoredPosition=i==0?new Vector2(-gap,0):i==1?new Vector2(gap,0):i==2?new Vector2(0,-gap):new Vector2(0,gap);reticle[i].color=hitPulse>0?new Color(1,.48f,.12f):ivory;}
+            gemFeedback.color=new Color(.2f,1,.65f,gemPulse/.34f);
             Number(clock,Mathf.FloorToInt(time*1000),ref shown);Number(best,Mathf.FloorToInt(record*1000),ref shownBest);
             var effects=game.Relics;int veil=Mathf.CeilToInt(effects.Remaining(RelicKind.Veil)),haste=Mathf.CeilToInt(effects.Remaining(RelicKind.Haste)),gravity=Mathf.CeilToInt(effects.Remaining(RelicKind.Gravity));int status=veil+32*haste+1024*gravity+32768*effects.Picks;
             if(lastRelic!=status){lastRelic=status;relicText.text="PERKI  "+effects.Picks+"  /  RELIKTY\n"+(veil>0?"OSŁONA "+veil+"s  ":"")+(haste>0?"PĘD "+haste+"s  ":"")+(gravity>0?"MAGNES "+gravity+"s":"");}
             var boss=game.Pool.ActiveBoss;int hp=boss?Mathf.CeilToInt(boss.HealthFraction*100):-1;
-            if(lastBoss!=hp){lastBoss=hp;bossRail.gameObject.SetActive(hp>=0);if(hp>=0){bossFill.rectTransform.sizeDelta=new Vector2(248*hp/100f,0);bossText.text="STRAŻNIK ZASŁONY  "+hp+"%";}}
+            string bossName=boss?boss.BossTitle:"";if(lastBoss!=hp||lastBossTitle!=bossName){lastBoss=hp;lastBossTitle=bossName;bossRail.gameObject.SetActive(hp>=0);if(hp>=0){bossFill.rectTransform.sizeDelta=new Vector2(248*hp/100f,0);bossText.text=bossName+"  "+hp+"%";}}
             var rules=game.Rules;if(lastLevel==rules.Level&&lastGems==rules.Gems&&lastCharges==rules.Charges)return;
             lastLevel=rules.Level;lastGems=rules.Gems;lastCharges=rules.Charges;
             string detail=rules.Level==1?rules.Gems+"/10":rules.Level==2?rules.Gems+"/70":rules.Level==3?rules.Charges+"/150 • HOMING":"MAX • HOMING: "+rules.Charges;

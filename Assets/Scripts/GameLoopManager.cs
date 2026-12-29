@@ -52,11 +52,11 @@ namespace EmberArena
         {
             Directory.CreateDirectory(directory);
             // QA is opt-in and does not change player records or options.
-            yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"01-menu.png"));
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"01-menu.png"));
             yield return new WaitForSecondsRealtime(.35f);
-            hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"02-arsenal.png"));
+            hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"02-arsenal.png"));
             yield return new WaitForSecondsRealtime(.35f);
-            hud.OpenSmokeDetails(2);yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"03-settings.png"));
+            hud.OpenSmokeDetails(2);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
             yield return new WaitForSecondsRealtime(.35f);
             Renderer.SetQuality(2);Player.TouchActivated();BeginOrRestart();hud.SetTouch(false);
             yield return new WaitForSecondsRealtime(.2f);var origin=Player.transform.position;Player.TouchMove=new Vector2(0,1);
@@ -65,9 +65,9 @@ namespace EmberArena
             Player.TouchFire=true;yield return new WaitForSecondsRealtime(.24f);
             if(Pool.ActiveDaggers<1){Debug.LogError("EMBER SMOKE FAIL: projectile pool");Application.Quit(2);yield break;}
             Player.TouchFire=false;Pool.ResetAll();
-            for(int i=0;i<8;i++){float x=(i-3)*1.5f;Pool.SpawnEnemy((EnemyKind)i,new Vector3(x,1.3f,Player.transform.position.z+8+(i%2)*2));}
-            if(Pool.ActiveEnemies!=8){Debug.LogError("EMBER SMOKE FAIL: 8 enemy types");Application.Quit(3);yield break;}
-            yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"04-arena.png"));
+            for(int i=0;i<9;i++){float x=(i-4)*1.5f;Pool.SpawnEnemy((EnemyKind)i,new Vector3(x,1.3f,Player.transform.position.z+8+(i%2)*2));}
+            if(Pool.ActiveEnemies!=9){Debug.LogError("EMBER SMOKE FAIL: 9 enemy types");Application.Quit(3);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"04-arena.png"));
             yield return new WaitForSecondsRealtime(.35f);Pool.ResetAll();
             Pool.SpawnGem(Player.transform.position+Vector3.up*.92f);float limit=Time.realtimeSinceStartup+2;
             while(Rules.Gems==0&&Time.realtimeSinceStartup<limit)yield return null;
@@ -78,13 +78,39 @@ namespace EmberArena
             if(!Playing||Relics.Remaining(RelicKind.Veil)>0){Debug.LogError("EMBER SMOKE FAIL: ward");Application.Quit(7);yield break;}
             for(int i=Rules.Gems;i<10;i++)CollectGem(Player.transform.position);
             if(!Relics.ChoicePending){Debug.LogError("EMBER SMOKE FAIL: perk offer");Application.Quit(8);yield break;}
-            yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"05-perks.png"));
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"05-perks.png"));
             yield return new WaitForSecondsRealtime(.35f);SelectPerk(PerkKind.Strider);
             if(!Playing||Relics.Rank(PerkKind.Strider)!=1){Debug.LogError("EMBER SMOKE FAIL: perk selection");Application.Quit(9);yield break;}
-            Die("PRÓBA ZAKOŃCZONA");yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,"06-finale.png"));
+            Die("PRÓBA ZAKOŃCZONA");yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"06-finale.png"));
             yield return new WaitForSecondsRealtime(.35f);Restart();
             if(!Playing||Rules.Gems!=0||Rules.Level!=1||Pool.ActiveEnemies!=0||Relics.Picks!=0){Debug.LogError("EMBER SMOKE FAIL: restart");Application.Quit(5);yield break;}
-            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, eight enemy kinds, gem, relic, ward, perk, death, restart");Application.Quit(0);
+            Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, death, restart");Application.Quit(0);
+        }
+        // QA capture is entirely inside Unity; no desktop/window screenshot.
+        void CaptureFrame(string path)
+        {
+            var canvases=FindObjectsByType<Canvas>(FindObjectsInactive.Exclude,FindObjectsSortMode.None);
+            var cameraObject=new GameObject("QA compositor");var uiCamera=cameraObject.AddComponent<Camera>();uiCamera.enabled=false;uiCamera.orthographic=true;uiCamera.orthographicSize=360;uiCamera.clearFlags=CameraClearFlags.SolidColor;uiCamera.backgroundColor=Color.black;uiCamera.cullingMask=1<<31;uiCamera.nearClipPlane=.1f;uiCamera.farClipPlane=100;uiCamera.transform.position=new Vector3(0,0,-10);
+            var rt=new RenderTexture(1280,720,24,RenderTextureFormat.ARGB32);rt.Create();uiCamera.targetTexture=rt;
+            var layerMap=new System.Collections.Generic.Dictionary<GameObject,int>();
+            var priorCamera=new Camera[canvases.Length];var priorMode=new RenderMode[canvases.Length];var priorDistance=new float[canvases.Length];
+            RenderTexture previous=RenderTexture.active;
+            try{
+                Player.View.Render();
+                for(int i=0;i<canvases.Length;i++){
+                    var c=canvases[i];priorMode[i]=c.renderMode;priorCamera[i]=c.worldCamera;priorDistance[i]=c.planeDistance;
+                    foreach(var node in c.GetComponentsInChildren<Transform>(true)){layerMap[node.gameObject]=node.gameObject.layer;node.gameObject.layer=31;}
+                    c.renderMode=RenderMode.ScreenSpaceCamera;c.worldCamera=uiCamera;c.planeDistance=1;
+                }
+                Canvas.ForceUpdateCanvases();uiCamera.Render();RenderTexture.active=rt;
+                var frame=new Texture2D(1280,720,TextureFormat.RGB24,false);frame.ReadPixels(new Rect(0,0,1280,720),0,0);frame.Apply();
+                File.WriteAllBytes(path,frame.EncodeToPNG());Destroy(frame);
+            }finally{
+                RenderTexture.active=previous;
+                for(int i=0;i<canvases.Length;i++){var c=canvases[i];c.renderMode=priorMode[i];c.worldCamera=priorCamera[i];c.planeDistance=priorDistance[i];}
+                foreach(var e in layerMap)e.Key.layer=e.Value;
+                uiCamera.targetTexture=null;rt.Release();Destroy(rt);Destroy(cameraObject);Canvas.ForceUpdateCanvases();
+            }
         }
         void BuildArena()
         {
@@ -148,7 +174,7 @@ namespace EmberArena
         }
         public void CollectGem(Vector3 p)
         {
-            Audio.Play(Sfx.GemChime,p,.65f,.95f+Rules.Level*.055f);
+            Audio.Play(Sfx.GemChime,p,.65f,.95f+Rules.Level*.055f);hud.MarkGem();
             if(Rules.Collect()){Audio.Play(Sfx.LevelUpChord,p,.8f,1,true);Pool.Sparks(p,20);Player.Kick(2.2f);
                 Relics.Offer();state=State.PerkChoice;slowLeft=0;Time.timeScale=0;Player.TouchFire=Player.TouchHoming=false;Player.TouchMove=Player.TouchLook=Vector2.zero;
                 Cursor.lockState=CursorLockMode.None;Cursor.visible=true;hud.ShowPerks();
@@ -159,6 +185,7 @@ namespace EmberArena
             if(state!=State.PerkChoice||!Relics.Choose(perk))return;state=State.Playing;Time.timeScale=1;slowLeft=.24f;Time.timeScale=.26f;
             if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}hud.ScreenState("","",false);
         }
+        public void HitFeedback(){hud.MarkHit();}
         public void EnemyContact(Vector3 position)
         {
             bool fresh=Relics.Remaining(RelicKind.Veil)>0;

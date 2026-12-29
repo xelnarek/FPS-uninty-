@@ -43,7 +43,7 @@ namespace EmberArena
             {
                 quiet=.18f;if(!previous){holdTime=0;carry=0;spraying=false;}
                 holdTime+=dt;
-                if(holdTime>=.11f){spraying=true;carry+=dt*game.Rules.SprayRate;int n=Mathf.Min((int)carry,8);carry-=n;for(int i=0;i<n;i++)Shoot(false,false,i);if(n>0)game.Audio.Play(Sfx.SprayShot,player.transform.position,.3f,Random.Range(.90f,1.12f),true);}
+                if(holdTime>=.11f){spraying=true;carry+=dt*game.Rules.SprayRate;int n=Mathf.Min((int)carry,8);carry-=n;for(int i=0;i<n;i++)Shoot(false,false,i);if(n>0){game.Audio.Play(Sfx.SprayShot,player.transform.position,.3f,Random.Range(.90f,1.12f),true);if((Time.frameCount&3)==0)game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*.9f,1);}}
             }
             if(!fire&&previous&&!spraying){Burst();quiet=.25f;}
             if(homing&&game.Rules.HomingEnabled&&game.Rules.Charges>0)
@@ -58,7 +58,7 @@ namespace EmberArena
         void Burst()
         {
             for(int i=0;i<game.Rules.BurstCount;i++)Shoot(false,true,i);
-            game.Audio.Play(Sfx.ShotgunShot,player.transform.position,.86f,1,true);player.Kick(1.4f);
+            game.Audio.Play(Sfx.ShotgunShot,player.transform.position,.86f,1,true);player.Kick(1.4f);game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*1.35f,8);
             player.DaggerJump(player.View.transform.forward);game.Pool.RepelGems(player.View.transform.position,player.View.transform.forward);
         }
         void Shoot(bool homing,bool burst,int index)

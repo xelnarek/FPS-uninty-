@@ -9,7 +9,7 @@ namespace EmberArena
         protected override float HitRadius=>1.35f;
         protected override Sfx Voice=>Sfx.CentipedeLoop;
         public override Vector3 Aim=>core?core.position:transform.position;
-        public float HealthFraction=>Health/HP;
+        public override string BossTitle=>"STRAŻNIK ZASŁONY";
         protected override void Build()
         {
             var carapace=Part(PrimitiveType.Sphere,"Veil carapace",Assets.Obsidian,Vector3.zero,new Vector3(2.2f,2.4f,1.55f));MainRenderer=carapace.GetComponent<Renderer>();

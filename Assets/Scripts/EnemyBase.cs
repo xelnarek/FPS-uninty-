@@ -2,13 +2,13 @@ using UnityEngine;
 
 namespace EmberArena
 {
-    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss }
+    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss }
     public abstract class EnemyBase : MonoBehaviour
     {
         protected GameLoopManager Game;
         protected RetroAssets Assets;
         protected Transform Visual;
-        protected Renderer MainRenderer;
+        protected Renderer MainRenderer;GameObject warning;
         protected AudioSource Loop;
         protected float Age,Telegraph,Flash;
         protected float Health;
@@ -16,6 +16,8 @@ namespace EmberArena
         public bool Active {get;private set;}
         public bool Armed=>Active&&Telegraph<=0;
         public virtual Vector3 Aim=>transform.position;
+        public virtual string BossTitle=>null;
+        public float HealthFraction=>Health/HP;
         public int PoolIndex {get;set;}=-1;
         MaterialPropertyBlock block;
         static readonly int Emission=Shader.PropertyToID("_EmissionColor");
@@ -26,7 +28,7 @@ namespace EmberArena
             Visual=new GameObject("Body").transform;Visual.SetParent(transform,false);
             block=new MaterialPropertyBlock();
             Loop=gameObject.AddComponent<AudioSource>();Loop.playOnAwake=false;Loop.loop=true;Loop.spatialBlend=1;Loop.rolloffMode=AudioRolloffMode.Logarithmic;Loop.minDistance=1.5f;Loop.maxDistance=30;Loop.volume=.25f;
-            Build();gameObject.SetActive(false);
+            Build();warning=Assets.MeshObject(transform,"Summon warning",Assets.Ring,BossTitle==null?Assets.Amber:Assets.Violet,Vector3.zero);warning.SetActive(false);gameObject.SetActive(false);
         }
         protected abstract void Build();
         protected virtual void OnSpawn(){}
@@ -39,14 +41,15 @@ namespace EmberArena
             transform.SetPositionAndRotation(p,Quaternion.identity);
             Active=true;gameObject.SetActive(true);Age=0;Telegraph=.7f;Flash=0;Health=HP;
             if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.Play();}
-            OnSpawn();Game.Audio.Play(Sfx.SpawnBass,p,.35f);
+            OnSpawn();warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.Play(Sfx.SpawnBass,p,.35f);
         }
         public void Tick(float dt)
         {
             if(!Active)return;
             Age+=dt;Telegraph=Mathf.Max(0,Telegraph-dt);Flash=Mathf.Max(0,Flash-dt);
             if(MainRenderer){MainRenderer.GetPropertyBlock(block);block.SetColor(Emission,Telegraph>0?new Color(1.7f,.06f,.025f)*(1.1f+.35f*Mathf.Sin(Age*25)):Flash>0?new Color(2.8f,1.8f,.8f):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
-            if(Telegraph>0)return;
+            if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/.7f);warning.transform.localScale=new Vector3(radius,1,radius);return;}
+            if(warning.activeSelf)warning.SetActive(false);
             Step(dt);
             if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f))Game.EnemyContact(transform.position);
             if(Active&&transform.position.y<-8f)Game.Pool.ReturnEnemy(this);
@@ -57,7 +60,7 @@ namespace EmberArena
         {
             if(!Active)return;
             if(!Armed){Game.Audio.Play(Sfx.EnemyDeflect,position,.25f);return;}
-            Flash=.11f;Game.Audio.Play(Sfx.EnemyHit,position,.37f);Game.Pool.Sparks(position,3);
+            Flash=.11f;Game.HitFeedback();Game.Audio.Play(Sfx.EnemyHit,position,.37f);Game.Pool.Sparks(position,3);
             Damage(amount,box);
         }
         protected virtual int Drops=>0;
