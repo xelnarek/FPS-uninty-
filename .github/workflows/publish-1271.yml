@@ -31,13 +31,14 @@ jobs:
           grep -Fxq lib/arm64-v8a/libil2cpp.so entries
           tools=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
           "$tools" verify --verbose --print-certs "$apk" > signature.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 7f39817fa20b7f794ba35f3804eb68c5504bbb83217788559cac94b5f1dc6215' signature.txt
+          grep -Fx 'V2 Signer: certificate SHA-256 digest: 7f39817fa20b7f794ba35f3804eb68c5504bbb83217788559cac94b5f1dc6215' signature.txt
           aapt=$(dirname "$tools")/aapt
           "$aapt" dump badging "$apk" > badging
           grep -F "name='com.xelnarek.emberabyss' versionCode='45' versionName='1.27.1'" badging
           "$aapt" dump permissions "$apk" > permissions
           if grep -Fq android.permission.INTERNET permissions; then exit 1; fi
-          sha256sum "$apk" | tee SHA256SUMS.txt
+          echo '1358c3e71fa29c30610ad40f5d993ef63aa4ff4b34b11cb280dd62b056cbb691  EmberAbyss.apk' > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
       - name: Publish Android test APK
         run: |
           set -euo pipefail
