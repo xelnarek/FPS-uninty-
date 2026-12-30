@@ -10,6 +10,18 @@ namespace EmberArena
         public bool Release(bool bossActive){if(!Pending||bossActive)return false;Pending=false;return true;}
         public void Reset(){Pending=false;}
     }
+    // The evolution is a passive recipe, not another weapon unlock or permanent purchase.
+    public static class EvolutionRules
+    {
+        public const int Forms=5;
+        public static string Name(FocusMode form)=>form==FocusMode.Lance?"BLIŹNIACZA LANCA":form==FocusMode.Scythe?"SIERP KRWAWEJ FALI":form==FocusMode.EmberStar?"GWIAZDA SZEŚCIU OGNI":form==FocusMode.StormOrb?"OKO OTCHŁANI":form==FocusMode.Daggers?"SZTYLETY ŻARU":"";
+        public static string ShortName(FocusMode form)=>form==FocusMode.Lance?"LANCA":form==FocusMode.Scythe?"SIERP":form==FocusMode.EmberStar?"GWIAZDA":form==FocusMode.StormOrb?"OKO":"SZTYLETY";
+        public static int Count(FocusMode form,bool evolved)=>!evolved?FocusRules.Count(form):form==FocusMode.Lance?2:form==FocusMode.Scythe?9:form==FocusMode.EmberStar?6:1;
+        public static float Strength(FocusMode form,bool evolved)=>!evolved?FocusRules.Strength(form):form==FocusMode.Daggers?1.2f:form==FocusMode.Lance?FocusRules.Strength(form)*.77f:form==FocusMode.Scythe?FocusRules.Strength(form)*.95f:form==FocusMode.EmberStar?FocusRules.Strength(form)*.93f:FocusRules.Strength(form);
+        public static float FanAngle(FocusMode form,bool evolved)=>evolved&&form==FocusMode.Lance?4f:evolved&&form==FocusMode.Scythe?32f:24f;
+        public static float OrbRadius(bool evolved)=>evolved?3.2f:2.4f;
+        public static float OrbSplash(bool evolved)=>evolved?.52f:.46f;
+    }
     public sealed class RelicRules
     {
         public const int Count=(int)PerkKind.Salt+1;
@@ -58,6 +70,22 @@ namespace EmberArena
             for(int i=0;i<offeredCount;i++)if(offered[i]==kind)return true;
             return false;
         }
+        // A hypothetical pick is used only by the offer UI; no state mutation.
+        int WithPick(PerkKind kind,PerkKind pick)=>Rank(kind)+(kind==pick?1:0);
+        bool Recipe(FocusMode form,PerkKind pick)
+        {
+            switch(form){
+                case FocusMode.Daggers:return WithPick(PerkKind.Focus,pick)>=2&&WithPick(PerkKind.Quickfire,pick)>=1;
+                case FocusMode.Lance:return WithPick(PerkKind.Focus,pick)>=1&&WithPick(PerkKind.Salt,pick)>=1;
+                case FocusMode.Scythe:return WithPick(PerkKind.Strider,pick)>=1&&WithPick(PerkKind.Bloodchain,pick)>=1;
+                case FocusMode.EmberStar:return WithPick(PerkKind.Echo,pick)>=1&&WithPick(PerkKind.Quickfire,pick)>=1;
+                case FocusMode.StormOrb:return WithPick(PerkKind.Counterpulse,pick)>=1&&WithPick(PerkKind.Resonance,pick)>=2;
+                default:return false;
+            }
+        }
+        public bool Evolved(FocusMode form)=>Recipe(form,(PerkKind)(-1));
+        public int EvolutionMask{get{int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(Evolved((FocusMode)i))mask|=1<<i;return mask;}}
+        public int EvolutionUnlocks(PerkKind pick){if(!CanChoose(pick)||!IsOffered(pick))return 0;int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(!Evolved((FocusMode)i)&&Recipe((FocusMode)i,pick))mask|=1<<i;return mask;}
         public float FireRate=>1+.15f*Rank(PerkKind.Quickfire);
         public bool WardReady=>Rank(PerkKind.Ward)>0;
         public bool Refunds=>Rank(PerkKind.Capacitor)>0;

@@ -293,6 +293,23 @@ static class RulesTests
         Check(rerolls.ExtraKnives()==0,"no stale prime");
         rerolls.Offer();Check(rerolls.Choose(PerkKind.Bloodchain)&&rerolls.ChainHealing(3)==6&&rerolls.ChainHealing(4)==0,"kill rhythm");
         rerolls.StartRun(0);Check(rerolls.Rerolls==1&&rerolls.Primed==0&&rerolls.Picks==0&&rerolls.ChainHealing(3)==0,"restart clears offers");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters and focus rules PASS");
+        // A passive combo does not replace the power/hero form unlock, nor persist across runs.
+        var evo=new RelicRules();evo.StartRun(0);
+        Check(evo.EvolutionMask==0&&EvolutionRules.Count(FocusMode.EmberStar,false)==4&&EvolutionRules.OrbRadius(false)==2.4f,"base forms unchanged");
+        evo.Offer();Check(evo.Choose(PerkKind.Focus)&&evo.EvolutionMask==0,"single perk cannot ascend");
+        evo.Offer();Check(evo.Choose(PerkKind.Quickfire)&&!evo.Evolved(FocusMode.Daggers),"daggers need second focus rank");
+        evo.Offer();Check((evo.EvolutionUnlocks(PerkKind.Focus)&1)!=0&&evo.Choose(PerkKind.Focus)&&evo.Evolved(FocusMode.Daggers),"dagger rank threshold and preview");
+        Check(EvolutionRules.Strength(FocusMode.Daggers,true)==1.2f&&!evo.Evolved(FocusMode.Lance),"dagger bonus isolated");
+        evo.Offer();Check(evo.Choose(PerkKind.Salt)&&evo.Evolved(FocusMode.Lance)&&EvolutionRules.Count(FocusMode.Lance,true)==2&&EvolutionRules.Strength(FocusMode.Lance,true)<FocusRules.Strength(FocusMode.Lance),"twin lance bounded damage each");
+        evo.Offer();Check(evo.Choose(PerkKind.Bloodchain)&&!evo.Evolved(FocusMode.Scythe),"bloodchain alone");
+        evo.Offer();Check(evo.Choose(PerkKind.Strider)&&evo.Evolved(FocusMode.Scythe)&&EvolutionRules.Count(FocusMode.Scythe,true)==9&&EvolutionRules.FanAngle(FocusMode.Scythe,true)==32,"expanded reaper fan");
+        evo.Offer();Check(evo.Choose(PerkKind.Echo)&&evo.Evolved(FocusMode.EmberStar)&&EvolutionRules.Count(FocusMode.EmberStar,true)==6,"six-ray star");
+        Check(!HeroRules.FormAllowed(FocusMode.EmberStar,1,0),"evolution never bypasses level gate");
+        evo.Offer();Check(evo.Choose(PerkKind.Counterpulse)&&!evo.Evolved(FocusMode.StormOrb),"orb counterpulse alone");
+        evo.Offer();Check(evo.Choose(PerkKind.Resonance)&&!evo.Evolved(FocusMode.StormOrb),"orb resonance threshold");
+        evo.Offer();Check(evo.Choose(PerkKind.Resonance)&&evo.EvolutionMask==31&&EvolutionRules.OrbRadius(true)==3.2f&&EvolutionRules.OrbSplash(true)>.46f,"five real evolutions and wider orb");
+        Check(!evo.Evolved((FocusMode)99)&&evo.EvolutionUnlocks((PerkKind)(-1))==0,"invalid selectors safe");
+        evo.StartRun(0);Check(evo.EvolutionMask==0&&!evo.Evolved(FocusMode.Daggers),"reset clears evolutions");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus and evolutions PASS");
     }
 }

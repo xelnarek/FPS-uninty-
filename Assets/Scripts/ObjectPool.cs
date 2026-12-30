@@ -8,15 +8,15 @@ namespace EmberArena
         GameLoopManager game;GameObject mesh,tracer;Light glow;RetroAssets style;Renderer shardRenderer,tracerRenderer;Vector3 formScale;public Vector3 Direction {get;private set;}
         public bool VisibleTracer=>tracer&&tracer.activeInHierarchy&&tracer.transform.localScale.y>.06f&&shardRenderer.sharedMaterial==style.ProjectileCore;
         EnemyBase pierced; FocusMode shotForm;
-        bool homing,scythe,lance,star,orb;MeshFilter shape;float age,damage;public int PoolIndex {get;set;}=-1;
+        bool homing,scythe,lance,star,orb,evolved;MeshFilter shape;float age,damage;public int PoolIndex {get;set;}=-1;
         // Cast buffers are shared by the sequential pool update. A dense swarm
         // retries with a larger buffer since NonAlloc does not sort contacts.
         static readonly RaycastHit[] hits=new RaycastHit[24],dense=new RaycastHit[384];
         static readonly Collider[] overlaps=new Collider[64],denseOverlaps=new Collider[1024];
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shape=mesh.GetComponent<MeshFilter>();shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.MeshObject(transform,"Tapered unlit projectile streak",assets.Dagger,assets.ProjectileEmber,Vector3.zero);tracer.transform.localRotation=Quaternion.Euler(90,0,0);tracerRenderer=tracer.GetComponent<Renderer>();shardRenderer.shadowCastingMode=tracerRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;if(!Application.isMobilePlatform)glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
-        public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers)
-        {pierced=null;shotForm=form;transform.position=p;Direction=d.normalized;homing=guided;scythe=form==FocusMode.Scythe;damage=power*game.Score.DamageScale*game.Profile.Power*(game.Dash.Riposte>0?1.5f:1f);age=0;
+        public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers,bool ascended=false)
+        {pierced=null;shotForm=form;evolved=ascended;transform.position=p;Direction=d.normalized;homing=guided;scythe=form==FocusMode.Scythe;damage=power*game.Score.DamageScale*game.Profile.Power*(game.Dash.Riposte>0?1.5f:1f);age=0;
             if(glow){glow.enabled=light;glow.color=guided?new Color(.72f,.2f,1):game.Rules.Level==4?new Color(.15f,.9f,1):game.Rules.Level==3?new Color(.68f,.24f,1):game.Rules.Level==2?new Color(1,.54f,.08f):new Color(1,.13f,.04f);}
             lance=form==FocusMode.Lance;star=form==FocusMode.EmberStar;orb=form==FocusMode.StormOrb;
             shape.sharedMesh=orb?style.Gem:star?style.ImpactStar:scythe?style.Crescent:style.Dagger;
@@ -25,6 +25,7 @@ namespace EmberArena
             formScale=orb?Vector3.one*.72f:star?Vector3.one*.19f:lance?new Vector3(1.52f,3.35f,1.52f):scythe?Vector3.one*1.14f:Vector3.one*1.6f;
             Material tint=guided||game.Rules.Level==3?style.ProjectileViolet:game.Rules.Level==4?style.ProjectileCyan:game.Rules.Level==2?style.ProjectileAmber:style.ProjectileEmber;
             if(form==FocusMode.Lance)tint=style.ProjectileCyan;else if(form==FocusMode.Scythe)tint=style.ProjectileGreen;else if(star)tint=style.ProjectileAmber;else if(orb)tint=style.ProjectileViolet;
+            if(evolved){formScale*=1.14f;if(glow)glow.color=Color.Lerp(glow.color,new Color(1,.85f,.42f),.4f);}
             mesh.transform.localScale=formScale*.5f;tracerRenderer.sharedMaterial=tint;tracer.transform.localScale=new Vector3(.22f,.01f,.22f);tracer.transform.localPosition=Vector3.zero;
             transform.rotation=Quaternion.LookRotation(Direction);gameObject.SetActive(true);}
         public void Tick(float dt)
@@ -101,8 +102,9 @@ namespace EmberArena
                         game.Audio.Play(Sfx.GemChime,where,.25f,1.4f);
                 }else{game.Pool.Sparks(where,1);if(lance)game.Pool.Impact(where,style.ProjectileCyan,.64f);}
                 if(orb){
-                    game.Pool.Impact(where,style.ProjectileViolet,2.4f);
-                    game.Pool.Sparks(where,10);game.Pool.OrbSplash(where,direct,damage*.46f*HeroRules.Splash(game.RunHero));
+                    float blastRadius=EvolutionRules.OrbRadius(evolved);
+                    game.Pool.Impact(where,style.ProjectileViolet,blastRadius);
+                    game.Pool.Sparks(where,10);game.Pool.OrbSplash(where,direct,damage*EvolutionRules.OrbSplash(evolved)*HeroRules.Splash(game.RunHero),blastRadius);
                 }
                 game.Pool.ReturnDagger(this);return;
             }
@@ -314,10 +316,11 @@ namespace EmberArena
         // A storm orb splashes only unarmored foes, never the direct target twice.
         // Reverse traversal is safe when Kill swaps the current pooled enemy with a checked tail.
         public void SoulPulse(Vector3 p){foreach(var bolt in bolts)if(bolt.Active&&(bolt.Position-p).sqrMagnitude<100){Sparks(bolt.Position,5);bolt.Hide();}Impact(p+Vector3.up*.5f,game.Assets.ProjectileViolet,1.3f);}
-        public void OrbSplash(Vector3 p,EnemyBase direct,float amount){
+        public void OrbSplash(Vector3 p,EnemyBase direct,float amount,float radius=2.4f){
+            radius=Mathf.Clamp(radius,2.4f,3.2f);
             for(int i=enemies.Count-1;i>=0;i--){
                 var e=enemies[i];
-                if(e==direct||!e.Armed||(e.Aim-p).sqrMagnitude>2.4f*2.4f)continue;
+                if(e==direct||!e.Armed||(e.Aim-p).sqrMagnitude>radius*radius)continue;
                 switch(e.Kind){
                     case EnemyKind.SkullI:case EnemyKind.SkullII:case EnemyKind.Spider:
                     case EnemyKind.Spiderling:case EnemyKind.Wraith:case EnemyKind.RiftMoth:case EnemyKind.BellPriest:
@@ -325,11 +328,11 @@ namespace EmberArena
                 }
             }
         }
-        public void SpawnDagger(Vector3 p,Vector3 d,bool homing,float power,bool light,FocusMode form=FocusMode.Daggers)
+        public void SpawnDagger(Vector3 p,Vector3 d,bool homing,float power,bool light,FocusMode form=FocusMode.Daggers,bool evolved=false)
         {
             if(freeDaggers.Count==0)return;
             var b=freeDaggers.Pop();b.PoolIndex=daggers.Count;daggers.Add(b);
-            b.Spawn(p,d,homing,power,homing||(++lightSerial%5==0&&lightSerial>0),form);
+            b.Spawn(p,d,homing,power,homing||(++lightSerial%5==0&&lightSerial>0),form,evolved);
         }
         public void ReturnDagger(DaggerProjectile b){int i=b.PoolIndex;if(i<0)return;int last=daggers.Count-1;var tail=daggers[last];daggers[i]=tail;tail.PoolIndex=i;daggers.RemoveAt(last);b.PoolIndex=-1;b.gameObject.SetActive(false);freeDaggers.Push(b);}
         public void SpawnGem(Vector3 p){if(freeGems.Count==0)return;var b=freeGems.Pop();b.PoolIndex=gems.Count;gems.Add(b);b.Spawn(p);}

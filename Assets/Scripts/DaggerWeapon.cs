@@ -13,12 +13,13 @@ namespace EmberArena
         readonly Transform[] talons=new Transform[3];
         GameObject castRing;Renderer castRenderer;float castPulse;
         float holdTime,carry,quiet,modeCooldown,recoil;
-        bool previous,spraying;
+        bool previous,spraying,lastEvolved;
         int lastLevel;
         Vector3 handRest;
         public bool Firing { get; private set; } public bool CastVisible=>castRing&&castRing.activeSelf;public float FocusReady=>Mode==FocusMode.Daggers?1:Mathf.Clamp01(1-modeCooldown/FocusRules.Interval(Mode));
         public FocusMode Mode{get;private set;}
-        public string ModeName=>Mode==FocusMode.Lance?"LANCA PUSTKI":Mode==FocusMode.Scythe?"SIERP ŻNIWIARZA":Mode==FocusMode.EmberStar?"GWIAZDA POPIOŁU":Mode==FocusMode.StormOrb?"OKO BURZY":"SZTYLETY";
+        public bool Evolved=>game!=null&&game.Relics.Evolved(Mode);
+        public string ModeName=>Evolved?EvolutionRules.Name(Mode):Mode==FocusMode.Lance?"LANCA PUSTKI":Mode==FocusMode.Scythe?"SIERP ŻNIWIARZA":Mode==FocusMode.EmberStar?"GWIAZDA POPIOŁU":Mode==FocusMode.StormOrb?"OKO BURZY":"SZTYLETY";
         public void CycleMode()=>SelectMode(HeroRules.NextForm(Mode,game.Rules.Level,game.RunHero));
         public bool SelectMode(FocusMode value){if(!HeroRules.FormAllowed(value,game.Rules.Level,game.RunHero))return false;if(Mode==value)return true;Mode=value;holdTime=carry=0;previous=spraying=false;modeCooldown=Mathf.Max(modeCooldown,.18f);ApplyLevel();return true;}
         public bool AttractGems => ArenaRules.Magnet(Firing,quiet,game.Playing);
@@ -107,21 +108,22 @@ namespace EmberArena
             Part(a,t,"Obsidian gyroscope cage",a.IrisRim,a.Metal,new Vector3(0,.039f,.055f),new Vector3(.116f,.075f,.116f),new Vector3(-40,0,-50));
             Part(a,t,"Ion filament",a.IrisRim,handMaterial,new Vector3(0,.039f,.055f),new Vector3(.086f,.021f,.086f),new Vector3(90,0,0));
         }
-        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=recoil=castPulse=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;ApplyLevel();}
+        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=recoil=castPulse=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();}
         void ApplyLevel()
         {
-            lastLevel=game.Rules.Level;
+            lastLevel=game.Rules.Level;lastEvolved=Evolved;
             Color color=lastLevel==1?new Color(1,.17f,.07f):lastLevel==2?new Color(1,.54f,.08f):lastLevel==3?new Color(.65f,.2f,1):new Color(.23f,.95f,1);
             if(Mode==FocusMode.Lance)color=new Color(.18f,.72f,1f);else if(Mode==FocusMode.Scythe)color=new Color(.25f,1f,.42f);else if(Mode==FocusMode.EmberStar)color=new Color(1f,.75f,.08f);else if(Mode==FocusMode.StormOrb)color=new Color(.76f,.40f,1f);
+            if(lastEvolved)color=Color.Lerp(color,new Color(1f,.88f,.46f),.42f);
             if(handMaterial.HasProperty("_Color"))handMaterial.color=color;if(handMaterial.HasProperty("_EmissionColor"))handMaterial.SetColor("_EmissionColor",color*(1.7f+lastLevel*.4f));
             handLight.color=color;handLight.intensity=1.35f+lastLevel*.34f;handLight.range=5+lastLevel;
             int index=ArtIndex(Mode);
             for(int i=0;i<forms.Length;i++)forms[i].gameObject.SetActive(i==index);
-            rankRing.gameObject.SetActive(lastLevel>=2);rankRing.localScale=new Vector3(.105f+lastLevel*.009f,.033f,.105f+lastLevel*.009f);
+            rankRing.gameObject.SetActive(lastLevel>=2||lastEvolved);float seal=.105f+lastLevel*.009f+(lastEvolved?.032f:0);rankRing.localScale=new Vector3(seal,.033f,seal);
         }
         public void Tick(float dt,bool fire,bool homing)
         {
-            if(lastLevel!=game.Rules.Level)ApplyLevel();
+            if(lastLevel!=game.Rules.Level||lastEvolved!=Evolved)ApplyLevel();
             quiet=Mathf.Max(0,quiet-dt);
             bool homingActive=homing&&game.Rules.HomingReady;Firing=fire||homingActive;recoil=Mathf.MoveTowards(recoil,0,dt*6.5f);
             modeCooldown=Mathf.Max(0,modeCooldown-dt*game.FireRate);
@@ -184,17 +186,17 @@ namespace EmberArena
         }
         void CastFocus()
         {
-            Transform camera=player.View.transform;int count=FocusRules.Count(Mode);
+            Transform camera=player.View.transform;bool evolved=Evolved;int count=EvolutionRules.Count(Mode,evolved);float fan=EvolutionRules.FanAngle(Mode,evolved);
             // Distinct fictional spell forms. Neither changes the original dagger tiers or homing charges.
             for(int i=0;i<count;i++){
-                float angle=count==1?0:Mathf.Lerp(-24,24,i/(float)(count-1));
+                float angle=count==1?0:Mathf.Lerp(-fan,fan,i/(float)(count-1));
                 Vector3 dir;
                 if(Mode==FocusMode.EmberStar){
-                    // Four rays form a cross around the center, not another horizontal fan.
-                    float radians=i*Mathf.PI*.5f;
+                    // Rays are evenly spaced around the central axis, including six in the evolved form.
+                    float radians=i*2f*Mathf.PI/count;
                     dir=(camera.forward+(camera.right*Mathf.Cos(radians)+camera.up*Mathf.Sin(radians))*.09f).normalized;
                 }else dir=Quaternion.AngleAxis(angle,camera.up)*camera.forward;
-                game.Pool.SpawnDagger(camera.position+dir*.65f,dir,false,FocusRules.Strength(Mode),i==0,Mode);
+                game.Pool.SpawnDagger(camera.position+dir*.65f,dir,false,EvolutionRules.Strength(Mode,evolved),i==0,Mode,evolved);
             }
             EchoVolley();recoil=1;Pulse();game.Audio.Play(Mode==FocusMode.StormOrb||Mode==FocusMode.Lance?Sfx.HomingShot:Sfx.ShotgunShot,player.transform.position,.7f,Mode==FocusMode.StormOrb?.56f:Mode==FocusMode.EmberStar?1.35f:Mode==FocusMode.Lance?.8f:1.04f,true);
             game.Pool.Sparks(camera.position+camera.forward*1.3f,Mode==FocusMode.Lance?4:9);player.Kick(Mode==FocusMode.Lance?1.4f:Mode==FocusMode.StormOrb?1.85f:Mode==FocusMode.Scythe?.95f:.58f);
@@ -213,7 +215,8 @@ namespace EmberArena
             Transform camera=player.View.transform;Vector3 dir=camera.forward;
             float spread=(homing?.02f:burst?.25f:.038f)*game.Relics.AccuracyMultiplier;
             Vector2 r=ArenaRandomVectors.InsideUnitCircle(game.Random)*spread;dir=(dir+camera.right*r.x+camera.up*r.y).normalized;
-            game.Pool.SpawnDagger(camera.position+dir*.65f,dir,homing,burst?1.7f:1f,index%5==0||homing);
+            bool evolved=!homing&&game.Relics.Evolved(FocusMode.Daggers);
+            game.Pool.SpawnDagger(camera.position+dir*.65f,dir,homing,(burst?1.7f:1f)*EvolutionRules.Strength(FocusMode.Daggers,evolved),index%5==0||homing,FocusMode.Daggers,evolved);
         }
     }
 }

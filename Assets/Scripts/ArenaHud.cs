@@ -12,7 +12,7 @@ namespace EmberArena
         int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1,menuBest=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
         static readonly Color Ink=new Color(.025f,.023f,.061f,.96f),Slate=new Color(.118f,.122f,.205f),
             Gold=new Color(1,.65f,.24f),Ice=new Color(.38f,.94f,.87f);
-        readonly Text[] perkNames=new Text[RelicRules.Count],perkEffects=new Text[RelicRules.Count],training=new Text[EmberProfile.Skills];
+        readonly Text[] perkNames=new Text[RelicRules.Count],perkEffects=new Text[RelicRules.Count],perkEvolution=new Text[RelicRules.Count],training=new Text[EmberProfile.Skills];
         readonly Button[] perkChoices=new Button[RelicRules.Count],trainingButtons=new Button[EmberProfile.Skills];
         readonly string[] talents={"ŻAR","LEKKI KROK","PRZYCIĄGANIE","REFLEKS","ŻNIWA"};
         readonly string[] perks={"WĘDROWIEC","REZONANS","SKUPIENIE","SZYBKOSTRZAŁ","KONDENSATOR","TARCZA OTCHŁANI","DANINA","POGŁOS","ODWET","FALOCHRON","SÓL GŁĘBIN"};
@@ -28,7 +28,7 @@ namespace EmberArena
         bool sigils;
         float riskUntil;
         readonly string[] runeNames={"PROROK","ISKROWNIK","KRWAWNIK"};
-        readonly string[] runeHints={"Dwa przelosowania darów zamiast jednego.","Po klejnocie masz 1,65 s na salwę z 4 dodatkowymi ostrzami.","Klejnot pod presją przywraca 4 PŻ."};
+        readonly string[] runeHints={"Dwa przelosowania darów zamiast jednego.","Po klejnocie: 1,65 s na salwę z +4 ostrzami.","Klejnot pod presją przywraca 4 PŻ."};
         public void RiskPickup(){riskUntil=game.GameTime+.8f;}
         bool confirmRefund;
         Text refund;
@@ -193,7 +193,7 @@ namespace EmberArena
             detailCard.SetActive(false);
             perkCard=Panel(overlay.transform,"Perk deck",Mid,Mid,Vector2.zero,new Vector2(792,400),Ink).gameObject;
             perkTitle=Label(perkCard.transform,"WYBIERZ DAR",29,ivory,new Vector2(0,155),new Vector2(740,45));perkTitle.fontStyle=FontStyle.Bold;
-            Label(perkCard.transform,"Losowany zestaw w każdej próbie. Wybór działa do śmierci.",15,Ice,new Vector2(0,120),new Vector2(740,30));
+            Label(perkCard.transform,"Dobieraj dary parami. Ewolucje działają do końca próby.",15,Ice,new Vector2(0,120),new Vector2(740,30));
             redraw=MenuButton(perkCard.transform,"",new Vector2(0,-137),new Vector2(400,55),Slate,Ice,game.Redraw);
             redraw.fontSize=16;
             for(int i=0;i<perks.Length;i++){
@@ -207,6 +207,8 @@ namespace EmberArena
                 perkNames[i]=Label(tile.transform,"",15,hue,new Vector2(0,-1),new Vector2(230,25));
                 perkNames[i].fontStyle=FontStyle.Bold;
                 perkEffects[i]=Label(tile.transform,effectsText[i],14,ivory,new Vector2(0,-33),new Vector2(225,45));
+                perkEvolution[i]=Label(tile.transform,"",10,Gold,new Vector2(72,35),new Vector2(92,43));
+                perkEvolution[i].fontStyle=FontStyle.Bold;perkEvolution[i].raycastTarget=false;
             }
             perkCard.SetActive(false);safeRoot.gameObject.SetActive(false);UpdateMenuLayout();
         }
@@ -222,9 +224,9 @@ namespace EmberArena
         void ShowDetails(int page)
         {
             menuCard.SetActive(false);detailCard.SetActive(true);
-            bool settings=page==2;detailTitle.text=settings?"USTAWIENIA":"ARSENAŁ / PIĘĆ FORM";
+            bool settings=page==2;detailTitle.text=settings?"USTAWIENIA":"ARSENAŁ / EWOLUCJE";
             SetPage(settings?optionPage:-1);
-            if(!settings)detailBody.text="1   SZTYLETY      Krótki nacisk to salwa. Przytrzymaj, aby siać ogień.\n2   LANCA      Przebija mrok od poziomu II.\n3   SIERP      Przecina wrogie kule od poziomu III.\n4   GWIAZDA      Cztery promienie od poziomu III.\n5   OKO BURZY      Eksplozja obszarowa od poziomu IV.\n\nPuść spust obok wroga. Klejnot do 5 m od niego daje +3 PD.\nF lub UNIK tuż przed ciosem wzmacnia kontrę o 50%.\nQ lub ZMIANA przełącza dostępne formy.";
+            if(!settings)detailBody.text="Dobierz dary, by ewoluować odblokowaną formę:\nSZTYLETY: Skupienie II + Szybkostrzał → +20% mocy\nLANCA II: Skupienie + Sól Głębin → bliźniaczy promień\nSIERP III: Wędrowiec + Danina → 9 szerokich ostrzy\nGWIAZDA III: Pogłos + Szybkostrzał → 6 promieni\nOKO IV: Odwet + Rezonans II → wybuch 3,2 m\n\nQ / ZMIANA: formy. Salwa: krótki nacisk.\nKlejnot przy wrogu +3 PD. UNIK przed ciosem → kontra.";
             detailBody.rectTransform.anchoredPosition=settings?new Vector2(0,-153):new Vector2(0,25);
             detailBody.rectTransform.sizeDelta=settings?new Vector2(610,55):new Vector2(610,225);
             RefreshSettings();
@@ -734,6 +736,7 @@ namespace EmberArena
             float alpha=Mathf.Clamp01(left/.11f);var tint=new Color(1,.86f,.36f,alpha);
             criticalCaption.color=tint;for(int i=0;i<criticalMarker.Length;i++)criticalMarker[i].color=tint;
         }
+        public bool VerifySmokeEvolution(string expected)=>game.SmokeMode&&modeLabel.text==expected;
         public bool VerifySmokeVitality(int hp)=>game.SmokeMode&&healthText.text.Contains(hp+" / "+game.Vitality.Capacity)&&(game.Player.ReduceMotion||damageVignette.color.a>0);
         public void MarkGem(){gemPulse=.34f;}
                 public bool SmokeHomingPress(bool pressed){
@@ -762,7 +765,7 @@ namespace EmberArena
             for(int i=0;i<4;i++){reticle[i].rectTransform.anchoredPosition=i==0?new Vector2(-gap,0):i==1?new Vector2(gap,0):i==2?new Vector2(0,-gap):new Vector2(0,gap);reticle[i].color=hitPulse>0?new Color(1,.48f,.12f):modeTint;}
             gemFeedback.color=new Color(.2f,1,.65f,gemPulse/.34f);
             Number(clock,Mathf.FloorToInt(time*1000),ref shown);Number(best,Mathf.FloorToInt(record*1000),ref shownBest);int value=Mathf.FloorToInt(record*1000);if(menuBest!=value){menuBest=value;if(game.RunMode==0&&game.RunDifficulty==0&&game.RunHero==0&&game.SelectedMode==0&&game.SelectedDifficulty==0&&game.Profile.selectedHero==0)recordLabel.text="REKORD PŻ  "+record.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" s   /   KLASYK "+game.ClassicBest.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" s";}
-            int currentMode=(int)game.Player.Weapon.Mode;if(currentMode!=lastMode){lastMode=currentMode;modeLabel.text=game.Player.Weapon.ModeName;}
+            int currentMode=(int)game.Player.Weapon.Mode+(game.Player.Weapon.Evolved?EvolutionRules.Forms:0);if(currentMode!=lastMode){lastMode=currentMode;modeLabel.text=game.Player.Weapon.ModeName;modeLabel.color=game.Player.Weapon.Evolved?Gold:new Color(.95f,.77f,.46f);}
             if(time>=threatAt||time==0){threatAt=time+.12f;var pl=game.Player.transform;Vector3 v=game.Pool.Threats(pl.position,pl.forward,pl.right);threatLabel.text=(v.x>.15f?"◀ LEWA  ":"")+(v.z>.15f?"▼ TYŁ  ":"")+(v.y>.15f?"PRAWA ▶":"");}
             UpdateFlow(time);
             var score=game.Score;int edge=Mathf.CeilToInt(ArenaControlRules.EdgeDanger(game.Player.transform.position.x,game.Player.transform.position.z)*10f);
@@ -857,6 +860,9 @@ namespace EmberArena
                 button.interactable=game.Relics.CanChoose(kind);
                 perkNames[i].text=(slot+1)+"   "+perks[i]+(rank==0?"":"  ×"+rank);
                 perkEffects[i].text=i==4&&!game.Rules.HomingEnabled?"Zwrot ładunku za zabójstwo\nod III poziomu mocy":effectsText[i];
+                int mask=game.Relics.EvolutionUnlocks(kind),count=0;string shortName="";
+                for(int form=0;form<EvolutionRules.Forms;form++)if((mask&(1<<form))!=0){count++;shortName=EvolutionRules.ShortName((FocusMode)form);}
+                perkEvolution[i].text=count==0?"":count==1?"EWOLUCJA\n"+shortName:"EWOLUCJE\n×"+count;
                 rect.localScale=Vector3.one;
             }
             safeRoot.gameObject.SetActive(false);overlay.SetActive(true);menuCard.SetActive(false);

@@ -410,6 +410,20 @@ namespace EmberArena
                 Debug.LogError("EMBER SMOKE FAIL: eye interrupt and brand");Application.Quit(129);yield break;
             }
             Debug.Log("EMBER TIDE PASS: ritual, weak spot and burst");
+            // Run-local recipe: real cast from the evolved form, not simulated damage.
+            Restart();Pool.ResetAll();
+            while(Rules.Level<3)Rules.Collect();
+            Relics.Offer();if(!Relics.Choose(PerkKind.Quickfire)){Debug.LogError("EMBER SMOKE FAIL: evolution quickfire");Application.Quit(130);yield break;}
+            Relics.Offer();if((Relics.EvolutionUnlocks(PerkKind.Echo)&(1<<(int)FocusMode.EmberStar))==0||!Relics.Choose(PerkKind.Echo)||!Player.Weapon.SelectMode(FocusMode.EmberStar)||!Player.Weapon.Evolved){Debug.LogError("EMBER SMOKE FAIL: evolution recipe");Application.Quit(131);yield break;}
+            Player.Weapon.Tick(.25f,true,false);
+            hud.Tick(GameTime,CurrentRecord);
+            if(Pool.ActiveDaggers!=6||!hud.VerifySmokeEvolution(EvolutionRules.Name(FocusMode.EmberStar))){Debug.LogError("EMBER SMOKE FAIL: evolved star shots / HUD, shots="+Pool.ActiveDaggers);Application.Quit(132);yield break;}
+            float evolutionDeadline=Time.realtimeSinceStartup+2.5f;
+            while(Pool.VisibleDaggers<6&&Time.realtimeSinceStartup<evolutionDeadline)yield return null;
+            if(Pool.VisibleDaggers<6){Debug.LogError("EMBER SMOKE FAIL: evolved star visibility");Application.Quit(134);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"36-evolution.png"));
+            Restart();if(Relics.EvolutionMask!=0||Player.Weapon.Evolved){Debug.LogError("EMBER SMOKE FAIL: stale evolution on restart");Application.Quit(133);yield break;}
+            Debug.Log("EMBER EVOLUTION PASS: recipe preview, six real star shards, HUD and restart");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
