@@ -212,11 +212,11 @@ namespace EmberArena
         public static bool InSeal(float x,float z,float radius)=>x*x+z*z<radius*radius;
         public static float Warning(int count,bool enraged)=>enraged?.95f:1.55f-.12f*count;
     }
-    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest, Shatterling, AbyssKnight, Undertow, TideWarden, TideLord, EchoStalker }
+    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest, Shatterling, AbyssKnight, Undertow, TideWarden, TideLord, EchoStalker, RuinHarbinger }
     public enum EliteAffix { None, Carapace, Frenzy, Blood }
     public static class EliteRules
     {
-        public static bool Eligible(EnemyKind kind)=>kind==EnemyKind.SkullI||kind==EnemyKind.SkullII||kind==EnemyKind.Spider||kind==EnemyKind.RiftMoth||kind==EnemyKind.Maw||kind==EnemyKind.AbyssKnight;
+        public static bool Eligible(EnemyKind kind)=>kind==EnemyKind.SkullI||kind==EnemyKind.SkullII||kind==EnemyKind.Spider||kind==EnemyKind.RiftMoth||kind==EnemyKind.Maw||kind==EnemyKind.AbyssKnight||kind==EnemyKind.RuinHarbinger;
         public static EliteAffix Valid(EnemyKind kind,EliteAffix affix)=>Eligible(kind)&&affix>=EliteAffix.Carapace&&affix<=EliteAffix.Blood?affix:EliteAffix.None;
         public static int Cap(float seconds)=>float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds<45?0:seconds<120?1:2;
         public static float Chance(float seconds,int difficulty)=>.12f+(seconds>=90?.06f:0)+.05f*Math.Max(0,Math.Min(2,difficulty));
@@ -270,7 +270,7 @@ namespace EmberArena
                 default:return lead?EnemyKind.Spider:EnemyKind.Shatterling;
             }
         }
-        static readonly EnemyKind[] LateCommon={EnemyKind.SkullI,EnemyKind.SkullII,EnemyKind.Squid,EnemyKind.Wraith,EnemyKind.Spider,EnemyKind.Maw,EnemyKind.Centipede,EnemyKind.RiftMoth,EnemyKind.BellPriest};
+        static readonly EnemyKind[] LateCommon={EnemyKind.SkullI,EnemyKind.SkullII,EnemyKind.Squid,EnemyKind.Wraith,EnemyKind.Spider,EnemyKind.Maw,EnemyKind.Centipede,EnemyKind.RiftMoth,EnemyKind.BellPriest,EnemyKind.RuinHarbinger};
         public EncounterDeck(int seed){random=new Random(seed);}
         public float Jitter(float extent)=>(float)(random.NextDouble()*2-1)*Math.Max(0,extent);
         public EnemyKind Pick(float seconds)
@@ -597,11 +597,11 @@ namespace EmberArena
     // Permanent discoverable enemy records and one-time rewards. Keep enum ordinals stable for old saves.
     public static class ArenaCodex
     {
-        public const int EnemyCount=19,AchievementCount=12;
-        static readonly string[] enemyNames={"Ośmiornica","Czaszka I","Czaszka II","Stonoga","Pająk","Jajo pająka","Pajączek","Strażnik Zasłony","Wyrocznia Głębin","Widmo","Paszcza","Ćma otchłani","Kapłan dzwonu","Pękacz","Rycerz Otchłani","Topielec","Dzwonnik przypływu","Lewiatan bez dna","Latarnik Echa"};
-        static readonly string[] tactics={"Celuj w kryształ; przerwij przyzywanie.","Utrzymuj ruch; groźne w grupach.","Zmień kierunek po zapowiedzi szarży.","Trafiaj w widoczne segmenty.","Uskocz podczas przygotowania skoku.","Zniszcz przed wykluciem małych.","Nie pozwól otoczyć się rojowi.","Uskok w bok; w furii dwie szarże. Trafiaj w oko.","Poczekaj na otwarcie oka; w furii dwa ostrzeżenia i pociski.","Niszcz z dystansu, unikaj magicznych pocisków.","Atakuj rdzeń, gdy otwiera osłonę.","Omiń kierunek rzutu po zapowiedzi.","Najpierw kapłan; fioletowy krąg chroni innych.","Opuść czerwony krąg albo zniszcz rdzeń przed wybuchem.","Obejdź gardę; celuj w rdzeń na plecach.","Zejdź z turkusowej pieczęci, zanim się zamknie.","Miniboss: strzał w oko przerywa rytuał. Opuść dwa szerokie kręgi.","Olbrzym: traf w oko podczas inkantacji lub opuść trzy szerokie kręgi.","Oko rozbłyska przed strzałem. Zestrzel pocisk lub zejdź z jego toru."};
+        public const int EnemyCount=20,AchievementCount=12;
+        static readonly string[] enemyNames={"Ośmiornica","Czaszka I","Czaszka II","Stonoga","Pająk","Jajo pająka","Pajączek","Strażnik Zasłony","Wyrocznia Głębin","Widmo","Paszcza","Ćma otchłani","Kapłan dzwonu","Pękacz","Rycerz Otchłani","Topielec","Dzwonnik przypływu","Lewiatan bez dna","Latarnik Echa","Mi-Go / Zwiadowca"};
+        static readonly string[] tactics={"Celuj w kryształ; przerwij przyzywanie.","Utrzymuj ruch; groźne w grupach.","Zmień kierunek po zapowiedzi szarży.","Trafiaj w widoczne segmenty.","Uskocz podczas przygotowania skoku.","Zniszcz przed wykluciem małych.","Nie pozwól otoczyć się rojowi.","Uskok w bok; w furii dwie szarże. Trafiaj w oko.","Poczekaj na otwarcie oka; w furii dwa ostrzeżenia i pociski.","Niszcz z dystansu, unikaj magicznych pocisków.","Atakuj rdzeń, gdy otwiera osłonę.","Omiń kierunek rzutu po zapowiedzi.","Najpierw kapłan; fioletowy krąg chroni innych.","Opuść czerwony krąg albo zniszcz rdzeń przed wybuchem.","Obejdź gardę; celuj w rdzeń na plecach.","Zejdź z turkusowej pieczęci, zanim się zamknie.","Miniboss: strzał w oko przerywa rytuał. Opuść dwa szerokie kręgi.","Olbrzym: traf w oko podczas inkantacji lub opuść trzy szerokie kręgi.","Oko rozbłyska przed strzałem. Zestrzel pocisk lub zejdź z jego toru.","Gdy oko jaśnieje, zejdź z toru szarży. Po niej unikaj pocisku."};
         static readonly string[] achNames={"Pierwszy Zryw","Żniwiarz","Łamacz Koron","Płomienna Seria","Iskra","Podtrzymany Ogień","Złoty Żar","Nieugaszony","Wybraniec Darów","Wędrowiec Czasu","Kronikarz","Strażnik Iskry"};
-        static readonly string[] objectives={"Pokonaj 25 przeciwników łącznie.","Pokonaj 200 przeciwników łącznie.","Pokonaj pierwszego bossa.","Osiągnij serię 15.","Przetrwaj 30 sekund.","Przetrwaj 60 sekund.","Przetrwaj 120 sekund.","Przetrwaj 180 sekund.","Wybierz 3 dary w jednej próbie.","Wykonaj 3 idealne uniki w jednej próbie.","Pokonaj wszystkie 19 typów.","Osiągnij piąty etap."};
+        static readonly string[] objectives={"Pokonaj 25 przeciwników łącznie.","Pokonaj 200 przeciwników łącznie.","Pokonaj pierwszego bossa.","Osiągnij serię 15.","Przetrwaj 30 sekund.","Przetrwaj 60 sekund.","Przetrwaj 120 sekund.","Przetrwaj 180 sekund.","Wybierz 3 dary w jednej próbie.","Wykonaj 3 idealne uniki w jednej próbie.","Pokonaj wszystkie 20 typów.","Osiągnij piąty etap."};
         static readonly int[] rewards={10,24,16,18,8,12,22,32,14,16,35,28};
         public static string Name(EnemyKind kind)=>(uint)kind<EnemyCount?enemyNames[(int)kind]:"Nieznany";
         public static string Tactic(EnemyKind kind)=>(uint)kind<EnemyCount?tactics[(int)kind]:"";

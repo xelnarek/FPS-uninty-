@@ -18,7 +18,7 @@ namespace EmberArena
             if(format!=1||p==null||p.version!=1||!TimeValid(best)||!TimeValid(classic))return false;
             if(p.experience<0||p.deaths<0||p.credits<0||p.totalKills<0||p.bosses<0||p.bestCombo<0||
                p.ranks==null||p.ranks.Length!=EmberProfile.Skills||p.shopRanks==null||p.shopRanks.Length!=EmberProfile.ShopItems||
-               p.enemyKills==null||(p.enemyKills.Length!=18&&p.enemyKills.Length!=ArenaCodex.EnemyCount)||!p.HeroUnlocked(p.selectedHero))return false;
+               p.enemyKills==null||(p.enemyKills.Length!=18&&p.enemyKills.Length!=19&&p.enemyKills.Length!=ArenaCodex.EnemyCount)||!p.HeroUnlocked(p.selectedHero))return false;
             foreach(int n in p.ranks)if(n<0||n>EmberProfile.MaxRank)return false;
             // Legacy EMBER1 profiles have no mastery field; new ones must be bounded.
             if(p.heroMastery!=null){if(p.heroMastery.Length!=HeroRules.Count)return false;foreach(int n in p.heroMastery)if(n<0||n>3)return false;}

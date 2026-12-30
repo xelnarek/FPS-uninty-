@@ -372,7 +372,7 @@ namespace EmberArena
         readonly List<GemPickup> gems=new List<GemPickup>(160);
         readonly List<SparkFX> sparks=new List<SparkFX>(192);
         readonly List<EnemyBase> enemies=new List<EnemyBase>(224);
-        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7,8,5,4,1,1,4}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
+        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7,8,5,4,1,1,4,5}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
                 int lightSerial;
         readonly struct SummonRequest { public readonly EnemyKind Kind;public readonly Vector3 Position;public readonly float Until;public SummonRequest(EnemyKind kind,Vector3 p,float until){Kind=kind;Position=p;Until=until;} }
         readonly Queue<SummonRequest> summons=new Queue<SummonRequest>(8);float lastRelease=-999;
@@ -413,6 +413,7 @@ namespace EmberArena
                     var o=New("Pooled enemy "+(EnemyKind)k);EnemyBase b;
                     switch((EnemyKind)k){
                         case EnemyKind.EchoStalker:b=o.AddComponent<EchoStalker>();break;
+                        case EnemyKind.RuinHarbinger:b=o.AddComponent<RuinHarbinger>();break;
                         case EnemyKind.Undertow:case EnemyKind.TideWarden:case EnemyKind.TideLord:b=o.AddComponent<TideEnemy>();break;
                         case EnemyKind.Squid:b=o.AddComponent<SquidEnemy>();break;case EnemyKind.SkullI:case EnemyKind.SkullII:b=o.AddComponent<SkullEnemy>();break;case EnemyKind.Centipede:b=o.AddComponent<CentipedeEnemy>();break;case EnemyKind.VeilBoss:b=o.AddComponent<VeilBoss>();break;case EnemyKind.OracleBoss:b=o.AddComponent<OracleBoss>();break;case EnemyKind.Spider:case EnemyKind.Spiderling:b=o.AddComponent<SpiderEnemy>();break;case EnemyKind.Wraith:b=o.AddComponent<WraithEnemy>();break;case EnemyKind.Maw:b=o.AddComponent<MawEnemy>();break;case EnemyKind.RiftMoth:b=o.AddComponent<RiftMoth>();break;case EnemyKind.BellPriest:b=o.AddComponent<BellPriest>();break;case EnemyKind.Shatterling:b=o.AddComponent<Shatterling>();break;case EnemyKind.AbyssKnight:b=o.AddComponent<AbyssKnight>();break;default:b=o.AddComponent<SpiderEgg>();break;}
                     b.Setup(game,assets,(EnemyKind)k);freeEnemies[k].Push(b);
