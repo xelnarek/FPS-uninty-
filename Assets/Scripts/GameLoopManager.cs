@@ -685,6 +685,8 @@ namespace EmberArena
             // Identical floor geometry in the two presentations. In the new
             // open variant, put one armed target on each cardinal heading.
             Player.ResetPlayer();var originalFloorCollider=Arena.GetComponent<MeshCollider>();Presentation.SetMode(1);
+            yield return new WaitForEndOfFrame(); // Let LateUpdate hide the cathedral-only atmosphere before capturing.
+            Pool.ResetAll();
             if(!Presentation.VerifySmoke(true)){Debug.LogError("EMBER SMOKE FAIL: open arena presentation");Application.Quit(203);yield break;}
             var headings=new[]{0f,90f,180f,270f};
             foreach(float angle in headings){Vector3 p=Quaternion.Euler(0,angle,0)*Vector3.forward*8+Vector3.up*1.1f;if(!Pool.SpawnEnemy(EnemyKind.SkullI,p)){Debug.LogError("EMBER SMOKE FAIL: open arena cardinal target spawn");Application.Quit(204);yield break;}}
