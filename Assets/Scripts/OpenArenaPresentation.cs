@@ -31,7 +31,8 @@ namespace EmberArena
             var dim=assets.Surface(new Color(.19f,.22f,.24f),new Color(.060f,.075f,.08f));
             var edge=assets.Surface(new Color(.45f,.29f,.17f),new Color(.24f,.11f,.039f));
             MakeRibbons(assets,openMarks.transform,"Dim equal-distance rings",dim,new[]{8f,15f},.035f);
-            MakeRibbons(assets,openMarks.transform,"Continuous outer edge",edge,new[]{23.55f},.065f);
+            MakeRibbons(assets,openMarks.transform,"Dim physical cliff edge",dim,new[]{23.55f},.045f);
+            MakeRibbons(assets,openMarks.transform,"Continuous playable edge",edge,new[]{MobileAssistRules.SafeRadius},.065f);
             Mode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));
             Refresh();
         }
