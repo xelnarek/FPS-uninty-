@@ -134,7 +134,7 @@ namespace EmberArena
             }
             transform.position=after;return after-before;
         }
-        public int CollisionDamage=>EliteRules.ContactDamage(Kind==EnemyKind.Centipede||Kind==EnemyKind.Maw||BossTitle!=null?55:Kind==EnemyKind.Squid||Kind==EnemyKind.SkullII||Kind==EnemyKind.Wraith||Kind==EnemyKind.RiftMoth?45:34,Mutation);
+        public int CollisionDamage=>EliteRules.ContactDamage(Kind==EnemyKind.Centipede||Kind==EnemyKind.Maw||BossTitle!=null?55:Kind==EnemyKind.Squid||Kind==EnemyKind.SkullII||Kind==EnemyKind.Wraith||Kind==EnemyKind.RiftMoth||Kind==EnemyKind.RuinHarbinger?45:34,Mutation);
 
         protected virtual Sfx Voice=>Sfx.SkullLoop;
         protected virtual float HP=>1f;
