@@ -26,3 +26,5 @@ Prawdziwy pomiar FPS na fizycznym Androidzie, budżety baterii/pamięci i puli, 
 - 1.17.0: lokalne pomiary tempa rozwoju i płynności: pierwszy dostępny przepis ewolucji, gotowość/użycie Ultimate, PD z 60/120/180 sekund, P50/P95 ostatnich 1024 klatek i udział spóźnionych klatek. Bez zmiany ekonomii i zapisów; fizyczny Android nadal wymaga pomiaru.
 
 - 1.18.0 (w przygotowaniu): żywa katedra, rozgałęzione naczynia na 12 filarach i łukach, jeden mesh i shader. Płynny oddech i światło bez nowych lamp; zatrzymane animacje w niskiej jakości i z ograniczeniem ruchu. Weryfikacja rzeczywista po 1.17.0.
+
+- 1.19.1 (w przygotowaniu): dynamiczne rozmieszczenie napisów Dzwonu i ostrzeżenia krawędzi w obszarze bez przycisków; testy czterech układów dotykowych i obszaru z wcięciami. Kontrolki nie zmieniają położenia.

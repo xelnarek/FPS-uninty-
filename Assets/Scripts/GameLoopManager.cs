@@ -552,6 +552,8 @@ namespace EmberArena
                 if(Bell.Showing(0)||!Bell.Showing(1)||!Bell.Showing(2)){Debug.LogError("EMBER SMOKE FAIL: fork");Application.Quit(176);yield break;}
                 if(path==1){
                     hud.Tick(GameTime,CurrentRecord);
+                    if(!hud.VerifySmokeCaptionLayout()){Debug.LogError("EMBER SMOKE FAIL: caption geometry or jump pointer");Application.Quit(181);yield break;}
+                    Debug.Log("EMBER CAPTIONS PASS: four touch layouts, safe cutout, text fit, edge warning, calls with voice and jump routing");
                     yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"44-bell-fork.png"));
                 }
                 int sealXP=Rewards.Earned;
