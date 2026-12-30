@@ -390,7 +390,7 @@ namespace EmberArena
             }
             ArenaEvents.Reset(Random.Seed^0x426C6F6F);hud.SetTouch(false);hud.Tick(GameTime,CurrentRecord);
             Debug.Log("EMBER EVENTS PASS: warning, actual HUD, all six bonus paths and expiration");
-            if(!hud.VerifySmokeFps()){Debug.LogError("EMBER SMOKE FAIL: actual FPS HUD");Application.Quit(95);yield break;}yield return new WaitForSecondsRealtime(.55f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"28-fps.png"));Pause();if(!hud.VerifySmokeStats()){Debug.LogError("EMBER SMOKE FAIL: pause stats");Application.Quit(96);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"29-pause-stats.png"));BeginOrRestart();
+            if(!hud.VerifySmokeFps()){Debug.LogError("EMBER SMOKE FAIL: actual FPS HUD");Application.Quit(95);yield break;}yield return new WaitForSecondsRealtime(.55f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"28-fps.png"));Pause();yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"67-editorial-pause.png"));if(!hud.VerifySmokeStats()){Debug.LogError("EMBER SMOKE FAIL: pause stats");Application.Quit(96);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"29-pause-stats.png"));BeginOrRestart();
             // Test real movement against the runic boundary, then acquire and track a living enemy with the mobile defaults.
             Player.SetSafeArena(true);Player.Body.enabled=false;Player.transform.position=new Vector3(MobileAssistRules.SafeRadius-.12f,.15f,0);Player.Body.enabled=true;
             Physics.SyncTransforms();Player.TouchMove=new Vector2(1,0);yield return PlayFor(.55f);Player.TouchMove=Vector2.zero;
@@ -580,10 +580,18 @@ namespace EmberArena
             Player.SetReduceMotion(livingMotion);Renderer.SetQuality(livingQuality);Restart();
             Debug.Log("EMBER LIVING CATHEDRAL PASS: single mesh, safe radius, pulse, camera and motion-safe presets");
             if(!Bell.HasVoices||!Bell.HasArt){Debug.LogError("EMBER SMOKE FAIL: missing voices or sigil shader");Application.Quit(174);yield break;}
+            if(!Bell.VerifyAltarArt()||!Powerups.VerifyRelicArt()){Debug.LogError("EMBER SMOKE FAIL: authored altar or relic assets");Application.Quit(213);yield break;}
+            Debug.Log("EMBER RITUAL ART PASS: imported six authored meshes and atlases, distinct renderers, no added lights or colliders");
             Player.SetAimAssist(false);
             for(int path=1;path<=2;path++){
                 Restart();GameTime=BellRitual.First;Bell.Tick(GameTime);
                 if(!Bell.Showing(0)){Debug.LogError("EMBER SMOKE FAIL: no first seal");Application.Quit(175);yield break;}
+                if(path==1){
+                    var altar=Bell.Position(0);var direction=new Vector3(altar.x,0,altar.z).normalized;
+                    Player.Body.enabled=false;Player.transform.position=altar-direction*4+Vector3.up*.12f;Player.Body.enabled=true;
+                    Player.transform.rotation=Quaternion.LookRotation(direction);Player.View.transform.localRotation=Quaternion.Euler(8,0,0);Physics.SyncTransforms();
+                    hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"61-authored-altar.png"));
+                }
                 SmokeVisitSeal(0);
                 if(Bell.Showing(0)||!Bell.Showing(1)||!Bell.Showing(2)){Debug.LogError("EMBER SMOKE FAIL: fork");Application.Quit(176);yield break;}
                 if(path==1){
@@ -723,6 +731,23 @@ namespace EmberArena
                 if(viewport.z<=0||viewport.x<.42f||viewport.x>.58f||!Presentation.VerifySmoke(true)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: open arena heading "+headings[i]);Application.Quit(207);yield break;}
                 hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,(57+i)+"-open-arena-"+headings[i]+".png"));
             }
+            // Compare the three actual Open fog settings at identical camera and target positions.
+            Player.ResetPlayer();Pool.ResetAll();Physics.SyncTransforms();var fogTargets=new[]{new Vector3(-1.05f,1.1f,3.8f),new Vector3(1.65f,1.1f,8f)};
+            foreach(var pos in fogTargets)if(!Pool.SpawnEnemy(EnemyKind.SkullI,pos)){Debug.LogError("EMBER SMOKE FAIL: fog fixture spawn");Application.Quit(214);yield break;}
+            var fogEnemies=FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
+            if(fogEnemies.Length!=2){Debug.LogError("EMBER SMOKE FAIL: fog fixture enemies");Application.Quit(215);yield break;}
+            for(int i=0;i<fogEnemies.Length;i++){var e=fogEnemies[i];for(int j=0;j<32&&!e.Armed;j++)e.Tick(.05f);e.transform.SetPositionAndRotation(fogTargets[i],Quaternion.LookRotation(new Vector3(-fogTargets[i].x,0,-fogTargets[i].z)));}
+            Renderer.SetNightContext(true);Renderer.SetHdr(true);float lastOpenDensity=0;
+            for(int preset=0;preset<3;preset++){
+                Renderer.SetDarkness(preset);
+                if(!Presentation.VerifySmoke(true)||RenderSettings.fogDensity<=lastOpenDensity){Debug.LogError("EMBER SMOKE FAIL: real open atmosphere preset "+preset);Application.Quit(216);yield break;}
+                lastOpenDensity=RenderSettings.fogDensity;hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,(62+preset)+"-open-fog-"+preset+".png"));
+            }
+            Renderer.SetHdr(false);if(!Presentation.VerifySmoke(true)){Debug.LogError("EMBER SMOKE FAIL: open atmosphere SDR");Application.Quit(217);yield break;}
+            CaptureFrame(Path.Combine(directory,"65-open-fog-sdr.png"));Renderer.SetHdr(true);
+            Pool.ResetAll();Powerups.Reset();Powerups.Place(RelicKind.Veil,new Vector3(-1.3f,0,3.8f));Powerups.Place(RelicKind.Haste,new Vector3(0,0,3.8f));Powerups.Place(RelicKind.Gravity,new Vector3(1.3f,0,3.8f));
+            Renderer.SetDarkness(1);Player.View.transform.localRotation=Quaternion.Euler(12,0,0);hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"66-authored-relics.png"));Powerups.Reset();
+            Debug.Log("EMBER OPEN FOG PASS: all three real presets, HDR/SDR, same scene, authored relics");
             Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}
             Debug.Log("EMBER OPEN ARENA PASS: four cardinal target views, same physical floor and guard, reversible cathedral presentation");Pool.ResetAll();
 

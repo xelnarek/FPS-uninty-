@@ -28,7 +28,9 @@ Shader "Ember/AbyssHorizon" {
  }
  fixed4 frag(v2f i):SV_Target {
  float3 d=normalize(i.ray);
- if(_OpenArena>.5){float horizon=exp(-abs(d.y)*8.0);return fixed4(float3(.005,.007,.012)+horizon*float3(.014,.019,.027)*(1-.32*_Abyss)+horizon*_Eclipse*float3(.012,.002,.001),1);}
+ // Match opaque distance fog precisely at the horizon, with only a
+ // subtle, darker zenith. No luminous cloud bank or directional skyline.
+ if(_OpenArena>.5){return fixed4(unity_FogColor.rgb*(1-.18*saturate(abs(d.y)*1.25)),1);}
  if(_Abyss>.01){float glow=pow(saturate(1-abs(d.y)*3),3);float halo=pow(saturate(dot(d,normalize(float3(.16,.18,.97)))),32);return fixed4(omen(d)*(.49-.22*_Abyss)+float3(.006,.004,.009)+float3(.025,.004,.006)*glow*(1-_Abyss*.5)+float3(.035,.008,.003)*halo*(1-_Abyss*.35),1);}
  float2 p=float2(atan2(d.x,d.z)*2.1,d.y*5.5);
  float y=saturate(d.y*1.6+.16);
