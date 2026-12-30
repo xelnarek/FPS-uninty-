@@ -181,14 +181,14 @@ static class RulesTests
         Check(eventsA.Advance(35)==ArenaEventTransition.Started&&eventsA.Phase==ArenaEventPhase.Active,"event begins");
         var seenEvents=new System.Collections.Generic.HashSet<ArenaEventKind>();
         float at=35;
-        for(int i=0;i<3;i++){
+        for(int i=0;i<6;i++){
             seenEvents.Add(eventsA.Kind);
-            Check((eventsA.FireRate>1?1:0)+(eventsA.Gravity<1?1:0)+(eventsA.MagnetBonus>0?1:0)==1,"one tactical bonus at a time");
+            Check((eventsA.FireRate>1?1:0)+(eventsA.Gravity<1?1:0)+(eventsA.MagnetBonus>0?1:0)+(eventsA.EnemySpeed>1?1:0)+(eventsA.Kind==ArenaEventKind.GemRain?1:0)+(eventsA.Kind==ArenaEventKind.Overcharge?1:0)==1,"one tactical bonus at a time");
             Check(eventsA.Advance(at+11)==ArenaEventTransition.None&&eventsA.Remaining>0,"duration stable");
             Check(eventsA.Advance(at+12)==ArenaEventTransition.Ended&&eventsA.FireRate==1&&eventsA.Gravity==1&&eventsA.MagnetBonus==0,"event expires");
-            if(i<2){at+=52;Check(eventsA.Advance(at)==ArenaEventTransition.Warning,"no missed warning after time jump");at+=3;Check(eventsA.Advance(at)==ArenaEventTransition.Started,"next event starts");}
+            if(i<5){at+=52;Check(eventsA.Advance(at)==ArenaEventTransition.Warning,"no missed warning after time jump");at+=3;Check(eventsA.Advance(at)==ArenaEventTransition.Started,"next event starts");}
         }
-        Check(seenEvents.Count==3,"shuffle bag exposes all events");
+        Check(seenEvents.Count==6,"shuffle bag exposes all events");
         eventsA.Reset(991);Check(eventsA.Kind==ArenaEventKind.None&&eventsA.Advance(float.NaN)==ArenaEventTransition.None&&eventsA.Advance(32)==ArenaEventTransition.Warning&&eventsA.Kind==eventsB.Kind,"restart and invalid time safe");
         float gx=30,gz=40;Check(MobileAssistRules.Clamp(ref gx,ref gz)&&Math.Abs(Math.Sqrt(gx*gx+gz*gz)-MobileAssistRules.SafeRadius)<.001f,"guard clamps circle");
         gx=2;gz=3;Check(!MobileAssistRules.Clamp(ref gx,ref gz)&&gx==2&&gz==3,"guard keeps interior");
@@ -217,6 +217,8 @@ static class RulesTests
         Check(TacticalRules.Ward(3.9f,false,false)==.65f&&TacticalRules.Ward(4.1f,false,false)==1&&TacticalRules.Ward(1,true,false)==1&&TacticalRules.Ward(1,false,true)==1,"ward bounded and no boss/weak protection");
         Check(TacticalRules.Blast(1.5f)>0&&TacticalRules.Blast(3.3f)==0,"kamikaze readable blast radius");
         var tactical=new EncounterDeck(720);bool bomber=false,knight=false;for(int i=0;i<500;i++){var k=tactical.Pick(110);bomber|=k==EnemyKind.Shatterling;knight|=k==EnemyKind.AbyssKnight;Check(tactical.Pick(30)!=EnemyKind.Shatterling&&tactical.Pick(50)!=EnemyKind.AbyssKnight,"tactical debut gate");}Check(bomber&&knight,"tactical deck diversity");
+        var cycleEvents=new ArenaEventClock(27);int eventGrants=0,eventPulses=0;for(int e=0;e<6;e++){float start=35+e*55;Check(cycleEvents.Advance(start-3)==ArenaEventTransition.Warning&&cycleEvents.Advance(start)==ArenaEventTransition.Started,"extended event starts");if(cycleEvents.Kind==ArenaEventKind.GemRain){for(int j=0;j<12;j++){cycleEvents.Advance(start+j);if(cycleEvents.TryGemPulse())eventPulses++;}Check(!cycleEvents.TryGemPulse(),"gem pulse never duplicated at same time");}if(cycleEvents.Kind==ArenaEventKind.Overcharge){if(cycleEvents.TakeOvercharge())eventGrants++;Check(!cycleEvents.TakeOvercharge(),"overcharge grant once");}if(cycleEvents.Kind==ArenaEventKind.Frenzy)Check(cycleEvents.EnemySpeed==1.15f&&cycleEvents.BonusDrops(3,false)==6&&cycleEvents.BonusDrops(0,false)==1&&cycleEvents.BonusDrops(4,true)==4,"frenzy speed and nonboss gems");Check(cycleEvents.Advance(start+12)==ArenaEventTransition.Ended&&cycleEvents.EnemySpeed==1&&cycleEvents.BonusDrops(3,false)==3,"extended event clears");}Check(eventGrants==1&&eventPulses==8,"all six events with bounded rain and grant");
+        var chargeRules=new ArenaRules();Check(chargeRules.GrantEventCharges(4)==0,"charge locked before tier 3");for(int i=0;i<70;i++)chargeRules.Collect();Check(chargeRules.GrantEventCharges(4)==4&&chargeRules.Charges==4,"event grants actual homing charges");for(int i=0;i<145;i++)chargeRules.Collect();Check(chargeRules.Level==3&&chargeRules.GrantEventCharges(4)==0&&chargeRules.Charges==149,"event grant cannot skip tier milestone");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters and focus rules PASS");
     }
 }

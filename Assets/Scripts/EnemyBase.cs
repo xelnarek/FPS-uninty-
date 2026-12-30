@@ -78,7 +78,7 @@ namespace EmberArena
             tintActive=animateTint;
             if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/.95f);warning.transform.localScale=new Vector3(radius,1,radius);return;}
             Vector3 from=transform.position;
-            Step(dt);
+            Step(BossTitle==null?dt*Game.ArenaEvents.EnemySpeed:dt);
             if(WindingUp){
                 if(!warning.activeSelf)warning.SetActive(true);
                 var p=transform.position;
@@ -130,7 +130,7 @@ namespace EmberArena
         {
             if(!Active)return;
             Game.RegisterKill(BossTitle!=null);Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,BossTitle!=null?.9f:.7f,BossTitle!=null?.64f:Kind==EnemyKind.Wraith?1.27f:Kind==EnemyKind.Maw?.76f:1f);Game.Pool.DeathBurst(p,Kind,BossTitle!=null);
-            int reward=Drops+(Game.Profile.ExtraGem(Game.Score.Kills)?1:0)+(Kind==EnemyKind.SkullI&&WaveBudget.BonusGem(Game.Score.Kills,Game.Rules.Level)?1:0);for(int i=0;i<reward;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
+            int reward=Game.ArenaEvents.BonusDrops(Drops,BossTitle!=null)+(Game.Profile.ExtraGem(Game.Score.Kills)?1:0)+(Kind==EnemyKind.SkullI&&WaveBudget.BonusGem(Game.Score.Kills,Game.Rules.Level)?1:0);for(int i=0;i<reward;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
             Game.Pool.ReturnEnemy(this);
         }
         protected void AttachHit(GameObject g,float r,bool weak=false,int segment=-1)

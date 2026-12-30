@@ -2,6 +2,9 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.6.1 — Burza i pamięć próby
+
+Sześć losowanych wydarzeń bez sąsiadujących powtórek: istniejący rezonans, szczelina, echo oraz burza ośmiu klejnotów (co 1,5 s), szał roju (+15% tempa przeciwników i dodatkowe klejnoty poza bossami), przeładowanie (do 4 ładunków po odblokowaniu, pozostałe w postaci klejnotów; odnowienie uniku). Trzy sekundy ostrzeżenia, 12 s działania, bez kumulowania i bez obchodzenia progu mocy. Pauza zawiera wykaz aktywnych darów, reliktów i statystyk próby. Opcja FPS pokazuje aktualną liczbę klatek oraz faktyczną rozdzielczość renderowania, niezależnie od ustawienia jakości.
 ## 1.6.0 — Strażnicy popiołu
 
 Dwa nowo zaprojektowane typy demonów inspirowane mechanikami wersji 2: pękacz (czytelny promień zapowiadanego wybuchu, ucieczka lub zniszczenie przed samozniszczeniem) oraz rycerz Otchłani (kierunkowa garda, odsłaniany rdzeń na plecach i sygnalizowana szarża). Kapłan dzwonu daje pobliskim demonom widoczną aurę ochrony: osłabia trafienia w korpus, lecz nie w słaby punkt; aura nie chroni bossów i nie kumuluje się. 15 typów, niezmienione limity spawnu i system nagród.

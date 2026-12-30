@@ -48,7 +48,7 @@ namespace EmberArena
         public float BestTime=>Mathf.Max(best,classicBest); public float ClassicBest=>classicBest;public int WaveNumber=>director!=null?director.WaveNumber:1;
         public float HomingAccumulator {get;set;} public int RankedScore=>RunRanking.Score(GameTime,WaveNumber,Score.Kills,Score.PeakCombo,Rewards.Bosses,Rules.Level);
         public bool Playing=>state==State.Playing;
-        public bool MainMenu=>state==State.Ready;
+        public bool MainMenu=>state==State.Ready;public bool Paused=>state==State.Paused;
         public MenuShowcase Showcase {get;private set;}
         public EmberPrologue Prologue {get;private set;}
         public bool SmokeMode {get;private set;}
@@ -274,15 +274,18 @@ namespace EmberArena
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"18-event-warning.png"));
             if(ArenaEvents.Advance(35)!=ArenaEventTransition.Started){Debug.LogError("EMBER SMOKE FAIL: event start");Application.Quit(74);yield break;}
             hud.Tick(GameTime,best);if(!hud.VerifySmokeArenaEvent()){Debug.LogError("EMBER SMOKE FAIL: active event HUD");Application.Quit(75);yield break;}
-            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"19-event-active.png"));
-            for(int i=0;i<3;i++){
+
+            for(int i=0;i<6;i++){
                 float activeAt=35+i*55;
                 if(i>0){if(ArenaEvents.Advance(activeAt-3)!=ArenaEventTransition.Warning||ArenaEvents.Advance(activeAt)!=ArenaEventTransition.Started){Debug.LogError("EMBER SMOKE FAIL: event rotation");Application.Quit(76);yield break;}}
-                bool wired=ArenaEvents.Kind==ArenaEventKind.BloodSurge?FireRate>Relics.FireRate:ArenaEvents.Kind==ArenaEventKind.RiftGravity?ArenaEvents.Gravity<1:ArenaEvents.MagnetBonus==4;
-                if(!wired||ArenaEvents.Advance(activeAt+12)!=ArenaEventTransition.Ended||FireRate!=Relics.FireRate||ArenaEvents.Gravity!=1||ArenaEvents.MagnetBonus!=0){Debug.LogError("EMBER SMOKE FAIL: event bonus expiry");Application.Quit(77);yield break;}
+                bool wired=ArenaEvents.Kind==ArenaEventKind.BloodSurge?FireRate>Relics.FireRate:ArenaEvents.Kind==ArenaEventKind.RiftGravity?ArenaEvents.Gravity<1:ArenaEvents.Kind==ArenaEventKind.CrystalEcho?ArenaEvents.MagnetBonus==4:ArenaEvents.Kind==ArenaEventKind.Frenzy?ArenaEvents.EnemySpeed>1:false;
+                if(ArenaEvents.Kind==ArenaEventKind.GemRain||ArenaEvents.Kind==ArenaEventKind.Overcharge){int gemBefore=Pool.ActiveGems,chargeBefore=Rules.Charges;ApplyArenaEventEffects();int gemAfter=Pool.ActiveGems,chargeAfter=Rules.Charges;ApplyArenaEventEffects();wired=(gemAfter>gemBefore||chargeAfter>chargeBefore)&&Pool.ActiveGems==gemAfter&&Rules.Charges==chargeAfter;}
+                if(i==0){yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"19-event-active.png"));}
+                if(!wired||ArenaEvents.Advance(activeAt+12)!=ArenaEventTransition.Ended||FireRate!=Relics.FireRate||ArenaEvents.Gravity!=1||ArenaEvents.MagnetBonus!=0){Debug.LogError("EMBER SMOKE FAIL: event bonus expiry wired="+wired+" kind="+ArenaEvents.Kind+" index="+i);Application.Quit(77);yield break;}
             }
             ArenaEvents.Reset(Random.Seed^0x426C6F6F);hud.SetTouch(false);hud.Tick(GameTime,best);
-            Debug.Log("EMBER EVENTS PASS: warning, actual HUD, all three bonus paths and expiration");
+            Debug.Log("EMBER EVENTS PASS: warning, actual HUD, all six bonus paths and expiration");
+            if(!hud.VerifySmokeFps()){Debug.LogError("EMBER SMOKE FAIL: actual FPS HUD");Application.Quit(95);yield break;}yield return new WaitForSecondsRealtime(.55f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"28-fps.png"));Pause();if(!hud.VerifySmokeStats()){Debug.LogError("EMBER SMOKE FAIL: pause stats");Application.Quit(96);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"29-pause-stats.png"));BeginOrRestart();
             // Test real movement against the runic boundary, then acquire and track a living enemy with the mobile defaults.
             Player.SetSafeArena(true);Player.Body.enabled=false;Player.transform.position=new Vector3(MobileAssistRules.SafeRadius-.12f,.15f,0);Player.Body.enabled=true;
             Physics.SyncTransforms();Player.TouchMove=new Vector2(1,0);yield return new WaitForSecondsRealtime(.55f);Player.TouchMove=Vector2.zero;
@@ -402,6 +405,7 @@ namespace EmberArena
             if(slowLeft>0){slowLeft-=Time.unscaledDeltaTime;if(slowLeft<=0)Time.timeScale=1;}
             float dt=ArenaRules.ClampFrame(Time.deltaTime);GameTime+=dt;Score.Tick(dt);
             var eventChange=ArenaEvents.Advance(GameTime);if(eventChange==ArenaEventTransition.Warning)Audio.Play(Sfx.SpawnBass,Player.transform.position,.4f,.78f,true);else if(eventChange==ArenaEventTransition.Started)Audio.Play(Sfx.GemChime,Player.transform.position,.72f,.62f,true);
+            ApplyArenaEventEffects();
             if(Stages.Advance(GameTime,Rewards.Bosses)){Rewards.Milestone();Vitality.Heal(20);Audio.Play(Sfx.LevelUpChord,Player.transform.position,.8f,.86f,true);hud.MarkStage();Prologue.PlayMilestone(Stages.Stage);}
             if(Relics.WaveOffer(WaveNumber,PerkRandom)){OpenPerks();return;}
             Player.Tick(dt);if(!Playing)return;
@@ -415,6 +419,13 @@ namespace EmberArena
                 Renderer.Eclipse(dt,GameTime,Pool.ActiveBoss!=null,Score.Overdrive,Player.ReduceMotion);
             }
             hud.Tick(GameTime,best);
+        }
+        void EventGem(int slot){
+            float a=(slot*137.5f+Mathf.Abs(Random.Seed%360))*Mathf.Deg2Rad;float radius=7+slot%3*2;var center=Player.transform.position;var point=Vector2.ClampMagnitude(new Vector2(center.x+Mathf.Cos(a)*radius,center.z+Mathf.Sin(a)*radius),19.5f);Pool.SpawnGem(new Vector3(point.x,.8f,point.y));
+        }
+        void ApplyArenaEventEffects(){
+            if(ArenaEvents.TryGemPulse())EventGem(ArenaEvents.RainEmitted);
+            if(ArenaEvents.TakeOvercharge()){int granted=Rules.GrantEventCharges(4);for(int i=granted;i<4;i++)EventGem(i+1);Dash.Refresh();Audio.Play(Sfx.LevelUpChord,Player.transform.position,.65f,.92f,true);}
         }
         public void CollectGem(Vector3 p)
         {
