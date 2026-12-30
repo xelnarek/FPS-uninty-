@@ -70,7 +70,7 @@ namespace EmberArena
             var mesh=assets.Own(new Mesh{name=BatchName});mesh.vertices=vertices;mesh.normals=normals;mesh.uv=uv;
             mesh.SetTriangles(triangles,0);mesh.RecalculateTangents();mesh.RecalculateBounds();
             var mat=assets.Surface(new Color(.98f,.95f,.95f),new Color(.024f,.018f,.012f));
-            mat.mainTexture=albedo;mat.SetFloat("_Metallic",.12f);mat.SetFloat("_Glossiness",.28f);
+            mat.mainTexture=albedo;mat.SetFloat("_Metallic",.12f);ArenaMaterialPipeline.SetSmoothness(mat,.28f);
             mat.EnableKeyword("_NORMALMAP");mat.SetTexture("_BumpMap",normal);mat.SetFloat("_BumpScale",.65f);
             var piece=assets.MeshObject(parent,BatchName,mesh,mat,Vector3.zero);
             var renderer=piece.GetComponent<MeshRenderer>();renderer.shadowCastingMode=ShadowCastingMode.On;renderer.receiveShadows=true;

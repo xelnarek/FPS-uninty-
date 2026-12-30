@@ -45,7 +45,7 @@ namespace EmberArena
             }
             for(int i=0;i<3;i++){
                 assets.Own(result[i]);var mat=assets.Surface(new Color(.82f,.83f,.85f),Colors[start+i]*.91f);mat.name="Weathered reliquary "+Names[start+i];mat.mainTexture=albedo;
-                mat.SetFloat("_Metallic",.16f);mat.SetFloat("_Glossiness",.32f);mat.EnableKeyword("_NORMALMAP");mat.SetTexture("_BumpMap",normal);mat.SetFloat("_BumpScale",.65f);
+                mat.SetFloat("_Metallic",.16f);ArenaMaterialPipeline.SetSmoothness(mat,.32f);mat.EnableKeyword("_NORMALMAP");mat.SetTexture("_BumpMap",normal);mat.SetFloat("_BumpScale",.65f);
                 mat.SetTexture("_EmissionMap",inlay);mat.EnableKeyword("_EMISSION");surfaces[i]=mat;
             }
             meshes=result;materials=surfaces;return true;

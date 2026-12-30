@@ -62,7 +62,7 @@ namespace EmberArena
             focusArt=Pivot(player.Hand,"Relic gauntlet focus",new Vector3(0,.082f,.09f));
             var brass=a.Surface(new Color(.49f,.31f,.13f),new Color(.045f,.021f,.005f));
             if(brass.HasProperty("_Metallic"))brass.SetFloat("_Metallic",.58f);
-            if(brass.HasProperty("_Glossiness"))brass.SetFloat("_Glossiness",.38f);
+            ArenaMaterialPipeline.SetSmoothness(brass,.38f);
             Mesh plate=a.Own(ForgedPlate());
             Part(a,focusArt,"Raised forged socket",plate,a.Metal,Vector3.zero,new Vector3(.111f,.052f,.13f),Vector3.zero);
             Part(a,focusArt,"Bronze socket bezel",a.IrisRim,brass,new Vector3(0,.032f,0),new Vector3(.094f,.073f,.094f),Vector3.zero);
@@ -115,7 +115,7 @@ namespace EmberArena
             Color color=lastLevel==1?new Color(1,.17f,.07f):lastLevel==2?new Color(1,.54f,.08f):lastLevel==3?new Color(.65f,.2f,1):new Color(.23f,.95f,1);
             if(Mode==FocusMode.Lance)color=new Color(.18f,.72f,1f);else if(Mode==FocusMode.Scythe)color=new Color(.25f,1f,.42f);else if(Mode==FocusMode.EmberStar)color=new Color(1f,.75f,.08f);else if(Mode==FocusMode.StormOrb)color=new Color(.76f,.40f,1f);
             if(lastEvolved)color=Color.Lerp(color,new Color(1f,.88f,.46f),.42f);
-            if(handMaterial.HasProperty("_Color"))handMaterial.color=color;if(handMaterial.HasProperty("_EmissionColor"))handMaterial.SetColor("_EmissionColor",color*(1.7f+lastLevel*.4f));
+            ArenaMaterialPipeline.SetBaseColor(handMaterial,color);if(handMaterial.HasProperty("_EmissionColor"))handMaterial.SetColor("_EmissionColor",color*(1.7f+lastLevel*.4f));
             handLight.color=color;handLight.intensity=1.35f+lastLevel*.34f;handLight.range=5+lastLevel;
             int index=ArtIndex(Mode);
             for(int i=0;i<forms.Length;i++)forms[i].gameObject.SetActive(i==index);

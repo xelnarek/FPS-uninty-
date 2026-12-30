@@ -692,6 +692,8 @@ namespace EmberArena
             Pool.ResetAll();
             // Identical floor geometry in the two presentations. In the new
             // open variant, put one armed target on each cardinal heading.
+            if(!Presentation.HasBasaltPbr){Debug.LogError("EMBER SMOKE FAIL: missing basalt PBR material or maps");Application.Quit(209);yield break;}
+            Debug.Log("EMBER BASALT PASS: native material and three texture references");
             Player.ResetPlayer();var originalFloorCollider=Arena.GetComponent<MeshCollider>();Presentation.SetMode(1);
             yield return new WaitForEndOfFrame(); // Let LateUpdate hide the cathedral-only atmosphere before capturing.
             Pool.ResetAll();
@@ -747,6 +749,12 @@ namespace EmberArena
             CaptureFrame(Path.Combine(directory,"65-open-fog-sdr.png"));Renderer.SetHdr(true);
             Pool.ResetAll();Powerups.Reset();Powerups.Place(RelicKind.Veil,new Vector3(-1.3f,0,3.8f));Powerups.Place(RelicKind.Haste,new Vector3(0,0,3.8f));Powerups.Place(RelicKind.Gravity,new Vector3(1.3f,0,3.8f));
             Renderer.SetDarkness(1);Player.View.transform.localRotation=Quaternion.Euler(12,0,0);hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"66-authored-relics.png"));Powerups.Reset();
+            // Capture the real pooled pickup flashes at a consistent viewing distance.
+            Pool.RelicBurst(new Vector3(-1.3f,1.3f,3.8f),RelicKind.Veil);
+            Pool.RelicBurst(new Vector3(0,1.3f,3.8f),RelicKind.Haste);
+            Pool.RelicBurst(new Vector3(1.3f,1.3f,3.8f),RelicKind.Gravity);
+            CaptureFrame(Path.Combine(directory,"74-relic-bursts.png"));
+            Debug.Log("EMBER RELIC BURST PASS: three pooled pickup effects");
             Debug.Log("EMBER OPEN FOG PASS: all three real presets, HDR/SDR, same scene, authored relics");
             Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}
             Debug.Log("EMBER OPEN ARENA PASS: four cardinal target views, same physical floor and guard, reversible cathedral presentation");Pool.ResetAll();

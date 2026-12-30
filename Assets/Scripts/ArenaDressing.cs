@@ -109,19 +109,19 @@ namespace EmberArena
             var weave = WovenTexture(assets);
             var oxblood = assets.Surface(new Color(.48f, .105f, .125f), new Color(.075f, .009f, .014f));
             oxblood.mainTexture = weave;
-            oxblood.SetFloat("_Glossiness", .06f);
+            ArenaMaterialPipeline.SetSmoothness(oxblood,.06f);
             var faded = assets.Surface(new Color(.34f, .30f, .29f), new Color(.018f, .009f, .008f));
             faded.mainTexture = weave;
-            faded.SetFloat("_Glossiness", .05f);
+            ArenaMaterialPipeline.SetSmoothness(faded,.05f);
 
             var agedBronze = assets.Surface(new Color(.58f, .34f, .18f), new Color(.09f, .026f, .006f));
             agedBronze.mainTexture = assets.Metal.mainTexture;
             agedBronze.SetFloat("_Metallic", .62f);
-            agedBronze.SetFloat("_Glossiness", .43f);
+            ArenaMaterialPipeline.SetSmoothness(agedBronze,.43f);
             var iron = assets.Surface(new Color(.22f, .16f, .17f), new Color(.012f, .007f, .009f));
             iron.mainTexture = assets.Obsidian.mainTexture;
             iron.SetFloat("_Metallic", .43f);
-            iron.SetFloat("_Glossiness", .34f);
+            ArenaMaterialPipeline.SetSmoothness(iron,.34f);
 
             // 12 torn relic banners break the repeating stone arches and establish scale.
             for (int i = 0; i < ArenaDressingRules.BannerCount; i++)
