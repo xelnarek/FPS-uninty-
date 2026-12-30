@@ -1,7 +1,9 @@
 Shader "Ember/AbyssHorizon" {
  Properties { _Eclipse ("Heat", Range(0,1)) = 0
  _Abyss ("Darkness", Range(0,1)) = 0
- _OpenArena ("Open arena", Range(0,1)) = 0 }
+ _OpenArena ("Open arena", Range(0,1)) = 0
+ _SkyMotion ("Sky motion", Range(0,1)) = 1
+ _SkyDetail ("Sky detail", Range(0,1)) = 1 }
  // URP pass port; retain the original Built-in subshader exactly for rollback.
  SubShader {
  Tags { "RenderPipeline"="UniversalPipeline"  "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" }
@@ -13,7 +15,7 @@ Shader "Ember/AbyssHorizon" {
  #pragma target 3.0
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
  CBUFFER_START(UnityPerMaterial)
-  float _Eclipse; float _Abyss; float _OpenArena;
+  float _Eclipse; float _Abyss; float _OpenArena; float _SkyMotion; float _SkyDetail;
   CBUFFER_END
  struct appdata { float4 vertex:POSITION; };
  struct v2f { float4 pos:SV_POSITION; float3 ray:TEXCOORD0; };
@@ -30,11 +32,34 @@ Shader "Ember/AbyssHorizon" {
     float3 fire=float3(1,.34,.09)*(.38+.55*_Eclipse);
     return (fire*iris+float3(.28,.92,.78)*ring*.54)*step(.8,d.z);
  }
+ // The distant eclipse is part of the skybox: no extra objects, lights or textures.
+ // Fade into the existing fog colour near the horizon so distant enemies remain legible.
+ float3 openSky(float3 d){
+    float horizon=smoothstep(.035,.18,d.y);
+    float3 col=unity_FogColor.rgb*(1-.18*saturate(abs(d.y)*1.25));
+    float time=_Time.y*saturate(_SkyMotion);
+    float cloud=sin(d.x*7+d.z*4+time*.035)*cos(d.y*9-d.x*5-time*.025);
+    col+=float3(.025,.008,.024)*(0.5+0.5*cloud)*horizon;
+    float3 direction=normalize(float3(.16,.27,.95));
+    float distance=length(d-direction),edge=abs(distance-.17);
+    float disk=(1-smoothstep(.163,.171,distance))*horizon;
+    col*=1-disk*.84;
+    float halo=exp2(-edge*24),ring=exp2(-edge*150);
+    float pulse=1+sin(time*.55)*.035*saturate(_SkyMotion);
+    float3 gold=lerp(float3(1,.48,.12),float3(1,.19,.075),saturate(_Eclipse));
+    col+=(gold*ring*.95+float3(.32,.055,.025)*halo*.38)*horizon*pulse;
+    if(_SkyDetail>.5){
+        float2 grid=floor(d.xz*210+d.y*97);
+        float star=step(.998,hash(grid))*smoothstep(.15,.55,d.y)*(1-disk);
+        col+=star*float3(.16,.17,.22)*saturate(_SkyDetail);
+    }
+    return col;
+ }
  half4 frag(v2f i):SV_Target {
  float3 d=normalize(i.ray);
  // Match opaque distance fog precisely at the horizon, with only a
  // subtle, darker zenith. No luminous cloud bank or directional skyline.
- if(_OpenArena>.5){return half4(unity_FogColor.rgb*(1-.18*saturate(abs(d.y)*1.25)),1);}
+ if(_OpenArena>.5){return half4(openSky(d),1);}
  if(_Abyss>.01){float glow=pow(saturate(1-abs(d.y)*3),3);float halo=pow(saturate(dot(d,normalize(float3(.16,.18,.97)))),32);return half4(omen(d)*(.49-.22*_Abyss)+float3(.006,.004,.009)+float3(.025,.004,.006)*glow*(1-_Abyss*.5)+float3(.035,.008,.003)*halo*(1-_Abyss*.35),1);}
  float2 p=float2(atan2(d.x,d.z)*2.1,d.y*5.5);
  float y=saturate(d.y*1.6+.16);
@@ -82,7 +107,7 @@ Shader "Ember/AbyssHorizon" {
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
- float _Eclipse; float _Abyss; float _OpenArena;
+ float _Eclipse; float _Abyss; float _OpenArena; float _SkyMotion; float _SkyDetail;
  struct appdata { float4 vertex:POSITION; };
  struct v2f { float4 pos:SV_POSITION; float3 ray:TEXCOORD0; };
  v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex); o.ray=v.vertex.xyz; return o; }
@@ -98,11 +123,34 @@ Shader "Ember/AbyssHorizon" {
     float3 fire=float3(1,.34,.09)*(.38+.55*_Eclipse);
     return (fire*iris+float3(.28,.92,.78)*ring*.54)*step(.8,d.z);
  }
+ // The distant eclipse is part of the skybox: no extra objects, lights or textures.
+ // Fade into the existing fog colour near the horizon so distant enemies remain legible.
+ float3 openSky(float3 d){
+    float horizon=smoothstep(.035,.18,d.y);
+    float3 col=unity_FogColor.rgb*(1-.18*saturate(abs(d.y)*1.25));
+    float time=_Time.y*saturate(_SkyMotion);
+    float cloud=sin(d.x*7+d.z*4+time*.035)*cos(d.y*9-d.x*5-time*.025);
+    col+=float3(.025,.008,.024)*(0.5+0.5*cloud)*horizon;
+    float3 direction=normalize(float3(.16,.27,.95));
+    float distance=length(d-direction),edge=abs(distance-.17);
+    float disk=(1-smoothstep(.163,.171,distance))*horizon;
+    col*=1-disk*.84;
+    float halo=exp2(-edge*24),ring=exp2(-edge*150);
+    float pulse=1+sin(time*.55)*.035*saturate(_SkyMotion);
+    float3 gold=lerp(float3(1,.48,.12),float3(1,.19,.075),saturate(_Eclipse));
+    col+=(gold*ring*.95+float3(.32,.055,.025)*halo*.38)*horizon*pulse;
+    if(_SkyDetail>.5){
+        float2 grid=floor(d.xz*210+d.y*97);
+        float star=step(.998,hash(grid))*smoothstep(.15,.55,d.y)*(1-disk);
+        col+=star*float3(.16,.17,.22)*saturate(_SkyDetail);
+    }
+    return col;
+ }
  fixed4 frag(v2f i):SV_Target {
  float3 d=normalize(i.ray);
  // Match opaque distance fog precisely at the horizon, with only a
  // subtle, darker zenith. No luminous cloud bank or directional skyline.
- if(_OpenArena>.5){return fixed4(unity_FogColor.rgb*(1-.18*saturate(abs(d.y)*1.25)),1);}
+ if(_OpenArena>.5){return fixed4(openSky(d),1);}
  if(_Abyss>.01){float glow=pow(saturate(1-abs(d.y)*3),3);float halo=pow(saturate(dot(d,normalize(float3(.16,.18,.97)))),32);return fixed4(omen(d)*(.49-.22*_Abyss)+float3(.006,.004,.009)+float3(.025,.004,.006)*glow*(1-_Abyss*.5)+float3(.035,.008,.003)*halo*(1-_Abyss*.35),1);}
  float2 p=float2(atan2(d.x,d.z)*2.1,d.y*5.5);
  float y=saturate(d.y*1.6+.16);

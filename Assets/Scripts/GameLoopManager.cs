@@ -658,6 +658,8 @@ namespace EmberArena
             Renderer.SetQuality(0);foreach(var e in visualEnemies)if(!e.VerifySmokeContact()){Debug.LogError("EMBER SMOKE FAIL: low quality contact");Application.Quit(192);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"48-visual-depth-low.png"));
             if(!Renderer.VerifySmokeColorGrade()){Debug.LogError("EMBER SMOKE FAIL: cinematic color grade");Application.Quit(197);yield break;}
+            if(!Renderer.VerifySmokePostEffects()){Debug.LogError("EMBER SMOKE FAIL: URP post-processing profiles");Application.Quit(235);yield break;}
+            Debug.Log("EMBER URP POST PASS: camera, volume, bloom pyramid, HDR tonemapping and quality fallback");
             Debug.Log("EMBER COLOR GRADE PASS: high/medium/low grading, desktop selective glow, mobile bloom bypass and dynamic abyss/ember tone");
             Renderer.SetQuality(2);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"52-color-grade-high.png"));
             Renderer.SetQuality(0);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"53-color-grade-low.png"));
@@ -756,6 +758,8 @@ namespace EmberArena
             Pool.RelicBurst(new Vector3(0,1.3f,3.8f),RelicKind.Haste);
             Pool.RelicBurst(new Vector3(1.3f,1.3f,3.8f),RelicKind.Gravity);
             CaptureFrame(Path.Combine(directory,"74-relic-bursts.png"));
+            if(!Pool.VerifySmokeImpactLight()){Debug.LogError("EMBER SMOKE FAIL: pooled impact light and quality budgets");Application.Quit(236);yield break;}
+            Debug.Log("EMBER IMPACT LIGHT PASS: pooled light, color, fade, low quality and reduced motion");
             Debug.Log("EMBER RELIC BURST PASS: three pooled pickup effects");
             Debug.Log("EMBER OPEN FOG PASS: all three real presets, HDR/SDR, same scene, authored relics");
             Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}

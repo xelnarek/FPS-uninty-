@@ -1,5 +1,13 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.32.0 — Zaćmienie i światło walki
+
+- URP wykorzystuje wieloskalowy bloom, tonemapping ACES dla HDR, lekkie ziarno i FXAA na telefonach. Niski profil pomija postprocessing, a ustawienie ograniczenia ruchu wyłącza ziarno.
+- Otwarta Otchłań zyskuje zaćmienie z koroną na niebie. Mgła przy horyzoncie nadal ukrywa odległe zagrożenia.
+- Mocniejsze trafienia i wybuchy mogą na moment oświetlić pobliską scenę przy użyciu jednego współdzielonego światła bez cieni. Efekt działa w wysokiej jakości, z mniejszą intensywnością na telefonach i jest wyłączany przy ograniczeniu ruchu.
+- Materiał bazaltu reaguje subtelnym połyskiem na oświetlenie w wysokich profilach, zachowując istniejące mapy PBR i matowy wygląd w niższych profilach.
+- Bloom URP wykorzystuje piramidę filtrów Gaussa. Parallax occlusion i osobny algorytm Dual-Kawase nie są częścią tego etapu.
+
 ## 1.27.0 — Głębia Otchłani / nowy interfejs
 
 - Rzeczywista przebudowa menu startowego, nawigacji pauzy, pięciu kategorii ustawień oraz kompaktowego HUD i okrągłych przycisków dotyku. Wszystkie dotychczasowe akcje zachowane.
