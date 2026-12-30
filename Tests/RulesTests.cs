@@ -327,6 +327,20 @@ static class RulesTests
             else Check(Math.Abs(pact.SpeedMultiplier-1.25f)<.001f&&pact.MagicScale==.8f&&pact.IncomingDamage(34)==34,"shadow speed and spell penalty");
         }
         pact.StartRun(0);Check(pact.MagnetRadius==10&&pact.SpeedMultiplier==1&&pact.FireRate==1&&pact.Picks==0,"all costs reset");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions and pacts PASS");
+        var ultimate=new ClassPower();
+        ultimate.Reset(0);ultimate.Kill(true);ultimate.Gem();Check(!ultimate.Ready&&ultimate.Charge==0&&!ultimate.Spend(),"legacy remains unchanged");
+        ultimate.Reset(-5);ultimate.Kill(true);Check(ultimate.Hero==0&&ultimate.Charge==0,"invalid class power");
+        var names=new System.Collections.Generic.HashSet<string>();
+        for(int hero=1;hero<HeroRules.Count;hero++){
+            ultimate.Reset(hero);Check(names.Add(ClassPower.Name(hero))&&ClassPower.Name(hero).Length>0&&ultimate.Hero==hero&&!ultimate.Ready&&!ultimate.Spend(),"distinct class power and empty meter");
+            ultimate.Gem();Check(ultimate.Charge==2,"one charge per physical gem");
+            for(int i=0;i<11;i++)ultimate.Kill(false);
+            ultimate.Kill(true);Check(ultimate.Charge==98&&!ultimate.Spend(),"not ready at 98");
+            ultimate.Gem();ultimate.Kill(true);Check(ultimate.Ready&&ultimate.Charge==100,"cap and full charge");
+            Check(ultimate.Spend()&&!ultimate.Ready&&!ultimate.Spend()&&ultimate.Charge==0,"one activation consumes all charge");
+            ultimate.Kill(true);ultimate.Reset(hero);Check(ultimate.Charge==0,"nothing carried between runs");
+        }
+        Check(names.Count==6&&ClassPower.Name(99)=="","six real classes and safe invalid display");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts and ultimates PASS");
     }
 }

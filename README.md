@@ -2,6 +2,17 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.12.0 – Moc klas
+
+Wypełnij 100%: +6 za pokonanego przeciwnika, +30 za bossa, +2 za fizyczny klejnot. U / ULT na ekranie dotykowym aktywuje moc wybranej klasy. Licznik jest zerowany przy każdej aktywacji i nowej próbie; Wędrowiec pozostaje w klasycznym balansie. Ataki i moc korzystają z istniejących pul.
+
+- Łowca Cieni: Krok Cienia — odnowienie uniku, Haste i jednorazowa osłona.
+- Piromanta: Korona Żaru — osiem promienistych kul ognia.
+- Inkwizytor: Pieczęć Sądu — tarcza i trzy lance.
+- Żniwiarz: Krwawe Żniwa — +35 PŻ i wachlarz dziewięciu sierpów.
+- Nekromanta: Chór Dusz — fala przeciw wrogim pociskom, obszarowe uderzenie i grawitacja.
+- Alchemik: Transmutacja — sześć fizycznych klejnotów w granicach areny i grawitacja.
+
 ## 1.11.0 – Ewolucje Otchłani
 
 W każdej próbie zbieraj pary darów. Ewolucje nie zmieniają poziomów dostępności form, nie wymagają wydawania waluty i resetują się przy rozpoczęciu nowej próby. Arsenal pokazuje receptury, a kafelek daru oznacza domknięcie kombinacji.
