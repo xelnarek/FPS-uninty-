@@ -12,6 +12,11 @@ static class RulesTests
         var played=new StartupIntroGate();Check(played.Begin(),"new launch");
         Check(!played.Tick(1,true)&&!played.Tick(10,true)&&played.Tick(9,true)&&!played.Active,"playback watchdog");
         var skip=new StartupIntroGate();Check(skip.Begin()&&skip.Finish()&&!skip.Finish()&&!skip.Active,"skip exactly once");
+        Check(StartupFramePack.FrameAt(0)==0&&StartupFramePack.FrameAt(.1f)==2&&StartupFramePack.FrameAt(10)==239&&StartupFramePack.FrameAt(float.NaN)==0,"intro 24fps timeline bounds");
+        var packBytes=new byte[]{69,77,66,49,2,0,0,0,3,0,0,0,2,0,0,0,10,20,30,40,50};
+        Check(StartupFramePack.TryRead(packBytes,2,out var frames)&&frames.Frame(0).Length==3&&frames.Frame(1)[1]==50&&frames.Frame(2)==null,"frame pack byte boundaries");
+        Check(!StartupFramePack.TryRead(packBytes,60,out _)&&!StartupFramePack.TryRead(new byte[]{69,77,66,49},2,out _),"reject invalid packs");
+        packBytes[8]=255;Check(!StartupFramePack.TryRead(packBytes,2,out _),"reject truncated frames");
         var p = new ArenaRules();
         Check(p.Level == 1 && p.SprayRate == 20 && p.BurstCount == 10 && !p.HomingReady && !p.SpendHoming(), "start");
         for (int i=0;i<9;i++) Check(!p.Collect(),"no early level");
