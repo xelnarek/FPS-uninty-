@@ -62,6 +62,7 @@ namespace EmberArena
         public PlayerController Player {get;private set;}
         public ObjectPool Pool {get;private set;}
         public RetroRenderer Renderer {get;private set;}
+        AbyssWatchers watchers;
         public GameObject Arena {get;private set;}
         public float GameTime {get;private set;}
         public float BestTime=>Mathf.Max(best,classicBest); public float ClassicBest=>classicBest;public int WaveNumber=>director!=null?director.WaveNumber:1;
@@ -95,7 +96,7 @@ namespace EmberArena
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
             Player=new GameObject("Player").AddComponent<PlayerController>();Player.transform.SetParent(transform,false);Player.Setup(this,Assets);
-            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);Showcase=new MenuShowcase(this,Assets);
+            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);Showcase=new MenuShowcase(this,Assets);watchers=gameObject.AddComponent<AbyssWatchers>();watchers.Setup(this,Assets);
             Pool=gameObject.AddComponent<ObjectPool>();Pool.Setup(this,Assets);director=new SpawnDirector(this);Powerups=new RelicField(this,Assets);
             if(!FindAnyObjectByType<EventSystem>()){var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(transform,false);}
             hud=new GameObject("Crisp HUD",typeof(RectTransform)).AddComponent<ArenaHud>();hud.transform.SetParent(transform,false);hud.Setup(this,Assets,Player);
@@ -510,6 +511,16 @@ namespace EmberArena
             Player.SetReduceMotion(oldMotion);Restart();
             if(Sanity.Value!=100f||Renderer.VisiblePhantoms!=0){Debug.LogError("EMBER SMOKE FAIL: sanity restart");Application.Quit(166);yield break;}
             Debug.Log("EMBER SANITY PASS: actual damage, isolated phantom, HUD, motion/toggle and reset");
+            // World-space cosmic creatures are decoration, never enemies or arena geometry.
+            Restart();Pool.ResetAll();
+            bool observerSavedMotion=Player.ReduceMotion;Player.SetReduceMotion(true);
+            var observerStill=watchers.SmokePose();GameTime=55;
+            if(Quaternion.Angle(observerStill,watchers.SmokePose())>.01f){Debug.LogError("EMBER SMOKE FAIL: observer reduced motion");Application.Quit(167);yield break;}
+            Player.SetReduceMotion(false);
+            if(Quaternion.Angle(observerStill,watchers.SmokePose())<.2f||!watchers.VerifySmoke()||Pool.ActiveEnemies!=0){Debug.LogError("EMBER SMOKE FAIL: observer visibility, animation or bounds");Application.Quit(168);yield break;}
+            hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"41-watchers.png"));
+            Player.SetReduceMotion(observerSavedMotion);Restart();
+            Debug.Log("EMBER WATCHER PASS: distant geometry, visible camera, no collider/light/enemy and static reduced motion");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.

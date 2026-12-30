@@ -1,0 +1,119 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace EmberArena
+{
+    // Fixed world-space cosmic silhouettes. No physics, enemy AI or per-frame allocations.
+    public sealed class AbyssWatchers:MonoBehaviour
+    {
+        sealed class Figure
+        {
+            public Transform root,head,eye,iris;
+            public readonly Transform[] tendrils=new Transform[8];
+            public readonly Quaternion[] rest=new Quaternion[8];
+            public MeshRenderer[] renderers;
+            public Vector3 anchor;
+            public float height;
+        }
+        readonly Figure[] figures=new Figure[WatcherRules.Count];
+        GameLoopManager game;
+        Material skin,veins,eyeMaterial;
+        bool ready;
+        public void Setup(GameLoopManager owner,RetroAssets assets)
+        {
+            game=owner;
+            var shader=Resources.Load<Shader>("WatcherSkin");
+            if(!shader||!shader.isSupported)return;
+            skin=assets.Own(new Material(shader));skin.SetColor("_Base",new Color(.045f,.023f,.069f));skin.SetColor("_Rim",new Color(.20f,.105f,.34f));
+            veins=assets.Own(new Material(shader));veins.SetColor("_Base",new Color(.035f,.023f,.047f));veins.SetColor("_Rim",new Color(.12f,.29f,.30f));
+            eyeMaterial=assets.Own(new Material(shader));eyeMaterial.SetColor("_Base",new Color(.28f,.055f,.022f));eyeMaterial.SetColor("_Rim",new Color(.89f,.45f,.13f));
+            for(int i=0;i<figures.Length;i++)figures[i]=Build(assets,i);
+            ready=true;
+        }
+        static Transform Part(RetroAssets a,Transform p,string name,Mesh mesh,Material mat,Vector3 position,Vector3 scale,Quaternion rotation)
+        {
+            var obj=a.MeshObject(p,name,mesh,mat,position);var r=obj.GetComponent<MeshRenderer>();
+            r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
+            var t=obj.transform;t.localScale=scale;t.localRotation=rotation;return t;
+        }
+        Figure Build(RetroAssets a,int index)
+        {
+            var f=new Figure();
+            float rad=WatcherRules.Angle(index)*Mathf.Deg2Rad;
+            f.height=22.3f+index*2f;
+            f.anchor=new Vector3(Mathf.Sin(rad)*WatcherRules.Radius,f.height,Mathf.Cos(rad)*WatcherRules.Radius);
+            f.root=new GameObject("Obserwator Wieczności "+(index+1)).transform;f.root.SetParent(transform,false);
+            f.root.position=f.anchor;f.root.rotation=Quaternion.LookRotation(-new Vector3(f.anchor.x,0,f.anchor.z),Vector3.up);
+            f.head=new GameObject("Żywa twarz").transform;f.head.SetParent(f.root,false);
+            // Ridges, mantle and asymmetrical crest give the eye a body rather than a sky decal.
+            Part(a,f.head,"Żebrowana czaszka",a.VeilShell,skin,new Vector3(0,0,0),new Vector3(5.3f,4.7f,4.0f),Quaternion.identity);
+            Part(a,f.head,"Suchy pancerz",a.SquidShell,veins,new Vector3(0,3.8f,-.5f),new Vector3(7.4f,5.1f,5.9f),Quaternion.identity);
+            for(int side=-1;side<=1;side+=2)
+            {
+                Part(a,f.head,"Płetwa korony",a.Tendril,veins,new Vector3(side*3.5f,4.4f,-.3f),new Vector3(6.7f,8.0f,5.4f),Quaternion.Euler(0,side==-1?180:0,180+side*25));
+                Part(a,f.head,"Policzek",a.SquidShell,skin,new Vector3(side*3.5f,-.55f,.5f),new Vector3(3.0f,3.6f,3.2f),Quaternion.Euler(0,0,side*27f));
+            }
+            // An elongated obsidian eye socket and a warm, active slit.
+            Part(a,f.head,"Oprawa oka",a.OracleShell,skin,new Vector3(0,.35f,3.2f),new Vector3(4.1f,1.52f,1.85f),Quaternion.identity);
+            f.eye=Part(a,f.head,"Tęczówka",a.OracleShell,eyeMaterial,new Vector3(0,.42f,4.25f),new Vector3(3.0f,1.02f,.60f),Quaternion.identity);
+            f.iris=Part(a,f.head,"Źrenica",a.OracleShell,skin,new Vector3(0,.42f,4.72f),new Vector3(.35f,.86f,.33f),Quaternion.identity);
+            for(int i=0;i<f.tendrils.Length;i++)
+            {
+                float a0=(i+.45f)*Mathf.PI*2/f.tendrils.Length;
+                float length=9.6f+(i%3)*1.3f;
+                f.rest[i]=Quaternion.Euler(Mathf.Sin(a0)*25,Mathf.Cos(a0)*24,Mathf.Cos(a0)*28);
+                f.tendrils[i]=Part(a,f.head,"Macka "+(i+1),a.Tendril,i%2==0?skin:veins,
+                   new Vector3(Mathf.Cos(a0)*3.1f,-4f-length*.28f,Mathf.Sin(a0)*2.1f),new Vector3(5.0f,length,4.6f),f.rest[i]);
+            }
+            f.renderers=f.root.GetComponentsInChildren<MeshRenderer>(true);f.root.gameObject.SetActive(false);return f;
+        }
+        void LateUpdate(){if(ready)Pose();}
+        void Pose()
+        {
+            bool visible=game.Playing&&!game.Prologue.Active;
+            float time=WatcherRules.Motion(game.GameTime,game.Player.ReduceMotion);
+            float focus=WatcherRules.Arousal(game.GameTime,game.Sanity.Value,game.Pool.ActiveBoss!=null);
+            // Leave all objects already allocated, and stop updates outside the combat scene.
+            foreach(var f in figures)
+            {
+                if(f.root.gameObject.activeSelf!=visible)f.root.gameObject.SetActive(visible);
+                if(!visible)continue;
+                float offset=f.height*.42f;
+                f.root.position=f.anchor+Vector3.up*(Mathf.Sin(time*.27f+offset)*.48f);
+                Vector3 dir=game.Player.transform.position-f.root.position;dir.y=0;
+                f.root.rotation=Quaternion.LookRotation(dir.normalized,Vector3.up);
+                float breath=game.Player.ReduceMotion?0:Mathf.Sin(time*.62f+offset)*.028f;
+                f.head.localScale=Vector3.one*(1+breath);
+                f.head.localRotation=Quaternion.Euler(9+Mathf.Sin(time*.22f+offset)*3,0,0);
+                f.eye.localScale=new Vector3(3,Mathf.Lerp(.54f,1.12f,focus),.60f);
+                f.iris.localScale=new Vector3(.35f,Mathf.Lerp(.43f,.95f,focus),.33f);
+                for(int i=0;i<f.tendrils.Length;i++)
+                {
+                    float wave=time*.55f+i*.71f+offset;
+                    f.tendrils[i].localRotation=f.rest[i]*Quaternion.Euler(Mathf.Sin(wave)*7,Mathf.Cos(wave)*6,Mathf.Cos(wave*.81f)*8);
+                }
+            }
+        }
+        public Quaternion SmokePose()
+        {
+            if(!ready||!game.SmokeMode)return Quaternion.identity;
+            Pose();return figures[0].tendrils[0].localRotation;
+        }
+        public bool VerifySmoke()
+        {
+            if(!ready||!game.SmokeMode||!game.Playing)return false;Pose();
+            foreach(var f in figures){
+                if(!f.root.gameObject.activeSelf||f.renderers.Length<12||f.renderers.Length>20||f.root.GetComponentInChildren<Collider>()||f.root.GetComponentInChildren<EnemyBase>()||f.root.GetComponentInChildren<Light>())return false;
+                foreach(var renderer in f.renderers){
+                    var b=renderer.bounds;float x=Mathf.Max(0,Mathf.Max(b.min.x,-b.max.x)),z=Mathf.Max(0,Mathf.Max(b.min.z,-b.max.z));
+                    if(x*x+z*z<=ArenaRules.Radius*ArenaRules.Radius||renderer.shadowCastingMode!=ShadowCastingMode.Off)return false;
+                }
+            }
+            foreach(var f in figures){
+                Vector3 where=game.Player.View.WorldToViewportPoint(f.head.position);
+                if(where.z>0&&where.x>.05f&&where.x<.95f&&where.y>.05f&&where.y<.95f)return true;
+            }
+            return false;
+        }
+    }
+}

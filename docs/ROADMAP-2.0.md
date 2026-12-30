@@ -20,3 +20,5 @@ Prawdziwy pomiar FPS na fizycznym Androidzie, budżety baterii/pamięci i puli, 
 
 - 1.14.0: lokalne filmowe intro dostarczone przez autora, przed menu, bez zmieniania prologu fabularnego; Main, natywne Android/Windows i 45 ujęć QA potwierdzone. Podpis APK z chmury różni się od wcześniejszego.
 - 1.15.0: poczytalność w próbie, izolowane powidoki, szum oddechu, łagodny tint, odzyskanie po walce, jawny koszt magnesu. Wyłączenie efektów i tryb ograniczonego ruchu nie zmieniają reguł. Natywne testy przed scaleniem.
+
+- 1.16.0: dwa ogromne, animowane Obserwatory Wieczności poza obszarem rozgrywki, których reakcja na czas i poczytalność pozostaje wyłącznie wizualna. Brak nowych koliderów, świateł i spawnów. Oględziny natywne przed scaleniem.
