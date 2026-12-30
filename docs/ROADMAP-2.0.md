@@ -22,3 +22,5 @@ Prawdziwy pomiar FPS na fizycznym Androidzie, budżety baterii/pamięci i puli, 
 - 1.15.0: poczytalność w próbie, izolowane powidoki, szum oddechu, łagodny tint, odzyskanie po walce, jawny koszt magnesu. Wyłączenie efektów i tryb ograniczonego ruchu nie zmieniają reguł. Natywne testy przed scaleniem.
 
 - 1.16.0: dwa ogromne, animowane Obserwatory Wieczności poza obszarem rozgrywki, których reakcja na czas i poczytalność pozostaje wyłącznie wizualna. Brak nowych koliderów, świateł i spawnów. Oględziny natywne przed scaleniem.
+
+- 1.17.0: lokalne pomiary tempa rozwoju i płynności: pierwszy dostępny przepis ewolucji, gotowość/użycie Ultimate, PD z 60/120/180 sekund, P50/P95 ostatnich 1024 klatek i udział spóźnionych klatek. Bez zmiany ekonomii i zapisów; fizyczny Android nadal wymaga pomiaru.
