@@ -72,13 +72,21 @@ namespace EmberArena
         MaterialPropertyBlock block;
         static readonly int Emission=Shader.PropertyToID("_EmissionColor");
         static readonly int ColorId=Shader.PropertyToID("_Color");
+        static readonly int ContactOpacityId=Shader.PropertyToID("_Opacity");
+        MeshRenderer contact;MaterialPropertyBlock contactBlock;float contactOpacity=-1;
         public void Setup(GameLoopManager game,RetroAssets assets,EnemyKind kind)
         {
             Game=game;Assets=assets;Kind=kind;
             Visual=new GameObject("Body").transform;Visual.SetParent(transform,false);
             block=new MaterialPropertyBlock();
             Loop=gameObject.AddComponent<AudioSource>();Loop.playOnAwake=false;Loop.loop=true;Loop.spatialBlend=1;Loop.rolloffMode=AudioRolloffMode.Logarithmic;Loop.minDistance=1.5f;Loop.maxDistance=30;Loop.volume=.25f;
-            Build();warning=Assets.MeshObject(transform,"Summon warning",Assets.Ring,BossTitle==null?Assets.Amber:Assets.Violet,Vector3.zero);warning.SetActive(false);
+            Build();
+            if(Assets.ContactShadow&&Assets.ContactQuad){
+                var ground=Assets.MeshObject(transform,"Soft ground contact",Assets.ContactQuad,Assets.ContactShadow,Vector3.zero);
+                contact=ground.GetComponent<MeshRenderer>();contact.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;contact.receiveShadows=false;contact.enabled=false;
+                contactBlock=new MaterialPropertyBlock();
+            }
+            warning=Assets.MeshObject(transform,"Summon warning",Assets.Ring,BossTitle==null?Assets.Amber:Assets.Violet,Vector3.zero);warning.SetActive(false);
             if(EliteRules.Eligible(Kind)){
                 eliteMark=new GameObject("Elite mutation seal");eliteMark.transform.SetParent(transform,false);eliteMark.transform.localPosition=Vector3.up*.95f;
                 var ring=Assets.MeshObject(eliteMark.transform,"Elite halo",Assets.IrisRim,Assets.ProjectileAmber,Vector3.zero);ring.transform.localScale=new Vector3(.74f,.16f,.74f);eliteRing=ring.GetComponent<Renderer>();
@@ -86,6 +94,26 @@ namespace EmberArena
                 eliteRing.shadowCastingMode=eliteGlyph.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;eliteMark.SetActive(false);
             }
             gameObject.SetActive(false);
+        }
+        // A single shared procedural quad per pooled enemy; visual grounding
+        // remains available even when real-time shadows are disabled on mobile.
+        void LateUpdate(){UpdateContact();}
+        void UpdateContact(){
+            if(!contact)return;
+            var p=transform.position;float radius=VisualDepthRules.ShadowRadius(HitRadius,p.y);
+            bool visible=Armed&&!WindingUp&&VisualDepthRules.ShadowInside(p.x,p.z,radius,p.y);
+            contact.enabled=visible;if(!visible)return;
+            contact.transform.SetPositionAndRotation(new Vector3(p.x,.047f,p.z),Quaternion.identity);
+            contact.transform.localScale=new Vector3(radius,1,radius);
+            float opacity=VisualDepthRules.ShadowOpacity(Game.Renderer.Quality,p.y);
+            if(Mathf.Abs(opacity-contactOpacity)>.01f){contactOpacity=opacity;contactBlock.SetFloat(ContactOpacityId,opacity);contact.SetPropertyBlock(contactBlock);}
+        }
+        public bool VerifySmokeContact(){
+            if(!Game.SmokeMode||!contact)return false;
+            UpdateContact();
+            return Active&&contact.enabled&&contact.sharedMaterial==Assets.ContactShadow&&contact.GetComponent<MeshFilter>().sharedMesh==Assets.ContactQuad&&
+                Mathf.Abs(contact.transform.position.y-.047f)<.001f&&contactOpacity>.05f&&contactOpacity<=.40f&&
+                !contact.GetComponent<Collider>()&&!contact.GetComponent<Light>()&&contact.shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         protected abstract void Build();
         protected virtual void OnSpawn(){}
@@ -96,6 +124,7 @@ namespace EmberArena
         public void Spawn(Vector3 p,EliteAffix mutation=EliteAffix.None)
         {
             Mutation=EliteRules.Valid(Kind,mutation);
+            if(contact){contact.enabled=false;contactOpacity=-1;}
             transform.SetPositionAndRotation(p,Quaternion.identity);
             Travel=Vector3.zero;brand=chill=stagger=0;Active=true;Enraged=false;gameObject.SetActive(true);Age=0;deflectAt=0;Telegraph=EliteRules.Warning(Mutation);Flash=0;Health=HP*EliteRules.Health(Mutation);
             if(eliteMark){eliteMark.SetActive(Mutation!=EliteAffix.None);if(Mutation!=EliteAffix.None){Material ink=Mutation==EliteAffix.Carapace?Assets.ProjectileAmber:Mutation==EliteAffix.Frenzy?Assets.ProjectileCyan:Assets.ProjectileEmber;eliteRing.sharedMaterial=eliteGlyph.sharedMaterial=ink;eliteGlyphMesh.sharedMesh=Mutation==EliteAffix.Carapace?Assets.Gem:Mutation==EliteAffix.Frenzy?Assets.Dagger:Assets.ImpactStar;eliteMark.transform.localRotation=Quaternion.identity;}}

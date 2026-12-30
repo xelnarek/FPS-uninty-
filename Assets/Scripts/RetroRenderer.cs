@@ -141,7 +141,7 @@ namespace EmberArena
             RenderSettings.fogColor=mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
             RenderSettings.fogDensity=mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
             if(sky){sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);}
-            if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){var l=arenaLights[i];float scale=mode==0?1:l.type==LightType.Directional?(mode==1?.40f:.25f):(mode==1?.24f:.12f);l.intensity=arenaIntensities[i]*scale;}
+            if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){var l=arenaLights[i];float scale=l.type==LightType.Directional?(l.name=="Cold rim light"?VisualDepthRules.Rim(mode):VisualDepthRules.Key(mode)):VisualDepthRules.Beacon(mode);l.intensity=arenaIntensities[i]*scale;}
         }
         public void Eclipse(float dt,float seconds,bool boss,bool overdrive,bool reducedMotion){
             float next=Mathf.Min(.48f,seconds/240f)+(boss?.22f:0);if(overdrive&&!reducedMotion)next+=.30f;
@@ -187,9 +187,9 @@ namespace EmberArena
             QualitySettings.shadows=Quality==0?ShadowQuality.Disable:
                 adaptive?(Quality==2?ShadowQuality.HardOnly:ShadowQuality.Disable):
                 Quality==1?ShadowQuality.HardOnly:ShadowQuality.All;
-            QualitySettings.shadowDistance=adaptive?(Quality==2?14f:0f):Quality==0?0f:Quality==1?22f:38f;
+            QualitySettings.shadowDistance=adaptive?(Quality==2?18f:0f):Quality==0?0f:Quality==1?22f:38f;
             QualitySettings.shadowResolution=Quality==0?ShadowResolution.Low:
-                adaptive?ShadowResolution.Low:Quality==1?ShadowResolution.Medium:ShadowResolution.High;
+                adaptive?(Quality==2?ShadowResolution.Medium:ShadowResolution.Low):Quality==1?ShadowResolution.Medium:ShadowResolution.High;
             QualitySettings.shadowCascades=Quality==2&&!adaptive?2:1;
             QualitySettings.antiAliasing=adaptive?0:Quality==0?0:Quality==1?2:4;
             QualitySettings.pixelLightCount=adaptive?(Quality==0?1:Quality==1?2:4):(Quality==0?4:Quality==1?8:16);
@@ -201,7 +201,7 @@ namespace EmberArena
             ApplyAtmosphere();
         }
         void Resize(int w,int h,bool adapt){
-            int height=adapt?governor.Height(Quality,h):Quality==0?360:Quality==1?720:1080;
+            int height=adapt?VisualDepthRules.BudgetHeight(governor.Height(Quality,h),w,h):Quality==0?360:Quality==1?720:1080;
 #if UNITY_STANDALONE_WIN
             // Retain 4x MSAA and the high shadow tier. Avoid supersampling above
             // the actual output size in a window, particularly on integrated GPUs.
@@ -224,7 +224,7 @@ namespace EmberArena
             if(!adaptive&&(Screen.width!=screenW||Screen.height!=screenH))Resize(Screen.width,Screen.height,false);
 #endif
             if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH;if(game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;if(resize)Resize(Screen.width,Screen.height,true);}
-        public bool VerifySmokeAspect(){int q=Quality;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1600)<=2&&Height==720;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-324)<=2&&Height==720;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;Resize(Screen.width,Screen.height,adaptive);return pass;}
+        public bool VerifySmokeAspect(){int q=Quality;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1800)<=2&&Height==810;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-364)<=2&&Height==810;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;Resize(Screen.width,Screen.height,adaptive);return pass;}
         public bool VerifySmokeLighting()
         {
             int before=Quality;
@@ -235,6 +235,15 @@ namespace EmberArena
             pass&=QualitySettings.shadows==(adaptive?ShadowQuality.HardOnly:ShadowQuality.All);
             SetQuality(before);
             return pass;
+        }
+        public bool VerifySmokeVisualDepth(){
+            if(!game.SmokeMode)return false;
+            int old=Quality;SetQuality(2);Resize(1920,1080,true);
+            bool full=Width==1920&&Height==1080;Resize(3200,1440,true);
+            bool budget=Height<1080&&(long)Width*Height<=VisualDepthRules.MobilePixels;
+            SetQuality(old);Resize(Screen.width,Screen.height,adaptive);
+            int shadowKeys=0;foreach(var light in arenaLights)if(light&&light.shadows!=LightShadows.None)shadowKeys++;
+            return full&&budget&&shadowKeys==1&&arenaLights.Length>=2;
         }
         public bool VerifyArt()=>sky&&sky.shader.isSupported&&Width>=1280&&Height>=720;public static void Stretch(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
         void OnDestroy(){

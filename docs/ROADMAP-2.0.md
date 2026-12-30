@@ -32,3 +32,5 @@ Prawdziwy pomiar FPS na fizycznym Androidzie, budżety baterii/pamięci i puli, 
 - 1.20.0 – Echo postaci. Przenośna kopia profilu, podgląd importu i lokalne cofnięcie. Osobny test odrzucania uszkodzonych danych oraz test natywnego interfejsu. Do weryfikacji pozostaje schowek na fizycznym telefonie i stały podpis przyszłych wydań Androida.
 
 - 1.20.1 (w przygotowaniu): test i reflow napisów także w końcowym compositorze QA; jawna rezerwa koła joysticka, napisów RUCH/KAMERA oraz dynamiczne odświeżanie przy przesuwaniu gałki. Bez zmian mechaniki i profilu.
+
+- 1.21.0 (w przygotowaniu): oprawa „Głębia katedry” – ciepłe światło główne, chłodne kontury, ograniczona długość i jakość prawdziwych cieni, miękki kontakt wrogów z podłożem bez nowych źródeł światła. Wygładzone współdzielone siatki, spójne UV, 1024 px importowane materiały czaszki i metalu, 256 px proceduralne; Android 810/1080 przy limicie 2,4 mln pikseli i istniejącym automatycznym skalowaniu. Zachować 18 identyfikatorów wrogów oraz stare profile.

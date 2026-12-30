@@ -33,30 +33,48 @@ namespace EmberArena
         },48,.12f,7,.055f,false);
         static Mesh Lathe(string name,Vector3[] profile,int sides,float lobe,int harmonics,float twist,bool skull)
         {
-            var points=new Vector3[(profile.Length-1)*3+1];for(int i=0;i<points.Length;i++){float f=i/3f;int a=Mathf.Min((int)f,profile.Length-2);float t=f-a;points[i]=Vector3.Lerp(profile[a],profile[a+1],t);} profile=points;int rings=profile.Length,n=rings*sides;var v=new Vector3[n+2];var uv=new Vector2[n+2];
-            var indices=new int[((rings-1)*sides*2+sides*2)*3];int k=0;
-            for(int y=0;y<rings;y++)for(int x=0;x<sides;x++){
-                float walk=x*(Mathf.PI*2/sides)+twist*y;float ax=Mathf.Cos(walk),az=Mathf.Sin(walk);
-                float ripple=1+lobe*Mathf.Cos(walk*harmonics+y*.45f);var spec=profile[y];
+            // Bounded cubic radius interpolation and a duplicated UV seam with welded
+            // normals. Shape and hitboxes are unchanged; all meshes remain shared.
+            const int subdivisions=4;
+            var points=new Vector3[(profile.Length-1)*subdivisions+1];
+            for(int i=0;i<points.Length;i++){
+                float f=i/(float)subdivisions;int a=Mathf.Min((int)f,profile.Length-2);float t=f-a;
+                var before=profile[Mathf.Max(0,a-1)];var p=profile[a];var q=profile[a+1];var after=profile[Mathf.Min(profile.Length-1,a+2)];
+                points[i]=new Vector3(VisualDepthRules.SmoothRadius(before.x,p.x,q.x,after.x,t),Mathf.Lerp(p.y,q.y,t),
+                    VisualDepthRules.SmoothRadius(before.z,p.z,q.z,after.z,t));
+            }
+            profile=points;sides+=12;int stride=sides+1,rings=profile.Length,n=rings*stride;
+            var v=new Vector3[n+2];var uv=new Vector2[n+2];var indices=new int[((rings-1)*sides*2+sides*2)*3];int k=0;
+            for(int y=0;y<rings;y++)for(int x=0;x<=sides;x++){
+                float originalY=y*.75f;
+                float walk=(x%sides)*(Mathf.PI*2/sides)+twist*originalY;float ax=Mathf.Cos(walk),az=Mathf.Sin(walk);
+                float ripple=1+lobe*Mathf.Cos(walk*harmonics+originalY*.45f);var spec=profile[y];
                 var p=new Vector3(ax*spec.x*ripple,spec.y,az*spec.z*ripple);
                 if(skull&&p.z>0){float eye=Mathf.Exp(-Mathf.Pow((Mathf.Abs(p.x)-.16f)/.10f,2)-Mathf.Pow((p.y-.09f)/.11f,2));p.z-=eye*.105f;float cheek=Mathf.Exp(-Mathf.Pow((Mathf.Abs(p.x)-.27f)/.12f,2)-Mathf.Pow((p.y+.11f)/.13f,2));p.z+=cheek*.055f;}
-                int i=y*sides+x;v[i]=p;uv[i]=new Vector2(x/(float)sides,y/(float)(rings-1));
+                int i=y*stride+x;v[i]=p;uv[i]=new Vector2(x/(float)sides,y/(float)(rings-1));
             }
-            for(int y=0;y<rings-1;y++)for(int x=0;x<sides;x++){int a=y*sides+x,b=y*sides+(x+1)%sides,c=a+sides,d=b+sides;indices[k++]=a;indices[k++]=c;indices[k++]=b;indices[k++]=b;indices[k++]=c;indices[k++]=d;}
+            for(int y=0;y<rings-1;y++)for(int x=0;x<sides;x++){int a=y*stride+x,b=a+1,c=a+stride,d=b+stride;indices[k++]=a;indices[k++]=c;indices[k++]=b;indices[k++]=b;indices[k++]=c;indices[k++]=d;}
             int bottom=n,top=n+1;v[bottom]=new Vector3(0,profile[0].y,0);v[top]=new Vector3(0,profile[rings-1].y,0);
-            for(int x=0;x<sides;x++){int nx=(x+1)%sides;indices[k++]=bottom;indices[k++]=x;indices[k++]=nx;indices[k++]=top;indices[k++]=(rings-1)*sides+nx;indices[k++]=(rings-1)*sides+x;}
-            var mesh=new Mesh{name=name};mesh.vertices=v;mesh.uv=uv;mesh.triangles=indices;mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
+            uv[bottom]=new Vector2(.5f,0);uv[top]=new Vector2(.5f,1);
+            for(int x=0;x<sides;x++){indices[k++]=bottom;indices[k++]=x;indices[k++]=x+1;indices[k++]=top;indices[k++]=(rings-1)*stride+x+1;indices[k++]=(rings-1)*stride+x;}
+            var mesh=new Mesh{name=name};mesh.vertices=v;mesh.uv=uv;mesh.triangles=indices;
+            FinishSeamed(mesh,rings,sides);return mesh;
+        }
+        static void FinishSeamed(Mesh mesh,int rings,int sides){
+            mesh.RecalculateNormals();
+            var normals=mesh.normals;int stride=sides+1;
+            for(int y=0;y<rings;y++){int a=y*stride,b=a+sides;Vector3 normal=(normals[a]+normals[b]).normalized;normals[a]=normals[b]=normal;}
+            mesh.normals=normals;mesh.RecalculateTangents();mesh.RecalculateBounds();
         }
         public static Mesh Tendril()
         {
-            const int rings=20,sides=12;var v=new Vector3[rings*sides+2];var tri=new int[((rings-1)*sides*2+sides*2)*3];int at=0;
+            const int rings=20,sides=12,stride=sides+1;var v=new Vector3[rings*stride+2];var uv=new Vector2[v.Length];var tri=new int[((rings-1)*sides*2+sides*2)*3];int at=0;
             for(int i=0;i<rings;i++){float t=i/(float)(rings-1);float y=.49f-t*1.04f;float center=.19f*t*t;float r=Mathf.Lerp(.104f,.022f,t)*(1+.09f*Mathf.Cos(t*10*Mathf.PI));
-                for(int j=0;j<sides;j++){float a=j*Mathf.PI*2/sides;v[i*sides+j]=new Vector3(center+r*Mathf.Cos(a),y,r*Mathf.Sin(a));}}
-            // Rings travel top to bottom unlike the lathe above; reverse the side winding.
-            for(int i=0;i<rings-1;i++)for(int j=0;j<sides;j++){int a=i*sides+j,b=i*sides+(j+1)%sides,c=a+sides,d=b+sides;tri[at++]=a;tri[at++]=b;tri[at++]=c;tri[at++]=b;tri[at++]=d;tri[at++]=c;}
-            int cap=rings*sides;v[cap]=new Vector3(0,.49f,0);v[cap+1]=new Vector3(.19f,-.55f,0);
-            for(int j=0;j<sides;j++){int nx=(j+1)%sides;tri[at++]=cap;tri[at++]=nx;tri[at++]=j;tri[at++]=cap+1;tri[at++]=(rings-1)*sides+j;tri[at++]=(rings-1)*sides+nx;}
-            var m=new Mesh{name="Curved segmented tendril"};m.vertices=v;m.triangles=tri;m.RecalculateNormals();m.RecalculateBounds();return m;
+                for(int j=0;j<=sides;j++){float a=(j%sides)*Mathf.PI*2/sides;int k=i*stride+j;v[k]=new Vector3(center+r*Mathf.Cos(a),y,r*Mathf.Sin(a));uv[k]=new Vector2(j/(float)sides,t);}}
+            for(int i=0;i<rings-1;i++)for(int j=0;j<sides;j++){int a=i*stride+j,b=a+1,c=a+stride,d=b+stride;tri[at++]=a;tri[at++]=b;tri[at++]=c;tri[at++]=b;tri[at++]=d;tri[at++]=c;}
+            int cap=rings*stride;v[cap]=new Vector3(0,.49f,0);v[cap+1]=new Vector3(.19f,-.55f,0);uv[cap]=new Vector2(.5f,0);uv[cap+1]=new Vector2(.5f,1);
+            for(int j=0;j<sides;j++){tri[at++]=cap;tri[at++]=j+1;tri[at++]=j;tri[at++]=cap+1;tri[at++]=(rings-1)*stride+j;tri[at++]=(rings-1)*stride+j+1;}
+            var m=new Mesh{name="Curved segmented tendril"};m.vertices=v;m.uv=uv;m.triangles=tri;FinishSeamed(m,rings,sides);return m;
         }
         public static Mesh Torus()
         {
