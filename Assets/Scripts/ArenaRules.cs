@@ -483,6 +483,57 @@ namespace EmberArena
         }
     }
 
+    // Local, bounded observations only. Never changes the reward or saved profile.
+    public sealed class RunDiagnostics
+    {
+        public const int Capacity=1024;
+        readonly float[] frames=new float[Capacity],sorted=new float[Capacity];
+        readonly int[] points={-1,-1,-1};
+        int next;
+        public int Frames{get;private set;}
+        public float FirstEvolution{get;private set;}=-1;
+        public float FirstReady{get;private set;}=-1;
+        public float FirstCast{get;private set;}=-1;
+        public int PointsAt(int index)=>(uint)index<3?points[index]:-1;
+        static bool Valid(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v)&&v>=0;
+        public void Reset(){FirstEvolution=FirstReady=FirstCast=-1;for(int i=0;i<points.Length;i++)points[i]=-1;ResetFrames();}
+        public void ResetFrames(){next=Frames=0;}
+        public void Observe(float time,bool evolved,bool ready,int pd)
+        {
+            if(!Valid(time))return;
+            if(evolved&&FirstEvolution<0)FirstEvolution=time;
+            if(ready&&FirstReady<0)FirstReady=time;
+            // Do not invent history if a test or a recovered run jumps past a milestone.
+            for(int i=0;i<points.Length;i++){
+                float target=60*(i+1);
+                if(points[i]<0&&time>=target&&time<=target+.051f&&pd>=0)points[i]=pd;
+            }
+        }
+        public void Cast(float time){if(FirstCast<0&&Valid(time))FirstCast=time;}
+        public void Frame(float seconds)
+        {
+            if(!Valid(seconds)||seconds<=0)return;
+            float ms=seconds*1000f;if(!Valid(ms))return;
+            frames[next]=ms;
+            next=(next+1)%Capacity;Frames=Math.Min(Capacity,Frames+1);
+        }
+        float Percentile(float fraction)
+        {
+            if(Frames==0)return 0;
+            Array.Copy(frames,sorted,Frames);Array.Sort(sorted,0,Frames);
+            return sorted[Math.Max(0,(int)Math.Ceiling(Frames*fraction)-1)];
+        }
+        public float P50Ms=>Percentile(.5f);
+        public float P95Ms=>Percentile(.95f);
+        public float LatePercent(int fps)
+        {
+            if(Frames==0||fps<=0)return 0;
+            int count=0;float budget=1000f/fps;
+            for(int i=0;i<Frames;i++)if(frames[i]>budget)count++;
+            return 100f*count/Frames;
+        }
+    }
+
     public sealed class RunRewards
     {
         public int Kills{get;private set;}

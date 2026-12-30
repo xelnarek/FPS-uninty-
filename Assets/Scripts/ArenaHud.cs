@@ -459,21 +459,30 @@ namespace EmberArena
         void SetFps(bool show){fpsEnabled=show;fpsLabel.gameObject.SetActive(show);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.showfps",show?1:0);PlayerPrefs.Save();}if(show)fpsLabel.text=measuredFps+" FPS • "+game.Renderer.Width+"×"+game.Renderer.Height;}
         public bool VerifySmokeFps(){if(!game.SmokeMode)return false;SetFps(true);return fpsLabel.gameObject.activeSelf&&fpsLabel.text.Contains("FPS");}
         void BuildRunStats(){
-            var panel=Panel(overlay.transform,"Statystyki próby",Mid,Mid,Vector2.zero,new Vector2(700,460),Ink);panel.sprite=plate;statsCard=panel.gameObject;
-            Label(panel.transform,"DARY I STATYSTYKI",29,Gold,new Vector2(0,186),new Vector2(660,50)).fontStyle=FontStyle.Bold;
-            Label(panel.transform,"AKTYWNE DARY",17,Ice,new Vector2(-164,138),new Vector2(304,30));Label(panel.transform,"OBECNA PRÓBA",17,Ice,new Vector2(164,138),new Vector2(304,30));
-            statsDary=Label(panel.transform,"",16,ivory,new Vector2(-164,-12),new Vector2(304,260));statsDary.alignment=TextAnchor.UpperLeft;
-            statsRun=Label(panel.transform,"",16,ivory,new Vector2(164,-12),new Vector2(304,260));statsRun.alignment=TextAnchor.UpperLeft;
-            MenuButton(panel.transform,"WRÓĆ DO PAUZY",new Vector2(0,-190),new Vector2(300,43),Gold,Ink,()=>{statsCard.SetActive(false);menuCard.SetActive(true);}).fontSize=16;statsCard.SetActive(false);
+            var panel=Panel(overlay.transform,"Statystyki próby",Mid,Mid,Vector2.zero,new Vector2(700,515),Ink);panel.sprite=plate;statsCard=panel.gameObject;
+            Label(panel.transform,"DARY I STATYSTYKI",29,Gold,new Vector2(0,214),new Vector2(660,50)).fontStyle=FontStyle.Bold;
+            Label(panel.transform,"AKTYWNE DARY",17,Ice,new Vector2(-164,166),new Vector2(304,30));Label(panel.transform,"OBECNA PRÓBA",17,Ice,new Vector2(164,166),new Vector2(304,30));
+            statsDary=Label(panel.transform,"",15,ivory,new Vector2(-164,-15),new Vector2(304,330));statsDary.alignment=TextAnchor.UpperLeft;
+            statsRun=Label(panel.transform,"",14,ivory,new Vector2(164,-15),new Vector2(304,330));statsRun.alignment=TextAnchor.UpperLeft;
+            MenuButton(panel.transform,"WRÓĆ DO PAUZY",new Vector2(0,-220),new Vector2(300,43),Gold,Ink,()=>{statsCard.SetActive(false);menuCard.SetActive(true);}).fontSize=16;statsCard.SetActive(false);
         }
         void OpenRunStats(){
             if(!game.Paused)return;menuCard.SetActive(false);statsCard.SetActive(true);var r=game.Relics;var a=new System.Text.StringBuilder();
             for(int i=0;i<perks.Length;i++){int rank=r.Rank((PerkKind)i);if(rank>0)a.Append(perks[i]).Append(" ×").Append(rank).AppendLine();}
             if(a.Length==0)a.AppendLine("Brak aktywnych darów.");
             a.AppendLine().AppendLine("RELIKTY CZASOWE");bool active=false;string[] names={"Zasłona","Przyspieszenie","Grawitacja"};for(int i=0;i<3;i++){float left=r.Remaining((RelicKind)i);if(left>0){active=true;a.Append(names[i]).Append(" / ").Append(Mathf.CeilToInt(left)).AppendLine(" s");}}if(!active)a.AppendLine("Brak aktywnych reliktów.");
-            statsDary.text=a.ToString();statsRun.text="CZAS  "+game.GameTime.ToString("0.0")+" s\nETAP  "+game.Stages.Stage+"/5 / FALA "+game.WaveNumber+"\nRANGA  "+RunRanking.Rank(game.RankedScore)+" / "+game.RankedScore+" PKT\nPŻ  "+game.Vitality.Hp+" / "+game.Vitality.Capacity+"\nPOKONANI  "+game.Score.Kills+" / BOSSY "+game.Rewards.Bosses+"\nKLEJNOTY  "+game.Rules.Gems+" / MOC "+game.Rules.Level+"\nNAJLEPSZA SERIA  ×"+game.Score.PeakCombo+"\nDARY WYBRANE  "+r.Picks+"\nPD DO ZAPISU  "+game.Rewards.Preview(game.GameTime)+(r.Pact==PactKind.None?"":"\n"+PactRules.Name(r.Pact)+"\n"+PactRules.Terms(r.Pact));ReflowMenu();
+            statsDary.text=a.ToString();statsRun.text="CZAS  "+game.GameTime.ToString("0.0")+" s\nETAP  "+game.Stages.Stage+"/5 / FALA "+game.WaveNumber+"\nRANGA  "+RunRanking.Rank(game.RankedScore)+" / "+game.RankedScore+" PKT\nPŻ  "+game.Vitality.Hp+" / "+game.Vitality.Capacity+"\nPOKONANI  "+game.Score.Kills+" / BOSSY "+game.Rewards.Bosses+"\nKLEJNOTY  "+game.Rules.Gems+" / MOC "+game.Rules.Level+"\nNAJLEPSZA SERIA  ×"+game.Score.PeakCombo+"\nDARY WYBRANE  "+r.Picks+"\nPD DO ZAPISU  "+game.Rewards.Preview(game.GameTime)+(r.Pact==PactKind.None?"":"\n"+PactRules.Name(r.Pact)+"\n"+PactRules.Terms(r.Pact));
+            var d=game.Diagnostics;
+            statsRun.text+="\nEWOLUCJA  "+Seconds(d.FirstEvolution)+"  /  ULT GOT. "+(game.RunHero==0?"—":Seconds(d.FirstReady))+"\nULT UŻYTE  "+(game.RunHero==0?"—":Seconds(d.FirstCast))+"\nPD 60/120/180 s  "+Points(d.PointsAt(0))+" / "+Points(d.PointsAt(1))+" / "+Points(d.PointsAt(2));
+            if(d.Frames>=10){
+                int cap=game.DiagnosticCap>0?game.DiagnosticCap:60;
+                statsRun.text+="\nKLATKI  "+d.Frames+" / P50 "+d.P50Ms.ToString("0.0")+" ms\nP95 "+d.P95Ms.ToString("0.0")+" ms • spóźn. "+d.LatePercent(cap).ToString("0")+"% ("+cap+" FPS)";
+            }else statsRun.text+="\nKLATKI  za mało próbek";
+            ReflowMenu();
         }
-        public bool VerifySmokeStats(){if(!game.SmokeMode)return false;OpenRunStats();return statsCard.activeSelf&&statsRun.text.Contains("RANGA")&&statsDary.text.Contains("RELIKTY")&&VerifySmokeMenuBounds();}
+        static string Seconds(float value)=>value<0?"—":value.ToString("0.0")+" s";
+        static string Points(int value)=>value<0?"—":value.ToString();
+        public bool VerifySmokeStats(){if(!game.SmokeMode)return false;OpenRunStats();return statsCard.activeSelf&&statsRun.text.Contains("RANGA")&&statsDary.text.Contains("RELIKTY")&&statsRun.text.Contains("PD 60/120/180")&&statsRun.text.Contains("KLATKI")&&(game.Diagnostics.Frames<10||statsRun.text.Contains("P95"))&&statsRun.preferredHeight<=statsRun.rectTransform.rect.height+1&&VerifySmokeMenuBounds();}
         void BuildCodex(){
             var panel=Panel(overlay.transform,"Kodeks Otchłani",Mid,Mid,Vector2.zero,new Vector2(740,500),Ink);panel.sprite=plate;codexCard=panel.gameObject;
             Label(panel.transform,"KODEKS OTCHŁANI",29,Gold,new Vector2(0,211),new Vector2(700,46)).fontStyle=FontStyle.Bold;

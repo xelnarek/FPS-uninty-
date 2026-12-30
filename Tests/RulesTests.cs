@@ -6,6 +6,20 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        var metrics=new RunDiagnostics();
+        Check(metrics.FirstEvolution<0&&metrics.FirstReady<0&&metrics.FirstCast<0&&metrics.Frames==0,"diagnostics fresh");
+        metrics.Observe(0,true,false,0);metrics.Observe(10,true,true,25);metrics.Cast(12);metrics.Cast(20);
+        Check(metrics.FirstEvolution==0&&metrics.FirstReady==10&&metrics.FirstCast==12,"first timings preserved including zero");
+        metrics.Observe(59.9f,false,false,88);Check(metrics.PointsAt(0)<0,"no premature checkpoint");
+        metrics.Observe(60,false,false,90);metrics.Observe(120,false,false,170);
+        Check(metrics.PointsAt(0)==90&&metrics.PointsAt(1)==170&&metrics.PointsAt(2)<0,"real checkpoint samples");
+        metrics.Observe(121,false,false,999);metrics.Observe(181,false,false,999);Check(metrics.PointsAt(1)==170&&metrics.PointsAt(2)<0,"no overwrite or invented skipped checkpoint");
+        metrics.Frame(float.NaN);metrics.Frame(float.MaxValue);metrics.Frame(-1);metrics.Frame(0);Check(metrics.Frames==0,"invalid frames ignored");
+        for(int i=0;i<100;i++)metrics.Frame(i<90?.016f:.05f);
+        Check(Math.Abs(metrics.P95Ms-50)<.01f&&Math.Abs(metrics.P50Ms-16)<.01f&&Math.Abs(metrics.LatePercent(30)-10)<.01f,"frame percentiles and late percentage");
+        for(int i=0;i<RunDiagnostics.Capacity;i++)metrics.Frame(.012f);
+        Check(metrics.Frames==RunDiagnostics.Capacity&&Math.Abs(metrics.P95Ms-12)<.01f,"bounded recent samples");
+        metrics.Reset();Check(metrics.FirstEvolution<0&&metrics.FirstReady<0&&metrics.FirstCast<0&&metrics.Frames==0&&metrics.PointsAt(0)<0,"diagnostics restart");
         Check(WatcherRules.Count==2&&WatcherRules.Radius-WatcherRules.MaxReach>ArenaRules.Radius,"watchers beyond safe arena");
         Check(WatcherRules.Angle(0)!=WatcherRules.Angle(1)&&WatcherRules.Angle(-1)==WatcherRules.Angle(0)&&WatcherRules.Angle(9)==WatcherRules.Angle(1),"watchers valid anchors");
         Check(WatcherRules.Arousal(0,100,false)>.2f&&WatcherRules.Arousal(90,100,false)>WatcherRules.Arousal(0,100,false),"watcher wakes gradually");
@@ -402,6 +416,6 @@ static class RulesTests
         Check(EliteRules.ContactDamage(34,EliteAffix.Blood)==43&&EliteRules.ContactDamage(int.MaxValue,EliteAffix.Blood)==int.MaxValue&&EliteRules.ContactDamage(0,EliteAffix.Blood)==0,"blood damage bounded");
         Check(EliteRules.ExtraDrops(EliteAffix.None)==0&&EliteRules.ExtraDrops(EliteAffix.Blood)==2&&EliteRules.Warning(EliteAffix.Frenzy)>EliteRules.Warning(EliteAffix.None),"elite reward and readable warning");
         Check(EliteRules.Valid(EnemyKind.VeilBoss,EliteAffix.Blood)==EliteAffix.None&&EliteRules.Valid(EnemyKind.SkullI,(EliteAffix)99)==EliteAffix.None,"invalid mutation safely downgraded");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity and watchers PASS");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers and run diagnostics PASS");
     }
 }
