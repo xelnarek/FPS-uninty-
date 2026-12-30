@@ -32,6 +32,9 @@ static class RulesTests
         Check(loreMask==63&&loreTwin.Next(40,true,0)>=0,"six lore entries");
         lore.Reset(14);loreTwin.Reset(14);Check(lore.Next(40,true,0)==loreTwin.Next(40,true,0),"lore seed independent and repeatable");
         var loreProfile=new EmberProfile();Check(!loreProfile.KnowsLore(0)&&loreProfile.RememberLore(0)&&loreProfile.KnowsLore(0)&&!loreProfile.RememberLore(0)&&!loreProfile.RememberLore(8),"durable discovery once");
+        Check(VisualDepthRules.FocusEmission(1,false)<.7f&&VisualDepthRules.FocusEmission(4,true)<=1.05f&&VisualDepthRules.FocusEmission(4,true)>VisualDepthRules.FocusEmission(1,false),"restrained but progressive weapon emission");
+        Check(VisualDepthRules.FocusEmission(-99,false)==VisualDepthRules.FocusEmission(1,false)&&VisualDepthRules.FocusEmission(99,true)==VisualDepthRules.FocusEmission(4,true),"bounded weapon emission");
+        Check(LoreClock.CanInterrupt(true,0)&&LoreClock.CanInterrupt(true,6)&&!LoreClock.CanInterrupt(true,7)&&!LoreClock.CanInterrupt(false,0),"boss and warning voice may interrupt only incidental lore");
         Check(HdrQualityRules.UseHdr(true,2,true)&&HdrQualityRules.UseHdr(true,1,true)&&!HdrQualityRules.UseHdr(true,0,true)&&!HdrQualityRules.UseHdr(true,2,false)&&!HdrQualityRules.UseHdr(false,2,true),"HDR preference and SDR fallback");
         HdrQualityRules.NativeSize(3840,2160,false,8192,out int nw,out int nh);
         Check(nw==3840&&nh==2160,"desktop native 4K no 1080p ceiling");

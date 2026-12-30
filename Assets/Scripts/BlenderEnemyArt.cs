@@ -43,7 +43,7 @@ namespace EmberArena
         public static Texture2D Plating(string resource)
         {
             var texture=Resources.Load<Texture2D>("BlenderEnemies/"+resource+"Plating");
-            return texture&&texture.width==512&&texture.height==512?texture:null;
+            return texture&&texture.width==texture.height&&(texture.width==512||texture.width==1024)?texture:null;
         }
     }
 }

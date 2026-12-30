@@ -134,6 +134,7 @@ namespace EmberArena
     public sealed class LoreClock
     {
         public const int Count=6,All=63;
+        public static bool CanInterrupt(bool lorePlaying,int cue)=>lorePlaying&&cue>=0&&cue<7;
         readonly int[] candidates=new int[Count];ArenaRandom rng;float next;int heard,last;
         public LoreClock(int seed){Reset(seed);}
         public void Reset(int seed){rng=new ArenaRandom(seed);next=22;heard=0;last=-1;}
@@ -399,6 +400,7 @@ namespace EmberArena
     public static class VisualDepthRules
     {
         public const int MobilePixels=2400000;
+        public static float FocusEmission(int level,bool evolved)=>.44f+.12f*Math.Max(1,Math.Min(4,level))+(evolved?.08f:0);
         static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         static float Clamp(float v,float min,float max)=>Math.Max(min,Math.Min(max,Finite(v)?v:min));
         public static int MobileTarget(int quality)=>quality<=0?360:quality==1?810:1080;

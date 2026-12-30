@@ -40,7 +40,7 @@ namespace EmberArena
         static readonly string[] CueNames={"EmberCueBossWarning","EmberCueMiniBoss","EmberCueBossSlain","EmberCueCheckpoint","EmberCueFinal","EmberCueSynergy","EmberCueEventWarning","EmberCueEventEnd"};
         readonly AudioClip[] cueClips=new AudioClip[CueNames.Length]; readonly AudioClip[] loreClips=new AudioClip[LoreClock.Count];
         public bool CuesReady{get{foreach(var clip in cueClips)if(!clip||clip.length<=0)return false;foreach(var clip in loreClips)if(!clip||clip.length<=0)return false;return true;}}
-        bool milestonePlaying;
+        bool milestonePlaying,lorePlaying;
         Camera view;
         Action onComplete;
         Vector3 oldPosition;
@@ -68,7 +68,7 @@ namespace EmberArena
                 (!replay && (game.SmokeMode || PlayMode==2 || PlayMode==0 && PlayerPrefs.GetInt(SeenKey,0)!=0))) return false;
             if(!stage) BuildStage();
             if(!screen) BuildScreen();
-            narrator.Stop(); milestonePlaying=false; narrator.clip=introClip;
+            narrator.Stop(); milestonePlaying=lorePlaying=false; narrator.clip=introClip;
             elapsed=0; duration=Mathf.Max(18.4f,narrator.clip?narrator.clip.length+.5f:0);
             onComplete=completed; markSeen=!game.SmokeMode;
             oldPosition=view.transform.localPosition; oldRotation=view.transform.localRotation; oldFov=view.fieldOfView;
@@ -86,24 +86,24 @@ namespace EmberArena
         public bool PlayMilestone(int stage)
         {
             if(game==null||game.SmokeMode||game.Bell.Speaking||!game.Playing||Active||stage<2||stage>milestoneClips.Length+1||
-               narrator.isPlaying||game.Audio.SfxVolume<=0||!milestoneClips[stage-2])return false;
-            narrator.clip=milestoneClips[stage-2];narrator.volume=game.Audio.SfxVolume;
+               (narrator.isPlaying&&!lorePlaying)||game.Audio.SfxVolume<=0||!milestoneClips[stage-2])return false;
+            if(lorePlaying){narrator.Stop();lorePlaying=false;}narrator.clip=milestoneClips[stage-2];narrator.volume=game.Audio.SfxVolume;
             narrator.Play();milestonePlaying=true;return true;
         }
         public bool CanLore=>game!=null&&game.Playing&&!Active&&!Narrating&&!game.Bell.Speaking;
         public void PlayLore(int index){
             if(!CanLore||game.SmokeMode||game.Audio.SfxVolume<=0||(uint)index>=loreClips.Length||!loreClips[index])return;
-            narrator.clip=loreClips[index];narrator.volume=game.Audio.SfxVolume;narrator.Play();milestonePlaying=true;
+            narrator.clip=loreClips[index];narrator.volume=game.Audio.SfxVolume;narrator.Play();milestonePlaying=lorePlaying=true;
         }
         public bool PlayCue(int cue){
-            if(game==null||game.SmokeMode||game.Bell.Speaking||!game.Playing||Active||!narrator||narrator.isPlaying||game.Audio.SfxVolume<=0||(uint)cue>=cueClips.Length||!cueClips[cue])return false;
-            narrator.clip=cueClips[cue];narrator.volume=game.Audio.SfxVolume;narrator.Play();milestonePlaying=true;return true;
+            if(game==null||game.SmokeMode||game.Bell.Speaking||!game.Playing||Active||!narrator||(narrator.isPlaying&&!LoreClock.CanInterrupt(lorePlaying,cue))||game.Audio.SfxVolume<=0||(uint)cue>=cueClips.Length||!cueClips[cue])return false;
+            if(lorePlaying){narrator.Stop();lorePlaying=false;}narrator.clip=cueClips[cue];narrator.volume=game.Audio.SfxVolume;narrator.Play();milestonePlaying=true;return true;
         }
         // Never allow a gameplay voice to carry into pause, perk choice, death or another menu.
         public void StopMilestone()
         {
             if(!milestonePlaying)return;
-            narrator.Stop();narrator.clip=introClip;milestonePlaying=false;
+            narrator.Stop();narrator.clip=introClip;milestonePlaying=lorePlaying=false;
         }
         void Update()
         {

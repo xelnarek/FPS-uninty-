@@ -21,7 +21,10 @@ namespace EmberArena.Editor
             var t=(TextureImporter)assetImporter;
             t.textureType=assetPath.Contains("Normal")?TextureImporterType.NormalMap:TextureImporterType.Default;
             t.mipmapEnabled=true;t.filterMode=FilterMode.Trilinear;t.wrapMode=TextureWrapMode.Repeat;t.anisoLevel=4;
-            t.maxTextureSize=assetPath.StartsWith("Assets/Resources/ArenaStone")?512:1024;t.textureCompression=TextureImporterCompression.Compressed;
+            t.maxTextureSize=assetPath.StartsWith("Assets/Resources/ArenaStone")?512:assetPath.Contains("RelicSkull")?2048:1024;t.textureCompression=TextureImporterCompression.Compressed;
+            if(assetPath.Contains("RelicSkull")){
+                var mobile=t.GetPlatformTextureSettings("Android");mobile.name="Android";mobile.overridden=true;mobile.maxTextureSize=1024;mobile.format=TextureImporterFormat.Automatic;mobile.textureCompression=TextureImporterCompression.Compressed;t.SetPlatformTextureSettings(mobile);
+            }
         }
     }
 #if UNITY_ANDROID
@@ -51,7 +54,7 @@ namespace EmberArena.Editor
             if(!File.Exists(ScenePath)) { Directory.CreateDirectory("Assets/Scenes");var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);EditorSceneManager.SaveScene(scene,ScenePath); }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.productName="Ember Abyss";PlayerSettings.companyName="Xelnarek";
-            PlayerSettings.bundleVersion="1.29.0";
+            PlayerSettings.bundleVersion="1.30.0";
             PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
@@ -74,7 +77,9 @@ namespace EmberArena.Editor
             foreach(string path in new[]{"Assets/Resources/RelicSkullColor.jpg","Assets/Resources/RelicSkullNormal.jpg","Assets/Resources/ElderMetal.jpg","Assets/Resources/ElderMetalNormal.jpg"}){
                 var tex=AssetImporter.GetAtPath(path) as TextureImporter;if(!tex)continue;
                 var type=path.Contains("Normal")?TextureImporterType.NormalMap:TextureImporterType.Default;
-                if(tex.textureType!=type||tex.maxTextureSize!=1024||!tex.mipmapEnabled||tex.filterMode!=FilterMode.Trilinear){tex.textureType=type;tex.maxTextureSize=1024;tex.mipmapEnabled=true;tex.filterMode=FilterMode.Trilinear;tex.wrapMode=TextureWrapMode.Repeat;tex.textureCompression=TextureImporterCompression.Compressed;tex.SaveAndReimport();}
+                int size=path.Contains("RelicSkull")?2048:1024;var mobile=tex.GetPlatformTextureSettings("Android");
+                bool needsMobile=path.Contains("RelicSkull")&&(!mobile.overridden||mobile.maxTextureSize!=1024);
+                if(tex.textureType!=type||tex.maxTextureSize!=size||!tex.mipmapEnabled||tex.filterMode!=FilterMode.Trilinear||needsMobile){tex.textureType=type;tex.maxTextureSize=size;tex.mipmapEnabled=true;tex.filterMode=FilterMode.Trilinear;tex.wrapMode=TextureWrapMode.Repeat;tex.textureCompression=TextureImporterCompression.Compressed;if(needsMobile){mobile.name="Android";mobile.overridden=true;mobile.maxTextureSize=1024;mobile.format=TextureImporterFormat.Automatic;mobile.textureCompression=TextureImporterCompression.Compressed;tex.SetPlatformTextureSettings(mobile);}tex.SaveAndReimport();}
             }
             var anchor=AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/ArenaShaderAnchor.mat");
             if(!anchor){
@@ -124,7 +129,7 @@ namespace EmberArena.Editor
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
-            PlayerSettings.Android.bundleVersionCode=47;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
+            PlayerSettings.Android.bundleVersionCode=48;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
             EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,"Builds/Android/EmberAbyss.apk");
         }

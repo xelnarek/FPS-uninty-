@@ -632,7 +632,7 @@ namespace EmberArena
             Renderer.SetQuality(2);Renderer.SetNightContext(true);Renderer.SetDarkness(1);
             if(!Renderer.VerifySmokeVisualDepth()||Assets.SquidShell.vertexCount<1400||Assets.SpiderShell.vertexCount<1100||
                 Assets.OracleShell.vertexCount<1400||!Assets.ContactShadow||!Assets.ContactQuad||Assets.ContactQuad.vertexCount!=4||
-                !Assets.RelicBone.mainTexture||Assets.RelicBone.mainTexture.width<1024||!Assets.Metal.mainTexture||Assets.Metal.mainTexture.width<1024){
+                !Assets.RelicBone.mainTexture||Assets.RelicBone.mainTexture.width<(Application.isMobilePlatform?1024:2048)||!Assets.Metal.mainTexture||Assets.Metal.mainTexture.width<1024){
                 Debug.LogError("EMBER SMOKE FAIL: visual-depth budget, texture or mesh");Application.Quit(189);yield break;
             }
             Pool.ResetAll();Player.ResetPlayer();Player.SetAimAssist(false);
@@ -662,7 +662,7 @@ namespace EmberArena
             Renderer.SetQuality(2);Pool.ResetAll();
             if(!ArenaDressing.Verify(transform)){Debug.LogError("EMBER SMOKE FAIL: cathedral field dressing");Application.Quit(193);yield break;}
             Debug.Log("EMBER DRESSING PASS: 12 woven banners, 8 suspended chain reliquaries, 36 low floor fragments, 12 floor fractures, batched and collider/light free");
-            Debug.Log("EMBER VISUAL DEPTH PASS: shared smooth meshes, 1024 textures, pixel budget, three contacts on high/low, one real shadow key");
+            Debug.Log("EMBER VISUAL DEPTH PASS: shared smooth meshes, 2K PC skull / 1K mobile texture budget, pixel budget, three contacts on high/low, one real shadow key");
             if(!Pool.VerifySmokeSolidBodies()){Debug.LogError("EMBER SMOKE FAIL: solid player and enemy bodies");Application.Quit(194);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"49-solid-bodies.png"));
             if(!Pool.VerifySmokeProjectileCollision()){Debug.LogError("EMBER SMOKE FAIL: opposing projectile interception");Application.Quit(195);yield break;}

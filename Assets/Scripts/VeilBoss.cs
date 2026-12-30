@@ -16,7 +16,7 @@ namespace EmberArena
         protected override void Build()
         {
             Visual.localScale=Vector3.one*BossEncounterRules.Scale(Kind);
-            var carapace=Assets.MeshObject(Visual,"Veil ancient mask",Assets.VeilShell,Assets.Obsidian,Vector3.zero);MainRenderer=carapace.GetComponent<Renderer>();
+            var carapace=Assets.MeshObject(Visual,"Veil ancient mask",Assets.VeilShell,Assets.VeilPlating,Vector3.zero);MainRenderer=carapace.GetComponent<Renderer>();
             AttachHit(Visual.gameObject,1.1f);
             var socket=Part(PrimitiveType.Sphere,"Hollow eye socket",Assets.Verdigris,new Vector3(0,.35f,.83f),new Vector3(1.05f,.91f,.38f));
             var weak=Assets.MeshObject(Visual,"Veil eye",Assets.Gem,Assets.Violet,new Vector3(0,.35f,1.13f));weak.transform.localScale=Vector3.one*2.35f;core=weak.transform;
