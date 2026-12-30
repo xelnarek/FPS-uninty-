@@ -1181,11 +1181,11 @@ namespace EmberArena
         public bool VerifySmokePointers(){
             if(!game.SmokeMode||!EventSystem.current)return false;var p=game.Player;int previous=p.TouchLayout;bool all=true;
             foreach(int layout in new[]{0,1,2,3}){
-                p.SetTouchLayout(layout);ApplyTouchLayout();SetTouch(true);Canvas.ForceUpdateCanvases();all&=VerifySanityLayout()&&VerifyRadialBounds();
+                p.SetTouchLayout(layout);ApplyTouchLayout();SetTouch(true);Canvas.ForceUpdateCanvases();bool hudFit=VerifySanityLayout(),radialFit=VerifyRadialBounds();all&=hudFit&&radialFit;Debug.Log("EMBER MOBILE LAYOUT "+layout+" HUD="+hudFit+" radial="+radialFit+" safe="+safeRoot.rect.size);
                 bool m=RoutePointer(moveZone,101,MobileHoldTrigger.Kind.Move,out var move,out var moveTarget);
                 bool l=RoutePointer(lookZone,102,MobileHoldTrigger.Kind.Look,out var look,out var lookTarget);
                 bool f=RoutePointer(touchButtons[0],103,MobileHoldTrigger.Kind.Fire,out var fire,out var fireTarget);
-                if(m&&l&&f){move.position+=new Vector2(20,65);move.delta=new Vector2(20,65);ExecuteEvents.Execute(moveTarget,move,ExecuteEvents.dragHandler);look.position+=new Vector2(24,7);look.delta=new Vector2(24,7);ExecuteEvents.Execute(lookTarget,look,ExecuteEvents.dragHandler);all&=p.TouchMove.y>.2f&&p.TouchLook.x>10&&p.TouchFire;ExecuteEvents.Execute(moveTarget,move,ExecuteEvents.pointerUpHandler);all&=p.TouchMove==Vector2.zero&&p.TouchFire;ExecuteEvents.Execute(fireTarget,fire,ExecuteEvents.pointerUpHandler);all&=!p.TouchFire;ExecuteEvents.Execute(lookTarget,look,ExecuteEvents.pointerUpHandler);}
+                Debug.Log("EMBER MOBILE POINTERS "+layout+" move="+m+" look="+l+" fire="+f);if(m&&l&&f){move.position+=new Vector2(20,65);move.delta=new Vector2(20,65);ExecuteEvents.Execute(moveTarget,move,ExecuteEvents.dragHandler);look.position+=new Vector2(24,7);look.delta=new Vector2(24,7);ExecuteEvents.Execute(lookTarget,look,ExecuteEvents.dragHandler);all&=p.TouchMove.y>.2f&&p.TouchLook.x>10&&p.TouchFire;ExecuteEvents.Execute(moveTarget,move,ExecuteEvents.pointerUpHandler);all&=p.TouchMove==Vector2.zero&&p.TouchFire;ExecuteEvents.Execute(fireTarget,fire,ExecuteEvents.pointerUpHandler);all&=!p.TouchFire;ExecuteEvents.Execute(lookTarget,look,ExecuteEvents.pointerUpHandler);}
                 else all=false;
                 foreach(var trigger in touch.GetComponentsInChildren<MobileHoldTrigger>(true))trigger.Release();p.TouchLook=Vector2.zero;
             }
@@ -1553,7 +1553,7 @@ namespace EmberArena
             var score=HudRect(combatScore.rectTransform);var xp=HudRect(runXp.rectTransform);
             if(sanity.Overlaps(health)||sanity.Overlaps(score)||sanity.Overlaps(xp)||score.Overlaps(health))return false;
             if(touch.activeSelf)foreach(var button in touchButtons)
-                if(button.gameObject.activeSelf&&(sanity.Overlaps(HudRect(button))||xp.Overlaps(HudRect(button))))return false;
+                if(button.gameObject.activeSelf&&(sanity.Overlaps(HudRect(button))||xp.Overlaps(HudRect(button)))){if(game.SmokeMode)Debug.Log("EMBER HUD overlap "+button.name+" "+HudRect(button)+" xp="+xp+" sanity="+sanity);return false;}
             return true;
         }
         public bool VerifySmokeSanity(){
