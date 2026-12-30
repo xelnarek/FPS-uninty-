@@ -2,6 +2,22 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.10.0 — Kuźnia i sygnety
+
+Próba zaczyna się od wyboru klasy, trybu i trudności. Przytrzymaj atak, by strzelać strumieniem. Krótki nacisk daje salwę, która może też wybić cię w powietrze po strzale w ziemię. Puść spust, by przyciągnąć klejnoty. Jeśli przy podniesieniu aktywny wróg jest w promieniu 5 m od gracza, dostajesz dodatkowe 3 PD.
+
+Każdy rozliczony punkt próby zasila zarówno doświadczenie postaci, jak i saldo sklepu. Wydatki nie obniżają poziomu. Odznaki dają dodatkowe PD do wydania. Przy pierwszym odczycie starszej Kuźni każda niewydana pieczęć zamienia się w 3 PD. Ceny i nagrody przeliczono w tej samej proporcji. Kupione rangi i klasy pozostają.
+
+| Sygnet | Cena | Działanie |
+| --- | ---: | --- |
+| Prorok | 60 PD | Dwie zmiany oferty darów zamiast jednej na próbę |
+| Iskrownik | 105 PD | Cztery dodatkowe ostrza w salwie lub czarze do 1,65 s po podniesieniu klejnotu |
+| Krwawnik | 150 PD | Ryzykowne podniesienie klejnotu leczy 4 PŻ |
+
+W sklepie wybierz **Sygnety**. Zakup od razu zakłada sygnet. Działa tylko jeden, wymiana już kupionych jest darmowa. Zestaw darów zmieniasz klawiszem Tab albo przyciskiem na ekranie. Oferta obejmuje też Daninę (leczenie co trzecie zabójstwo w serii), Pogłos (sześć dodatkowych ostrzy co trzecią salwę lub czar) oraz Odwet (idealny unik rozprasza kule w promieniu 10 m).
+
+Opcje z menu i pauzy mają oddzielne zakładki obrazu, sterowania i dźwięku z prologiem. Można ograniczyć liczbę klatek, wybrać częstotliwość odtwarzania prologu i włączyć ograniczenie ruchu kamery. Dalsze sekcje dokumentują poprzednie wersje gry.
+
 ## 1.7.0 — Kodeks Otchłani
 
 Bestiariusz 15 typów demonów z prawdziwymi licznikami pokonanych jednostek i krótkimi wskazówkami taktycznymi. Dwanaście osiągnięć przystosowanych do własnej mechaniki Unity, każdorazowo jednorazowa nagroda pieczęci i opcjonalny tytuł. Dostęp: Kuźnia → Kodeks. Wpisy utrwalane po zakończeniu próby razem z dotychczasowym profilem; starsze zapisy zachowują wszystkie PD, pieczęcie, czasy i talenty. Nie zgadujemy typów wcześniej pokonanych demonów.

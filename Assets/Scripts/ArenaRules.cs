@@ -253,7 +253,7 @@ namespace EmberArena
         static int Safe(int i)=>i>=0&&i<Count?i:0;
         public static string Name(int i)=>Names[Safe(i)];
         public static string Describe(int i)=>Descriptions[Safe(i)];
-        public static int Cost(int i)=>Costs[Safe(i)];
+        public static int Cost(int i)=>3*Costs[Safe(i)];
         public static int RequiredAchievement(int i)=>Achievement[Safe(i)];
         public static int Hp(int i)=>Health[Safe(i)];
         public static float Speed(int i)=>Speeds[Safe(i)];
@@ -304,7 +304,7 @@ namespace EmberArena
         public static string Tactic(EnemyKind kind)=>(uint)kind<EnemyCount?tactics[(int)kind]:"";
         public static string Achievement(int n)=>n>=0&&n<AchievementCount?achNames[n]:"—";
         public static string Objective(int n)=>n>=0&&n<AchievementCount?objectives[n]:"";
-        public static int Reward(int n)=>n>=0&&n<AchievementCount?rewards[n]:0;
+        public static int Reward(int n)=>n>=0&&n<AchievementCount?3*rewards[n]:0;
         public static bool Qualifies(int n,EmberProfile p,float seconds,int stage,int picks,int evades){
             switch(n){case 0:return p.totalKills>=25;case 1:return p.totalKills>=200;case 2:return p.bosses>0;case 3:return p.bestCombo>=15;case 4:return seconds>=30;case 5:return seconds>=60;case 6:return seconds>=120;case 7:return seconds>=180;case 8:return picks>=3;case 9:return evades>=3;case 10:return p.Discovered>=EnemyCount;case 11:return stage>=5;default:return false;}
         }
@@ -330,6 +330,7 @@ namespace EmberArena
         public int selectedHero,heroMask=3;
         public bool HeroUnlocked(int hero)=>hero>=0&&hero<HeroRules.Count&&(hero<2||(heroMask&(1<<hero))!=0);
         public bool BuyHero(int hero){
+            RepairShop();
             if(hero<2||hero>=HeroRules.Count||HeroUnlocked(hero)||credits<HeroRules.Cost(hero))return false;
             int achievement=HeroRules.RequiredAchievement(hero);if(achievement>=0&&!HasAchievement(achievement))return false;
             credits-=HeroRules.Cost(hero);heroMask|=1<<hero;return true;
@@ -351,7 +352,23 @@ namespace EmberArena
         public int UnlockAchievements(float seconds,int stage,int picks,int evades){
             RepairCodex();RepairShop();int unlocked=0;for(int i=0;i<ArenaCodex.AchievementCount;i++)if(!HasAchievement(i)&&ArenaCodex.Qualifies(i,this,seconds,stage,picks,evades)){achievementMask|=1<<i;unlocked++;credits=(int)Math.Min(int.MaxValue,(long)credits+ArenaCodex.Reward(i));}return unlocked;
         }
-        public int[] shopRanks=new int[3];
+        // V2 keeps lifetime experience immutable on purchase. Credits are spendable PD.
+        public int[] shopRanks=new int[ShopItems];
+        public const int Sigils=3;
+        public int unlockedSigils,activeSigil;
+        public static int SigilPrice(int id)=>id==1?60:id==2?105:id==3?150:-1;
+        public bool OwnsSigil(int id)=>id>=1&&id<=Sigils&&(unlockedSigils&(1<<(id-1)))!=0;
+        public bool SelectSigil(int id){
+            RepairShop();
+            if(id<1||id>Sigils)return false;
+            if(!OwnsSigil(id)){
+                int price=SigilPrice(id);
+                if(credits<price)return false;
+                credits-=price;unlockedSigils|=1<<(id-1);
+            }
+            activeSigil=activeSigil==id?0:id;
+            return true;
+        }
         public const int ShopItems=3;
         public int StartingHp=>100+15*shopRanks[0];
         public int StartingGems=>2*shopRanks[1];
@@ -359,13 +376,19 @@ namespace EmberArena
         public int ShopCap(int index)=>index==2?1:index>=0&&index<2?3:0;
         public int ShopCost(int index){
             if(index<0||index>=ShopItems||shopRanks[index]>=ShopCap(index))return -1;
-            return index==2?28:index==0?10+10*shopRanks[index]:8+8*shopRanks[index];
+            return index==2?84:(index==0?30:24)*(1+shopRanks[index]);
         }
         public void RepairShop(){
             credits=Math.Max(0,credits);bestStage=Math.Max(1,Math.Min(5,bestStage));
             if(shopRanks==null||shopRanks.Length!=ShopItems)shopRanks=new int[ShopItems];
             for(int i=0;i<ShopItems;i++)shopRanks[i]=Math.Max(0,Math.Min(shopRanks[i],ShopCap(i)));
-            if(shopVersion==0){credits=Math.Max(credits,Math.Max(0,experience)/3);shopVersion=1;}
+            if(shopVersion<2){
+                int converted=(int)Math.Min(int.MaxValue,3L*credits);
+                credits=shopVersion==0?Math.Max(converted,experience):converted;
+                shopVersion=2;
+            }
+            unlockedSigils&=(1<<Sigils)-1;
+            if(!OwnsSigil(activeSigil))activeSigil=0;
         }
         public bool Buy(int index){
             RepairShop();int cost=ShopCost(index);if(cost<0||credits<cost)return false;
@@ -414,13 +437,13 @@ namespace EmberArena
             Kills++;if(boss)Bosses++;if(type.HasValue&&(uint)type.Value<byKind.Length&&byKind[(int)type.Value]<int.MaxValue)byKind[(int)type.Value]++;
             Earned+=6+Math.Min(4,Math.Max(0,combo-1))+(boss?44:0);
         }
-        public void Gem(){if(!Banked)Earned+=2;} public void Milestone(){if(!Banked)Earned+=20;}
+        public void Gem(bool close=false){if(!Banked)Earned+=close?5:2;} public void Milestone(){if(!Banked)Earned+=20;}
         public int Preview(float seconds)=>Banked?Earned:Earned+Math.Max(0,(int)seconds/10)*4;
         static int Add(int a,int b)=>(int)Math.Min(int.MaxValue,(long)a+b);
         public bool Bank(EmberProfile profile,float seconds,int peak){
             if(Banked)return false;
             int old=profile.Level;
-            Earned=Preview(seconds);Banked=true;profile.RepairShop();CreditsEarned=Earned/3;profile.credits=Add(profile.credits,CreditsEarned);
+            Earned=Preview(seconds);Banked=true;profile.RepairShop();CreditsEarned=Earned;profile.credits=Add(profile.credits,CreditsEarned);
             profile.experience=Add(profile.experience,Earned);
             profile.totalKills=Add(profile.totalKills,Kills);
             profile.deaths=Add(profile.deaths,1);profile.bosses=Add(profile.bosses,Bosses);
