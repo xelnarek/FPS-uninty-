@@ -14,7 +14,7 @@ namespace EmberArena
         public void Tick(float dt)
         {
             Vector3 p=transform.position;var target=game.Player.transform.position+Vector3.up*.92f;var diff=target-p;
-            float magnet=game.Relics.MagnetRadius+game.Profile.Magnet+game.ArenaEvents.MagnetBonus;
+            float magnet=game.Relics.MagnetRadius+(game.Profile.Magnet+game.ArenaEvents.MagnetBonus)*game.Relics.MagnetScale;
             if(game.Player.Weapon.AttractGems&&diff.sqrMagnitude<magnet*magnet)velocity+=diff.normalized*dt*(14+Mathf.Max(0,magnet-1-diff.magnitude)*3)*game.Relics.MagnetAcceleration;
             else velocity.y-=18f*dt;
             velocity=Vector3.ClampMagnitude(velocity,17);p+=velocity*dt;

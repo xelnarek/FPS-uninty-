@@ -21,3 +21,11 @@ Bez nowych zależności, brak sieci, zachować com.xelnarek.emberabyss, podpis i
 - [ ] Podpowiedź w arsenale i kafelku daru, nazwy na HUD, panel sigil krótszy opis.
 - [ ] Test native: rzeczywisty wybór darów, forma Gwiazdy 6 pocisków, UI, reset, 41 captures.
 - [ ] C# rules, diff --check, PR draft; gdy Unity dostępny native Windows i podpisany Android. Dopiero potem merge i paczki APK/ZIP.
+
+## Kolejny krok – pakty (ta sama partia testowa 1.11.0)
+
+Wybór jest dobrowolny w oknie darów po dwóch wcześniej wybranych darach. Trzy osobne karty nie zaburzają losowania podstawowych perków. Jeden pakt zajmuje wybór daru, działa do restartu; nie zapisuje się. Krew: +30% mocy magii, +25% przyjmowanych obrażeń. Szept: +30% tempa ataków, −35% zasięgu magnesu. Cień: +25% ruchu, −20% mocy magii. Siła mnożona w istniejącej puli, przyjmowane obrażenia po trudności i osłonach. Nie zmieniać ochrony areny.
+
+- [ ] Reguły: brak bez oferty, dwie decyzje przed dostępem, po wyborze brak dalszych paktów/normalnego wyboru, przywrócenie na początku kolejnej próby, skrajne obrażenia, jednoznaczne koszty, wszystkie efekty.
+- [ ] UI: zakładka paktów, cofnięcie bez utraty daru, klawiatura i dotyk. Koszty obok premii, stały skrót na HUD.
+- [ ] Native: faktyczny wybór z panelu po dwóch darach, 43 zamiast 34 obrażeń, wyczyszczenie stanu. Screenshot paktów (42 ujęcia łącznie).

@@ -14,6 +14,12 @@ W każdej próbie zbieraj pary darów. Ewolucje nie zmieniają poziomów dostęp
 | Gwiazda | Pogłos + Szybkostrzał | Gwiazda Sześciu Ogni: 6 promieni zamiast 4 |
 | Oko Burzy | Odwet + Rezonans II | Oko Otchłani: promień eksplozji 3,2 m zamiast 2,4 m |
 
+Po wybraniu dwóch zwykłych darów można dobrowolnie poświęcić kolejny wybór na jeden pakt. Przycisk PAKTY / P otwiera trzy jawne propozycje, powrót nie pobiera daru. Pakt trwa do restartu, nie zapisuje się i nie można go zmienić w tej samej próbie.
+
+- **Krew:** +30% mocy magii, otrzymywane obrażenia +25% (po trudności, tylko po przełamaniu osłon).
+- **Szept:** +30% tempa ataku, −35% całkowitego zasięgu przyciągania klejnotów.
+- **Cień:** +25% szybkości ruchu, −20% mocy magii.
+
 ## 1.10.2 — Mgła wojny
 
 Otwórz Opcje → Obraz → Mgła. W Otchłani zasłona zaczyna się 17 m od gracza, w Głębi 13 m. W miarę narastania zaćmienia zasięg spada do 15 albo 11 m. Atak rozświetla do 5 m więcej, lecz wstrzymuje przyciąganie klejnotów. Asysta nie wybiera celu za zasłoną. Tryb WYŁ. przywraca klasyczne oświetlenie. Opcja ograniczonych wstrząsów zatrzymuje ruch chmur i łagodzi zmianę promienia.

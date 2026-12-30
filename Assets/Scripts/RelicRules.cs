@@ -2,6 +2,13 @@ using System;
 namespace EmberArena
 {
     public enum RelicKind { Veil, Haste, Gravity }
+    public enum PactKind { None, Blood, Whisper, Shadow }
+    public static class PactRules
+    {
+        public static string Name(PactKind kind)=>kind==PactKind.Blood?"PAKT KRWI":kind==PactKind.Whisper?"PAKT SZEPTU":kind==PactKind.Shadow?"PAKT CIENIA":"BRAK PAKTU";
+        public static string ShortName(PactKind kind)=>kind==PactKind.Blood?"KREW":kind==PactKind.Whisper?"SZEPT":kind==PactKind.Shadow?"CIEŃ":"";
+        public static string Terms(PactKind kind)=>kind==PactKind.Blood?"+30% mocy magii\n+25% otrzymywanych obrażeń":kind==PactKind.Whisper?"+30% tempa ataku\n−35% zasięgu magnesu":kind==PactKind.Shadow?"+25% szybkości\n−20% mocy magii":"";
+    }
     public enum PerkKind { Strider, Resonance, Focus, Quickfire, Capacitor, Ward, Bloodchain, Echo, Counterpulse, Breakwater, Salt }
     public sealed class BossDebutQueue
     {
@@ -86,7 +93,13 @@ namespace EmberArena
         public bool Evolved(FocusMode form)=>Recipe(form,(PerkKind)(-1));
         public int EvolutionMask{get{int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(Evolved((FocusMode)i))mask|=1<<i;return mask;}}
         public int EvolutionUnlocks(PerkKind pick){if(!CanChoose(pick)||!IsOffered(pick))return 0;int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(!Evolved((FocusMode)i)&&Recipe((FocusMode)i,pick))mask|=1<<i;return mask;}
-        public float FireRate=>1+.15f*Rank(PerkKind.Quickfire);
+        public PactKind Pact {get;private set;}
+        public bool PactsAvailable=>ChoicePending&&Picks>=2&&Pact==PactKind.None;
+        public bool ChoosePact(PactKind kind){if(!PactsAvailable||kind<PactKind.Blood||kind>PactKind.Shadow)return false;Pact=kind;Picks++;ChoicePending=false;return true;}
+        public float MagicScale=>Pact==PactKind.Blood?1.3f:Pact==PactKind.Shadow?.8f:1f;
+        public float MagnetScale=>Pact==PactKind.Whisper?.65f:1f;
+        public int IncomingDamage(int damage)=>damage<=0?0:Pact==PactKind.Blood?(int)Math.Min(int.MaxValue,Math.Ceiling(damage*1.25)):damage;
+        public float FireRate=>(1+.15f*Rank(PerkKind.Quickfire))*(Pact==PactKind.Whisper?1.3f:1f);
         public bool WardReady=>Rank(PerkKind.Ward)>0;
         public bool Refunds=>Rank(PerkKind.Capacitor)>0;
         public bool CanChoose(PerkKind kind)
@@ -107,8 +120,8 @@ namespace EmberArena
         public bool ChoicePending {get;private set;}
         public int Rank(PerkKind kind)=>(uint)kind<ranks.Length?ranks[(int)kind]:0;
         public float Remaining(RelicKind kind)=>(uint)kind<remaining.Length?remaining[(int)kind]:0f;
-        public float SpeedMultiplier=>1f+.10f*Rank(PerkKind.Strider)+(Remaining(RelicKind.Haste)>0?.25f:0);
-        public float MagnetRadius=>10f+2f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?5f:0);
+        public float SpeedMultiplier=>(1f+.10f*Rank(PerkKind.Strider)+(Remaining(RelicKind.Haste)>0?.25f:0))*(Pact==PactKind.Shadow?1.25f:1f);
+        public float MagnetRadius=>(10f+2f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?5f:0))*MagnetScale;
         public float MagnetAcceleration=>1f+.16f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?.5f:0);
         public float AccuracyMultiplier=>Math.Max(.64f,1f-.12f*Rank(PerkKind.Focus));
         public void Offer()
@@ -154,6 +167,6 @@ namespace EmberArena
             for(int i=0;i<remaining.Length;i++)remaining[i]=Math.Max(0,remaining[i]-dt);
             wardGrace=Math.Max(0,wardGrace-dt);Primed=Math.Max(0,Primed-dt);
         }
-        public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);Array.Clear(offered,0,offered.Length);Primed=wardGrace=0;casts=Rerolls=0;lastWave=1;offeredCount=Picks=0;ChoicePending=false;}
+        public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);Array.Clear(offered,0,offered.Length);Primed=wardGrace=0;casts=Rerolls=0;lastWave=1;offeredCount=Picks=0;ChoicePending=false;Pact=PactKind.None;}
     }
 }

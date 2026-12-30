@@ -310,6 +310,23 @@ static class RulesTests
         evo.Offer();Check(evo.Choose(PerkKind.Resonance)&&evo.EvolutionMask==31&&EvolutionRules.OrbRadius(true)==3.2f&&EvolutionRules.OrbSplash(true)>.46f,"five real evolutions and wider orb");
         Check(!evo.Evolved((FocusMode)99)&&evo.EvolutionUnlocks((PerkKind)(-1))==0,"invalid selectors safe");
         evo.StartRun(0);Check(evo.EvolutionMask==0&&!evo.Evolved(FocusMode.Daggers),"reset clears evolutions");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus and evolutions PASS");
+        var pact=new RelicRules();pact.StartRun(0);
+        Check(!pact.PactsAvailable&&!pact.ChoosePact(PactKind.Blood)&&pact.Pact==PactKind.None&&pact.MagicScale==1,"no free pact before offer");
+        pact.Offer();Check(!pact.PactsAvailable&&pact.Choose(PerkKind.Focus),"first regular gift");
+        pact.Offer();Check(!pact.ChoosePact(PactKind.Blood)&&pact.Choose(PerkKind.Resonance),"second regular gift");
+        pact.Offer(new ArenaRandom(81));Check(pact.PactsAvailable&&pact.OfferedCount==3&&!pact.ChoosePact((PactKind)99)&&!pact.ChoosePact(PactKind.None),"pacts offered separately and validated");
+        Check(pact.ChoosePact(PactKind.Blood)&&pact.Picks==3&&pact.MagicScale==1.3f&&pact.IncomingDamage(34)==43&&!pact.ChoicePending&&!pact.Choose(pact.OfferedAt(0)),"blood reward, cost and consumes offer");
+        Check(pact.IncomingDamage(0)==0&&pact.IncomingDamage(int.MaxValue)==int.MaxValue,"incoming bounds");
+        pact.Offer();Check(!pact.PactsAvailable&&!pact.ChoosePact(PactKind.Shadow)&&pact.Choose(PerkKind.Echo),"one pact per attempt, gifts continue");
+        foreach(var kind in new[]{PactKind.Whisper,PactKind.Shadow}){
+            pact.StartRun(0);Check(pact.Pact==PactKind.None&&pact.MagicScale==1&&pact.IncomingDamage(34)==34,"reset pact");
+            pact.Offer();Check(pact.Choose(PerkKind.Focus),"first pact progression");
+            pact.Offer();Check(pact.Choose(PerkKind.Resonance),"second pact progression");
+            pact.Offer();Check(pact.ChoosePact(kind),"choose remaining distinct pact");
+            if(kind==PactKind.Whisper)Check(Math.Abs(pact.FireRate-1.3f)<.001f&&Math.Abs(pact.MagnetRadius-7.8f)<.001f&&pact.MagnetScale==.65f&&pact.MagicScale==1,"whisper benefit and magnet penalty");
+            else Check(Math.Abs(pact.SpeedMultiplier-1.25f)<.001f&&pact.MagicScale==.8f&&pact.IncomingDamage(34)==34,"shadow speed and spell penalty");
+        }
+        pact.StartRun(0);Check(pact.MagnetRadius==10&&pact.SpeedMultiplier==1&&pact.FireRate==1&&pact.Picks==0,"all costs reset");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions and pacts PASS");
     }
 }

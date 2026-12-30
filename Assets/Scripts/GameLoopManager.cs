@@ -45,7 +45,7 @@ namespace EmberArena
             SaveProfile();return true;
         }
         public void Redraw(){
-            if(state!=State.PerkChoice||!Relics.Reroll(PerkRandom))return;
+            if(state!=State.PerkChoice)return;if(hud.PactMode){hud.ShowPerks();return;}if(!Relics.Reroll(PerkRandom))return;
             Audio.Play(Sfx.GemChime,Player.transform.position,.45f,.85f,true);
             hud.ShowPerks();
         }
@@ -412,7 +412,8 @@ namespace EmberArena
             Debug.Log("EMBER TIDE PASS: ritual, weak spot and burst");
             // Run-local recipe: real cast from the evolved form, not simulated damage.
             Restart();Pool.ResetAll();
-            while(Rules.Level<3)Rules.Collect();
+            for(int i=0;i<70&&Rules.Level<3;i++)Rules.Collect();
+            if(Rules.Level<3){Debug.LogError("EMBER SMOKE FAIL: evolution base form unlock");Application.Quit(141);yield break;}
             Relics.Offer();if(!Relics.Choose(PerkKind.Quickfire)){Debug.LogError("EMBER SMOKE FAIL: evolution quickfire");Application.Quit(130);yield break;}
             Relics.Offer();if((Relics.EvolutionUnlocks(PerkKind.Echo)&(1<<(int)FocusMode.EmberStar))==0||!Relics.Choose(PerkKind.Echo)||!Player.Weapon.SelectMode(FocusMode.EmberStar)||!Player.Weapon.Evolved){Debug.LogError("EMBER SMOKE FAIL: evolution recipe");Application.Quit(131);yield break;}
             Player.Weapon.Tick(.25f,true,false);
@@ -424,6 +425,18 @@ namespace EmberArena
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"36-evolution.png"));
             Restart();if(Relics.EvolutionMask!=0||Player.Weapon.Evolved){Debug.LogError("EMBER SMOKE FAIL: stale evolution on restart");Application.Quit(133);yield break;}
             Debug.Log("EMBER EVOLUTION PASS: recipe preview, six real star shards, HUD and restart");
+            // A live pact panel must not spend an ordinary offer just by opening or closing it.
+            Relics.Offer();if(!Relics.Choose(PerkKind.Focus)){Debug.LogError("EMBER SMOKE FAIL: pact gift one");Application.Quit(135);yield break;}
+            Relics.Offer();if(!Relics.Choose(PerkKind.Resonance)){Debug.LogError("EMBER SMOKE FAIL: pact gift two");Application.Quit(136);yield break;}
+            Relics.Offer(PerkRandom);OpenPerks();
+            if(!hud.VerifySmokePactPanel()||Relics.Picks!=2){Debug.LogError("EMBER SMOKE FAIL: pact option or return");Application.Quit(137);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"37-pacts.png"));
+            if(!hud.VerifySmokePactSelect()||!Playing||Relics.Pact!=PactKind.Blood||Relics.Picks!=3){Debug.LogError("EMBER SMOKE FAIL: real pact choice");Application.Quit(138);yield break;}
+            if(Relics.WardReady){Relics.AbsorbContact();Relics.Tick(2f);}
+            int pactBefore=Vitality.Hp;EnemyContact(Player.transform.position,34);hud.Tick(GameTime,CurrentRecord);
+            if(pactBefore-Vitality.Hp!=Relics.IncomingDamage(RunOptions.ContactDamage(34,RunDifficulty))||!hud.VerifySmokePactStatus()){Debug.LogError("EMBER SMOKE FAIL: pact damage price or status");Application.Quit(139);yield break;}
+            Restart();if(Relics.Pact!=PactKind.None||Relics.MagicScale!=1f){Debug.LogError("EMBER SMOKE FAIL: pact survived restart");Application.Quit(140);yield break;}
+            Debug.Log("EMBER PACT PASS: live choice, consumed one gift, damage penalty, HUD and restart");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
@@ -517,7 +530,9 @@ namespace EmberArena
             if(state==State.Paused&&Input.GetKeyDown(KeyCode.Escape)){BeginOrRestart();return;}
             if(state==State.PerkChoice){
                 if(Input.GetKeyDown(KeyCode.Tab)){Redraw();return;}
-                for(int i=0;i<Relics.OfferedCount;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){SelectPerk(Relics.OfferedAt(i));break;}
+                if(Input.GetKeyDown(KeyCode.P)){hud.TogglePacts();return;}
+                int slots=hud.PactMode?3:Relics.OfferedCount;
+                for(int i=0;i<slots;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){if(hud.PactMode)SelectPact((PactKind)(i+1));else SelectPerk(Relics.OfferedAt(i));break;}
                 return;
             }
             if(state!=State.Playing)return;
@@ -575,7 +590,13 @@ namespace EmberArena
         }
         public void SelectPerk(PerkKind perk)
         {
-            if(state!=State.PerkChoice||!Relics.Choose(perk))return;state=State.Playing;Vitality.Heal(perk==PerkKind.Ward?25:10);Time.timeScale=1;slowLeft=.24f;Time.timeScale=.26f;
+            if(state!=State.PerkChoice||!Relics.Choose(perk))return;FinishDraft(perk==PerkKind.Ward?25:10);
+        }
+        public void SelectPact(PactKind kind)
+        {
+            if(state!=State.PerkChoice||!Relics.ChoosePact(kind))return;FinishDraft(10);
+        }
+        void FinishDraft(int heal){state=State.Playing;Vitality.Heal(heal);Time.timeScale=1;slowLeft=.24f;Time.timeScale=.26f;
             if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}hud.ScreenState("","",false);
         }
         public void RegisterKill(bool boss=false,EnemyKind? type=null)
@@ -596,7 +617,7 @@ namespace EmberArena
             bool fresh=Relics.Remaining(RelicKind.Veil)>0||Relics.WardReady;
             if(Vitality.Grace>0)return;
             if(!Relics.AbsorbContact()){
-                if(!Vitality.TakeHit(RunOptions.ContactDamage(damage,RunDifficulty)))return;
+                if(!Vitality.TakeHit(Relics.IncomingDamage(RunOptions.ContactDamage(damage,RunDifficulty))))return;
                 if(Vitality.Hp<=0){Die("DOTYK CIEMNOŚCI");return;}
                 Audio.Play(Sfx.EnemyHit,Player.transform.position,.7f,.7f,true);
                 Player.Kick(Player.ReduceMotion?0:1.6f);return;
