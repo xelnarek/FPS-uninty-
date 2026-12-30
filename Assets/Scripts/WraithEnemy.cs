@@ -6,7 +6,7 @@ namespace EmberArena
     {
         Transform crown,lantern;
         readonly Transform[] shrouds=new Transform[5];
-        float fireAt,orbitSide;
+        float fireAt,orbitSide,desiredSide,reactAt;
         protected override float HP=>3;
         protected override int Drops=>2;
         protected override float HitRadius=>.52f;
@@ -25,11 +25,17 @@ namespace EmberArena
             }
             AttachHit(Visual.gameObject,.58f);
         }
-        protected override void OnSpawn(){fireAt=2.4f;orbitSide=Game.Random.Sign();crown.localRotation=Quaternion.Euler(84,0,0);}
+        protected override void OnSpawn(){fireAt=2.4f;orbitSide=desiredSide=Game.Random.Sign();reactAt=2.5f;crown.localRotation=Quaternion.Euler(84,0,0);}
         protected override void Step(float dt){
             Vector3 p=transform.position, target=Game.Player.transform.position;
             Vector3 toward=target-p;toward.y=0;float distance=toward.magnitude;
             Vector3 dir=distance>.001f?toward/distance:Vector3.forward;
+            var fromEye=p-Game.Player.View.transform.position;
+            float aim=fromEye.sqrMagnitude>.001f?Vector3.Dot(Game.Player.View.transform.forward,fromEye.normalized):0;
+            if(EnemyTacticsRules.WraithFeint(aim,distance,Age,reactAt)){
+                desiredSide=-desiredSide;reactAt=Age+Game.Random.Range(3.2f,4.6f);
+            }
+            orbitSide=Mathf.MoveTowards(orbitSide,desiredSide,dt*1.6f);
             Vector3 orbit=Vector3.Cross(Vector3.up,dir)*orbitSide;
             float approach=Mathf.Clamp((distance-10f)*.38f,-1.7f,3.8f);
             p+=(dir*approach+orbit*2.7f)*dt;

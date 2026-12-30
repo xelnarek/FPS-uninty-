@@ -1,5 +1,12 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.33.0 — Mistrzostwo i próby
+
+- Trzy trwałe rangi mistrzostwa każdej odblokowanej klasy, kupowane za PD po próbie. Dar klasowy wzmacnia broń startową w bieżącej próbie.
+- Trzy losowane cele poboczne, płatne jednorazowo do rozwoju; alternatywne ataki czterech form broni i trzy nowe synergie darów.
+- Bardziej równomierne występowanie zwykłych wrogów w późnej fazie, nowy event Łowy Żaru, uniki Widma oraz sześć lokalnych szeptów lektora z napisami i kodeksem.
+- Starsze zapisy i archiwa EMBER1 zachowują dotychczasowe dane; nowe rangi domyślnie wynoszą zero. Informacje o podpisie APK i wynikach testów znajdują się w wydaniu.
+
 ## 1.32.0 — Zaćmienie i światło walki
 
 - URP wykorzystuje wieloskalowy bloom, tonemapping ACES dla HDR, lekkie ziarno i FXAA na telefonach. Niski profil pomija postprocessing, a ustawienie ograniczenia ruchu wyłącza ziarno.

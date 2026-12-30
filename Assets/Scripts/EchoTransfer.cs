@@ -20,6 +20,8 @@ namespace EmberArena
                p.ranks==null||p.ranks.Length!=EmberProfile.Skills||p.shopRanks==null||p.shopRanks.Length!=EmberProfile.ShopItems||
                p.enemyKills==null||(p.enemyKills.Length!=18&&p.enemyKills.Length!=ArenaCodex.EnemyCount)||!p.HeroUnlocked(p.selectedHero))return false;
             foreach(int n in p.ranks)if(n<0||n>EmberProfile.MaxRank)return false;
+            // Legacy EMBER1 profiles have no mastery field; new ones must be bounded.
+            if(p.heroMastery!=null){if(p.heroMastery.Length!=HeroRules.Count)return false;foreach(int n in p.heroMastery)if(n<0||n>3)return false;}
             foreach(int n in p.enemyKills)if(n<0)return false;
             for(int i=0;i<p.shopRanks.Length;i++)if(p.shopRanks[i]<0||p.shopRanks[i]>p.ShopCap(i))return false;
             return p.Points>=0&&RecordsValid(p.topRuns,5)&&RecordsValid(p.variantRuns,5*9*HeroRules.Count);

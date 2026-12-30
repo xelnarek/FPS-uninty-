@@ -38,14 +38,14 @@ Koszmar — tempo rośnie o 17%, obrażenia przy kontakcie o 50%.
 
 Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK, by strzelać.
 
-MOC wystrzeliwuje pociski naprowadzane. ZMIANA przełącza broń. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu.
+MOC wystrzeliwuje naprowadzane sztylety. Dla pozostałych broni przycisk zmienia się w ALT i uruchamia ich osobny atak. ZMIANA przełącza broń. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu.
 
 **Wskazówka** · W Opcje → Sterowanie znajdziesz asystę i układ dla lewej ręki.
 
 ## 6. Na komputerze
 
 WASD — ruch     •     Mysz — celowanie     •     Spacja — skok
-Lewy przycisk — strzał     •     Prawy lub E — naprowadzanie
+Lewy przycisk — strzał     •     Prawy lub E — naprowadzanie lub ALT broni
 F lub lewy Ctrl — unik     •     U — moc bohatera
 Q lub 1–5 — wybór broni     •     Esc — pauza
 
@@ -78,3 +78,11 @@ Po śmierci zdobyte PD rozwijają postać. Wydaj punkty na talenty, a walutę w 
 Przed reinstalacją otwórz Opcje → Profil → Kopiuj kod. Zapisz go poza grą. Po instalacji wybierz Wklej kod i sprawdź podgląd.
 
 **Wskazówka** · Opcja Poprzedni profil pozwala cofnąć ostatni import.
+
+## Cel kolejnych prób
+
+Oprócz etapów i pieczęci każda próba losuje trzy różne wyzwania: pokonania, zebrane klejnoty albo idealne uniki. Liczą się czynności wykonane po pokazaniu wyzwania. Nagrody wynoszą kolejno 18, 30 i 42 PD i trafiają do rozwoju po zakończeniu próby. Zadania są opcjonalne.
+
+W Kuźni otwórz **Klasy bohaterów**. Za PD możesz kupić trzy rangi mistrzostwa odblokowanej klasy: każda daje +4% obrażeń jej broni startowej, trwale między próbami. W czasie próby dar wskazany na karcie klasy dodaje +6% do obrażeń tej broni za każdą swoją rangę; ten bonus znika po zakończeniu próby. Wędrowiec korzysta z trwałego mistrzostwa, ale nie ma daru klasowego.
+
+Przykładowe nowe połączenia darów: Szybkostrzał + Skupienie zwiększają tempo ataku, Wędrowiec + Falochron zwiększają szybkość, a Kondensator + Odwet zwiększają moc magii.
