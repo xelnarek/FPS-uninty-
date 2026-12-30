@@ -45,3 +45,7 @@ Pobrano kompletny checkout referencyjny. Kod Kotlin/GL/Compose nie jest bezpośr
 - 1.8.0: trzy tryby oraz poziomy trudności, odrębne wyniki, dzienny seed; własna rytualna architektura i trzy niskokontrastowe nastroje mgły (indygo, czerwień furii bossa, cyjan serii), bez utraty klasycznej opcji i statyczny kolor w trybie ograniczonego ruchu.
 - V3: ulepszone losowe formacje i pity drop power-upów, limit serii identycznych afiksów, znaki żywiołów, modele z profilowanymi siatkami. Nasz EncounterDeck i 4 motywy już są; kolejne sensowne różnice to pity oraz afiksy.
 - Kolejne odrębne paczki: klasy, relikty / zapisy zestawów, ewolucje czarów, klątwy, affix i bossowie, skoki i platformy, HUD i szczegółowy raport porażki, style i mobilne opcje. Każdy etap oddzielnie zweryfikować. Nie kopiować muzyki ani aplikacji binarnej.
+
+## V3 jako baza funkcjonalna – decyzja 30.12
+Parytet funkcji V3 jest wymogiem, nie tylko lista inspiracji. Zachować Unity i działający Android, własne animacje i modele, bez przepisywania działającego Main innym silnikiem.
+Kandydat 1.9.0: sześć klas V3 i zachowany Wędrowiec ze starych zapisów; osobne rekordy wg klasy/trybu/trudności. Formy początkowe zgodne z naszym arsenałem, zdolności adaptowane: odnowienie uniku, premia obszarowa/słabe punkty, odnowienie tarczy i fala dusz, leczenie po zabójstwie, podwójne klejnoty. Zabezpieczenie krawędzi zawsze aktywne, widoczność znaku opcjonalna; naprawa pozycji także po upadku i wznowieniu. Kandydat wymaga natywnej weryfikacji.

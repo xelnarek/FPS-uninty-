@@ -12,7 +12,7 @@ namespace EmberArena
         public bool forceMobileControls;
         public Vector2 TouchMove, TouchLook;
         public bool TouchFire, TouchHoming;
-        public bool TouchMode { get; private set; } public bool AimAssist{get;private set;} public bool SafeArena{get;private set;} public bool AssistLocked=>assistTarget&&assistTarget.Armed; EnemyBase assistTarget; bool aimPreferenceSet;
+        public bool TouchMode { get; private set; } public bool AimAssist{get;private set;} public bool SafeArena=>true; public bool GuardVisible{get;private set;} public bool AssistLocked=>assistTarget&&assistTarget.Armed; EnemyBase assistTarget; bool aimPreferenceSet;
         public Vector3 Velocity { get; private set; }
         public float LookSensitivity {get;private set;}=1;
         public bool ReduceMotion {get;private set;}
@@ -46,17 +46,23 @@ namespace EmberArena
             for(int j=0;j<5;j++){var plate=assets.Primitive(Hand,PrimitiveType.Sphere,"Overlapping dorsal scales",assets.Verdigris,new Vector3(0,.061f,-.07f+j*.040f),new Vector3(.155f,.032f,.070f));plate.transform.localRotation=Quaternion.Euler(0,0,(j-2)*3);}
             var emblem=assets.MeshObject(Hand,"Gauntlet rune",assets.Gem,assets.Verdigris,new Vector3(0,.063f,-.16f));emblem.transform.localScale=new Vector3(.28f,.12f,.29f);
             Weapon=gameObject.AddComponent<DaggerWeapon>();Weapon.Setup(game,this,assets);
-            TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;aimPreferenceSet=!Game.SmokeMode&&PlayerPrefs.HasKey("emberarena.aimassist");AimAssist=Game.SmokeMode?TouchMode:PlayerPrefs.GetInt("emberarena.aimassist",TouchMode?1:0)!=0;SafeArena=Game.SmokeMode||PlayerPrefs.GetInt("emberarena.safearena",1)!=0;if(Game.GuardRing)Game.GuardRing.SetActive(SafeArena);
+            TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;aimPreferenceSet=!Game.SmokeMode&&PlayerPrefs.HasKey("emberarena.aimassist");AimAssist=Game.SmokeMode?TouchMode:PlayerPrefs.GetInt("emberarena.aimassist",TouchMode?1:0)!=0;GuardVisible=Game.SmokeMode||PlayerPrefs.GetInt("emberarena.safearena",1)!=0;if(Game.GuardRing)Game.GuardRing.SetActive(GuardVisible);
             if(Application.isMobilePlatform){Screen.autorotateToPortrait=false;Screen.autorotateToPortraitUpsideDown=false;Screen.autorotateToLandscapeLeft=true;Screen.autorotateToLandscapeRight=true;Screen.orientation=ScreenOrientation.AutoRotation;}
             ResetPlayer();
         }
         public void TouchActivated(){TouchMode=true;if(!aimPreferenceSet)AimAssist=true;Game.ActivateTouch();}
         public void SetAimAssist(bool value){AimAssist=value;aimPreferenceSet=true;assistTarget=null;if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.aimassist",value?1:0);PlayerPrefs.Save();}}
-        public void SetSafeArena(bool value){SafeArena=value;if(Game.GuardRing)Game.GuardRing.SetActive(value);if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.safearena",value?1:0);PlayerPrefs.Save();}}
+        public void SetSafeArena(bool value){GuardVisible=value;if(Game.GuardRing)Game.GuardRing.SetActive(value);if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.safearena",value?1:0);PlayerPrefs.Save();}}
         bool dashRequested;
         Vector3 dashDirection;
         public void QueueDash(){if(Game.Playing)dashRequested=true;}
         public void CancelDashInput(){dashRequested=false;}
+        // Always enforce the mathematical edge, even if the player hides the glowing ring.
+        public bool EnsureArenaPosition(){
+            var p=transform.position;float x=p.x,y=p.y,z=p.z;
+            if(!MobileAssistRules.Recover(ref x,ref y,ref z))return false;
+            Body.enabled=false;transform.position=new Vector3(x,y,z);Body.enabled=true;Velocity=Vector3.zero;FrameDisplacement=Vector3.zero;Physics.SyncTransforms();return true;
+        }
         public void QueueJump(){jumpBuffer=MotionRules.JumpBuffer;}
         public Vector3 FrameDisplacement {get; private set;}
         public void ResetPlayer()
@@ -126,7 +132,7 @@ namespace EmberArena
             bool ground=Body.isGrounded&&Velocity.y<=0;if(ground)coyote=MotionRules.CoyoteWindow;else coyote=Mathf.Max(0,coyote-dt);
             Vector3 v=Velocity,flat=new Vector3(v.x,0,v.z);
             if(ground){float speed=flat.magnitude;if(speed>0){float dec=Mathf.Max(speed,2)*groundFriction*dt;flat*=Mathf.Max(0,speed-dec)/speed;}if(v.y<=0)v.y=-1f;}
-            float speedMax=moveSpeed*Game.Relics.SpeedMultiplier*Game.Profile.Agility;
+            float speedMax=moveSpeed*Game.Relics.SpeedMultiplier*Game.Profile.Agility*HeroRules.Speed(Game.RunHero);
             float desired=MotionRules.WishSpeed(ground,wish.magnitude,speedMax);float add=desired-Vector3.Dot(flat,wish.normalized);
             if(add>0)flat+=wish.normalized*Mathf.Min(add,(ground?groundAccel:airAccel)*desired*dt);
             flat=Vector3.ClampMagnitude(flat,19.5f);
@@ -144,11 +150,8 @@ namespace EmberArena
                 }
             }
             var hit=Body.Move(step);
-            if(SafeArena&&transform.position.y<-1.2f){
-                var rescue=transform.position;float x=rescue.x,z=rescue.z;MobileAssistRules.Clamp(ref x,ref z);
-                Body.enabled=false;transform.position=new Vector3(x*.96f,.15f,z*.96f);Body.enabled=true;v.y=0;
-            }
-            FrameDisplacement=transform.position-previous;
+            bool recovered=EnsureArenaPosition();if(recovered)v=Vector3.zero;
+            FrameDisplacement=recovered?Vector3.zero:transform.position-previous;
             if((hit&CollisionFlags.Above)!=0&&v.y>0)v.y=0;Velocity=v;
             if(ArenaRules.FallDeath(transform.position.y)){Game.Die("VOID");return;}
             bool fire=TouchMode?TouchFire:Input.GetMouseButton(0);

@@ -19,8 +19,8 @@ namespace EmberArena
         public bool Firing { get; private set; } public bool CastVisible=>castRing&&castRing.activeSelf;public float FocusReady=>Mode==FocusMode.Daggers?1:Mathf.Clamp01(1-modeCooldown/FocusRules.Interval(Mode));
         public FocusMode Mode{get;private set;}
         public string ModeName=>Mode==FocusMode.Lance?"LANCA PUSTKI":Mode==FocusMode.Scythe?"SIERP ŻNIWIARZA":Mode==FocusMode.EmberStar?"GWIAZDA POPIOŁU":Mode==FocusMode.StormOrb?"OKO BURZY":"SZTYLETY";
-        public void CycleMode()=>SelectMode(FocusRules.Next(Mode,game.Rules.Level));
-        public bool SelectMode(FocusMode value){if(!FocusRules.Unlocked(value,game.Rules.Level))return false;if(Mode==value)return true;Mode=value;holdTime=carry=0;previous=spraying=false;modeCooldown=Mathf.Max(modeCooldown,.18f);ApplyLevel();return true;}
+        public void CycleMode()=>SelectMode(HeroRules.NextForm(Mode,game.Rules.Level,game.RunHero));
+        public bool SelectMode(FocusMode value){if(!HeroRules.FormAllowed(value,game.Rules.Level,game.RunHero))return false;if(Mode==value)return true;Mode=value;holdTime=carry=0;previous=spraying=false;modeCooldown=Mathf.Max(modeCooldown,.18f);ApplyLevel();return true;}
         public bool AttractGems => ArenaRules.Magnet(Firing,quiet,game.Playing);
         public void Setup(GameLoopManager manager,PlayerController owner,RetroAssets assets)
         {
