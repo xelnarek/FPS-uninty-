@@ -688,6 +688,28 @@ namespace EmberArena
             yield return new WaitForEndOfFrame(); // Let LateUpdate hide the cathedral-only atmosphere before capturing.
             Pool.ResetAll();
             if(!Presentation.VerifySmoke(true)){Debug.LogError("EMBER SMOKE FAIL: open arena presentation");Application.Quit(203);yield break;}
+            // Exercise the real mobile controller in eight directions, not only camera sightlines.
+            bool priorGuard=Player.GuardVisible;Player.SetSafeArena(false);
+            if(!Player.TouchMode||!Player.SafeArena){Debug.LogError("EMBER SMOKE FAIL: open arena motion mode");Application.Quit(209);yield break;}
+            for(int i=0;i<8;i++){
+                Player.ResetPlayer();Player.transform.rotation=Quaternion.Euler(0,i*45f,0);Physics.SyncTransforms();
+                Vector3 heading=Player.transform.forward;Player.TouchMove=Vector2.up;
+                for(int j=0;j<48;j++)Player.Tick(1f/60f);
+                Vector3 travel=Player.transform.position;travel.y=0;
+                if(Vector3.Dot(travel,heading)<1.5f||travel.magnitude>MobileAssistRules.SafeRadius+.08f||!Playing){Debug.LogError("EMBER SMOKE FAIL: open arena traversal "+i);Application.Quit(210);yield break;}
+                Player.ResetPlayer();Player.Body.enabled=false;Player.transform.position=heading*(MobileAssistRules.SafeRadius-.12f)+Vector3.up*.15f;Player.transform.rotation=Quaternion.Euler(0,i*45f,0);Player.Body.enabled=true;Physics.SyncTransforms();Player.TouchMove=Vector2.up;
+                for(int j=0;j<32;j++)Player.Tick(1f/60f);
+                var edge=Player.transform.position;edge.y=0;
+                if(!Playing||edge.magnitude>MobileAssistRules.SafeRadius+.08f||edge.magnitude<MobileAssistRules.SafeRadius-.5f){Debug.LogError("EMBER SMOKE FAIL: open arena rim "+i);Application.Quit(211);yield break;}
+            }
+            foreach(float sign in new[]{-1f,1f}){
+                Player.ResetPlayer();Player.Body.enabled=false;Player.transform.position=new Vector3(MobileAssistRules.SafeRadius-.2f,.15f,0);Player.Body.enabled=true;Physics.SyncTransforms();Player.TouchMove=Vector2.up;
+                for(int j=0;j<60;j++){var radial=Player.transform.position;radial.y=0;Player.transform.rotation=Quaternion.LookRotation(Vector3.Cross(Vector3.up,radial).normalized*sign);Player.Tick(1f/60f);}
+                var arc=Player.transform.position;arc.y=0;
+                if(!Playing||arc.magnitude>MobileAssistRules.SafeRadius+.08f||Mathf.Abs(arc.z)<2f||arc.z*sign>=0){Debug.LogError("EMBER SMOKE FAIL: open arena tangent travel");Application.Quit(212);yield break;}
+            }
+            Player.ResetPlayer();Player.SetSafeArena(priorGuard);Pool.ResetAll();Physics.SyncTransforms();
+            Debug.Log("EMBER OPEN MOTION PASS: actual mobile controller eight headings, hidden guard, both rim arcs");
             var headings=new[]{0f,90f,180f,270f};
             foreach(float angle in headings){Vector3 p=Quaternion.Euler(0,angle,0)*Vector3.forward*8+Vector3.up*1.1f;if(!Pool.SpawnEnemy(EnemyKind.SkullI,p)){Debug.LogError("EMBER SMOKE FAIL: open arena cardinal target spawn");Application.Quit(204);yield break;}}
             var cardinal=FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
