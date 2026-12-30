@@ -422,6 +422,21 @@ static class RulesTests
         Check(EliteRules.ContactDamage(34,EliteAffix.Blood)==43&&EliteRules.ContactDamage(int.MaxValue,EliteAffix.Blood)==int.MaxValue&&EliteRules.ContactDamage(0,EliteAffix.Blood)==0,"blood damage bounded");
         Check(EliteRules.ExtraDrops(EliteAffix.None)==0&&EliteRules.ExtraDrops(EliteAffix.Blood)==2&&EliteRules.Warning(EliteAffix.Frenzy)>EliteRules.Warning(EliteAffix.None),"elite reward and readable warning");
         Check(EliteRules.Valid(EnemyKind.VeilBoss,EliteAffix.Blood)==EliteAffix.None&&EliteRules.Valid(EnemyKind.SkullI,(EliteAffix)99)==EliteAffix.None,"invalid mutation safely downgraded");
+        var toll=new BellRitual();toll.Reset();
+        Check(!toll.Advance(11.9f)&&toll.Advance(12)&&!toll.Touch(2,12),"wait until first toll and prevent skipping the eye");
+        Check(BellRitual.Crossed(-5,1,10,0)&&BellRitual.Crossed(0,0,0,0)&&!BellRitual.Crossed(-5,2,10,0)&&!BellRitual.Crossed(2,0,1,0),"swept floor contact and near misses");
+        Check(toll.Touch(0,13)&&!toll.Touch(0,13)&&toll.Advance(13)&&toll.Remaining==10,"repeat or pause preserves fork");
+        Check(!toll.Touch(1,23)&&toll.Advance(23)&&toll.State==TollState.Faded&&!toll.Advance(25)&&toll.Count==0,"missed fork has no reward");
+        Check(!toll.Advance(63)&&toll.Advance(64)&&toll.Touch(0,65)&&toll.Touch(1,66)&&!toll.Touch(2,66)&&!toll.Volley(67)&&toll.Count==1,"shelter excludes attack");
+        Check(!toll.Advance(70)&&toll.Advance(116)&&toll.Touch(0,116)&&toll.Touch(2,117)&&!toll.Volley(117)&&toll.Shots==12,"swarm windup");
+        for(int i=0;i<6;i++)Check(toll.Volley(118+i)&&!toll.Volley(118+i),"paired shots have a cooldown");
+        Check(toll.Shots==0&&!toll.Volley(124)&&toll.Lore==30&&toll.Count==2,"finite swarm and lore");
+        var archive=new EmberProfile();archive.Remember(6);Check(!archive.KnowsVerse(4),"single path remains incomplete");
+        archive.Remember(10);Check(archive.KnowsVerse(4)&&archive.KnowsVerse(0)&&!archive.KnowsVerse(-1),"permanent chronicle across runs");
+        toll.Reset();Check(!toll.Active&&toll.Shots==0&&toll.Count==0&&toll.Lore==0,"restart clears reward");
+        for(int i=0;i<3;i++){float mark=12+52*i;toll.Advance(mark);toll.Touch(0,mark);toll.Touch(2,mark+1);toll.Advance(mark+9);}
+        Check(toll.Shots==0&&(toll.Lore&16)!=0,"unspent charges expire and three identical paths open epilogue");
+        Console.WriteLine("Bell timings, choices, charges and chronicle PASS");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics and living architecture PASS");
     }
 }

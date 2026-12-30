@@ -50,7 +50,7 @@ namespace EmberArena
             public void Finish(Transform parent,RetroAssets assets,string name,Material material)
             {
                 if(vertices.Count==0)return;
-                var mesh=assets.Own(new Mesh{name=name});mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
+                var mesh=assets.Own(new Mesh{name=name});mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
                 var piece=assets.MeshObject(parent,name,mesh,material,Vector3.zero);
                 var renderer=piece.GetComponent<MeshRenderer>();
                 bool architectural=name=="Cathedral ashlar and voussoirs"||name=="Carved ribs and capitals";
@@ -69,6 +69,14 @@ namespace EmberArena
             var relief=assets.Surface(new Color(.66f,.58f,.52f),new Color(.049f,.035f,.029f));
             var bronze=assets.Surface(new Color(.63f,.39f,.20f),new Color(.16f,.075f,.022f));
             var shadow=assets.Surface(new Color(.13f,.106f,.18f),new Color(.028f,.018f,.045f)); ashlar.mainTexture=assets.Stone.mainTexture;relief.mainTexture=assets.Stone.mainTexture;ashlar.SetFloat("_Glossiness",.1f);
+            bronze.mainTexture=assets.Metal.mainTexture;
+            bronze.SetFloat("_Metallic",.57f);bronze.SetFloat("_Glossiness",.49f);
+            var stoneNormal=assets.Stone.GetTexture("_BumpMap");
+            if(stoneNormal){
+                foreach(var m in new[]{ashlar,relief}){
+                    m.EnableKeyword("_NORMALMAP");m.SetTexture("_BumpMap",stoneNormal);m.SetFloat("_BumpScale",.62f);
+                }
+            }
             // Broken rose windows hang beyond the rim. Amber light on the
             // cardinal gates makes rotation legible even without the HUD.
             for(int gate=0;gate<4;gate++){
@@ -176,6 +184,31 @@ namespace EmberArena
                 float a=i*Mathf.PI/12;var dir=Direction(a);var q=Quaternion.LookRotation(dir,Vector3.up);
                 for(int j=0;j<3;j++)filigree.Box(dir*(19.0f+j*.52f)+Vector3.up*.031f,new Vector3(.045f+j*.13f,.006f,.21f),q);
                 if(i%3==0){var c=dir*5.7f+Vector3.up*.028f;filigree.Box(c,new Vector3(.075f,.007f,1.4f),q);filigree.Box(c,new Vector3(.65f,.007f,.07f),q);}
+            }
+            // A tide clock carved into the floor. All 96 former edge/centre
+            // GameObjects share the existing metal and masonry batches.
+            for(int i=0;i<64;i++){
+                var d=Direction(i*Mathf.PI/32);
+                (i%8==0?copper:dark).Box(d*23.75f+Vector3.up*.025f,new Vector3(.5f,.04f,.20f),Quaternion.LookRotation(d));
+            }
+            for(int i=0;i<24;i++){
+                var n=Direction(i*Mathf.PI/12);var side=Vector3.Cross(Vector3.up,n);
+                var p=n*22.48f+Vector3.up*.029f;
+                (i%3==0?magenta:filigree).Quad(p-n*.48f,p-side*.15f,p+n*.55f,p+side*.15f);
+                if(i%3==0){
+                    Vector3 origin=n*2+Vector3.up*.021f;
+                    dark.Box(origin,new Vector3(.14f,.014f,.52f),Quaternion.LookRotation(n));
+                }
+                // Long, forked hour hands and suture-like enamel inlays.
+                float length=i%3==0?2.45f:1.04f;
+                var c=n*12+Vector3.up*.022f;
+                dark.Quad(c-n*length,c-side*.52f,c+n*length,c+side*.52f);
+                c+=Vector3.up*.007f;
+                filigree.Quad(c-n*length,c-side*.26f,c+n*length,c+side*.26f);
+                for(int sign=-1;sign<=1;sign+=2){
+                    Vector3 a=c+side*(sign*.62f);
+                    filigree.Quad(a-n*.51f,a-side*.06f,a+n*.51f,a+side*.06f);
+                }
             }
             masonry.Finish(t,assets,"Cathedral ashlar and voussoirs",ashlar);pale.Finish(t,assets,"Carved ribs and capitals",relief);
             dark.Finish(t,assets,"Obsidian trim, spires and inlaid rings",shadow);filigree.Finish(t,assets,"Copper floor sigils",bronze);

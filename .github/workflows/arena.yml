@@ -117,11 +117,11 @@ jobs:
           $log = Join-Path $out 'Player.log'
           $argsList = @('-force-d3d11','-force-driver-type-warp','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log,'-arena-smoke',$out.FullName)
           $p = Start-Process -FilePath '.\game\EmberAbyss\EmberAbyss.exe' -ArgumentList $argsList -PassThru
-          if (!$p.WaitForExit(240000)) { $p.Kill(); throw 'Timeout during native gameplay' }
+          if (!$p.WaitForExit(450000)) { $p.Kill(); throw 'Timeout during native gameplay' }
           Get-Content $log | Select-String 'EMBER|Exception|error' | Select-Object -Last 25
-          if ($p.ExitCode -ne 0 -or !(Select-String -Quiet 'EMBER SMOKE PASS' -Path $log)) { throw "Player failed ($($p.ExitCode))" }
+          if ($p.ExitCode -ne 0 -or !(Select-String -Quiet 'EMBER BELL PASS' -Path $log) -or !(Select-String -Quiet 'EMBER SMOKE PASS' -Path $log)) { throw "Player failed ($($p.ExitCode))" }
           if (Select-String -Quiet 'Exception:|EMBER SMOKE FAIL' -Path $log) { throw 'Unity runtime error' }
-          if ((Get-ChildItem smoke -Filter *.png | Where-Object Length -gt 0).Count -ne 45) { throw 'Missing captures' }
+          if ((Get-ChildItem smoke -Filter *.png | Where-Object Length -gt 0).Count -ne 51) { throw 'Missing captures' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

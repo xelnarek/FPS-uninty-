@@ -23,6 +23,20 @@ namespace EmberArena
         Text ultimateStatus,ultimateCaption,heroPowerDetail;Image ultimateButton;int lastPowerKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil;
         Text[][] settingsPages;
         readonly Text[] settingsTabs=new Text[3];
+        Text bellVoice,verse,verseName;
+        Image verseCard;
+        readonly Text[] sealMarkers=new Text[3];
+        int previousVerse=-1;
+        static readonly string[] bellDialogue={"Słyszysz dzwon? Nie liczy godzin. Liczy tych, którzy jeszcze oddychają.","A jednak bije dwa razy. Przecież nikogo tu ze mną nie ma.","Pod katedrą śpi morze. Zostawiono mi klucz. Tobie zostawiono wybór.","Weź moją tarczę. Tylko nie patrz, czyja twarz jest po drugiej stronie.","Wypuściłeś moje dzieci. Dawno już nie polowały w świetle.","To nie jest echo. Pod kamieniem ktoś oddycha razem ze mną.","Tak długo dzwoniłem, aż wreszcie nauczyłeś się otwierać drzwi.","Nie ma żadnych drzwi. To ja jestem przejściem."};
+        static readonly string[] bellSpeakers={"DZWONNIK","STRAŻNIK ISKRY","DZWONNIK","DZWONNIK","MATKA GŁĘBI","STRAŻNIK ISKRY","DZWONNIK","STRAŻNIK ISKRY"};
+        static readonly string[] bellTitles={"I    /   Puste wieże","II   /   Głosy w krypcie","III  /   Srebrna tarcza","IV  /   Sześć par skrzydeł","V   /   Przejście"};
+        static readonly string[] bellRecords={
+            "Wszystkie dzwony zdjęto sto lat temu. Jeden wciąż bije.",
+            "Pod posadzką jest morze. Pod morzem stoi druga katedra.",
+            "Na odwrocie tarczy ktoś wyrył twoją twarz. Jako dziecko.",
+            "Ostrza wróciły do gniazda. Wołały cię po imieniu.",
+            "Wrota nie miały zamka. Miały puls. Twój."};
+        static readonly string[] bellKeys={"PROLOG","ZNAJDŹ OKO","WEŹ TARCZĘ","WEŹ OSTRZA","OBIE DROGI"};
         Text capSetting,introSetting,sanitySetting,sanityText;Image sanityPanel,sanityFill;int lastSanityKey=-1;
         int optionPage,frameCap;
         Text sigilPage,redraw,heroShortcut,pactSwitch,perkSubtitle;
@@ -84,6 +98,16 @@ namespace EmberArena
             Digits(high.transform,best,new Vector2(28,0),18,9);
             for(int i=0;i<4;i++){reticle[i]=Panel(safeRoot,"Aim ray "+i,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,i<2?new Vector2(6,2):new Vector2(2,6),ivory);reticle[i].raycastTarget=false;}
             Panel(safeRoot,"Aim dot",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(2,2),ivory).raycastTarget=false;
+            var bottom=new Vector2(.5f,0);
+            verseCard=Panel(safeRoot,"Głosy zza przypływu",bottom,bottom,new Vector2(0,64),new Vector2(326,65),new Color(.013f,.009f,.028f,.88f));
+            verseCard.sprite=plate;verseCard.raycastTarget=false;
+            verseName=Label(verseCard.transform,"",11,Gold,new Vector2(0,21),new Vector2(310,16));
+            verse=Label(verseCard.transform,"",14,ivory,new Vector2(0,-8),new Vector2(312,42));
+            verseName.raycastTarget=verse.raycastTarget=false;verseCard.gameObject.SetActive(false);
+            for(int i=0;i<3;i++){
+                var marker=sealMarkers[i]=Label(safeRoot,"^",20,i==0?new Color(.94f,.66f,1):i==1?Ice:Gold,Vector2.zero,new Vector2(24,22));
+                marker.raycastTarget=false;marker.gameObject.SetActive(false);
+            }
             // Four diagonal rays form a separate critical marker, without moving or hiding the aim point.
             for(int i=0;i<4;i++){
                 float angle=(45+i*90)*Mathf.Deg2Rad;var direction=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
@@ -263,6 +287,9 @@ namespace EmberArena
             introSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Gold,()=>{
                 StoreOption(EmberPrologue.PlayKey,(EmberPrologue.PlayMode+1)%3);RefreshSettings();
             });
+            bellVoice=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{
+                game.Bell.SetVoice(!game.Bell.VoiceOn);RefreshSettings();
+            });
             string[] names={"OBRAZ","STEROWANIE","DŹWIĘK I INTRO"};
             for(int i=0;i<names.Length;i++){
                 int tab=i;
@@ -272,7 +299,7 @@ namespace EmberArena
             settingsPages=new[]{
                 new[]{qualityText,darknessText,capSetting,fpsText,motionText,paletteText,sanitySetting},
                 new[]{sensitivityText,fovText,invertText,aimText,layoutText,opacityText,guardText},
-                new[]{volumeText,ambientText,introSetting}
+                new[]{volumeText,ambientText,introSetting,bellVoice}
             };
         }
         void StoreOption(string key,int value){
@@ -305,6 +332,7 @@ namespace EmberArena
         void RefreshSettings(){
             sanitySetting.text="POWIDOKI / SZEPTY  /  "+(game.Renderer.SanityEffects?"WŁ.":"WYŁ.");
             capSetting.text="LIMIT  /  "+frameCap+" FPS";
+            bellVoice.text="GŁOSY KATEDRY / "+(game.Bell.VoiceOn?"WŁ.":"NAPISY");
             introSetting.text="PROLOG   /   "+new[]{"PIERWSZA GRA","ZAWSZE","TYLKO RĘCZNIE"}[EmberPrologue.PlayMode];
             fpsText.text="LICZNIK FPS / "+(fpsEnabled?"WŁ.":"WYŁ.");darknessText.text="MGŁA / "+new[]{"WYŁ.","OTCHŁAŃ","GŁĘBIA"}[game.Renderer.Darkness];qualityText.text="GRAFIKA / "+game.Renderer.QualityName+" / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text="EFEKTY / "+Mathf.RoundToInt(game.Audio.SfxVolume*100)+"%";sensitivityText.text="CZUŁOŚĆ  /  "+Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text="WSTRZĄSY  /  "+(game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE");fovText.text="POLE WIDZENIA / "+Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text="ODWRÓĆ Y / "+(game.Player.InvertY?"TAK":"NIE");layoutText.text="DOTYK / "+new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text="PRZEZROCZ. / "+Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";ambientText.text="TŁO / "+Mathf.RoundToInt(game.Audio.AmbientVolume*100)+"%";paletteText.text="SKÓRKA / "+game.Player.PaletteName+" ("+game.Player.NextPaletteHint+")";aimText.text="ASYSTA / "+new[]{"WYŁ.","LEKKA","NORMALNA","MOCNA"}[game.Player.AssistLevel];guardText.text="ZNAK BARIERY / "+(game.Player.GuardVisible?"WŁ.":"WYŁ.");}
         void ChangeQuality(){int q=(game.Renderer.Quality+1)%3;game.Renderer.SetQuality(q);PlayerPrefs.SetInt("emberarena.render",q);PlayerPrefs.Save();RefreshSettings();}
@@ -486,8 +514,9 @@ namespace EmberArena
         void BuildCodex(){
             var panel=Panel(overlay.transform,"Kodeks Otchłani",Mid,Mid,Vector2.zero,new Vector2(740,500),Ink);panel.sprite=plate;codexCard=panel.gameObject;
             Label(panel.transform,"KODEKS OTCHŁANI",29,Gold,new Vector2(0,211),new Vector2(700,46)).fontStyle=FontStyle.Bold;
-            MenuButton(panel.transform,"BESTIARIUSZ",new Vector2(-170,162),new Vector2(310,40),Slate,Ice,()=>{codexTab=0;codexPage=0;RefreshCodex();}).fontSize=16;
-            MenuButton(panel.transform,"OSIĄGNIĘCIA",new Vector2(170,162),new Vector2(310,40),Slate,Gold,()=>{codexTab=1;codexPage=0;RefreshCodex();}).fontSize=16;
+            MenuButton(panel.transform,"BESTIARIUSZ",new Vector2(-226,162),new Vector2(215,40),Slate,Ice,()=>{codexTab=0;codexPage=0;RefreshCodex();}).fontSize=16;
+            MenuButton(panel.transform,"OSIĄGNIĘCIA",new Vector2(0,162),new Vector2(215,40),Slate,Gold,()=>{codexTab=1;codexPage=0;RefreshCodex();}).fontSize=16;
+            MenuButton(panel.transform,"KRONIKA",new Vector2(226,162),new Vector2(215,40),Slate,Gold,()=>{codexTab=2;codexPage=0;RefreshCodex();}).fontSize=16;
             codexSummary=Label(panel.transform,"",15,Ice,new Vector2(-130,115),new Vector2(436,30));
             codexTitleButton=MenuButton(panel.transform,"TYTUŁ",new Vector2(220,115),new Vector2(230,34),Slate,Gold,CycleCodexTitle);codexTitleButton.fontSize=13;
             for(int i=0;i<5;i++){
@@ -502,15 +531,22 @@ namespace EmberArena
             MenuButton(panel.transform,"WRÓĆ DO KUŹNI",new Vector2(205,-218),new Vector2(235,42),Gold,Ink,OpenWorkshop).fontSize=15;codexCard.SetActive(false);
         }
         void OpenCodex(){if(!game.AtRest)return;shopCard.SetActive(false);rankingCard.SetActive(false);menuCard.SetActive(false);trainingCard.SetActive(false);codexCard.SetActive(true);codexTab=0;codexPage=0;RefreshCodex();ReflowMenu();}
-        int CodexPages=>((codexTab==0?ArenaCodex.EnemyCount:ArenaCodex.AchievementCount)+4)/5;
+        int CodexItems=>codexTab==2?bellTitles.Length:codexTab==0?ArenaCodex.EnemyCount:ArenaCodex.AchievementCount;
+        int CodexPages=>(CodexItems+4)/5;
         void ChangeCodexPage(int delta){codexPage=(codexPage+CodexPages+delta)%CodexPages;RefreshCodex();}
         void CycleCodexTitle(){if(!game.AtRest)return;int n=game.Profile.equippedTitle;for(int i=0;i<=ArenaCodex.AchievementCount;i++){n++;if(n>=ArenaCodex.AchievementCount)n=-1;if(n==-1||game.Profile.HasAchievement(n)){game.SelectTitle(n);break;}}RefreshCodex();}
         void RefreshCodex(){
-            var p=game.Profile;codexSummary.text=codexTab==0?"ODKRYTE TYPY "+p.Discovered+" / "+ArenaCodex.EnemyCount:"ODZNACZENIA "+p.Achievements+" / "+ArenaCodex.AchievementCount;
+            var p=game.Profile;codexSummary.text=codexTab==2?"DZWON POD KATEDRĄ  /  FRAGMENTY":codexTab==0?"ODKRYTE TYPY "+p.Discovered+" / "+ArenaCodex.EnemyCount:"ODZNACZENIA "+p.Achievements+" / "+ArenaCodex.AchievementCount;
             codexTitleButton.text="TYTUŁ: "+p.Title;codexTitleButton.transform.parent.gameObject.SetActive(codexTab==1);
             codexPageText.text=(codexPage+1)+" / "+CodexPages;
             for(int i=0;i<5;i++){
-                int index=codexPage*5+i;bool shown=index<(codexTab==0?ArenaCodex.EnemyCount:ArenaCodex.AchievementCount);codexRows[i].SetActive(shown);if(!shown)continue;
+                int index=codexPage*5+i;bool shown=index<CodexItems;codexRows[i].SetActive(shown);if(!shown)continue;
+                if(codexTab==2){
+                    bool known=p.KnowsVerse(index);
+                    codexName[i].text=bellTitles[index];codexDetail[i].text=known?bellRecords[index]:"Jeszcze nie słyszysz tej części opowieści.";
+                    codexStatus[i].text=known?"ODCZYTANO":bellKeys[index];codexStatus[i].color=known?Ice:Gold;
+                    continue;
+                }
                 if(codexTab==0){var kind=(EnemyKind)index;int count=p.KillsOf(kind);codexName[i].text=ArenaCodex.Name(kind);codexDetail[i].text=ArenaCodex.Tactic(kind);codexStatus[i].text=count>0?"POK. "+count:"NIEODKRYTY";codexStatus[i].color=count>0?Ice:new Color(.65f,.60f,.62f);}
                 else{bool achieved=p.HasAchievement(index);codexName[i].text=ArenaCodex.Achievement(index);codexDetail[i].text=ArenaCodex.Objective(index);codexStatus[i].text=achieved?"ZDOBYTE":"+"+ArenaCodex.Reward(index)+" PD";codexStatus[i].color=achieved?Gold:Ice;}
             }
@@ -539,6 +575,11 @@ namespace EmberArena
         public bool VerifySmokeRanking(){if(!game.SmokeMode)return false;OpenRanking();return rankingCard.activeSelf&&game.Profile.topRuns.Length>0&&rankingBody.text.Contains(game.Profile.topRuns[0].score+" PKT");}
         void OpenWorkshop(){if(!game.AtRest)return;heroCard.SetActive(false);codexCard.SetActive(false);rankingCard.SetActive(false);menuCard.SetActive(false);trainingCard.SetActive(false);shopCard.SetActive(true);RefreshWorkshop();}
         public void OpenSmokeSigils(){if(game.SmokeMode){sigils=true;OpenWorkshop();}}
+        public bool VerifyBellCodex(){
+            if(!game.SmokeMode||!game.AtRest)return false;
+            OpenCodex();codexTab=2;codexPage=0;RefreshCodex();
+            return codexCard.activeSelf&&VerifySmokeMenuBounds()&&codexStatus[4].text=="ODCZYTANO";
+        }
         public void OpenSmokeWorkshop(){if(game.SmokeMode)OpenWorkshop();}
         void RefreshWorkshop(){
             var p=game.Profile;
@@ -867,8 +908,40 @@ namespace EmberArena
             float fraction=rules.Level==1?rules.Gems/10f:rules.Level==2?(rules.Gems-10)/60f:rules.Level==3?rules.Charges/150f:1;
             progressFill.rectTransform.sizeDelta=new Vector2(180*Mathf.Clamp01(fraction),0);
         }
+        void BellOverlay(){
+            var bell=game.Bell;
+            int id=bell.CurrentLine;
+            if(id!=previousVerse){
+                previousVerse=id;verseCard.gameObject.SetActive(id>=0);
+                if(id>=0){verseName.text=bellSpeakers[id];verse.text=bellDialogue[id];}
+            }
+            var player=game.Player.transform;
+            for(int i=0;i<3;i++){
+                var m=sealMarkers[i];bool show=bell.Showing(i);
+                if(show!=m.gameObject.activeSelf)m.gameObject.SetActive(show);
+                if(!show)continue;
+                var delta=bell.Position(i)-player.position;
+                float angle=-Mathf.Atan2(Vector3.Dot(player.right,delta),Vector3.Dot(player.forward,delta))*Mathf.Rad2Deg;
+                var turn=Quaternion.Euler(0,0,angle);
+                m.rectTransform.localRotation=turn;
+                m.rectTransform.anchoredPosition=turn*(Vector3.up*(i==2?86:64));
+            }
+        }
         public void MarkStage(){stageUntil=Time.unscaledTime+2.2f;lastStageKey=-1;}
         void UpdateStage(float time){
+            BellOverlay();
+            var ritual=game.Bell.Rules;
+            if(ritual.Visible){
+                int left=Mathf.CeilToInt(ritual.Remaining);
+                int ritualKey=-10-(int)ritual.State*100-left-ritual.Shots*1000;
+                if(lastStageKey==ritualKey)return;
+                lastStageKey=ritualKey;
+                stageText.text=ritual.State==TollState.Calling?"WEJDŹ W OKO  /  "+left+" s\nDzwon pod katedrą":
+                    ritual.State==TollState.Fork?"WYBIERZ ZNAK  /  "+left+" s\nTarcza + PŻ lub ostrza":
+                    ritual.State==TollState.Shelter?"OSŁONA   •   +20 PD\nZdrowie i spokój":
+                    ritual.State==TollState.Swarm?"ŁOWY   •   +20 PD\nOstrza: "+ritual.Shots+"   /   "+left+" s":"GŁĘBIA MILCZY\nRytuał wygasł";
+                stageText.color=ritual.State==TollState.Shelter?Ice:Gold;return;
+            }
             int stage=game.Stages.Stage;
             bool cleared=Time.unscaledTime<stageUntil&&stage>1;
             int seconds=stage==1?Mathf.CeilToInt(Mathf.Max(0,30-time)):stage==4?Mathf.CeilToInt(Mathf.Max(0,150-time)):0;
