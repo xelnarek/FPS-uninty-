@@ -62,6 +62,23 @@ namespace EmberArena.Editor
                 anchor=new Material(standard);AssetDatabase.CreateAsset(anchor,"Assets/Resources/ArenaShaderAnchor.mat");
             }
             anchor.EnableKeyword("_EMISSION");anchor.EnableKeyword("_NORMALMAP");anchor.SetTexture("_BumpMap",Resources.Load<Texture2D>("ArenaStoneNormal"));anchor.SetColor("_EmissionColor",Color.white);EditorUtility.SetDirty(anchor);
+            // Keep the original PBR maps referenced by one build-generated material.
+            // Their tracked import settings carry platform-specific texture limits.
+            var basaltPath="Assets/Resources/OpenBasaltAnchor.mat";
+            var basalt=AssetDatabase.LoadAssetAtPath<Material>(basaltPath);
+            if(!basalt){
+                var standard=Shader.Find("Standard");
+                if(!standard)throw new BuildFailedException("Built-in Standard shader not found for basalt.");
+                basalt=new Material(standard);AssetDatabase.CreateAsset(basalt,basaltPath);
+            }
+            var albedo=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/WetBasalt_Albedo.png");
+            var normal=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/WetBasalt_Normal.png");
+            var packed=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/WetBasalt_MetalAO_Smooth.png");
+            if(!albedo||!normal||!packed)throw new BuildFailedException("Basalt PBR source maps are missing.");
+            basalt.mainTexture=albedo;basalt.SetTexture("_BumpMap",normal);basalt.SetFloat("_BumpScale",.65f);basalt.EnableKeyword("_NORMALMAP");
+            basalt.SetTexture("_MetallicGlossMap",packed);basalt.SetTexture("_OcclusionMap",packed);
+            basalt.SetFloat("_GlossMapScale",.42f);basalt.SetFloat("_OcclusionStrength",.7f);basalt.EnableKeyword("_METALLICGLOSSMAP");
+            EditorUtility.SetDirty(basalt);
             AssetDatabase.SaveAssets();
         }
         static void Build(BuildTarget target,string path)

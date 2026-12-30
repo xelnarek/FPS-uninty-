@@ -1,8 +1,8 @@
-# Original Ember Abyss material library (staged, not activated)
+# Original Ember Abyss material library — open arena prototype
 
 **Art intent:** wet, near-black blue-grey basalt/obsidian with fine rain films and fractured mineral grain; aged bronze with tarnished copper-green corrosion and small raking highlights. Retain the game's restrained saturated combat accents for gameplay signals only. Non-emissive surfaces (no new glow).
 
-These six source maps are intentionally **not in Resources and are not referenced by scripts/scenes/prefabs**, so the existing 1.27 runtime, graph, render settings, Android APK and saved data remain untouched. Unity 6000.6 imports the new textures when the assets are opened, but they enter game builds only if explicitly referenced in the later verified renderer migration. Do not copy them into Resources indiscriminately.
+Prototype: `ArenaBuild.Setup` references the three wet basalt maps from a generated `OpenBasaltAnchor.mat` in Resources. Runtime loads it only for the open-arena floor and rim, falling back to the existing material if unavailable. The bronze set remains staged. This branch is experimental and has not yet passed native visual or mobile performance verification. Built-in render pipeline only. No scene or importer metadata is hand-edited.
 
 ## Files and channel contract
 
