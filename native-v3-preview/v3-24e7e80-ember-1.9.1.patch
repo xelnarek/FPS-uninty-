@@ -1,0 +1,392 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 346aeda..46ef12a 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -13,11 +13,11 @@ android {
+   compileSdk { version = release(37) { minorApiLevel = 0 } }
+ 
+   defaultConfig {
+-    applicationId = "com.aistudio.infernalwave.wzirst"
++    applicationId = "com.xelnarek.emberabyss.v3preview"
+     minSdk = 24
+     targetSdk = 37
+-    versionCode = 1
+-    versionName = "1.0"
++    versionCode = 191
++    versionName = "1.9.1-v3-preview"
+ 
+     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+   }
+diff --git a/app/src/main/java/com/example/game/engine/ArenaBoundary.kt b/app/src/main/java/com/example/game/engine/ArenaBoundary.kt
+new file mode 100644
+index 0000000..445258a
+--- /dev/null
++++ b/app/src/main/java/com/example/game/engine/ArenaBoundary.kt
+@@ -0,0 +1,48 @@
++package com.example.game.engine
++
++import com.example.game.math.Vec3
++import kotlin.math.sqrt
++
++/** Non-allocating safety perimeter shared by ground, air, dodge and jump-pad movement. */
++internal object ArenaBoundary {
++    const val SAFE_RADIUS = GameConstants.ARENA_RADIUS - 0.8f
++    private const val SAFE_RADIUS_SQ = SAFE_RADIUS * SAFE_RADIUS
++
++    /** Returns true when position or velocity required correction. */
++    fun enforce(pos: Vec3, velocity: Vec3): Boolean {
++        if (!pos.x.isFinite() || !pos.y.isFinite() || !pos.z.isFinite() ||
++            !velocity.x.isFinite() || !velocity.y.isFinite() || !velocity.z.isFinite()) {
++            pos.set(0f, GameConstants.PLAYER_EYE_HEIGHT, 0f)
++            velocity.set(0f, 0f, 0f)
++            return true
++        }
++        var corrected = false
++        val radiusSq = pos.x * pos.x + pos.z * pos.z
++        if (!radiusSq.isFinite()) {
++            pos.set(0f, GameConstants.PLAYER_EYE_HEIGHT, 0f)
++            velocity.set(0f, 0f, 0f)
++            return true
++        }
++        if (radiusSq > SAFE_RADIUS_SQ) {
++            val radius = sqrt(radiusSq)
++            val nx = pos.x / radius
++            val nz = pos.z / radius
++            pos.x = nx * SAFE_RADIUS
++            pos.z = nz * SAFE_RADIUS
++            val outward = velocity.x * nx + velocity.z * nz
++            if (outward > 0f) {
++                velocity.x -= outward * nx
++                velocity.z -= outward * nz
++            }
++            corrected = true
++        }
++        if (pos.y < GameConstants.PLAYER_EYE_HEIGHT - .75f) {
++            pos.x *= .94f
++            pos.z *= .94f
++            pos.y = GameConstants.PLAYER_EYE_HEIGHT
++            velocity.set(0f, 0f, 0f)
++            corrected = true
++        }
++        return corrected
++    }
++}
+diff --git a/app/src/main/java/com/example/game/engine/ArenaSecret.kt b/app/src/main/java/com/example/game/engine/ArenaSecret.kt
+new file mode 100644
+index 0000000..fcf180d
+--- /dev/null
++++ b/app/src/main/java/com/example/game/engine/ArenaSecret.kt
+@@ -0,0 +1,33 @@
++package com.example.game.engine
++
++import kotlin.math.cos
++import kotlin.math.sin
++import kotlin.random.Random
++
++/** One hidden glyph per run, deterministic from a separate seed (daily-compatible). */
++class ArenaSecret {
++    var x: Float = 0f
++        private set
++    var z: Float = 0f
++        private set
++    var active: Boolean = false
++        private set
++
++    fun reset(seed: Int) {
++        val secretRng = Random(seed xor 0x454D4245)
++        val angle = secretRng.nextFloat() * (2f * Math.PI.toFloat())
++        val radius = GameConstants.ARENA_RADIUS - 3.0f - secretRng.nextFloat() * .8f
++        x = cos(angle) * radius
++        z = sin(angle) * radius
++        active = true
++    }
++
++    fun tryCollect(px: Float, py: Float, pz: Float): Boolean {
++        if (!active || !px.isFinite() || !py.isFinite() || !pz.isFinite() ||
++            kotlin.math.abs(py - GameConstants.PLAYER_EYE_HEIGHT) > 1.0f) return false
++        val dx = px - x; val dz = pz - z
++        if (dx * dx + dz * dz > 1.25f * 1.25f) return false
++        active = false
++        return true
++    }
++}
+diff --git a/app/src/main/java/com/example/game/engine/GameModels.kt b/app/src/main/java/com/example/game/engine/GameModels.kt
+index 0a81c94..fa716a4 100644
+--- a/app/src/main/java/com/example/game/engine/GameModels.kt
++++ b/app/src/main/java/com/example/game/engine/GameModels.kt
+@@ -3,7 +3,7 @@ package com.example.game.engine
+ import com.example.game.math.Vec3
+ 
+ object GameConstants {
+-    const val ARENA_RADIUS = 24.0f
++    const val ARENA_RADIUS = 27.0f
+     const val VOID_DEATH_Y = -6.5f
+     const val PLAYER_EYE_HEIGHT = 2.0f
+     const val PLAYER_HIT_RADIUS = 0.72f
+diff --git a/app/src/main/java/com/example/game/engine/GameSimulation.kt b/app/src/main/java/com/example/game/engine/GameSimulation.kt
+index f0a68a7..7cbe8f8 100644
+--- a/app/src/main/java/com/example/game/engine/GameSimulation.kt
++++ b/app/src/main/java/com/example/game/engine/GameSimulation.kt
+@@ -73,6 +73,7 @@ class GameSimulation(
+     private val spawnDirector = SpawnDirector()
+     private val frameInput = InputController.FrameInput()
+     private var rng = Random(2026)
++    val arenaSecret = ArenaSecret()
+ 
+     private val tacticalHost = object : TacticalCombatHost {
+         override val playerPos: Vec3 get() = this@GameSimulation.playerPos
+@@ -804,7 +805,9 @@ class GameSimulation(
+         activeMode = selectedMode
+         activeDifficulty = selectedDifficulty
+         activeCurses = if (activeMode == GameMode.DAILY) dailyCursesForToday() else selectedCurses
+-        rng = if (activeMode == GameMode.DAILY) Random(dailySeedForToday()) else Random(System.nanoTime().toInt() xor 2026)
++        val runSeed = if (activeMode == GameMode.DAILY) dailySeedForToday() else System.nanoTime().toInt() xor 2026
++        rng = Random(runSeed)
++        arenaSecret.reset(runSeed)
+         spawnDirector.reset(rng)
+         bossRushBreatherTimer = if (activeMode == GameMode.BOSS_RUSH) 1.0f else 0f
+         bossRushCleared = 0
+@@ -1031,13 +1034,21 @@ class GameSimulation(
+         updateCameraLook(realDt)
+         updatePlayerPhysics(dt)
+ 
+-        if (playerPos.y < 0.25f) {
+-            playerPos.y = GameConstants.PLAYER_EYE_HEIGHT
+-            if (playerVel.y < 0f) playerVel.y = 0f
++        // Second pass guards displacement after pillar/platform collision.
++        if (ArenaBoundary.enforce(playerPos, playerVel) &&
++            playerPos.y <= GameConstants.PLAYER_EYE_HEIGHT) {
+             grounded = true
+             doubleJumpAvailable = true
+         }
+ 
++        if (arenaSecret.tryCollect(playerPos.x, playerPos.y, playerPos.z)) {
++            dropGemsRaw(arenaSecret.x, .6f, arenaSecret.z, 3)
++            spawnBurst(arenaSecret.x, .5f, arenaSecret.z, 16, .32f, .9f, .86f, 4.5f)
++            audio.playLevelUpChord(1)
++            powerUpBanner = "ODKRYTO SEKRET · ZAKAZANY GLIF"
++            powerUpBannerPulse = 1.65f
++        }
++
+         updateWeapon(realDt, dt)
+         updateArenaEvents(realDt, dt)
+         if (activeMode == GameMode.BOSS_RUSH) {
+@@ -1279,24 +1290,11 @@ class GameSimulation(
+         playerPos.y += playerVel.y * dt
+         playerPos.z += playerVel.z * dt
+ 
+-        // Arena edge containment barrier (prevents falling off the map during strafes, dashes, or jumps)
+-        val maxRimR = GameConstants.ARENA_RADIUS - 0.68f
+-        var distXZSq = playerPos.x * playerPos.x + playerPos.z * playerPos.z
+-        if (distXZSq > maxRimR * maxRimR) {
+-            val distXZ = sqrt(distXZSq).coerceAtLeast(1e-4f)
+-            val nx = playerPos.x / distXZ
+-            val nz = playerPos.z / distXZ
+-            playerPos.x = nx * maxRimR
+-            playerPos.z = nz * maxRimR
+-            val outwardVn = playerVel.x * nx + playerVel.z * nz
+-            if (outwardVn > 0f) {
+-                if (outwardVn > 10.5f) {
+-                    spawnBurst(playerPos.x, playerPos.y - 0.5f, playerPos.z, 4, 0.45f, 0.72f, 1.0f, 4.5f)
+-                }
+-                playerVel.x -= outwardVn * nx
+-                playerVel.z -= outwardVn * nz
+-            }
+-            distXZSq = maxRimR * maxRimR
++        // Containment and recovery share one tested, allocation-free rule.
++        val beforeSpeed = hypot(playerVel.x, playerVel.z)
++        val recovered = ArenaBoundary.enforce(playerPos, playerVel)
++        if (recovered && beforeSpeed - hypot(playerVel.x, playerVel.z) > 10.5f) {
++            spawnBurst(playerPos.x, playerPos.y - 0.5f, playerPos.z, 4, 0.45f, 0.72f, 1.0f, 4.5f)
+         }
+ 
+         // Arena disk floor collision
+@@ -2346,7 +2344,9 @@ class GameSimulation(
+     }
+ 
+     private fun spawnWaveEvent(kind: EnemyKind, angleRad: Float, distance: Float, count: Int) {
+-        val clampedDist = distance.coerceAtMost(GameConstants.ARENA_RADIUS - 2.2f)
++        // Original opening beats stay familiar; the expanded outer lane is used by later waves.
++        val scaledDist = if (elapsedSeconds < 12.0) distance else distance * (GameConstants.ARENA_RADIUS / 24f)
++        val clampedDist = scaledDist.coerceAtMost(GameConstants.ARENA_RADIUS - 2.2f)
+         val baseX = cos(angleRad) * clampedDist
+         val baseZ = sin(angleRad) * clampedDist
+         when (kind) {
+@@ -3140,7 +3140,7 @@ class GameSimulation(
+ 
+             sq.orbitAngle += sq.orbitDir * 0.14f * dt
+             sq.spinAngle += 0.95f * dt
+-            val r = 18.8f
++            val r = 18.8f * (GameConstants.ARENA_RADIUS / 24f)
+             sq.pos.x = cos(sq.orbitAngle) * r
+             sq.pos.z = sin(sq.orbitAngle) * r
+             sq.pos.y = 4.4f + sin(sq.age * 1.1f) * 0.55f
+diff --git a/app/src/main/java/com/example/game/render/ProceduralAssets.kt b/app/src/main/java/com/example/game/render/ProceduralAssets.kt
+index 4f234c2..28b7321 100644
+--- a/app/src/main/java/com/example/game/render/ProceduralAssets.kt
++++ b/app/src/main/java/com/example/game/render/ProceduralAssets.kt
+@@ -1,5 +1,6 @@
+ package com.example.game.render
+ 
++import com.example.game.engine.GameConstants
+ import android.graphics.Bitmap
+ import android.graphics.Color
+ import android.opengl.GLES30
+@@ -317,9 +318,9 @@ class ProceduralAssets {
+     val sigilTextureId: Int
+ 
+     init {
+-        arenaTopMesh = buildArenaTop(24f, 64)
+-        arenaRimMesh = buildArenaRim(24f, 64)
+-        arenaEdgeRuneMesh = buildEdgeRunes(23.5f, 24)
++        arenaTopMesh = buildArenaTop(GameConstants.ARENA_RADIUS, 72)
++        arenaRimMesh = buildArenaRim(GameConstants.ARENA_RADIUS, 72)
++        arenaEdgeRuneMesh = buildEdgeRunes(GameConstants.ARENA_RADIUS - .5f, 28)
+         pillarBodyMesh = buildCoverPillarBody(1.25f, 1.65f, 8)
+         pillarRuneMesh = buildCoverPillarRune(1.28f, 1.65f, 8)
+         daggerMesh = buildDagger()
+diff --git a/app/src/main/java/com/example/game/render/RetroGlRenderer.kt b/app/src/main/java/com/example/game/render/RetroGlRenderer.kt
+index ed58ac2..b52152a 100644
+--- a/app/src/main/java/com/example/game/render/RetroGlRenderer.kt
++++ b/app/src/main/java/com/example/game/render/RetroGlRenderer.kt
+@@ -601,6 +601,16 @@ class RetroGlRenderer(
+         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, a.whiteTextureId)
+         drawMesh(a.arenaEdgeRuneMesh, 0.25f, 0.08f, 0.06f, edgeR, edgeG, edgeB)
+ 
++        // Subtle hidden glyph in the outer ring; no extra lights or mesh allocation.
++        if (simulation.arenaSecret.active) {
++            val secret = simulation.arenaSecret
++            Matrix.setIdentityM(modelMatrix, 0)
++            Matrix.translateM(modelMatrix, 0, secret.x, .35f + .06f*sin(tSec*2.7f), secret.z)
++            Matrix.rotateM(modelMatrix, 0, tSec*32f, 0f, 1f, 0f)
++            Matrix.scaleM(modelMatrix, 0, .35f, .35f, .35f)
++            drawMesh(a.octahedronMesh, .12f, .36f, .32f, .12f, .85f, .74f)
++        }
++
+         // Low obsidian cover pillars with pulsing body rune & floating crown halo
+         val pulse = 0.74f + 0.26f * sin(tSec * 2.6f)
+         for (idx in com.example.game.engine.GameConstants.ARENA_PILLARS.indices) {
+@@ -958,8 +968,8 @@ class RetroGlRenderer(
+         val flamePulse = 0.85f + 0.15f * sin(tSec * 5.2f)
+         for (i in 0 until brazierCount) {
+             val ang = (i.toFloat() / brazierCount) * 6.28318f + 0.25f
+-            val bx = cos(ang) * 21.8f
+-            val bz = sin(ang) * 21.8f
++            val bx = cos(ang) * (com.example.game.engine.GameConstants.ARENA_RADIUS - 2.2f)
++            val bz = sin(ang) * (com.example.game.engine.GameConstants.ARENA_RADIUS - 2.2f)
+             Matrix.setIdentityM(modelMatrix, 0)
+             Matrix.translateM(modelMatrix, 0, bx, 0f, bz)
+             Matrix.rotateM(modelMatrix, 0, (-ang * 57.2958f), 0f, 1f, 0f)
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 3f2c29a..3996cad 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+-    <string name="app_name">Kapi-Kluska Infernal Wave</string>
+-    <string name="title_main">KAPI-KLUSKA</string>
+-    <string name="title_sub">PIEKIELNA FALA</string>
++    <string name="app_name">Ember Abyss V3 Preview</string>
++    <string name="title_main">EMBER ABYSS</string>
++    <string name="title_sub">V3 / OTCHŁAŃ</string>
+     <string name="action_play">GRAJ</string>
+     <string name="action_resume">WZNÓW</string>
+     <string name="action_restart">OD NOWA</string>
+diff --git a/app/src/test/java/com/example/game/engine/ArenaBoundaryTest.kt b/app/src/test/java/com/example/game/engine/ArenaBoundaryTest.kt
+new file mode 100644
+index 0000000..f8a1b06
+--- /dev/null
++++ b/app/src/test/java/com/example/game/engine/ArenaBoundaryTest.kt
+@@ -0,0 +1,46 @@
++package com.example.game.engine
++
++import com.example.game.math.Vec3
++import org.junit.Assert.*
++import org.junit.Test
++
++class ArenaBoundaryTest {
++    @Test fun radialClampPreservesHeightAndTangent() {
++        val p = Vec3(40f, 9f, 0f)
++        val v = Vec3(17f, 4f, 6f)
++        assertTrue(ArenaBoundary.enforce(p, v))
++        assertEquals(ArenaBoundary.SAFE_RADIUS, p.x, .001f)
++        assertEquals(9f, p.y, .001f)
++        assertEquals(0f, v.x, .001f)
++        assertEquals(6f, v.z, .001f)
++        assertEquals(4f, v.y, .001f)
++    }
++    @Test fun recoveryFromVoidAndMalformedPosition() {
++        val p = Vec3(Float.NaN, -20f, Float.POSITIVE_INFINITY)
++        val v = Vec3(99f, -20f, 99f)
++        assertTrue(ArenaBoundary.enforce(p, v))
++        assertEquals(0f, p.x, .001f)
++        assertEquals(GameConstants.PLAYER_EYE_HEIGHT, p.y, .001f)
++        assertEquals(0f, p.z, .001f)
++        assertEquals(0f, v.lengthSq(), .001f)
++    }
++    @Test fun leavesNormalMotionAndInwardVelocityAlone() {
++        val p = Vec3(5f, 7f, 4f)
++        val v = Vec3(3f, 2f, 5f)
++        assertFalse(ArenaBoundary.enforce(p, v))
++        assertEquals(5f, p.x, .001f)
++        assertEquals(3f, v.x, .001f)
++        p.set(35f, 3f, 0f); v.set(-4f, 2f, 1f)
++        assertTrue(ArenaBoundary.enforce(p, v))
++        assertEquals(-4f, v.x, .001f)
++    }
++    @Test fun repeatedJumpDashNeverLeavesDisk() {
++        val p = Vec3(ArenaBoundary.SAFE_RADIUS-.4f, 5f, 0f)
++        val v = Vec3(38f, 8f, 22f)
++        repeat(300) {
++            p.addScaled(v,.05f)
++            ArenaBoundary.enforce(p,v)
++            assertTrue(p.x*p.x+p.z*p.z <= ArenaBoundary.SAFE_RADIUS*ArenaBoundary.SAFE_RADIUS+.01f)
++        }
++    }
++}
+diff --git a/app/src/test/java/com/example/game/engine/ArenaSecretTest.kt b/app/src/test/java/com/example/game/engine/ArenaSecretTest.kt
+new file mode 100644
+index 0000000..c088453
+--- /dev/null
++++ b/app/src/test/java/com/example/game/engine/ArenaSecretTest.kt
+@@ -0,0 +1,27 @@
++package com.example.game.engine
++
++import org.junit.Assert.*
++import org.junit.Test
++import kotlin.math.hypot
++
++class ArenaSecretTest {
++    @Test fun expandedArenaAndDeterministicSecret() {
++        assertEquals(27f, GameConstants.ARENA_RADIUS, .001f)
++        val a = ArenaSecret(); val b = ArenaSecret()
++        a.reset(1977); b.reset(1977)
++        assertEquals(a.x,b.x,.0001f); assertEquals(a.z,b.z,.0001f)
++        assertTrue(hypot(a.x,a.z) < ArenaBoundary.SAFE_RADIUS - .8f)
++        assertTrue(hypot(a.x,a.z) > 22f)
++        b.reset(1978)
++        assertTrue(hypot(a.x-b.x,a.z-b.z)>.1f)
++    }
++    @Test fun secretOnlyCollectedOnceAndNotFromHighAbove() {
++        val secret=ArenaSecret(); secret.reset(31)
++        assertFalse(secret.tryCollect(0f,2f,0f))
++        assertFalse(secret.tryCollect(secret.x,10f,secret.z))
++        assertTrue(secret.tryCollect(secret.x,2f,secret.z))
++        assertFalse(secret.active)
++        assertFalse(secret.tryCollect(secret.x,2f,secret.z))
++        secret.reset(31); assertTrue(secret.active)
++    }
++}
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 0f5e693..8b1212f 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -12,7 +12,7 @@ pluginManagement {
+   }
+ }
+ 
+-plugins { id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0" }
++
+ 
+ dependencyResolutionManagement {
+   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
