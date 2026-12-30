@@ -647,11 +647,11 @@ namespace EmberArena
         }
         // Six distinct high-contrast shapes. Silhouettes remain readable in grayscale.
         Sprite Emblem(int k){
-            const int w=64;
+            const int w=128;
             var tex=assets.Own(new Texture2D(w,w,TextureFormat.RGBA32,false));
             var pixels=new Color32[w*w];
             for(int y=0;y<w;y++)for(int x=0;x<w;x++){
-                float u=(x-31.5f)/32,v=(y-31.5f)/32,a=Mathf.Abs(u),r=Mathf.Sqrt(u*u+v*v);
+                float u=(x-(w-1)*.5f)/(w*.5f),v=(y-(w-1)*.5f)/(w*.5f),a=Mathf.Abs(u),r=Mathf.Sqrt(u*u+v*v);
                 bool mark;
                 switch(k){
                     case 0:mark=Mathf.Abs(a-.39f+v*.45f)<.10f||Mathf.Abs(a-.10f+v*.45f)<.065f;break;
@@ -669,7 +669,7 @@ namespace EmberArena
                 }
                 if(mark&&(k==6||r<.86f))pixels[x+y*w]=new Color32(255,255,255,255);
             }
-            tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,w,w),Mid));
+            tex.filterMode=FilterMode.Bilinear;tex.wrapMode=TextureWrapMode.Clamp;tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,w,w),Mid));
         }
 
         void BuildTraining(){

@@ -409,6 +409,15 @@ namespace EmberArena
             int count=boss?(reduced?14:22):(reduced?6:11);
             for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p,tint,true);if(weapon.HasValue&&!game.Player.ReduceMotion)b.Fracture(weapon.Value,i,count,p-game.Player.View.transform.position);}
         }
+        // Cosmetic pickup feedback uses the existing capped flash and shard pools.
+        public void RelicBurst(Vector3 position,RelicKind kind){
+            Material tint=kind==RelicKind.Veil?assets.ProjectileGreen:kind==RelicKind.Haste?assets.ProjectileAmber:assets.ProjectileViolet;
+            Impact(position,tint,.9f);
+            int count=Application.isMobilePlatform||game.Player.ReduceMotion?5:10;
+            for(int i=0;i<count&&freeSparks.Count>0;i++){
+                var shard=freeSparks.Pop();shard.PoolIndex=sparks.Count;sparks.Add(shard);shard.Spawn(position,tint);
+            }
+        }
         public void Sparks(Vector3 p,int count){for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p);}}
         public void ReturnSpark(SparkFX b){int i=b.PoolIndex;if(i<0)return;int last=sparks.Count-1;var tail=sparks[last];sparks[i]=tail;tail.PoolIndex=i;sparks.RemoveAt(last);b.PoolIndex=-1;b.gameObject.SetActive(false);freeSparks.Push(b);}
         public bool TryAimTarget(Vector3 origin,Vector3 forward,EnemyBase prior,out EnemyBase target,int strength=2){
