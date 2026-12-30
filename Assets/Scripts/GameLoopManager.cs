@@ -637,7 +637,10 @@ namespace EmberArena
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"47-visual-depth-high.png"));
             Renderer.SetQuality(0);foreach(var e in visualEnemies)if(!e.VerifySmokeContact()){Debug.LogError("EMBER SMOKE FAIL: low quality contact");Application.Quit(192);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"48-visual-depth-low.png"));
-            Renderer.SetQuality(2);Pool.ResetAll();Debug.Log("EMBER VISUAL DEPTH PASS: shared smooth meshes, 1024 textures, pixel budget, three contacts on high/low, one real shadow key");
+            Renderer.SetQuality(2);Pool.ResetAll();
+            if(!ArenaDressing.Verify(transform)){Debug.LogError("EMBER SMOKE FAIL: cathedral field dressing");Application.Quit(193);yield break;}
+            Debug.Log("EMBER DRESSING PASS: 12 woven banners, 8 suspended chain reliquaries, 36 low floor fragments, 12 floor fractures, batched and collider/light free");
+            Debug.Log("EMBER VISUAL DEPTH PASS: shared smooth meshes, 1024 textures, pixel budget, three contacts on high/low, one real shadow key");
 
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
@@ -675,6 +678,7 @@ namespace EmberArena
         {
             Arena=Assets.MeshObject(transform,"Arena floor",Assets.Platform,Assets.Stone,Vector3.zero);Arena.GetComponent<Renderer>().receiveShadows=true;Arena.AddComponent<MeshCollider>().sharedMesh=Assets.Platform;Assets.MeshObject(transform,"Stone platform cliff edge",Assets.StoneRim,Assets.Stone,Vector3.zero);
             ArenaScenery.Build(transform,Assets);
+            ArenaDressing.Build(transform,Assets);
             // Soft global directional fill keeps silhouettes readable without flattening the night.
             var fill=new GameObject("Moonlit soft fill");fill.transform.SetParent(transform,false);fill.transform.rotation=Quaternion.Euler(48,-35,0);
             var ambient=fill.AddComponent<Light>();ambient.type=LightType.Directional;ambient.color=new Color(1f,.83f,.68f);ambient.intensity=1.24f;ambient.shadows=LightShadows.Soft;ambient.shadowStrength=.73f;ambient.shadowBias=.045f;ambient.shadowNormalBias=.25f;var rim=new GameObject("Cold rim light");rim.transform.SetParent(transform,false);rim.transform.rotation=Quaternion.Euler(25,145,0);var fillLight=rim.AddComponent<Light>();fillLight.type=LightType.Directional;fillLight.color=new Color(.36f,.64f,1f);fillLight.intensity=.78f;
