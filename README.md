@@ -122,3 +122,6 @@ Selected ideas from AI Studio FPS-unity-wersja-2- (27e63d8c52d5fc42f3488af8aa18d
 
 ### 1.0.0 — encounter pacing and feel rework
 Bounded normal-enemy queue, one release per interval, active pressure caps shared by summons, fewer squid brood spawns, safer spawn distance, early periodic rewards, clearer wave HUD. Ground/air movement and jump buffer/coyote time follow the AI Studio reference values with preserved progression. First attack now responds immediately; a quick tap still totals the original burst count. Smaller articulated claw gauntlet with animated fingers, recoil, sway and optional subtle movement bob. Existing offline/mobile hotfixes and palette/audio/boss phase preserved.
+
+### 1.8.0 – Rytuał Strażników
+Tryb i trudność wybiera się w dolnym rzędzie karty menu przed rozpoczęciem. Przetrwanie/Normalny zachowuje wcześniejszy balans; Groza +25% obrażeń wrogów/+8% tempa, Koszmar +50%/+17%. Szept dnia powtarza seed danego dnia UTC; Rytuał Strażników wprowadza naprzemienne potyczki z bossami. Sala Pamięci pokazuje TOP 5 wybranego wariantu (dla Szeptu dnia tylko aktualnej daty). Wszystkie tryby działają offline.
