@@ -482,8 +482,15 @@ static class RulesTests
         snapshot.best=80;snapshot.profile.ranks[0]=-1;Check(!snapshot.Valid(),"corrupt skill rejected");
         snapshot.profile.ranks[0]=0;snapshot.profile.topRuns=new[]{new ArenaRunRecord{seconds=5,hero=HeroRules.Count}};
         Check(!snapshot.Valid(),"invalid hero on ranked record");
+        Check(ArenaDressingRules.BannerCount==12&&ArenaDressingRules.ChainCount==8&&ArenaDressingRules.DebrisCount==36,"cathedral dressing counts are fixed");
+        for(int i=0;i<ArenaDressingRules.DebrisCount;i++){
+            float radius=ArenaDressingRules.DebrisRadius(i),height=ArenaDressingRules.DebrisHeight(i);
+            Check(ArenaDressingRules.FloorDetailSafe(radius,height)&&radius>=ArenaDressingRules.DebrisMinRadius&&radius<=ArenaDressingRules.DebrisMaxRadius,"floor fragments stay low and inside the arena");
+            Check(ArenaDressingRules.DebrisAngle(i)>=0,"floor detail angles are deterministic");
+        }
+        Check(!ArenaDressingRules.FloorDetailSafe(24f,.08f)&&!ArenaDressingRules.FloorDetailSafe(21f,.31f)&&!ArenaDressingRules.FloorDetailSafe(float.NaN,.08f),"floor detail rejects unsafe or invalid placement");
         Console.WriteLine("Echo transfer integrity, bounds and record validation PASS");
         Console.WriteLine("Bell timings, choices, charges and chronicle PASS");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics and living architecture PASS");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics, living architecture and cathedral dressing PASS");
     }
 }
