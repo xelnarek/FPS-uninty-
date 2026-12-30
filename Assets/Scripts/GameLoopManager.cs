@@ -17,10 +17,12 @@ namespace EmberArena
         public float FireRate=>Relics.FireRate*ArenaEvents.FireRate;
         public bool AtRest=>MainMenu||state==State.Dead;
         public int SelectedMode{get;private set;} public int SelectedDifficulty{get;private set;}
-        public int RunMode{get;private set;} public int RunDifficulty{get;private set;} public int RunDay{get;private set;}
+        public int RunHero{get;private set;} public int RunMode{get;private set;} public int RunDifficulty{get;private set;} public int RunDay{get;private set;}
         public int SelectedDay=>RunOptions.Day(DateTime.UtcNow);
         public bool SetRunOptions(int mode,int difficulty){if(!AtRest)return false;SelectedMode=RunOptions.Clamp(mode);SelectedDifficulty=RunOptions.Clamp(difficulty);return true;}
-        public float CurrentRecord{get{if(RunMode==0&&RunDifficulty==0)return best;float value=0;if(Profile.variantRuns!=null)foreach(var row in Profile.variantRuns)if(row!=null&&row.Valid&&row.mode==RunMode&&row.difficulty==RunDifficulty&&(RunMode!=RunOptions.Daily||row.day==RunDay))value=Math.Max(value,row.seconds);return value;}}
+        public bool BuyHero(int hero){if(!AtRest||!Profile.BuyHero(hero))return false;SaveProfile();return true;}
+        public bool EquipHero(int hero){if(!AtRest||!Profile.EquipHero(hero))return false;SaveProfile();return true;}
+        public float CurrentRecord{get{if(RunMode==0&&RunDifficulty==0&&RunHero==0)return best;float value=0;if(Profile.variantRuns!=null)foreach(var row in Profile.variantRuns)if(row!=null&&row.Valid&&row.mode==RunMode&&row.difficulty==RunDifficulty&&row.hero==RunHero&&(RunMode!=RunOptions.Daily||row.day==RunDay))value=Math.Max(value,row.seconds);return value;}}
         void LoadProfile(){
             string raw=PlayerPrefs.GetString(ProfileKey,"");
             if(raw.Length==0)return;
@@ -322,6 +324,12 @@ namespace EmberArena
             var modesRoundTrip=JsonUtility.FromJson<EmberProfile>(JsonUtility.ToJson(Profile));if(modesRoundTrip.Records(1,1).Length!=1){Debug.LogError("EMBER SMOKE FAIL: mode save");Application.Quit(111);yield break;}
             SetRunOptions(RunOptions.Daily,2);Restart();int seed=Random.Seed;Die("QA");Restart();if(seed!=Random.Seed||RunDifficulty!=2){Debug.LogError("EMBER SMOKE FAIL: daily seed");Application.Quit(112);yield break;}
             Debug.Log("EMBER MODES PASS: UI selector, actual two-boss rotation, damage scales, immutable mode, separated ranking and JSON, daily seed");
+            Die("QA");SetRunOptions(0,0);if(!EquipHero(1)){Debug.LogError("EMBER SMOKE FAIL: class equip");Application.Quit(113);yield break;}
+            Restart();if(RunHero!=1||HeroRules.Speed(RunHero)!=1.12f||EquipHero(0)){Debug.LogError("EMBER SMOKE FAIL: class identity");Application.Quit(114);yield break;}
+            Player.SetSafeArena(false);Player.Body.enabled=false;Player.transform.position=new Vector3(40,-8,0);Player.Body.enabled=true;
+            if(!Player.EnsureArenaPosition()||!Player.SafeArena||Player.GuardVisible||Player.transform.position.y<0||Player.transform.position.magnitude>23){Debug.LogError("EMBER SMOKE FAIL: hidden boundary recovery");Application.Quit(115);yield break;}
+            Player.SetSafeArena(true);GameTime=14;Die("QA");if(Profile.Records(0,0,0,1).Length!=1){Debug.LogError("EMBER SMOKE FAIL: hero ranking");Application.Quit(116);yield break;}
+            Debug.Log("EMBER V3 HERO PASS: class selection, immutable run, guard hidden recovery, isolated record");
             Debug.Log("EMBER MOBILE PASS: safe edge, automatic target acquisition, shop enforced and persistent heart applied");
             Debug.Log("EMBER vitality PASS: dash, health 100/66/11/51/0, iframe, boss recovery, full restart, void");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
@@ -383,7 +391,7 @@ namespace EmberArena
             if(!initialized||Prologue.Active)return;
             if(MainMenu&&Prologue.TryPlay(BeginOrRestart))return;
             if(state==State.Dead||state==State.Ready){ResetRun();}
-            state=State.Playing;Showcase.SetVisible(false);Player.Hand.gameObject.SetActive(true);Time.timeScale=1;AudioListener.pause=false;
+            state=State.Playing;Player.EnsureArenaPosition();Showcase.SetVisible(false);Player.Hand.gameObject.SetActive(true);Time.timeScale=1;AudioListener.pause=false;
             if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}else{Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
             hud.ScreenState("","",false);
         }
@@ -399,7 +407,7 @@ namespace EmberArena
         }
         void ResetRun()
         {
-            Time.timeScale=1;AudioListener.pause=false;if(Prologue)Prologue.StopMilestone();RunMode=SelectedMode;RunDifficulty=SelectedDifficulty;RunDay=RunOptions.Day(DateTime.UtcNow);Random.Reseed(RunMode==RunOptions.Daily?RunOptions.DailySeed(RunDay):NewRunSeed());PerkRandom.Reseed(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Stages.Reset();Vitality.Reset(Profile.StartingHp);for(int i=0;i<Profile.StartingGems;i++)Rules.Collect();if(Profile.StartingWard)Relics.GrantStartWard();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,CurrentRecord);Physics.SyncTransforms();
+            Time.timeScale=1;AudioListener.pause=false;if(Prologue)Prologue.StopMilestone();RunHero=Profile.selectedHero;RunMode=SelectedMode;RunDifficulty=SelectedDifficulty;RunDay=RunOptions.Day(DateTime.UtcNow);Random.Reseed(RunMode==RunOptions.Daily?RunOptions.DailySeed(RunDay):NewRunSeed());PerkRandom.Reseed(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Stages.Reset();Vitality.Reset(Profile.StartingHp+HeroRules.Hp(RunHero));for(int i=0;i<Profile.StartingGems;i++)Rules.Collect();if(Profile.StartingWard||HeroRules.Ward(RunHero))Relics.GrantStartWard();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();Player.Weapon.SelectMode(HeroRules.StartForm(RunHero));director.Reset();hud.ClearHitFeedback();hud.Tick(0,CurrentRecord);Physics.SyncTransforms();
         }
         void Update()
         {
@@ -449,8 +457,8 @@ namespace EmberArena
         }
         public void CollectGem(Vector3 p)
         {
-            Rewards.Gem();Audio.Play(Sfx.GemChime,p,.65f,.95f+Rules.Level*.055f);hud.MarkGem();
-            if(Rules.Collect()){Vitality.Heal(25);Audio.Play(Sfx.LevelUpChord,p,.8f,1,true);Pool.Sparks(p,20);Player.Kick(2.2f);
+            Audio.Play(Sfx.GemChime,p,.65f,.95f+Rules.Level*.055f);hud.MarkGem();bool levelUp=false;for(int i=0;i<HeroRules.GemCount(RunHero);i++){Rewards.Gem();levelUp|=Rules.Collect();}
+            if(levelUp){Vitality.Heal(25);Audio.Play(Sfx.LevelUpChord,p,.8f,1,true);Pool.Sparks(p,20);Player.Kick(2.2f);
                 Relics.Offer(PerkRandom);if(Relics.ChoicePending)OpenPerks();
             }
         }
@@ -467,7 +475,7 @@ namespace EmberArena
         }
         public void RegisterKill(bool boss=false,EnemyKind? type=null)
         {
-            Score.Kill();Rewards.Kill(boss,Score.Combo,type);if(boss)Vitality.Heal(40);
+            Score.Kill();Rewards.Kill(boss,Score.Combo,type);if(boss)Vitality.Heal(40);int kills=Score.Kills;Vitality.Heal(HeroRules.KillHeal(RunHero));if(HeroRules.RenewDash(RunHero,kills))Dash.Refresh();if(HeroRules.RenewWard(RunHero,kills))Relics.GrantStartWard();if(HeroRules.SoulPulse(RunHero,kills)){Pool.SoulPulse(Player.transform.position);Audio.Play(Sfx.EnemyDeflect,Player.transform.position,.7f,.82f,true);}
             if(Score.Combo==RunScore.OverdriveThreshold)
                 Audio.Play(Sfx.LevelUpChord,Player.transform.position,.48f,1.3f,true);
         }
@@ -503,8 +511,8 @@ namespace EmberArena
             state=State.Dead;Vitality.End();Time.timeScale=0;slowLeft=0;
             AudioListener.pause=false;Pool.StopEnemyAudio();Audio.ResetAudio();Audio.Play(Sfx.PlayerDeath,Player.transform.position,.8f,1,true);
             int earnedAchievements=0;
-            if(Rewards.Bank(Profile,GameTime,Score.PeakCombo)){if(RunMode==0&&RunDifficulty==0)Profile.bestStage=Math.Max(Profile.bestStage,Stages.Stage);Profile.AddRecord(new ArenaRunRecord{seconds=GameTime,wave=WaveNumber,stage=Stages.Stage,kills=Score.Kills,combo=Score.PeakCombo,bosses=Rewards.Bosses,tier=Rules.Level,gems=Rules.Gems,score=RankedScore,mode=RunMode,difficulty=RunDifficulty,day=RunDay});earnedAchievements=Profile.UnlockAchievements(GameTime,Stages.Stage,Relics.Picks,Dash.PerfectEvades);SaveProfile();}
-            if(!SmokeMode&&RunMode==0&&RunDifficulty==0&&GameTime>best){best=GameTime;PlayerPrefs.SetFloat(BestKey,best);PlayerPrefs.Save();}
+            if(Rewards.Bank(Profile,GameTime,Score.PeakCombo)){if(RunMode==0&&RunDifficulty==0&&RunHero==0)Profile.bestStage=Math.Max(Profile.bestStage,Stages.Stage);Profile.AddRecord(new ArenaRunRecord{seconds=GameTime,wave=WaveNumber,stage=Stages.Stage,kills=Score.Kills,combo=Score.PeakCombo,bosses=Rewards.Bosses,tier=Rules.Level,gems=Rules.Gems,score=RankedScore,mode=RunMode,difficulty=RunDifficulty,day=RunDay,hero=RunHero});earnedAchievements=Profile.UnlockAchievements(GameTime,Stages.Stage,Relics.Picks,Dash.PerfectEvades);SaveProfile();}
+            if(!SmokeMode&&RunMode==0&&RunDifficulty==0&&RunHero==0&&GameTime>best){best=GameTime;PlayerPrefs.SetFloat(BestKey,best);PlayerPrefs.Save();}
             hud.Tick(GameTime,CurrentRecord);
             string gain=Rewards.LevelsGained>0?"   •   AWANS +"+Rewards.LevelsGained:"";if(earnedAchievements>0)gain+="  •  ODZN. +"+earnedAchievements;
             hud.ScreenState(why+"   /   +"+Rewards.Earned+" PD  •  +"+Rewards.CreditsEarned+" pieczęci"+gain+"\nRANGA "+RunRanking.Rank(RankedScore)+" / "+RankedScore+" PKT  •  "+RunRanking.MedalName(GameTime)+"  •  ETAP "+Math.Min(Stages.Stage,5)+"/5  •  Pokonani "+Score.Kills+"    •    Seria ×"+Score.PeakCombo+"    •    Klejnoty "+Rules.Gems,"JESZCZE RAZ",true);

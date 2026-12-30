@@ -56,6 +56,12 @@ namespace EmberArena
             if(sq<=SafeRadius*SafeRadius)return false;
             float m=SafeRadius/(float)Math.Sqrt(sq);x*=m;z*=m;return true;
         }
+        public static bool Recover(ref float x,ref float y,ref float z){
+            bool invalidY=float.IsNaN(y)||float.IsInfinity(y)||y<-.7f;
+            bool outside=Clamp(ref x,ref z);
+            if(invalidY){x*=.94f;z*=.94f;y=.15f;}
+            return outside||invalidY;
+        }
         public static float AimScore(float distance,float alignment,bool locked){
             if(float.IsNaN(distance)||float.IsNaN(alignment)||distance<=0||distance>30||alignment<.72f)return float.NegativeInfinity;
             return alignment*2-distance*.018f+(locked?.08f:0);
@@ -235,12 +241,40 @@ namespace EmberArena
         public static int Day(DateTime utc)=>utc.Year*10000+utc.Month*100+utc.Day;
         public static string Description(int mode,int difficulty)=> (mode==Rush?"Powtarzający się rytuał: Strażnik i Wyrocznia.":mode==Daily?"Codzienny układ fal i darów (UTC).":"Klasyczna próba, pięć etapów i niekończące się fale.")+"\n"+(difficulty==2?"Obrażenia +50%, tempo +17%.":difficulty==1?"Obrażenia +25%, tempo +8%.":"Oryginalny balans walki.");
     }
+    // V3 baseline classes, with the original Wanderer retained for old saves and scores.
+    public static class HeroRules
+    {
+        public const int Count=7;
+        static readonly string[] Names={"Wędrowiec","Łowca Cieni","Piromanta","Inkwizytor","Żniwiarz","Nekromanta","Alchemik"};
+        static readonly string[] Descriptions={"Oryginalny balans. Sztylety.","Sztylety, +12% prędkości. Co 4 zabójstwa odnawia unik.","Oko Burzy, +10 PŻ, +22% obrażeń obszarowych.","Lanca, +4% prędkości, +20% obrażeń w słaby punkt, tarcza.","Sierp, +35 PŻ, +2 PŻ za pokonanie wroga.","Lanca, +15 PŻ, +2% prędkości, +10% obszarowe, +8% słaby punkt, tarcza. Co 5 zabójstw fala dusz; co 25 odnawia tarczę.","Gwiazda Popiołu, +20 PŻ, +6% prędkości, +15% obszarowe, podwójne klejnoty."};
+        static readonly int[] Costs={0,0,45,65,80,110,110}, Achievement={-1,-1,0,2,1,10,8}, Health={0,0,10,0,35,15,20};
+        static readonly float[] Speeds={1,1.12f,1,1.04f,1,1.02f,1.06f}, Crit={1,1,1,1.20f,1,1.08f,1}, Aoe={1,1,1.22f,1,1.08f,1.10f,1.15f};
+        static readonly FocusMode[] Forms={FocusMode.Daggers,FocusMode.Daggers,FocusMode.StormOrb,FocusMode.Lance,FocusMode.Scythe,FocusMode.Lance,FocusMode.EmberStar};
+        static int Safe(int i)=>i>=0&&i<Count?i:0;
+        public static string Name(int i)=>Names[Safe(i)];
+        public static string Describe(int i)=>Descriptions[Safe(i)];
+        public static int Cost(int i)=>Costs[Safe(i)];
+        public static int RequiredAchievement(int i)=>Achievement[Safe(i)];
+        public static int Hp(int i)=>Health[Safe(i)];
+        public static float Speed(int i)=>Speeds[Safe(i)];
+        public static float Critical(int i)=>Crit[Safe(i)];
+        public static float Splash(int i)=>Aoe[Safe(i)];
+        public static FocusMode StartForm(int i)=>Forms[Safe(i)];
+        public static bool Ward(int i)=>i==3||i==5;
+        public static bool RenewWard(int i,int kills)=>i==5&&kills>0&&kills%25==0;
+        public static bool RenewDash(int i,int kills)=>i==1&&kills>0&&kills%4==0;
+        public static bool SoulPulse(int i,int kills)=>i==5&&kills>0&&kills%5==0;
+        public static int KillHeal(int i)=>i==4?2:0;
+        public static int GemCount(int i)=>i==6?2:1;
+        public static bool FormAllowed(FocusMode mode,int level,int hero)=>FocusRules.Unlocked(mode,level)||mode==StartForm(hero);
+        public static FocusMode NextForm(FocusMode mode,int level,int hero){for(int i=1;i<=5;i++){var next=(FocusMode)(((int)mode+i)%5);if(FormAllowed(next,level,hero))return next;}return FocusMode.Daggers;}
+    }
     // Field-only save format works with Unity JsonUtility. It never contains
     // pending rewards, combat state, active relics, or a reference to a scene.
     [Serializable]
     public sealed class ArenaRunRecord
     {
-        public float seconds; public int wave,stage,kills,combo,bosses,tier,gems,score,mode,difficulty,day;
+        public float seconds; public int wave,stage,kills,combo,bosses,tier,gems,score,mode,difficulty,day,hero;
         public bool Valid=>!float.IsNaN(seconds)&&!float.IsInfinity(seconds)&&seconds>0&&score>=0;
     }
     public static class RunRanking
@@ -282,16 +316,26 @@ namespace EmberArena
         public int version=1,experience,deaths,bestCombo,totalKills,bosses;
                 public int[] ranks=new int[Skills];
         public int credits,shopVersion,bestStage;public ArenaRunRecord[] topRuns=new ArenaRunRecord[0];public ArenaRunRecord[] variantRuns=new ArenaRunRecord[0];
-        public ArenaRunRecord[] Records(int mode,int difficulty,int day=0){
-            if(mode==0&&difficulty==0)return RunRanking.Top(topRuns);
-            return RunRanking.Top(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.mode==mode&&r.difficulty==difficulty&&(mode!=RunOptions.Daily||r.day==day)));
+        public ArenaRunRecord[] Records(int mode,int difficulty,int day=0,int hero=0){
+            if(mode==0&&difficulty==0&&hero==0)return RunRanking.Top(topRuns);
+            return RunRanking.Top(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.mode==mode&&r.difficulty==difficulty&&r.hero==hero&&(mode!=RunOptions.Daily||r.day==day)));
         }
         public void AddRecord(ArenaRunRecord record){
             if(record==null||!record.Valid||record.mode!=RunOptions.Clamp(record.mode)||record.difficulty!=RunOptions.Clamp(record.difficulty))return;
-            if(record.mode==0&&record.difficulty==0){topRuns=RunRanking.Top(topRuns,record);return;}
-            var all=new System.Collections.Generic.List<ArenaRunRecord>(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.Valid&&!(r.mode==record.mode&&r.difficulty==record.difficulty)));
-            all.AddRange(RunRanking.Top(Records(record.mode,record.difficulty,record.day),record));variantRuns=all.ToArray();
+            if(record.hero<0||record.hero>=HeroRules.Count)return;
+            if(record.mode==0&&record.difficulty==0&&record.hero==0){topRuns=RunRanking.Top(topRuns,record);return;}
+            var all=new System.Collections.Generic.List<ArenaRunRecord>(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.Valid&&!(r.mode==record.mode&&r.difficulty==record.difficulty&&r.hero==record.hero)));
+            all.AddRange(RunRanking.Top(Records(record.mode,record.difficulty,record.day,record.hero),record));variantRuns=all.ToArray();
         }
+        public int selectedHero,heroMask=3;
+        public bool HeroUnlocked(int hero)=>hero>=0&&hero<HeroRules.Count&&(hero<2||(heroMask&(1<<hero))!=0);
+        public bool BuyHero(int hero){
+            if(hero<2||hero>=HeroRules.Count||HeroUnlocked(hero)||credits<HeroRules.Cost(hero))return false;
+            int achievement=HeroRules.RequiredAchievement(hero);if(achievement>=0&&!HasAchievement(achievement))return false;
+            credits-=HeroRules.Cost(hero);heroMask|=1<<hero;return true;
+        }
+        public bool EquipHero(int hero){if(!HeroUnlocked(hero))return false;selectedHero=hero;return true;}
+        public void RepairHeroes(){heroMask=(Math.Max(0,heroMask)&((1<<HeroRules.Count)-1))|3;if(!HeroUnlocked(selectedHero))selectedHero=0;}
         public int[] enemyKills=new int[ArenaCodex.EnemyCount];public int achievementMask,equippedTitle=-1;
         public int KillsOf(EnemyKind kind)=>enemyKills!=null&&(uint)kind<enemyKills.Length?Math.Max(0,enemyKills[(int)kind]):0;
         public int Discovered{get{int n=0;if(enemyKills!=null)for(int i=0;i<Math.Min(enemyKills.Length,ArenaCodex.EnemyCount);i++)if(enemyKills[i]>0)n++;return n;}}
@@ -349,7 +393,7 @@ namespace EmberArena
         }
         public void Respec(){Array.Clear(ranks,0,ranks.Length);}
         public void Repair(){
-            experience=Math.Max(0,experience);RepairShop();RepairCodex();topRuns=RunRanking.Top(topRuns);if(variantRuns==null)variantRuns=new ArenaRunRecord[0];deaths=Math.Max(0,deaths);
+            experience=Math.Max(0,experience);RepairShop();RepairCodex();RepairHeroes();topRuns=RunRanking.Top(topRuns);if(variantRuns==null)variantRuns=new ArenaRunRecord[0];deaths=Math.Max(0,deaths);
             totalKills=Math.Max(0,totalKills);bosses=Math.Max(0,bosses);bestCombo=Math.Max(0,bestCombo);
             if(ranks==null||ranks.Length!=Skills)ranks=new int[Skills];
             foreach(int n in ranks)if(n<0||n>MaxRank){Respec();return;}
@@ -442,7 +486,7 @@ namespace EmberArena
         }
         public void Heal(int amount){if(Hp>0&&amount>0)Hp=(int)Math.Min(Capacity,(long)Hp+amount);}
         public void Tick(float dt){if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;Grace=Math.Max(0,Grace-dt);Flash=Math.Max(0,Flash-dt*2.8f);}
-        public void Reset(int capacity=MaxHp){Capacity=Math.Max(MaxHp,Math.Min(145,capacity));Hp=Capacity;Grace=Flash=0;}
+        public void Reset(int capacity=MaxHp){Capacity=Math.Max(MaxHp,Math.Min(180,capacity));Hp=Capacity;Grace=Flash=0;}
         public void End(){Hp=0;Grace=Flash=0;}
     }
     public sealed class RiftStep

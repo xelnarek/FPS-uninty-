@@ -256,6 +256,12 @@ static class RulesTests
         heroes.AddRecord(new ArenaRunRecord{seconds=40,score=900,hero=2});
         Check(heroes.Records(0,0).Length==1&&heroes.Records(0,0)[0].score==100&&heroes.Records(0,0,0,2)[0].score==900,"class ranking isolation");
         Check(HeroRules.SoulPulse(5,5)&&!HeroRules.SoulPulse(5,4)&&HeroRules.GemCount(6)==2&&HeroRules.GemCount(0)==1,"necromancer and alchemist unique mechanics");
+        float rx=38,ry=-8,rz=8;
+        Check(MobileAssistRules.Recover(ref rx,ref ry,ref rz)&&ry==.15f&&rx*rx+rz*rz<MobileAssistRules.SafeRadius*MobileAssistRules.SafeRadius,"recover after falling outside arena");
+        rx=0;ry=5;rz=35;Check(MobileAssistRules.Recover(ref rx,ref ry,ref rz)&&ry==5&&rz<=MobileAssistRules.SafeRadius,"airborne recovery preserves jump height");
+        rx=float.NaN;ry=float.NaN;rz=float.PositiveInfinity;Check(MobileAssistRules.Recover(ref rx,ref ry,ref rz)&&rx==0&&rz==0&&ry==.15f,"nonfinite recovery");
+        var badHero=new EmberProfile{heroMask=-1,selectedHero=6};badHero.Repair();Check(badHero.selectedHero==0&&!badHero.HeroUnlocked(6),"bad class save repairs free defaults");
+        var heroVitality=new RunVitality();heroVitality.Reset(145+HeroRules.Hp(4));Check(heroVitality.Capacity==180,"Reaper heart bonus stacks within explicit bound");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters and focus rules PASS");
     }
 }

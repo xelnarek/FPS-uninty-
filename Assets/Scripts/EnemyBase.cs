@@ -123,7 +123,7 @@ namespace EmberArena
             if(criticalCue){Game.Pool.Impact(position,Assets.ProjectileAmber,1.04f);Game.Pool.Sparks(position,5);Game.Audio.Play(Sfx.CriticalHit,position,.55f,1,true);}
             else if(Flash<=.03f){Game.Pool.Impact(position,weak?Assets.ProjectileCyan:Assets.ProjectileEmber,weak?.63f:.35f);Game.Pool.Sparks(position,3);}
             Flash=.11f;if(!weak)Game.Audio.Play(Sfx.EnemyHit,position,.37f);
-            Damage(amount*Game.Pool.WardMultiplier(this,weak),box);
+            Damage(amount*(weak?HeroRules.Critical(Game.RunHero):1)*Game.Pool.WardMultiplier(this,weak),box);
         }
         protected virtual int Drops=>0;
         protected void Kill()

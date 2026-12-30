@@ -92,7 +92,7 @@ namespace EmberArena
                 }else{game.Pool.Sparks(where,1);if(lance)game.Pool.Impact(where,style.ProjectileCyan,.64f);}
                 if(orb){
                     game.Pool.Impact(where,style.ProjectileViolet,2.4f);
-                    game.Pool.Sparks(where,10);game.Pool.OrbSplash(where,direct,damage*.46f);
+                    game.Pool.Sparks(where,10);game.Pool.OrbSplash(where,direct,damage*.46f*HeroRules.Splash(game.RunHero));
                 }
                 game.Pool.ReturnDagger(this);return;
             }
@@ -301,6 +301,7 @@ namespace EmberArena
         public void ReturnEnemy(EnemyBase e){foreach(var bolt in bolts)bolt.Cancel(e);int i=e.PoolIndex;if(i<0)return;int last=enemies.Count-1;var tail=enemies[last];enemies[i]=tail;tail.PoolIndex=i;enemies.RemoveAt(last);freeEnemies[(int)e.Kind].Push(e);e.Despawn();}
         // A storm orb splashes only unarmored foes, never the direct target twice.
         // Reverse traversal is safe when Kill swaps the current pooled enemy with a checked tail.
+        public void SoulPulse(Vector3 p){foreach(var bolt in bolts)if(bolt.Active&&(bolt.Position-p).sqrMagnitude<100){Sparks(bolt.Position,5);bolt.Hide();}Impact(p+Vector3.up*.5f,game.Assets.ProjectileViolet,1.3f);}
         public void OrbSplash(Vector3 p,EnemyBase direct,float amount){
             for(int i=enemies.Count-1;i>=0;i--){
                 var e=enemies[i];
