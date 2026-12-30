@@ -233,7 +233,20 @@ namespace EmberArena
             if(!moth||!priest||!moth.Armed||!priest.Armed){Debug.LogError("EMBER SMOKE FAIL: new demon activation");Application.Quit(88);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"23-moth-priest.png"));
             bool mothWarning=false,priestWarning=false;enemyDeadline=Time.realtimeSinceStartup+20;
-            while(Playing&&(!mothWarning||!priestWarning)&&Time.realtimeSinceStartup<enemyDeadline){mothWarning|=moth.WindingUp;priestWarning|=priest.WindingUp;yield return null;}
+#if UNITY_STANDALONE_WIN
+            // Both telegraphs must occur in their first cycle, independently
+            // of WARP throughput. Keep a second real-time stall watchdog.
+            float tellStart=GameTime;enemyDeadline=Time.realtimeSinceStartup+60;
+#endif
+            while(Playing&&(!mothWarning||!priestWarning)&&Time.realtimeSinceStartup<enemyDeadline){
+#if UNITY_STANDALONE_WIN
+                if(GameTime-tellStart>4.7f)break;
+#endif
+                mothWarning|=moth.WindingUp;priestWarning|=priest.WindingUp;yield return null;
+            }
+#if UNITY_STANDALONE_WIN
+            Debug.Log("EMBER tell elapsed="+(GameTime-tellStart)+" moth="+mothWarning+" priest="+priestWarning+" playing="+Playing);
+#endif
             if(!mothWarning||!priestWarning||!Playing){Debug.LogError("EMBER SMOKE FAIL: new demon tells");Application.Quit(89);yield break;}
             Debug.Log("EMBER DEMONS PASS: both new types armed and attack warnings observed");
             Pool.ResetAll();var tacticalOrigin=Player.transform.position+Player.transform.forward*9;

@@ -146,15 +146,29 @@ namespace EmberArena
             ApplyAtmosphere();
         }
         void Resize(int w,int h,bool adapt){
-            int height=adapt?governor.Height(Quality,h):Quality==0?360:Quality==1?720:1080;int width=MobileDisplayRules.RenderWidth(height,w,h,adapt);screenW=w;screenH=h;
-            if(target&&target.height==height&&target.width==width)return;
+            int height=adapt?governor.Height(Quality,h):Quality==0?360:Quality==1?720:1080;
+#if UNITY_STANDALONE_WIN
+            // Retain 4x MSAA and the high shadow tier. Avoid supersampling above
+            // the actual output size in a window, particularly on integrated GPUs.
+            if(!adapt&&Quality==2)height=Mathf.Clamp(Mathf.Min(h,w*9/16),720,1080);
+#endif
+            int width=MobileDisplayRules.RenderWidth(height,w,h,adapt);screenW=w;screenH=h;
+            int antiAliasing=!adapt&&Quality>=2?4:!adapt&&Quality==1?2:1;
+            if(target&&target.height==height&&target.width==width
+#if UNITY_STANDALONE_WIN
+                &&target.antiAliasing==antiAliasing
+#endif
+            )return;
             fit.aspectRatio=(float)width/height;
             world.targetTexture=null;if(target){target.Release();Destroy(target);}
-            int antiAliasing=!adapt&&Quality>=2?4:!adapt&&Quality==1?2:1;
             int depth=Quality>=2?24:16;
             target=new RenderTexture(width,height,depth,RenderTextureFormat.ARGB32){name="Ember retro frame",filterMode=Quality==0?FilterMode.Point:FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,antiAliasing=antiAliasing,useMipMap=false,autoGenerateMips=false};target.Create();world.targetTexture=target;output.texture=target;
         }
-        void Update(){if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH;if(game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;if(resize)Resize(Screen.width,Screen.height,true);}
+        void Update(){
+#if UNITY_STANDALONE_WIN
+            if(!adaptive&&(Screen.width!=screenW||Screen.height!=screenH))Resize(Screen.width,Screen.height,false);
+#endif
+            if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH;if(game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;if(resize)Resize(Screen.width,Screen.height,true);}
         public bool VerifySmokeAspect(){int q=Quality;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1600)<=2&&Height==720;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-324)<=2&&Height==720;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;Resize(Screen.width,Screen.height,adaptive);return pass;}
         public bool VerifySmokeLighting()
         {
