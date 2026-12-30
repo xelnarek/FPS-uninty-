@@ -25,6 +25,18 @@ namespace EmberArena
             Obsidian=Surface(new Color(.07f,.065f,.08f),new Color(.018f,.012f,.026f));
             Verdigris=Surface(new Color(.16f,.34f,.33f),new Color(.02f,.15f,.12f));
             Texture2D boneGrain=Grain("Weathered ossuary",0);Texture2D chitinGrain=Grain("Living chitin",1);Texture2D metalGrain=Grain("Tarnished ritual metal",2);Bone.mainTexture=boneGrain;Ash.mainTexture=chitinGrain;Verdigris.mainTexture=chitinGrain;Obsidian.mainTexture=metalGrain;Metal.mainTexture=metalGrain;
+            var patina=Resources.Load<Texture2D>("ElderMetal");
+            var patinaNormals=Resources.Load<Texture2D>("ElderMetalNormal");
+            if(patina){
+                Metal.mainTexture=Verdigris.mainTexture=patina;
+                Metal.color=new Color(.58f,.64f,.68f);Verdigris.color=new Color(.46f,.88f,.84f);
+                if(patinaNormals&&Metal.HasProperty("_BumpMap")){
+                    foreach(var metal in new[]{Metal,Verdigris}){
+                        metal.SetTexture("_BumpMap",patinaNormals);metal.EnableKeyword("_NORMALMAP");
+                        metal.SetFloat("_BumpScale",.51f);
+                    }
+                }
+            }
             Metal.SetFloat("_Glossiness",.58f);Metal.SetFloat("_Metallic",.72f);
             Obsidian.SetFloat("_Glossiness",.52f);Obsidian.SetFloat("_Metallic",.44f);
             Verdigris.SetFloat("_Glossiness",.38f);Verdigris.SetFloat("_Metallic",.24f);IrisRim=Own(EldritchModels.Torus());ProjectileEmber=Unlit(new Color(1,.27f,.045f));ProjectileAmber=Unlit(new Color(1,.72f,.08f));ProjectileViolet=Unlit(new Color(.8f,.42f,1));ProjectileCyan=Unlit(new Color(.25f,.9f,1));ProjectileGreen=Unlit(new Color(.28f,1,.48f));ProjectileCore=Unlit(new Color(1,.97f,.78f));
@@ -92,7 +104,9 @@ namespace EmberArena
             var verts=new Vector3[24];var indices=new int[24];int n=0;
             for(int i=0;i<4;i++){int a=i+1,b=(i+1)%4+1;verts[n++]=p[0];verts[n++]=p[b];verts[n++]=p[a];verts[n++]=p[5];verts[n++]=p[a];verts[n++]=p[b];}
             for(int i=0;i<indices.Length;i++)indices[i]=i;
-            mesh.vertices=verts;mesh.triangles=indices;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+            var uv=new Vector2[verts.Length];
+            for(int i=0;i<uv.Length;i+=3){uv[i]=new Vector2(.5f,1);uv[i+1]=Vector2.zero;uv[i+2]=Vector2.right;}
+            mesh.vertices=verts;mesh.uv=uv;mesh.triangles=indices;mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
         }
         // Paired front/back faces survive both camera-facing flashes and banking blades.
         static Mesh SpellMesh(bool star){
@@ -118,7 +132,11 @@ namespace EmberArena
                 for(int q=0;q<6;q++)tri[k+6+q]=tri[k+5-q];
             }
             var m=new Mesh{name=star?"Rozbłysk":"Ostrze sierpa"};
-            m.vertices=v;m.triangles=tri;m.RecalculateNormals();m.RecalculateBounds();return m;
+            var uv=new Vector2[v.Length];
+            for(int i=0;i<v.Length;i++)uv[i]=new Vector2(.5f+.5f*v[i].x,.5f+.5f*v[i].y);
+            m.vertices=v;m.uv=uv;m.triangles=tri;
+            var normals=new Vector3[v.Length];for(int i=0;i<v.Length;i++)normals[i]=Vector3.back;
+            m.normals=normals;m.RecalculateTangents();m.RecalculateBounds();return m;
         }
         static Mesh Annulus()
         {
@@ -130,9 +148,9 @@ namespace EmberArena
         static Mesh Disk(float radius,int count)
         {
             var mesh=new Mesh{name="Round obsidian arena"};var v=new Vector3[count+1];var uv=new Vector2[count+1];var idx=new int[count*3];
-            uv[0]=new Vector2(6,6);
+            uv[0]=new Vector2(12,12);
             for(int i=0;i<count;i++){float a=i*Mathf.PI*2/count;v[i+1]=new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius);uv[i+1]=new Vector2(v[i+1].x*.49f+12,v[i+1].z*.49f+12);idx[i*3]=0;idx[i*3+1]=(i+1)%count+1;idx[i*3+2]=i+1;}
-            mesh.vertices=v;mesh.uv=uv;mesh.triangles=idx;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+            mesh.vertices=v;mesh.uv=uv;mesh.triangles=idx;mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
         }
         public GameObject MeshObject(Transform parent,string name,Mesh mesh,Material mat,Vector3 pos)
         {

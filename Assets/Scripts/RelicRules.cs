@@ -2,7 +2,7 @@ using System;
 namespace EmberArena
 {
     public enum RelicKind { Veil, Haste, Gravity }
-    public enum PerkKind { Strider, Resonance, Focus, Quickfire, Capacitor, Ward }
+    public enum PerkKind { Strider, Resonance, Focus, Quickfire, Capacitor, Ward, Bloodchain, Echo, Counterpulse, Breakwater, Salt }
     public sealed class BossDebutQueue
     {
         public bool Pending {get;private set;}
@@ -12,9 +12,42 @@ namespace EmberArena
     }
     public sealed class RelicRules
     {
-        readonly int[] ranks=new int[6];
+        public const int Count=(int)PerkKind.Salt+1;
+        readonly int[] ranks=new int[Count];
+        readonly PerkKind[] eligible=new PerkKind[Count];
+        int casts;
+        public int Rerolls {get; private set;}
+        public float Primed {get; private set;}
+        public void StartRun(int sigil){
+            Reset();Rerolls=sigil==1?2:1;
+        }
+        public void Prime(){Primed=1.65f;}
+        // One proc per whole volley, independent of pellet count and frame rate.
+        public int ExtraKnives(){
+            int bonus=Primed>0?4:0;Primed=0;
+            if(Rank(PerkKind.Echo)>0&&++casts%3==0)bonus+=6;
+            return bonus;
+        }
+        public int ChainHealing(int combo)=>combo>0&&combo%3==0?6*Rank(PerkKind.Bloodchain):0;
+        public bool CanReroll{
+            get{
+                if(!ChoicePending||Rerolls<=0)return false;
+                for(int i=0;i<Count;i++)if(CanChoose((PerkKind)i)&&!IsOffered((PerkKind)i))return true;
+                return false;
+            }
+        }
+        public bool Reroll(ArenaRandom rng){
+            if(rng==null||!CanReroll)return false;
+            int n=0;
+            for(int i=0;i<Count;i++)if(CanChoose((PerkKind)i)&&!IsOffered((PerkKind)i))eligible[n++]=(PerkKind)i;
+            int changes=Math.Min(n,offeredCount);
+            for(int i=0;i<changes;i++){
+                int k=rng.Range(i,n);offered[i]=eligible[k];eligible[k]=eligible[i];
+            }
+            Rerolls--;return true;
+        }
         readonly float[] remaining=new float[3];
-        readonly PerkKind[] offered=new PerkKind[6];
+        readonly PerkKind[] offered=new PerkKind[Count];
         float wardGrace;
         int lastWave=1,offeredCount;
         public int OfferedCount=>offeredCount;
@@ -31,6 +64,7 @@ namespace EmberArena
         public bool CanChoose(PerkKind kind)
         {
             if((uint)kind>=ranks.Length)return false;
+            if(kind>=PerkKind.Bloodchain)return Rank(kind)<(kind==PerkKind.Bloodchain?2:1);
             return Rank(kind)<(kind==PerkKind.Ward||kind==PerkKind.Capacitor?1:kind==PerkKind.Quickfire?2:3);
         }
         public bool WaveOffer(int wave)=>WaveOffer(wave,null);
@@ -58,7 +92,7 @@ namespace EmberArena
         public void Offer(ArenaRandom random)
         {
             if(random==null){Offer();return;}
-            var eligible=new PerkKind[ranks.Length];int count=0;
+            int count=0;
             for(int i=0;i<ranks.Length;i++)if(CanChoose((PerkKind)i))eligible[count++]=(PerkKind)i;
             for(int i=count-1;i>0;i--)
             {
@@ -90,8 +124,8 @@ namespace EmberArena
         public void Tick(float dt){
             if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<0)dt=0;
             for(int i=0;i<remaining.Length;i++)remaining[i]=Math.Max(0,remaining[i]-dt);
-            wardGrace=Math.Max(0,wardGrace-dt);
+            wardGrace=Math.Max(0,wardGrace-dt);Primed=Math.Max(0,Primed-dt);
         }
-        public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);Array.Clear(offered,0,offered.Length);wardGrace=0;lastWave=1;offeredCount=Picks=0;ChoicePending=false;}
+        public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);Array.Clear(offered,0,offered.Length);Primed=wardGrace=0;casts=Rerolls=0;lastWave=1;offeredCount=Picks=0;ChoicePending=false;}
     }
 }

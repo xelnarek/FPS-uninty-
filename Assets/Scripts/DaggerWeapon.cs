@@ -169,6 +169,19 @@ namespace EmberArena
                 Mode==FocusMode.Lance||Mode==FocusMode.Daggers&&lastLevel==4?a.ProjectileCyan:
                 Mode==FocusMode.Scythe?a.ProjectileGreen:Mode==FocusMode.EmberStar?a.ProjectileAmber:Mode==FocusMode.StormOrb?a.ProjectileViolet:lastLevel==3?a.ProjectileViolet:lastLevel==2?a.ProjectileAmber:a.ProjectileEmber;
         }
+        void EchoVolley(){
+            int count=game.Relics.ExtraKnives();
+            if(count==0)return;
+            var eye=player.View.transform;
+            // A tight symmetric fan with no additional recoil or charge cost.
+            for(int i=0;i<count;i++){
+                float angle=(i-(count-1)*.5f)*2.3f;
+                Vector3 dir=Quaternion.AngleAxis(angle,eye.up)*eye.forward;
+                game.Pool.SpawnDagger(eye.position+dir*.65f,dir,false,1f,false,FocusMode.EmberStar);
+            }
+            game.Pool.Impact(eye.position+eye.forward*1.6f,game.Assets.ProjectileAmber,.33f);
+            game.Audio.Play(Sfx.GemChime,eye.position,.32f,1.52f);
+        }
         void CastFocus()
         {
             Transform camera=player.View.transform;int count=FocusRules.Count(Mode);
@@ -183,12 +196,15 @@ namespace EmberArena
                 }else dir=Quaternion.AngleAxis(angle,camera.up)*camera.forward;
                 game.Pool.SpawnDagger(camera.position+dir*.65f,dir,false,FocusRules.Strength(Mode),i==0,Mode);
             }
-            recoil=1;Pulse();game.Audio.Play(Mode==FocusMode.StormOrb||Mode==FocusMode.Lance?Sfx.HomingShot:Sfx.ShotgunShot,player.transform.position,.7f,Mode==FocusMode.StormOrb?.56f:Mode==FocusMode.EmberStar?1.35f:Mode==FocusMode.Lance?.8f:1.04f,true);
-            game.Pool.Sparks(camera.position+camera.forward*1.3f,Mode==FocusMode.Lance?4:9);player.Kick(Mode==FocusMode.Lance?1.2f:.9f);
+            EchoVolley();recoil=1;Pulse();game.Audio.Play(Mode==FocusMode.StormOrb||Mode==FocusMode.Lance?Sfx.HomingShot:Sfx.ShotgunShot,player.transform.position,.7f,Mode==FocusMode.StormOrb?.56f:Mode==FocusMode.EmberStar?1.35f:Mode==FocusMode.Lance?.8f:1.04f,true);
+            game.Pool.Sparks(camera.position+camera.forward*1.3f,Mode==FocusMode.Lance?4:9);player.Kick(Mode==FocusMode.Lance?1.4f:Mode==FocusMode.StormOrb?1.85f:Mode==FocusMode.Scythe?.95f:.58f);
+            var flare=Mode==FocusMode.Lance?game.Assets.ProjectileCyan:Mode==FocusMode.StormOrb?game.Assets.ProjectileViolet:
+                Mode==FocusMode.Scythe?game.Assets.ProjectileGreen:game.Assets.ProjectileAmber;
+            game.Pool.Impact(camera.position+camera.forward*1.1f-camera.up*.18f+camera.right*.19f,flare,player.ReduceMotion?.12f:.32f);
         }
         void Burst()
         {
-            for(int i=0;i<MotionRules.TapBurstRemaining(game.Rules.BurstCount);i++)Shoot(false,true,i);recoil=1;Pulse();
+            for(int i=0;i<MotionRules.TapBurstRemaining(game.Rules.BurstCount);i++)Shoot(false,true,i);EchoVolley();recoil=1;Pulse();
             game.Audio.Play(Sfx.ShotgunShot,player.transform.position,.86f,1,true);player.Kick(1.4f);game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*1.35f,8);
             player.DaggerJump(player.View.transform.forward);game.Pool.RepelGems(player.View.transform.position,player.View.transform.forward);
         }

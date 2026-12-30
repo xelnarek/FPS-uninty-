@@ -45,7 +45,7 @@ namespace EmberArena
             for(int y=0;y<rings-1;y++)for(int x=0;x<sides;x++){int a=y*sides+x,b=y*sides+(x+1)%sides,c=a+sides,d=b+sides;indices[k++]=a;indices[k++]=c;indices[k++]=b;indices[k++]=b;indices[k++]=c;indices[k++]=d;}
             int bottom=n,top=n+1;v[bottom]=new Vector3(0,profile[0].y,0);v[top]=new Vector3(0,profile[rings-1].y,0);
             for(int x=0;x<sides;x++){int nx=(x+1)%sides;indices[k++]=bottom;indices[k++]=x;indices[k++]=nx;indices[k++]=top;indices[k++]=(rings-1)*sides+nx;indices[k++]=(rings-1)*sides+x;}
-            var mesh=new Mesh{name=name};mesh.vertices=v;mesh.uv=uv;mesh.triangles=indices;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+            var mesh=new Mesh{name=name};mesh.vertices=v;mesh.uv=uv;mesh.triangles=indices;mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
         }
         public static Mesh Tendril()
         {
@@ -62,7 +62,7 @@ namespace EmberArena
         {
             const int n=32,m=8;var v=new Vector3[n*m];var uv=new Vector2[n*m];var t=new int[n*m*6];int k=0;
             for(int i=0;i<n;i++){float a=i*2*Mathf.PI/n;for(int j=0;j<m;j++){float b=j*2*Mathf.PI/m;float r=1+.12f*Mathf.Cos(b);int x=i*m+j;v[x]=new Vector3(Mathf.Cos(a)*r,.12f*Mathf.Sin(b),Mathf.Sin(a)*r);uv[x]=new Vector2(i/(float)n,j/(float)m);int c=((i+1)%n)*m+j,d=i*m+(j+1)%m,e=((i+1)%n)*m+(j+1)%m;t[k++]=x;t[k++]=d;t[k++]=c;t[k++]=d;t[k++]=e;t[k++]=c;}}
-            var mesh=new Mesh{name="Chased bronze iris ring"};mesh.vertices=v;mesh.uv=uv;mesh.triangles=t;mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+            var mesh=new Mesh{name="Chased bronze iris ring"};mesh.vertices=v;mesh.uv=uv;mesh.triangles=t;mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
         }
         public static Mesh PlatformEdge(float radius)
         {

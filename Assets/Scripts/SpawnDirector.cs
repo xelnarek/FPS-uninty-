@@ -20,21 +20,21 @@ namespace EmberArena
         static readonly SpawnEvent[] Events={
             new SpawnEvent(1.5f,EnemyKind.SkullI,85),new SpawnEvent(3.2f,EnemyKind.Squid,25),new SpawnEvent(7,EnemyKind.SkullI,180,2),
             new SpawnEvent(15,EnemyKind.SkullI,105,4),new SpawnEvent(22,EnemyKind.Squid,205),
-            new SpawnEvent(28,EnemyKind.SkullII,290,2),new SpawnEvent(35,EnemyKind.SkullI,150,5),
+            new SpawnEvent(25,EnemyKind.Undertow,122),new SpawnEvent(28,EnemyKind.SkullII,290,2),new SpawnEvent(35,EnemyKind.SkullI,150,5),
             new SpawnEvent(40,EnemyKind.Spider,335),new SpawnEvent(43,EnemyKind.Shatterling,265),new SpawnEvent(46,EnemyKind.Wraith,80),
-            new SpawnEvent(52,EnemyKind.Centipede,240),new SpawnEvent(59,EnemyKind.RiftMoth,30,4),
+            new SpawnEvent(49,EnemyKind.TideWarden,160),new SpawnEvent(52,EnemyKind.Centipede,240),new SpawnEvent(59,EnemyKind.RiftMoth,30,4),
             new SpawnEvent(66,EnemyKind.SkullI,190,6),new SpawnEvent(70,EnemyKind.VeilBoss,325),new SpawnEvent(76,EnemyKind.BellPriest,10,1),
             new SpawnEvent(82,EnemyKind.Maw,270),new SpawnEvent(88,EnemyKind.AbyssKnight,155),new SpawnEvent(90,EnemyKind.Centipede,160),
             new SpawnEvent(97,EnemyKind.SkullII,310,5),new SpawnEvent(103,EnemyKind.SkullI,60,7),
             new SpawnEvent(105,EnemyKind.OracleBoss,70),new SpawnEvent(113,EnemyKind.Spider,210,2),new SpawnEvent(119,EnemyKind.Squid,15),
             new SpawnEvent(125,EnemyKind.Centipede,340,1),new SpawnEvent(132,EnemyKind.SkullII,120,7)};
         readonly Queue<Pending> waiting=new Queue<Pending>(28);
-        int at,wave,rushDefeated;float next,nextRelease,nextReinforcement,rushNext;bool pendingVeil;readonly BossDebutQueue oracle=new BossDebutQueue();
+        int at,wave,rushDefeated;float next,nextRelease,nextReinforcement,rushNext;bool pendingVeil,tideDue,tideSeen;readonly BossDebutQueue oracle=new BossDebutQueue();
         public bool PendingOracle=>oracle.Pending;
         public int PendingCount=>waiting.Count;
         public int WaveNumber=>game.RunMode==RunOptions.Rush?1+game.Rewards.Bosses:Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
         public SpawnDirector(GameLoopManager owner){game=owner;Reset();}
-        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);at=wave=rushDefeated=0;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=false;waiting.Clear();oracle.Reset();}
+        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);at=wave=rushDefeated=0;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=tideSeen=tideDue=false;waiting.Clear();oracle.Reset();}
         public void Tick(float time)
         {
             if(game.RunMode==RunOptions.Rush){
@@ -56,6 +56,11 @@ namespace EmberArena
             }
             if(pendingVeil&&!game.Pool.ActiveBoss){pendingVeil=false;SpawnBoss(EnemyKind.VeilBoss,325);}
             if(oracle.Release(game.Pool.ActiveBoss!=null))SpawnBoss(EnemyKind.OracleBoss,70);
+            if(time>=135&&!tideSeen)tideDue=true;
+            if(tideDue&&!game.Pool.ActiveBoss){
+                SpawnBoss(EnemyKind.TideLord,175);
+                if(game.Pool.ActiveBoss){tideSeen=true;tideDue=false;}
+            }
             // Reinforce only a cleared arena between authored beats. Preserve
             // the common spawn distance, queue and release budget.
             if(time>12&&time>=nextReinforcement&&waiting.Count==0&&game.Pool.ActiveEnemies<2&&
@@ -68,7 +73,7 @@ namespace EmberArena
                 int count=Mathf.Min(17,7+wave);
                 var theme=deck.NextWaveTheme();
                 for(int i=0;i<count;i++)Enqueue(deck.PickForWave(time,theme,i),angle+i*137.5f+deck.Jitter(45),1,time);
-                if(wave%5==0&&!game.Pool.ActiveBoss)SpawnBoss(wave%10==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss,angle+200);
+                if(wave%5==0&&!game.Pool.ActiveBoss)SpawnBoss(wave%15==0?EnemyKind.TideLord:wave%10==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss,angle+200);
             }
             Release(time);
         }

@@ -8,6 +8,12 @@ namespace EmberArena
     // currency mutation while watching; only an independent "seen" flag on exit.
     public sealed class EmberPrologue : MonoBehaviour
     {
+        public const string PlayKey="emberarena.introMode";
+        public static int PlayMode=>Mathf.Clamp(PlayerPrefs.GetInt(PlayKey,0),0,2);
+        Transform iris,irisRing,shards;
+        readonly Transform[] limbs=new Transform[8];
+        readonly Quaternion[] rest=new Quaternion[8];
+        int previousLine=-1,previousShot=-1;
         const string SeenKey = "emberarena.prologue.seen.v1";
         static readonly string[] Lines = {
             "Kiedy zegary w mieście stanęły, pod kamieniem otworzyła się szczelina.",
@@ -53,7 +59,7 @@ namespace EmberArena
         public bool TryPlay(Action completed, bool replay=false)
         {
             if(Active || !game.MainMenu ||
-                (!replay && (game.SmokeMode || PlayerPrefs.GetInt(SeenKey,0)!=0))) return false;
+                (!replay && (game.SmokeMode || PlayMode==2 || PlayMode==0 && PlayerPrefs.GetInt(SeenKey,0)!=0))) return false;
             if(!stage) BuildStage();
             if(!screen) BuildScreen();
             narrator.Stop(); milestonePlaying=false; narrator.clip=introClip;
@@ -65,6 +71,7 @@ namespace EmberArena
             stage.SetActive(true); screen.SetActive(true); Active=true;
             narrator.volume=game.Audio.SfxVolume;
             if(narrator.clip && narrator.volume>0 && !game.SmokeMode) narrator.Play();
+            previousLine=previousShot=-1;
             Frame(0);
             return true;
         }
@@ -105,13 +112,22 @@ namespace EmberArena
             oracle.SetParent(stage.transform,false);
             oracle.localPosition=new Vector3(0,3.6f,0);
             a.MeshObject(oracle,"Ancient shell",a.OracleShell,a.Obsidian,Vector3.zero).transform.localScale=Vector3.one*2.35f;
-            a.MeshObject(oracle,"Eye",a.Gem,a.Violet,new Vector3(0,.32f,-1.7f)).transform.localScale=Vector3.one*4;
+            iris=a.MeshObject(oracle,"Eye",a.Gem,a.Violet,new Vector3(0,.32f,-1.7f)).transform;
+            irisRing=a.MeshObject(oracle,"Iris",a.IrisRim,a.ProjectileAmber,new Vector3(0,.32f,-1.84f)).transform;
+            irisRing.localRotation=Quaternion.Euler(90,0,0);
+            shards=new GameObject("Crown of cinders").transform;
+            shards.SetParent(stage.transform,false);
+            for(int i=0;i<12;i++){
+                var rot=Quaternion.AngleAxis(i*30,Vector3.forward);
+                var blade=a.MeshObject(shards,"Cinder",a.Dagger,i%3==0?a.ProjectileAmber:a.Verdigris,rot*Vector3.up).transform;
+                blade.localRotation=rot;blade.localScale=new Vector3(.42f,i%3==0?1.2f:.66f,.42f);
+            }
             RetroAssets.Glow(oracle,new Color(.34f,.13f,.64f),8,2.4f);
             for(int i=0;i<8;i++){
                 float angle=i*Mathf.PI/4f;
                 var t=a.MeshObject(oracle,"Presence tendril",a.Tendril,a.Metal,new Vector3(Mathf.Cos(angle)*1.45f,-1.7f,Mathf.Sin(angle)*1.4f)).transform;
                 t.localRotation=Quaternion.Euler(Mathf.Sin(angle)*23,0,Mathf.Cos(angle)*20);
-                t.localScale=Vector3.one*1.6f;
+                t.localScale=Vector3.one*1.6f;limbs[i]=t;rest[i]=t.localRotation;
             }
             fragments=new Transform[12];
             for(int i=0;i<fragments.Length;i++)
@@ -186,22 +202,36 @@ namespace EmberArena
             float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(u))*motion;
             Vector3 from=shot==0?new Vector3(-11,7,-10):shot==1?new Vector3(-5,3,-8):new Vector3(6,2.8f,-7);
             Vector3 to=shot==0?new Vector3(-6,4,-9):shot==1?new Vector3(-1,2.6f,-6):new Vector3(2,2,-5.7f);
-            view.transform.position=center+Vector3.Lerp(from,to,blend);
+            float arc=Mathf.Sin(Mathf.Clamp01(u)*Mathf.PI)*motion;
+            view.transform.position=center+Vector3.Lerp(from,to,blend)+new Vector3(arc*(shot==1?1.1f:-.72f),arc*.26f,0);
             view.transform.rotation=Quaternion.LookRotation(center+Vector3.up*(shot==1?3.1f:1.55f)-view.transform.position);
-            view.fieldOfView=shot==0?56:shot==1?49:45;
+            view.fieldOfView=(shot==0?56:shot==1?49:45)-blend*(shot==1?6:3);
+            float open=motion==0?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((u-.06f)*4));
+            if(shot==1){
+                iris.localScale=new Vector3(4,.25f+3.75f*open,4);
+                irisRing.localScale=new Vector3(.86f,1,.08f+.78f*open);
+                for(int i=0;i<limbs.Length;i++){
+                    float a=t*1.65f+i*.91f;
+                    limbs[i].localRotation=rest[i]*Quaternion.Euler(Mathf.Sin(a)*16*motion,0,Mathf.Cos(a)*11*motion);
+                }
+            }
             seal.localRotation=Quaternion.Euler(0,t*11*motion,0);inner.localRotation=Quaternion.Euler(0,-t*18*motion,0);
             oracle.gameObject.SetActive(shot==1);oracle.localRotation=Quaternion.Euler(0,Mathf.Sin(t*.5f)*14*motion,0);
             oracle.localPosition=new Vector3(0,3.7f+Mathf.Sin(t)*.18f*motion,0);
             spark.localPosition=new Vector3(0,1.1f+.24f*Mathf.Sin(t*1.4f)*motion,0);
             spark.localRotation=Quaternion.Euler(0,t*36*motion,27);spark.localScale=Vector3.one*(shot==2?5:3);
-            float spread=shot==0?3.2f:shot==1?2.45f:1.5f;
+            shards.localPosition=shot==1?oracle.localPosition+Vector3.forward*.85f:spark.localPosition;
+            shards.localRotation=Quaternion.LookRotation(view.transform.position-shards.position)*Quaternion.Euler(0,0,t*16*motion);
+            shards.localScale=Vector3.one*(shot==0?1.4f+arc*.42f:shot==1?2.45f+open*.35f:1.6f-blend*.94f);
+            float spread=shot==0?3.2f:shot==1?2.45f:1.5f-blend*1.12f;
             for(int i=0;i<fragments.Length;i++){
                 float a=i*Mathf.PI/6+t*.36f*motion;
                 fragments[i].localPosition=new Vector3(Mathf.Cos(a)*spread,1.35f+Mathf.Sin(a*2)*.7f,Mathf.Sin(a)*spread);
                 fragments[i].localRotation=Quaternion.Euler(25,a*Mathf.Rad2Deg,20);fragments[i].localScale=Vector3.one*(shot==2?1.3f:2);
             }
             int line=0;while(line+1<Starts.Length && t>=Starts[line+1])line++;
-            caption.text=Lines[line];chapter.text="EMBER ABYSS   ·   "+Chapters[shot];
+            if(line!=previousLine){caption.text=Lines[line];previousLine=line;}
+            if(shot!=previousShot){chapter.text="EMBER ABYSS   ·   "+Chapters[shot];previousShot=shot;}
             progress.rectTransform.anchorMax=new Vector2(Mathf.Lerp(.04f,.96f,t/duration),.030f);
             float nearest=Mathf.Min(Mathf.Abs(t-7.8f),Mathf.Abs(t-14.35f));
             float fade=Mathf.Max(1-Mathf.Clamp01(t/.65f),1-Mathf.Clamp01(nearest/.22f),1-Mathf.Clamp01((duration-t)/.55f));

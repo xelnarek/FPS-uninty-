@@ -15,9 +15,19 @@ Shader "Ember/AbyssHorizon" {
  v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex); o.ray=v.vertex.xyz; return o; }
  float hash(float2 p){return frac(sin(dot(p,float2(123.4,456.7)))*43758.5453);}
  float noise(float2 p){float2 i=floor(p),f=frac(p);f=f*f*(3-2*f);return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),lerp(hash(i+float2(0,1)),hash(i+1),f.x),f.y);}
+ // A lid and a slit cut into the eclipse. No extra texture samplers or passes.
+ float3 omen(float3 d){
+    float2 v=(d.xy-float2(.155,.175))*10;
+    float lid=abs(v.y)+v.x*v.x*.44;
+    float iris=saturate((.43-lid)*28)*smoothstep(.035,.10,abs(v.x)+.11*abs(v.y));
+    float arc=abs(lid-.49);
+    float ring=saturate(1-arc*39);
+    float3 fire=float3(1,.34,.09)*(.38+.55*_Eclipse);
+    return (fire*iris+float3(.28,.92,.78)*ring*.54)*step(.8,d.z);
+ }
  fixed4 frag(v2f i):SV_Target {
  float3 d=normalize(i.ray);
- if(_Abyss>.01){float glow=pow(saturate(1-abs(d.y)*3),3);float halo=pow(saturate(dot(d,normalize(float3(.16,.18,.97)))),32);return fixed4(float3(.006,.004,.009)+float3(.025,.004,.006)*glow*(1-_Abyss*.5)+float3(.035,.008,.003)*halo*(1-_Abyss*.35),1);}
+ if(_Abyss>.01){float glow=pow(saturate(1-abs(d.y)*3),3);float halo=pow(saturate(dot(d,normalize(float3(.16,.18,.97)))),32);return fixed4(omen(d)*(.49-.22*_Abyss)+float3(.006,.004,.009)+float3(.025,.004,.006)*glow*(1-_Abyss*.5)+float3(.035,.008,.003)*halo*(1-_Abyss*.35),1);}
  float2 p=float2(atan2(d.x,d.z)*2.1,d.y*5.5);
  float y=saturate(d.y*1.6+.16);
  float3 sky=lerp(float3(.185,.085,.126),float3(.038,.054,.112),y);
@@ -44,7 +54,7 @@ Shader "Ember/AbyssHorizon" {
  float2 fleckOffset=frac(motes)-.5;
  float ember=step(.93-.11*_Eclipse,hash(seed))*saturate(1-length(fleckOffset*float2(28,15)));
  sky+=float3(1,.40,.09)*ember*saturate(1-d.y*1.65);
- return fixed4(sky,1);
+ return fixed4(sky+omen(d),1);
  }
  ENDCG
  }

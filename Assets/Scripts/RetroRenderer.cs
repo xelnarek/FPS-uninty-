@@ -17,8 +17,64 @@ namespace EmberArena
         public string QualityName=>Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
         float heat,ambientBase=1f,fogBase=.022f;Color moodFog=new Color(.014f,.010f,.025f); Light[] arenaLights;float[] arenaIntensities; bool nightContext; public int Darkness{get;private set;}=1;public int ActiveDarkness=>nightContext?Darkness:0; static readonly int AbyssId=Shader.PropertyToID("_Abyss");
+        Transform curtain;
+        Mesh veilMesh;
+        Material veil;
+        Texture2D mist;
+        float illumination,drift;
+        static readonly int DriftId=Shader.PropertyToID("_Drift"),TideId=Shader.PropertyToID("_Tide");
+        public float Sight=>curtain?AbyssLightRules.FogSight(ActiveDarkness,heat,illumination):30f;
+        void BuildCurtain(){
+            var shader=Resources.Load<Shader>("UndertowFog");
+            if(!shader||!shader.isSupported)return;
+            // World-oriented, depth-tested shell. The camera never needs a depth prepass.
+            const int n=64;
+            var v=new Vector3[(n+1)*2];var uv=new Vector2[v.Length];var idx=new int[n*6];
+            for(int i=0;i<=n;i++){
+                float a=i*2*Mathf.PI/n;
+                int j=i*2,k=i*6;
+                v[j]=new Vector3(Mathf.Sin(a),-2,Mathf.Cos(a));
+                v[j+1]=v[j]+Vector3.up*23;
+                uv[j]=new Vector2(6f*i/n,0);uv[j+1]=uv[j]+Vector2.up;
+                if(i==n)break;
+                idx[k]=j;idx[k+1]=j+1;idx[k+2]=j+2;
+                idx[k+3]=j+2;idx[k+4]=j+1;idx[k+5]=j+3;
+            }
+            veilMesh=new Mesh{name="Horizon veil",vertices=v,uv=uv,triangles=idx};
+            mist=new Texture2D(n,n,TextureFormat.RGBA32,true,true){wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Bilinear};
+            var pixels=new Color32[n*n];
+            for(int x=0;x<n;x++)for(int y=0;y<n;y++){
+                float u=x/(float)n,w=y/(float)n;
+                float sample=Mathf.PerlinNoise(u*4+1,w*5+4);
+                sample=Mathf.Lerp(sample,Mathf.PerlinNoise(u*4-3,w*5+4),Mathf.SmoothStep(0,1,u));
+                pixels[x+n*y]=new Color(sample,sample,sample,1);
+            }
+            mist.SetPixels32(pixels);mist.Apply(true,true);
+            veil=new Material(shader){mainTexture=mist};
+            var shell=new GameObject("Black tide",typeof(MeshFilter),typeof(MeshRenderer));
+            shell.GetComponent<MeshFilter>().sharedMesh=veilMesh;
+            var surface=shell.GetComponent<MeshRenderer>();surface.sharedMaterial=veil;
+            surface.shadowCastingMode=ShadowCastingMode.Off;surface.receiveShadows=false;
+            curtain=shell.transform;shell.SetActive(false);
+        }
+        void LateUpdate(){
+            if(!curtain||!world)return;
+            bool show=ActiveDarkness>0;
+            if(show!=curtain.gameObject.activeSelf)curtain.gameObject.SetActive(show);
+            if(!show||!game.Player)return;
+            if(game.Playing){
+                float dt=ArenaRules.ClampFrame(Time.deltaTime);
+                if(!game.Player.ReduceMotion)drift+=dt;
+                illumination=Mathf.MoveTowards(illumination,game.Player.Weapon.Firing?1:0,
+                    dt*(game.Player.ReduceMotion?1.5f:game.Player.Weapon.Firing?5:1.75f));
+            }
+            Vector3 p=world.transform.position;
+            curtain.position=new Vector3(p.x,0,p.z);
+            curtain.localScale=new Vector3(Sight,1,Sight);
+            veil.SetFloat(DriftId,drift);veil.SetFloat(TideId,heat);
+        }
         public void ResetEclipse(){
-            heat=0;moodFog=new Color(.014f,.010f,.025f);
+            illumination=heat=0;moodFog=new Color(.014f,.010f,.025f);
             ApplyAtmosphere();
         }
         public void SetDarkness(int preset){Darkness=AbyssLightRules.Preset(preset);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.darkness",Darkness);PlayerPrefs.Save();}ApplyAtmosphere();}
@@ -41,7 +97,7 @@ namespace EmberArena
             float delta=Mathf.Abs(newFog.r-moodFog.r)+Mathf.Abs(newFog.g-moodFog.g)+Mathf.Abs(newFog.b-moodFog.b);
             if(Mathf.Abs(updated-heat)<.00001f&&delta<.00001f)return;heat=updated;moodFog=newFog;ApplyAtmosphere(false);
         }
-        public bool VerifySmokeDarkness(){int saved=Darkness;bool context=nightContext;SetNightContext(true);SetDarkness(0);float old=RenderSettings.fogDensity;SetDarkness(1);float mid=RenderSettings.fogDensity;SetDarkness(2);bool valid=RenderSettings.fogDensity>mid&&mid>old&&sky&&sky.GetFloat(AbyssId)>.9f;SetDarkness(saved);SetNightContext(context);return valid;}
+        public bool VerifySmokeDarkness(){int saved=Darkness;bool context=nightContext;SetNightContext(true);SetDarkness(0);float old=RenderSettings.fogDensity;SetDarkness(1);float mid=RenderSettings.fogDensity;SetDarkness(2);bool valid=curtain&&veil&&Sight<=13&&RenderSettings.fogDensity>mid&&mid>old&&sky&&sky.GetFloat(AbyssId)>.9f;SetDarkness(saved);SetNightContext(context);return valid;}
         public void Setup(Camera camera)
         {
             world=camera;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();Darkness=game.SmokeMode?1:AbyssLightRules.Preset(PlayerPrefs.GetInt("emberarena.darkness",1));var lights=GetComponentsInChildren<Light>(true);var list=new System.Collections.Generic.List<Light>();foreach(var l in lights)if(l.transform.parent==transform)list.Add(l);arenaLights=list.ToArray();arenaIntensities=new float[arenaLights.Length];for(int i=0;i<arenaLights.Length;i++)arenaIntensities[i]=arenaLights[i].intensity;
@@ -54,6 +110,7 @@ namespace EmberArena
             previousAmbientIntensity=RenderSettings.ambientIntensity;previousReflectionIntensity=RenderSettings.reflectionIntensity;
             previousFog=RenderSettings.fog;previousFogMode=RenderSettings.fogMode;previousFogColor=RenderSettings.fogColor;
             previousFogDensity=RenderSettings.fogDensity;previousSkybox=RenderSettings.skybox;capturedRenderSettings=true;
+            BuildCurtain();
             world.clearFlags=CameraClearFlags.Skybox;world.backgroundColor=new Color(.055f,.040f,.071f);world.allowHDR=false;world.nearClipPlane=.07f;world.farClipPlane=85;
 
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.49f,.52f,.63f);RenderSettings.ambientEquatorColor=new Color(.30f,.32f,.40f);RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f);RenderSettings.ambientIntensity=1f;RenderSettings.reflectionIntensity=0;var horizon=Resources.Load<Shader>("AbyssHorizon");if(horizon){sky=new Material(horizon);RenderSettings.skybox=sky;}else{RenderSettings.skybox=null;world.clearFlags=CameraClearFlags.SolidColor;}RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;RenderSettings.fogColor=new Color(.055f,.040f,.071f);RenderSettings.fogDensity=.022f;
@@ -89,15 +146,29 @@ namespace EmberArena
             ApplyAtmosphere();
         }
         void Resize(int w,int h,bool adapt){
-            int height=adapt?governor.Height(Quality,h):Quality==0?360:Quality==1?720:1080;int width=MobileDisplayRules.RenderWidth(height,w,h,adapt);screenW=w;screenH=h;
-            if(target&&target.height==height&&target.width==width)return;
+            int height=adapt?governor.Height(Quality,h):Quality==0?360:Quality==1?720:1080;
+#if UNITY_STANDALONE_WIN
+            // Retain 4x MSAA and the high shadow tier. Avoid supersampling above
+            // the actual output size in a window, particularly on integrated GPUs.
+            if(!adapt&&Quality==2)height=Mathf.Clamp(Mathf.Min(h,w*9/16),720,1080);
+#endif
+            int width=MobileDisplayRules.RenderWidth(height,w,h,adapt);screenW=w;screenH=h;
+            int antiAliasing=!adapt&&Quality>=2?4:!adapt&&Quality==1?2:1;
+            if(target&&target.height==height&&target.width==width
+#if UNITY_STANDALONE_WIN
+                &&target.antiAliasing==antiAliasing
+#endif
+            )return;
             fit.aspectRatio=(float)width/height;
             world.targetTexture=null;if(target){target.Release();Destroy(target);}
-            int antiAliasing=!adapt&&Quality>=2?4:!adapt&&Quality==1?2:1;
             int depth=Quality>=2?24:16;
             target=new RenderTexture(width,height,depth,RenderTextureFormat.ARGB32){name="Ember retro frame",filterMode=Quality==0?FilterMode.Point:FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,antiAliasing=antiAliasing,useMipMap=false,autoGenerateMips=false};target.Create();world.targetTexture=target;output.texture=target;
         }
-        void Update(){if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH;if(game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;if(resize)Resize(Screen.width,Screen.height,true);}
+        void Update(){
+#if UNITY_STANDALONE_WIN
+            if(!adaptive&&(Screen.width!=screenW||Screen.height!=screenH))Resize(Screen.width,Screen.height,false);
+#endif
+            if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH;if(game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;if(resize)Resize(Screen.width,Screen.height,true);}
         public bool VerifySmokeAspect(){int q=Quality;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1600)<=2&&Height==720;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-324)<=2&&Height==720;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;Resize(Screen.width,Screen.height,adaptive);return pass;}
         public bool VerifySmokeLighting()
         {
@@ -112,6 +183,10 @@ namespace EmberArena
         }
         public bool VerifyArt()=>sky&&sky.shader.isSupported&&Width>=1280&&Height>=720;public static void Stretch(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
         void OnDestroy(){
+            if(curtain)Destroy(curtain.gameObject);
+            if(veilMesh)Destroy(veilMesh);
+            if(veil)Destroy(veil);
+            if(mist)Destroy(mist);
             if(sky)Destroy(sky);
             if(world)world.targetTexture=null;
             if(target){target.Release();Destroy(target);}

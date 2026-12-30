@@ -21,8 +21,10 @@ namespace EmberArena
         public void OnDrag(PointerEventData e)
         {
             if(pointer!=e.pointerId)return;
-            if(Control==Kind.Move){Player.TouchMove=Vector2.ClampMagnitude((e.position-start)/Mathf.Max(32,Screen.safeArea.height*.085f),1);if(ThumbKnob)ThumbKnob.anchoredPosition=Player.TouchMove*30;}
-            if(Control==Kind.Look)Player.TouchLook+=e.delta;
+            if(Control==Kind.Move){var displacement=(e.position-start)/Mathf.Max(32,Screen.safeArea.height*.085f);
+                Player.TouchMove=displacement.normalized*MobileAssistRules.Stick(displacement.magnitude);
+                if(ThumbKnob)ThumbKnob.anchoredPosition=Player.TouchMove*30;}
+            if(Control==Kind.Look||Control==Kind.Fire||Control==Kind.Homing)Player.TouchLook+=e.delta;
         }
         public void OnPointerUp(PointerEventData e){if(pointer==e.pointerId)Release();}
         public void Release()

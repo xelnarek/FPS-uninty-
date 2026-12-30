@@ -193,16 +193,21 @@ static class RulesTests
         eventsA.Reset(991);Check(eventsA.Kind==ArenaEventKind.None&&eventsA.Advance(float.NaN)==ArenaEventTransition.None&&eventsA.Advance(32)==ArenaEventTransition.Warning&&eventsA.Kind==eventsB.Kind,"restart and invalid time safe");
         float gx=30,gz=40;Check(MobileAssistRules.Clamp(ref gx,ref gz)&&Math.Abs(Math.Sqrt(gx*gx+gz*gz)-MobileAssistRules.SafeRadius)<.001f,"guard clamps circle");
         gx=2;gz=3;Check(!MobileAssistRules.Clamp(ref gx,ref gz)&&gx==2&&gz==3,"guard keeps interior");
+        Check(MobileAssistRules.Stick(.08f)==0&&MobileAssistRules.Stick(.5f)<.4f&&MobileAssistRules.Stick(2)==1,"touch radial curve");
+        Check(MobileAssistRules.Cone(2,true)<MobileAssistRules.Cone(2,false)&&MobileAssistRules.Cone(1,false)>MobileAssistRules.Cone(3,false),"target retention");
+        Check(MobileAssistRules.LeadTime(4,FocusMode.Lance,false)<MobileAssistRules.LeadTime(4,FocusMode.StormOrb,false)&&MobileAssistRules.LeadTime(30,FocusMode.StormOrb,false)==.24f,"bounded motion prediction");
         Check(MobileAssistRules.AimScore(12,.97f,false)>MobileAssistRules.AimScore(7,.78f,false)&&float.IsNegativeInfinity(MobileAssistRules.AimScore(5,.2f,false))&&float.IsNegativeInfinity(MobileAssistRules.AimScore(35,1,false)),"assist prefers visible cone");
-        var shop=new EmberProfile();shop.experience=90;shop.Repair();Check(shop.credits==30&&shop.shopVersion==1,"old profile migration once");shop.Repair();Check(shop.credits==30,"no repeated migration");
-        int firstCost=shop.ShopCost(0);Check(shop.Buy(0)&&shop.StartingHp==115&&shop.credits==30-firstCost,"shop persistent HP purchase");
-        shop.credits=100;Check(shop.Buy(1)&&shop.StartingGems==2&&shop.Buy(2)&&shop.StartingWard&&!shop.Buy(2),"gems and single starting ward");
-        shop.credits=0;Check(!shop.Buy(0),"no unearned purchase");shop.credits=100;shop.Buy(0);shop.Buy(0);Check(shop.StartingHp==145&&!shop.Buy(0),"shop rank cap");
+        var shop=new EmberProfile();shop.experience=90;shop.Repair();Check(shop.credits==90&&shop.shopVersion==2,"old profile migration once");shop.Repair();Check(shop.credits==90,"no repeated migration");
+        int firstCost=shop.ShopCost(0);Check(shop.Buy(0)&&shop.StartingHp==115&&shop.credits==90-firstCost,"shop persistent HP purchase");
+        shop.credits=108;Check(shop.Buy(1)&&shop.StartingGems==2&&shop.Buy(2)&&shop.StartingWard&&!shop.Buy(2),"gems and single starting ward");
+        shop.credits=0;Check(!shop.Buy(0),"no unearned purchase");shop.credits=150;shop.Buy(0);shop.Buy(0);Check(shop.StartingHp==145&&!shop.Buy(0),"shop rank cap");
         var hpShop=new RunVitality();hpShop.Reset(shop.StartingHp);Check(hpShop.Hp==145&&hpShop.Capacity==145,"run capacity");hpShop.TakeHit(34);hpShop.Heal(100);Check(hpShop.Hp==145,"heart cap");
         var earn=new RunRewards();earn.Begin();earn.Kill(false,1);earn.Kill(true,2);earn.Milestone();var newcomer=new EmberProfile();Check(earn.Bank(newcomer,20,2)&&newcomer.credits>0&&!earn.Bank(newcomer,20,2),"shop banking exactly once");
         var goals=new ArenaStages();Check(!goals.Advance(29,0)&&goals.Stage==1&&goals.Advance(30,0)&&goals.Stage==2&&!goals.Advance(69,0),"first stage");Check(goals.Advance(70,1)&&goals.Stage==3&&goals.Advance(105,2)&&goals.Stage==4&&goals.Advance(150,2)&&goals.Stage==5&&!goals.Advance(200,2),"boss stages one-time");goals.Reset();Check(goals.Stage==1,"fresh stage run");
         var governor=new MobileRenderGovernor();Check(governor.Height(2,1080)==900&&governor.Height(2,540)==540,"mobile resolution upper bound");
         for(int i=0;i<120;i++)governor.Sample(.03f,2);Check(governor.Step>0&&governor.Height(2,1080)<900,"slow frame downscale");governor.Reset();Check(governor.Step==0,"quality reset");
+        Check(AbyssLightRules.FogSight(0,1,0)==30&&AbyssLightRules.FogSight(1,0,0)==17&&
+            AbyssLightRules.FogSight(2,1,0)==11&&AbyssLightRules.FogSight(2,1,1)==16,"mist follows pressure and weapon light");
         Check(AbyssLightRules.Preset(-1)==0&&AbyssLightRules.Preset(9)==2,"night preset range");
         Check(AbyssLightRules.Density(0,0)<AbyssLightRules.Density(1,0)&&AbyssLightRules.Density(1,0)<AbyssLightRules.Density(2,0),"three distinct darkness modes");
         Check(AbyssLightRules.Density(1,1)>AbyssLightRules.Density(1,0)&&AbyssLightRules.Density(2,1)<=.095f,"bounded pressure darkness");
@@ -220,8 +225,11 @@ static class RulesTests
         var tactical=new EncounterDeck(720);bool bomber=false,knight=false;for(int i=0;i<500;i++){var k=tactical.Pick(110);bomber|=k==EnemyKind.Shatterling;knight|=k==EnemyKind.AbyssKnight;Check(tactical.Pick(30)!=EnemyKind.Shatterling&&tactical.Pick(50)!=EnemyKind.AbyssKnight,"tactical debut gate");}Check(bomber&&knight,"tactical deck diversity");
         var cycleEvents=new ArenaEventClock(27);int eventGrants=0,eventPulses=0;for(int e=0;e<6;e++){float start=35+e*55;Check(cycleEvents.Advance(start-3)==ArenaEventTransition.Warning&&cycleEvents.Advance(start)==ArenaEventTransition.Started,"extended event starts");if(cycleEvents.Kind==ArenaEventKind.GemRain){for(int j=0;j<12;j++){cycleEvents.Advance(start+j);if(cycleEvents.TryGemPulse())eventPulses++;}Check(!cycleEvents.TryGemPulse(),"gem pulse never duplicated at same time");}if(cycleEvents.Kind==ArenaEventKind.Overcharge){if(cycleEvents.TakeOvercharge())eventGrants++;Check(!cycleEvents.TakeOvercharge(),"overcharge grant once");}if(cycleEvents.Kind==ArenaEventKind.Frenzy)Check(cycleEvents.EnemySpeed==1.15f&&cycleEvents.BonusDrops(3,false)==6&&cycleEvents.BonusDrops(0,false)==1&&cycleEvents.BonusDrops(4,true)==4,"frenzy speed and nonboss gems");Check(cycleEvents.Advance(start+12)==ArenaEventTransition.Ended&&cycleEvents.EnemySpeed==1&&cycleEvents.BonusDrops(3,false)==3,"extended event clears");}Check(eventGrants==1&&eventPulses==8,"all six events with bounded rain and grant");
         var chargeRules=new ArenaRules();Check(chargeRules.GrantEventCharges(4)==0,"charge locked before tier 3");for(int i=0;i<70;i++)chargeRules.Collect();Check(chargeRules.GrantEventCharges(4)==4&&chargeRules.Charges==4,"event grants actual homing charges");for(int i=0;i<145;i++)chargeRules.Collect();Check(chargeRules.Level==3&&chargeRules.GrantEventCharges(4)==0&&chargeRules.Charges==149,"event grant cannot skip tier milestone");
-        Check(ArenaCodex.EnemyCount==15&&ArenaCodex.Name(EnemyKind.Shatterling).Length>0&&ArenaCodex.Tactic(EnemyKind.AbyssKnight).Length>0,"all enemy catalog entries");
-        var oldCodex=new EmberProfile{totalKills=24,enemyKills=new[]{2,-1},achievementMask=-1,equippedTitle=99};oldCodex.Repair();Check(oldCodex.enemyKills.Length==15&&oldCodex.enemyKills[0]==2&&oldCodex.enemyKills[1]==0&&oldCodex.achievementMask==0&&oldCodex.equippedTitle==-1,"codex migration preserves valid counts and repairs invalid data");
+        Check(RunOptions.RushBoss(3)==EnemyKind.TideLord&&TideRules.Rings(EnemyKind.TideLord)==3&&TideRules.Rings(EnemyKind.TideWarden)==2,"tide progression");
+        Check(!TideRules.InSeal(1.7f,0,1.7f)&&TideRules.InSeal(-1,1,1.7f)&&TideRules.Warning(3,true)<TideRules.Warning(3,false),"safe boundary and telegraph");
+        for(int i=0;i<ArenaCodex.EnemyCount;i++)Check(ArenaCodex.Name((EnemyKind)i).Length>0&&ArenaCodex.Tactic((EnemyKind)i).Length>0,"complete codex");
+        Check(ArenaCodex.EnemyCount==18&&ArenaCodex.Name(EnemyKind.Shatterling).Length>0&&ArenaCodex.Tactic(EnemyKind.AbyssKnight).Length>0,"all enemy catalog entries");
+        var oldCodex=new EmberProfile{totalKills=24,enemyKills=new[]{2,-1},achievementMask=-1,equippedTitle=99};oldCodex.Repair();Check(oldCodex.enemyKills.Length==18&&oldCodex.enemyKills[0]==2&&oldCodex.enemyKills[1]==0&&oldCodex.achievementMask==0&&oldCodex.equippedTitle==-1,"codex migration preserves valid counts and repairs invalid data");
         var codexRun=new RunRewards();codexRun.Begin();codexRun.Kill(false,1,EnemyKind.SkullI);codexRun.Kill(true,2,EnemyKind.VeilBoss);Check(oldCodex.KillsOf(EnemyKind.SkullI)==0,"unbanked species progress stays run local");Check(codexRun.Bank(oldCodex,60,15)&&oldCodex.KillsOf(EnemyKind.SkullI)==1&&oldCodex.KillsOf(EnemyKind.VeilBoss)==1,"typed kills bank exactly once");
         int beforeCredits=oldCodex.credits, unlocked=oldCodex.UnlockAchievements(60,3,3,3);Check(unlocked>=5&&oldCodex.credits>beforeCredits&&oldCodex.HasAchievement(0)&&oldCodex.HasAchievement(2)&&oldCodex.HasAchievement(3),"achievement thresholds and rewards");int savedCredits=oldCodex.credits;Check(oldCodex.UnlockAchievements(60,3,3,3)==0&&oldCodex.credits==savedCredits&&!codexRun.Bank(oldCodex,60,15)&&oldCodex.KillsOf(EnemyKind.SkullI)==1,"no duplicate achievement awards or kills");Check(oldCodex.EquipTitle(0)&&!oldCodex.EquipTitle(11)&&oldCodex.equippedTitle==0,"only earned title can equip");
         var codexDodge=new RiftStep();codexDodge.Begin();codexDodge.Evade();codexDodge.Evade();Check(codexDodge.PerfectEvades==1,"one perfect dodge count per dash");codexDodge.Reset();Check(codexDodge.PerfectEvades==0,"perfect dodge resets between runs");
@@ -250,7 +258,7 @@ static class RulesTests
         Check(HeroRules.Count==7&&HeroRules.StartForm(2)==FocusMode.StormOrb&&HeroRules.StartForm(3)==FocusMode.Lance&&HeroRules.StartForm(4)==FocusMode.Scythe,"six V3 class mappings plus legacy");
         Check(HeroRules.Speed(1)>1&&HeroRules.Hp(4)>25&&HeroRules.Critical(3)>1&&HeroRules.Splash(2)>1,"distinct hero bonuses");
         Check(!heroes.BuyHero(2)&&!heroes.EquipHero(2),"locked class stays locked");
-        heroes.credits=500;heroes.achievementMask=1;Check(heroes.BuyHero(2)&&heroes.EquipHero(2)&&heroes.credits==455&&!heroes.BuyHero(2),"earned unlock, spend once, equip");
+        heroes.credits=500;heroes.achievementMask=1;Check(heroes.BuyHero(2)&&heroes.EquipHero(2)&&heroes.credits==365&&!heroes.BuyHero(2),"earned unlock, spend once, equip");
         Check(HeroRules.FormAllowed(FocusMode.StormOrb,1,2)&&!HeroRules.FormAllowed(FocusMode.StormOrb,1,0),"class starter bypass only own form gate");
         var oldHeroRecord=new ArenaRunRecord{seconds=30,score=100};heroes.AddRecord(oldHeroRecord);
         heroes.AddRecord(new ArenaRunRecord{seconds=40,score=900,hero=2});
@@ -262,6 +270,29 @@ static class RulesTests
         rx=float.NaN;ry=float.NaN;rz=float.PositiveInfinity;Check(MobileAssistRules.Recover(ref rx,ref ry,ref rz)&&rx==0&&rz==0&&ry==.15f,"nonfinite recovery");
         var badHero=new EmberProfile{heroMask=-1,selectedHero=6};badHero.Repair();Check(badHero.selectedHero==0&&!badHero.HeroUnlocked(6),"bad class save repairs free defaults");
         var heroVitality=new RunVitality();heroVitality.Reset(145+HeroRules.Hp(4));Check(heroVitality.Capacity==180,"Reaper heart bonus stacks within explicit bound");
+        var wallet=new EmberProfile{shopVersion=1,experience=615,credits=20,shopRanks=new[]{2,1,1}};
+        wallet.Repair();int levelBefore=wallet.Level;
+        Check(wallet.credits==60&&wallet.StartingHp==130&&wallet.StartingWard,"convert unspent seals only");
+        Check(!wallet.SelectSigil(2)&&wallet.SelectSigil(1)&&wallet.credits==0&&wallet.activeSigil==1,"affordability and exact spend");
+        wallet.Repair();
+        Check(wallet.credits==0&&wallet.Level==levelBefore&&wallet.experience==615,"no minting after spending");
+        Check(wallet.SelectSigil(1)&&wallet.activeSigil==0&&wallet.SelectSigil(1)&&!wallet.SelectSigil(-1),"free re-equip");
+        var pouch=new RunRewards();pouch.Begin();pouch.Gem(true);pouch.Gem();
+        Check(pouch.Bank(wallet,10,1)&&pouch.Earned==11&&wallet.credits==11&&wallet.experience==626,"XP for risky pickups and survival");
+        Check(!pouch.Bank(wallet,10,1)&&wallet.credits==11,"once per death");
+        var saturated=new EmberProfile{shopVersion=1,credits=int.MaxValue};saturated.Repair();
+        Check(saturated.credits==int.MaxValue,"migration cannot overflow");
+        var rerolls=new RelicRules();var src=new ArenaRandom(162);
+        rerolls.StartRun(1);rerolls.Offer(src);
+        var originalDraft=new[]{rerolls.OfferedAt(0),rerolls.OfferedAt(1),rerolls.OfferedAt(2)};
+        Check(rerolls.Reroll(src)&&rerolls.Rerolls==1&&Array.TrueForAll(originalDraft,k=>!rerolls.IsOffered(k)),"new cards on redraw");
+        Check(rerolls.Reroll(src)&&!rerolls.Reroll(src)&&rerolls.Choose(rerolls.OfferedAt(0)),"two rerolls, one selection");
+        rerolls.StartRun(2);rerolls.Offer();Check(rerolls.Choose(PerkKind.Echo),"echo unlock");
+        rerolls.Prime();Check(rerolls.ExtraKnives()==4&&rerolls.ExtraKnives()==0&&rerolls.ExtraKnives()==6,"echo and primed fan");
+        rerolls.Prime();for(int i=0;i<40;i++)rerolls.Tick(.05f);
+        Check(rerolls.ExtraKnives()==0,"no stale prime");
+        rerolls.Offer();Check(rerolls.Choose(PerkKind.Bloodchain)&&rerolls.ChainHealing(3)==6&&rerolls.ChainHealing(4)==0,"kill rhythm");
+        rerolls.StartRun(0);Check(rerolls.Rerolls==1&&rerolls.Primed==0&&rerolls.Picks==0&&rerolls.ChainHealing(3)==0,"restart clears offers");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters and focus rules PASS");
     }
 }

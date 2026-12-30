@@ -62,6 +62,17 @@ namespace EmberArena
             if(invalidY){x*=.94f;z*=.94f;y=.15f;}
             return outside||invalidY;
         }
+        public static float Stick(float magnitude){
+            if(!(magnitude>.10f))return 0;
+            float t=Math.Min(1,(magnitude-.10f)/.90f);
+            return t*(.60f+.40f*t);
+        }
+        public static float ProjectileSpeed(FocusMode mode,bool guided)=>guided?32f:
+            mode==FocusMode.Lance?62f:mode==FocusMode.StormOrb?22f:mode==FocusMode.EmberStar?50f:46f;
+        public static float LeadTime(float distance,FocusMode mode,bool guided)=>
+            Math.Min(.24f,Math.Max(0,distance-.5f)/ProjectileSpeed(mode,guided));
+        public static float Cone(int level,bool locked)=>level==1?(locked?.90f:.95f):
+            level==2?(locked?.79f:.865f):(locked?.72f:.76f);
         public static float AimScore(float distance,float alignment,bool locked){
             if(float.IsNaN(distance)||float.IsNaN(alignment)||distance<=0||distance>30||alignment<.72f)return float.NegativeInfinity;
             return alignment*2-distance*.018f+(locked?.08f:0);
@@ -136,7 +147,12 @@ namespace EmberArena
         public static float Ward(float distance,bool weak,bool boss)=>!weak&&!boss&&distance>=0&&distance<=WardRadius?.65f:1f;
         public static int Blast(float distance)=>distance>=0&&distance<=BlastRadius?(distance<=1.5f?45:28):0;
     }
-    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest, Shatterling, AbyssKnight }
+    public static class TideRules {
+        public static int Rings(EnemyKind kind)=>kind==EnemyKind.TideLord?3:kind==EnemyKind.TideWarden?2:1;
+        public static bool InSeal(float x,float z,float radius)=>x*x+z*z<radius*radius;
+        public static float Warning(int count,bool enraged)=>enraged?.95f:1.55f-.12f*count;
+    }
+    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest, Shatterling, AbyssKnight, Undertow, TideWarden, TideLord }
     public enum WaveTheme{Hunt,Siege,Ritual,Swarm}
     // Per-run RNG is isolated from particles and frame timing. A seed is enough to replay the encounter choices.
     public sealed class EncounterDeck
@@ -171,7 +187,7 @@ namespace EmberArena
         public float Jitter(float extent)=>(float)(random.NextDouble()*2-1)*Math.Max(0,extent);
         public EnemyKind Pick(float seconds)
         {
-            int roll=random.Next(100);if(seconds>=88&&roll>=95)return EnemyKind.AbyssKnight;if(seconds>=43&&roll>=89&&roll<94)return EnemyKind.Shatterling;
+            int roll=random.Next(100);if(seconds>=35&&roll<5)return EnemyKind.Undertow;if(seconds>=88&&roll>=95)return EnemyKind.AbyssKnight;if(seconds>=43&&roll>=89&&roll<94)return EnemyKind.Shatterling;
             if(seconds<15)return roll<85?EnemyKind.SkullI:EnemyKind.Squid;
             if(seconds<30)return roll<65?EnemyKind.SkullI:roll<85?EnemyKind.Squid:EnemyKind.SkullII;
             if(seconds<50)return roll<36?EnemyKind.SkullI:roll<55?EnemyKind.SkullII:roll<73?EnemyKind.Squid:roll<88?EnemyKind.Wraith:EnemyKind.Spider;
@@ -236,7 +252,7 @@ namespace EmberArena
         public static int ContactDamage(int damage,int difficulty)=>damage<=0?0:(int)Math.Min(int.MaxValue,Math.Round(damage*(difficulty==2?1.50: difficulty==1?1.25:1),MidpointRounding.AwayFromZero));
         public static float EnemyTempo(int difficulty)=>difficulty==2?1.17f:difficulty==1?1.08f:1f;
         public static float BossDelay(int defeated)=>Math.Max(3,8-Math.Max(0,defeated));
-        public static EnemyKind RushBoss(int defeated)=>defeated%2==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss;
+        public static EnemyKind RushBoss(int defeated)=>defeated%4==3?EnemyKind.TideLord:defeated%2==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss;
         public static int DailySeed(int day)=>unchecked(day*1664525+1013904223);
         public static int Day(DateTime utc)=>utc.Year*10000+utc.Month*100+utc.Day;
         public static string Description(int mode,int difficulty)=> (mode==Rush?"Powtarzający się rytuał: Strażnik i Wyrocznia.":mode==Daily?"Codzienny układ fal i darów (UTC).":"Klasyczna próba, pięć etapów i niekończące się fale.")+"\n"+(difficulty==2?"Obrażenia +50%, tempo +17%.":difficulty==1?"Obrażenia +25%, tempo +8%.":"Oryginalny balans walki.");
@@ -253,7 +269,7 @@ namespace EmberArena
         static int Safe(int i)=>i>=0&&i<Count?i:0;
         public static string Name(int i)=>Names[Safe(i)];
         public static string Describe(int i)=>Descriptions[Safe(i)];
-        public static int Cost(int i)=>Costs[Safe(i)];
+        public static int Cost(int i)=>3*Costs[Safe(i)];
         public static int RequiredAchievement(int i)=>Achievement[Safe(i)];
         public static int Hp(int i)=>Health[Safe(i)];
         public static float Speed(int i)=>Speeds[Safe(i)];
@@ -294,17 +310,17 @@ namespace EmberArena
     // Permanent discoverable enemy records and one-time rewards. Keep enum ordinals stable for old saves.
     public static class ArenaCodex
     {
-        public const int EnemyCount=15,AchievementCount=12;
-        static readonly string[] enemyNames={"Ośmiornica","Czaszka I","Czaszka II","Stonoga","Pająk","Jajo pająka","Pajączek","Strażnik Zasłony","Wyrocznia Głębin","Widmo","Paszcza","Ćma otchłani","Kapłan dzwonu","Pękacz","Rycerz Otchłani"};
-        static readonly string[] tactics={"Celuj w kryształ; przerwij przyzywanie.","Utrzymuj ruch; groźne w grupach.","Zmień kierunek po zapowiedzi szarży.","Trafiaj w widoczne segmenty.","Uskocz podczas przygotowania skoku.","Zniszcz przed wykluciem małych.","Nie pozwól otoczyć się rojowi.","Uskok w bok; trafiaj w odsłonięte oko.","Poczekaj na otwarcie oka; unikaj pocisków.","Niszcz z dystansu, unikaj magicznych pocisków.","Atakuj rdzeń, gdy otwiera osłonę.","Omiń kierunek rzutu po zapowiedzi.","Najpierw kapłan; fioletowy krąg chroni innych.","Opuść czerwony krąg albo zniszcz rdzeń przed wybuchem.","Obejdź gardę; celuj w rdzeń na plecach."};
+        public const int EnemyCount=18,AchievementCount=12;
+        static readonly string[] enemyNames={"Ośmiornica","Czaszka I","Czaszka II","Stonoga","Pająk","Jajo pająka","Pajączek","Strażnik Zasłony","Wyrocznia Głębin","Widmo","Paszcza","Ćma otchłani","Kapłan dzwonu","Pękacz","Rycerz Otchłani","Topielec","Dzwonnik przypływu","Lewiatan bez dna"};
+        static readonly string[] tactics={"Celuj w kryształ; przerwij przyzywanie.","Utrzymuj ruch; groźne w grupach.","Zmień kierunek po zapowiedzi szarży.","Trafiaj w widoczne segmenty.","Uskocz podczas przygotowania skoku.","Zniszcz przed wykluciem małych.","Nie pozwól otoczyć się rojowi.","Uskok w bok; trafiaj w odsłonięte oko.","Poczekaj na otwarcie oka; unikaj pocisków.","Niszcz z dystansu, unikaj magicznych pocisków.","Atakuj rdzeń, gdy otwiera osłonę.","Omiń kierunek rzutu po zapowiedzi.","Najpierw kapłan; fioletowy krąg chroni innych.","Opuść czerwony krąg albo zniszcz rdzeń przed wybuchem.","Obejdź gardę; celuj w rdzeń na plecach.","Zejdź z turkusowej pieczęci, zanim się zamknie.","Strzał w oko przerywa rytuał. Uważaj na drugi krąg.","Przebij oko w trakcie inkantacji lub opuść trzy kręgi."};
         static readonly string[] achNames={"Pierwszy Zryw","Żniwiarz","Łamacz Koron","Płomienna Seria","Iskra","Podtrzymany Ogień","Złoty Żar","Nieugaszony","Wybraniec Darów","Wędrowiec Czasu","Kronikarz","Strażnik Iskry"};
-        static readonly string[] objectives={"Pokonaj 25 przeciwników łącznie.","Pokonaj 200 przeciwników łącznie.","Pokonaj pierwszego bossa.","Osiągnij serię 15.","Przetrwaj 30 sekund.","Przetrwaj 60 sekund.","Przetrwaj 120 sekund.","Przetrwaj 180 sekund.","Wybierz 3 dary w jednej próbie.","Wykonaj 3 idealne uniki w jednej próbie.","Pokonaj wszystkie 15 typów.","Osiągnij piąty etap."};
+        static readonly string[] objectives={"Pokonaj 25 przeciwników łącznie.","Pokonaj 200 przeciwników łącznie.","Pokonaj pierwszego bossa.","Osiągnij serię 15.","Przetrwaj 30 sekund.","Przetrwaj 60 sekund.","Przetrwaj 120 sekund.","Przetrwaj 180 sekund.","Wybierz 3 dary w jednej próbie.","Wykonaj 3 idealne uniki w jednej próbie.","Pokonaj wszystkie 18 typów.","Osiągnij piąty etap."};
         static readonly int[] rewards={10,24,16,18,8,12,22,32,14,16,35,28};
         public static string Name(EnemyKind kind)=>(uint)kind<EnemyCount?enemyNames[(int)kind]:"Nieznany";
         public static string Tactic(EnemyKind kind)=>(uint)kind<EnemyCount?tactics[(int)kind]:"";
         public static string Achievement(int n)=>n>=0&&n<AchievementCount?achNames[n]:"—";
         public static string Objective(int n)=>n>=0&&n<AchievementCount?objectives[n]:"";
-        public static int Reward(int n)=>n>=0&&n<AchievementCount?rewards[n]:0;
+        public static int Reward(int n)=>n>=0&&n<AchievementCount?3*rewards[n]:0;
         public static bool Qualifies(int n,EmberProfile p,float seconds,int stage,int picks,int evades){
             switch(n){case 0:return p.totalKills>=25;case 1:return p.totalKills>=200;case 2:return p.bosses>0;case 3:return p.bestCombo>=15;case 4:return seconds>=30;case 5:return seconds>=60;case 6:return seconds>=120;case 7:return seconds>=180;case 8:return picks>=3;case 9:return evades>=3;case 10:return p.Discovered>=EnemyCount;case 11:return stage>=5;default:return false;}
         }
@@ -330,6 +346,7 @@ namespace EmberArena
         public int selectedHero,heroMask=3;
         public bool HeroUnlocked(int hero)=>hero>=0&&hero<HeroRules.Count&&(hero<2||(heroMask&(1<<hero))!=0);
         public bool BuyHero(int hero){
+            RepairShop();
             if(hero<2||hero>=HeroRules.Count||HeroUnlocked(hero)||credits<HeroRules.Cost(hero))return false;
             int achievement=HeroRules.RequiredAchievement(hero);if(achievement>=0&&!HasAchievement(achievement))return false;
             credits-=HeroRules.Cost(hero);heroMask|=1<<hero;return true;
@@ -351,7 +368,23 @@ namespace EmberArena
         public int UnlockAchievements(float seconds,int stage,int picks,int evades){
             RepairCodex();RepairShop();int unlocked=0;for(int i=0;i<ArenaCodex.AchievementCount;i++)if(!HasAchievement(i)&&ArenaCodex.Qualifies(i,this,seconds,stage,picks,evades)){achievementMask|=1<<i;unlocked++;credits=(int)Math.Min(int.MaxValue,(long)credits+ArenaCodex.Reward(i));}return unlocked;
         }
-        public int[] shopRanks=new int[3];
+        // V2 keeps lifetime experience immutable on purchase. Credits are spendable PD.
+        public int[] shopRanks=new int[ShopItems];
+        public const int Sigils=3;
+        public int unlockedSigils,activeSigil;
+        public static int SigilPrice(int id)=>id==1?60:id==2?105:id==3?150:-1;
+        public bool OwnsSigil(int id)=>id>=1&&id<=Sigils&&(unlockedSigils&(1<<(id-1)))!=0;
+        public bool SelectSigil(int id){
+            RepairShop();
+            if(id<1||id>Sigils)return false;
+            if(!OwnsSigil(id)){
+                int price=SigilPrice(id);
+                if(credits<price)return false;
+                credits-=price;unlockedSigils|=1<<(id-1);
+            }
+            activeSigil=activeSigil==id?0:id;
+            return true;
+        }
         public const int ShopItems=3;
         public int StartingHp=>100+15*shopRanks[0];
         public int StartingGems=>2*shopRanks[1];
@@ -359,13 +392,19 @@ namespace EmberArena
         public int ShopCap(int index)=>index==2?1:index>=0&&index<2?3:0;
         public int ShopCost(int index){
             if(index<0||index>=ShopItems||shopRanks[index]>=ShopCap(index))return -1;
-            return index==2?28:index==0?10+10*shopRanks[index]:8+8*shopRanks[index];
+            return index==2?84:(index==0?30:24)*(1+shopRanks[index]);
         }
         public void RepairShop(){
             credits=Math.Max(0,credits);bestStage=Math.Max(1,Math.Min(5,bestStage));
             if(shopRanks==null||shopRanks.Length!=ShopItems)shopRanks=new int[ShopItems];
             for(int i=0;i<ShopItems;i++)shopRanks[i]=Math.Max(0,Math.Min(shopRanks[i],ShopCap(i)));
-            if(shopVersion==0){credits=Math.Max(credits,Math.Max(0,experience)/3);shopVersion=1;}
+            if(shopVersion<2){
+                int converted=(int)Math.Min(int.MaxValue,3L*credits);
+                credits=shopVersion==0?Math.Max(converted,experience):converted;
+                shopVersion=2;
+            }
+            unlockedSigils&=(1<<Sigils)-1;
+            if(!OwnsSigil(activeSigil))activeSigil=0;
         }
         public bool Buy(int index){
             RepairShop();int cost=ShopCost(index);if(cost<0||credits<cost)return false;
@@ -414,13 +453,13 @@ namespace EmberArena
             Kills++;if(boss)Bosses++;if(type.HasValue&&(uint)type.Value<byKind.Length&&byKind[(int)type.Value]<int.MaxValue)byKind[(int)type.Value]++;
             Earned+=6+Math.Min(4,Math.Max(0,combo-1))+(boss?44:0);
         }
-        public void Gem(){if(!Banked)Earned+=2;} public void Milestone(){if(!Banked)Earned+=20;}
+        public void Gem(bool close=false){if(!Banked)Earned+=close?5:2;} public void Milestone(){if(!Banked)Earned+=20;}
         public int Preview(float seconds)=>Banked?Earned:Earned+Math.Max(0,(int)seconds/10)*4;
         static int Add(int a,int b)=>(int)Math.Min(int.MaxValue,(long)a+b);
         public bool Bank(EmberProfile profile,float seconds,int peak){
             if(Banked)return false;
             int old=profile.Level;
-            Earned=Preview(seconds);Banked=true;profile.RepairShop();CreditsEarned=Earned/3;profile.credits=Add(profile.credits,CreditsEarned);
+            Earned=Preview(seconds);Banked=true;profile.RepairShop();CreditsEarned=Earned;profile.credits=Add(profile.credits,CreditsEarned);
             profile.experience=Add(profile.experience,Earned);
             profile.totalKills=Add(profile.totalKills,Kills);
             profile.deaths=Add(profile.deaths,1);profile.bosses=Add(profile.bosses,Bosses);
@@ -536,6 +575,8 @@ namespace EmberArena
         public static int Preset(int value)=>Math.Max(0,Math.Min(2,value));
         static float Unit(float value)=>float.IsNaN(value)?0:Math.Max(0,Math.Min(1,value));
         public static float Density(int preset,float pressure)=>Preset(preset)==0?.022f:Preset(preset)==1?.062f+Unit(pressure)*.012f:.080f+Unit(pressure)*.015f;
+        public static float FogSight(int preset,float pressure,float light)=>Preset(preset)==0?30:
+            (Preset(preset)==1?17f:13f)-2*Unit(pressure)+5*Unit(light);
         public static float Ambient(int preset)=>Preset(preset)==0?1:Preset(preset)==1?.36f:.20f;
         public static float Lantern(int preset,float pulse,bool reduced)=>Preset(preset)==0?0:(Preset(preset)==1?.38f:.58f)+(reduced?0:Unit(pulse)*.38f);
         public static float ThreatRange(int preset)=>Preset(preset)==0?8f:12f;
