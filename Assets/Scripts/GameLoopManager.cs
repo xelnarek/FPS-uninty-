@@ -388,10 +388,10 @@ namespace EmberArena
                 if(i>0){if(ArenaEvents.Advance(activeAt-3)!=ArenaEventTransition.Warning||ArenaEvents.Advance(activeAt)!=ArenaEventTransition.Started){Debug.LogError("EMBER SMOKE FAIL: event rotation");Application.Quit(76);yield break;}}
                 bool wired=ArenaEvents.Kind==ArenaEventKind.BloodSurge?FireRate>Relics.FireRate:ArenaEvents.Kind==ArenaEventKind.RiftGravity?ArenaEvents.Gravity<1:ArenaEvents.Kind==ArenaEventKind.CrystalEcho?ArenaEvents.MagnetBonus==4:ArenaEvents.Kind==ArenaEventKind.Frenzy?ArenaEvents.EnemySpeed>1:ArenaEvents.Kind==ArenaEventKind.Quiet?ArenaEvents.EnemySpeed==.8f:ArenaEvents.Kind==ArenaEventKind.Debt?ArenaEvents.MagicScale==1.25f&&ArenaEvents.IncomingDamage(20)==23:ArenaEvents.Kind==ArenaEventKind.EmberHunt?ArenaEvents.EnemySpeed==1.08f&&!ArenaEvents.HuntKill(false)&&!ArenaEvents.HuntKill(true)&&!ArenaEvents.HuntKill(false)&&ArenaEvents.HuntKill(false):false;
                 if(ArenaEvents.Kind==ArenaEventKind.BlackTide){
-                    int capacity=Vitality.Capacity;Vitality.Reset(capacity);Vitality.TakeHit(30);int hpBefore=Vitality.Hp;
+                    int capacity=Vitality.Capacity;Vitality.Reset(capacity);Vitality.TakeHit(30);int tideHpBefore=Vitality.Hp;
                     wired=ArenaEvents.EnemySpeed==1.12f&&!ApplyTideGem(false,Player.transform.position);
                     for(int j=0;j<3;j++)wired&=ApplyTideGem(true,Player.transform.position);
-                    wired&=Vitality.Hp==hpBefore+18&&!ApplyTideGem(true,Player.transform.position);
+                    wired&=Vitality.Hp==tideHpBefore+18&&!ApplyTideGem(true,Player.transform.position);
                     hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"85-black-tide-hud.png"));
                     Vitality.Reset(capacity);Debug.Log("EMBER BLACK TIDE PASS: risky pickup heal, 3-reward cap and active HUD");
                 }
