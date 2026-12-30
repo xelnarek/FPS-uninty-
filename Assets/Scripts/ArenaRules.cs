@@ -284,6 +284,25 @@ namespace EmberArena
             return Clamp(result,Math.Min(a,b),Math.Max(a,b));
         }
     }
+    public static class ArenaDressingRules
+    {
+        public const int BannerCount = 12;
+        public const int ChainCount = 8;
+        public const int DebrisCount = 36;
+        public const float DebrisMinRadius = 20.10f;
+        public const float DebrisMaxRadius = 23.14f;
+        public const float MaxDebrisHeight = .13f;
+        static float Unit(int value) => (value % 13 + 13) % 13;
+        public static float DebrisRadius(int index) => DebrisMinRadius + Unit(Math.Max(0, index) * 7) * .245f;
+        public static float DebrisAngle(int index) => Math.Max(0, index) * 2.39996323f;
+        public static float DebrisHeight(int index) => .055f + (Math.Max(0, index) % 4) * .025f;
+        public static bool FloorDetailSafe(float radius, float height)
+            => !float.IsNaN(radius) && !float.IsInfinity(radius) &&
+               !float.IsNaN(height) && !float.IsInfinity(height) &&
+               radius >= DebrisMinRadius && radius <= DebrisMaxRadius &&
+               height >= 0 && height <= MaxDebrisHeight &&
+               radius + .62f < ArenaRules.Radius;
+    }
     public static class AtmosphereRules
     {
         public static bool Enrage(float hp,bool already)=>!already&&hp>0&&hp<=.35f;
