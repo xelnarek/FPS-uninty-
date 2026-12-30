@@ -29,6 +29,8 @@ Weryfikacja ostatniego uruchomienia Actions dla bieżącego `main` (run 52762422
 
 Dlatego zielony status całego workflow nie jest sam w sobie dowodem, że najnowszy natywny build i wszystkie 55 zrzutów zostały wykonane w tym konkretnym uruchomieniu. Do zatwierdzenia zmian wizualnych wymagany jest run z aktywnym Unity license, natywnym buildem i smoke testem. Nie wolno zastępować brakującego testu stwierdzeniem „zweryfikowano”.
 
+**Uzupełnienie dowodów wydania 1.23.0:** dokładnie ta sama zawartość źródeł (tree `1ed5f336e4724511c808020daca7645868754269`) została zweryfikowana przez autoryzowany izolowany [run 52760077554](https://github.com/xelnarek/Lobo-gam-/actions/runs/52760077554). Kompilacje Windows i Android ARM64 oraz natywny smoke zakończyły się sukcesem po pojedynczej powtórce testu intro; 55 rzeczywistych kadrów QA, markery `GUIDE`, `DRESSING`, `VISUAL DEPTH`, `COLLISION BODIES`, `CAPTION COMPOSITOR` i `TRANSFER` zaliczone. To potwierdza wydanie bazowe, nie zastępuje nowego testu po zmianach ani pomiarów na fizycznym Androidzie. Własny workflow FPS nadal wymaga konfiguracji licencji, aby samodzielnie wykonywać natywne buildy.
+
 ## Najważniejsze ryzyka do sprawdzenia
 
 ### P0 — czytelność i bezpieczeństwo rozgrywki
