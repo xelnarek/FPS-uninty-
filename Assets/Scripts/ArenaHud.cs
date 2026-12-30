@@ -55,7 +55,11 @@ namespace EmberArena
         int previousXp=-1,previousDash=-1;
         bool previousDashTouch;
         string previousPhase;
-        Sprite plate;
+        Sprite plate,deckFrame,menuButtonFace;
+        Text stateKicker,menuFooter,modeHeading,difficultyHeading;
+        bool menuDeckSafeAreasVerified;
+        readonly System.Collections.Generic.List<RectTransform> deckTargets=new System.Collections.Generic.List<RectTransform>();
+        readonly System.Collections.Generic.List<Text> deckTexts=new System.Collections.Generic.List<Text>();
         static readonly Vector2 Mid=new Vector2(.5f,.5f);
 
         public void Setup(GameLoopManager owner,RetroAssets a,PlayerController player)
@@ -66,6 +70,7 @@ namespace EmberArena
             var area=new GameObject("Safe gameplay area",typeof(RectTransform));area.transform.SetParent(transform,false);safeRoot=area.GetComponent<RectTransform>();ApplySafeArea();
             for(int i=0;i<glyphs.Length;i++)glyphs[i]=MakeGlyph(i);
             plate=MakePlate();
+            deckFrame=MakeDeckFrame();menuButtonFace=MakeMenuFace();
             damageTexture=new Texture2D(96,96,TextureFormat.RGBA32,false);
             var vignettePixels=new Color32[96*96];
             for(int y=0;y<96;y++)for(int x=0;x<96;x++){
@@ -181,35 +186,42 @@ namespace EmberArena
             overlay.GetComponent<Image>().color=new Color(.012f,.008f,.026f,.27f);
             deathWash=Panel(overlay.transform,"Death transition",Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero,Color.clear);
             deathWash.raycastTarget=false;deathWash.gameObject.SetActive(false);
-            var menu=Panel(overlay.transform,"Ember Deck",Mid,Mid,Vector2.zero,new Vector2(472,464),Ink);
-            menu.sprite=plate;menuCard=menu.gameObject;
-            Line(menu.transform,218,400,copper);
-            Line(menu.transform,109,400,new Color(.63f,.44f,.24f,.45f));
-            var inset=Panel(menu.transform,"Obsidian header",Mid,Mid,new Vector2(0,164),new Vector2(442,104),new Color(.14f,.07f,.13f,.64f));
-            inset.sprite=plate;inset.raycastTarget=false;
-            crest=Panel(menu.transform,"Pieczęć",Mid,Mid,new Vector2(-174,153),new Vector2(67,67),Gold);
+            // The deck stays compact enough for a phone, docks beside the 3D
+            // arena on wide displays, and keeps the CTA above all navigation.
+            var menu=Panel(overlay.transform,"Ember Deck",Mid,Mid,Vector2.zero,new Vector2(MenuDeckLayout.Width,MenuDeckLayout.Height),Color.white);
+            menuCard=menu.gameObject;DressDeck(menu);
+            var header=Panel(menu.transform,"Obsidian header",Mid,Mid,new Vector2(0,181),new Vector2(506,102),new Color(.12f,.064f,.13f,.64f));header.raycastTarget=false;
+            stateKicker=DeckText(menu.transform,"BRAMA OTCHŁANI   /   KATEDRA I",12,Gold,new Vector2(36,219),new Vector2(400,18),true);
+            crest=Panel(menu.transform,"Pieczęć",Mid,Mid,new Vector2(-200,178),new Vector2(72,72),Gold);
             crest.sprite=MakeSeal();crest.raycastTarget=false;
-            var title=Label(menu.transform,"EMBER ABYSS",43,ivory,new Vector2(34,158),new Vector2(341,61));
+            var title=DeckText(menu.transform,"EMBER ABYSS",42,ivory,new Vector2(35,185),new Vector2(398,49),true);
             title.fontStyle=FontStyle.Bold;
-            recordLabel=Label(menu.transform,"",12,Gold,new Vector2(34,121),new Vector2(350,24));
-            reason=Label(menu.transform,"Puść spust, by zebrać klejnoty.\nPo śmierci wydaj PD na runy, klasy i sygnety.",15,ivory,new Vector2(0,76),new Vector2(425,58));
-            account=Label(menu.transform,"",15,Ice,new Vector2(0,26),new Vector2(420,26));
-            var xpRail=Panel(menu.transform,"Wspomnienia",Mid,Mid,new Vector2(0,5),new Vector2(390,4),Slate);
+            recordLabel=DeckText(menu.transform,"",12,Gold,new Vector2(35,149),new Vector2(398,23),true);
+            Line(menu.transform,135,480,new Color(.71f,.42f,.19f,.8f));
+            reason=DeckText(menu.transform,"Puść spust, by zebrać klejnoty.\nPo śmierci wydaj PD na runy, klasy i sygnety.",15,ivory,new Vector2(0,104),new Vector2(482,55));
+            account=DeckText(menu.transform,"",16,Ice,new Vector2(0,63),new Vector2(482,24),true);
+            var xpRail=Panel(menu.transform,"Wspomnienia",Mid,Mid,new Vector2(0,47),new Vector2(MenuDeckLayout.XpWidth,5),Slate);xpRail.raycastTarget=false;
             expFill=Panel(xpRail.transform,"Postęp postaci",new Vector2(0,.5f),new Vector2(0,.5f),Vector2.zero,Vector2.zero,Ice);
-            expFill.rectTransform.pivot=new Vector2(0,.5f);
-            actionLabel=MenuButton(menu.transform,"WEJDŹ DO OTCHŁANI",new Vector2(0,-40),new Vector2(400,55),Gold,Ink,game.BeginOrRestart);
-            skillLink=MenuButton(menu.transform,"KUŹNIA",new Vector2(-72,-99),new Vector2(256,45),new Color(.06f,.23f,.25f),Ice,()=>{if(game.AtRest)OpenWorkshop();else game.Retire();});
-            heroShortcut=MenuButton(menu.transform,"KLASY",new Vector2(133,-99),new Vector2(134,45),Slate,Gold,OpenHeroes);
-            heroShortcut.fontSize=15;
-            skillLink.fontSize=16;
-            MenuButton(menu.transform,"JAK GRAĆ",new Vector2(-134,-152),new Vector2(126,43),Slate,ivory,()=>ShowDetails(1)).fontSize=15;
-            MenuButton(menu.transform,"OPCJE",new Vector2(134,-152),new Vector2(126,43),Slate,ivory,()=>ShowDetails(2)).fontSize=15;
-            prologueButton=MenuButton(menu.transform,"PROLOG",new Vector2(0,-152),new Vector2(126,43),Slate,Gold,()=>{if(game.Paused)OpenRunStats();else if(game.MainMenu)game.ReplayPrologue();else OpenRanking();});prologueButton.fontSize=15;
-            modeSelect=MenuButton(menu.transform,"TRYB",new Vector2(-102,-199),new Vector2(197,43),Slate,Ice,()=>{if(game.SetRunOptions((game.SelectedMode+1)%3,game.SelectedDifficulty))RefreshRunOptions(true);});modeSelect.fontSize=14;
-            difficultySelect=MenuButton(menu.transform,"TRUDNOŚĆ",new Vector2(102,-199),new Vector2(197,43),Slate,Gold,()=>{if(game.SetRunOptions(game.SelectedMode,(game.SelectedDifficulty+1)%3))RefreshRunOptions(true);});difficultySelect.fontSize=14;
+            expFill.rectTransform.pivot=new Vector2(0,.5f);expFill.raycastTarget=false;
+            actionLabel=DeckButton(menu.transform,"WEJDŹ DO OTCHŁANI",new Vector2(0,MenuDeckLayout.ActionY),new Vector2(480,54),Gold,Ink,game.BeginOrRestart,23);
+            // The two selectors are adjacent to the CTA, not hidden below tools.
+            modeHeading=DeckText(menu.transform,"TRYB  /  DOTKNIJ, BY ZMIENIĆ",11,Ice,new Vector2(-122,-27),new Vector2(236,15),true);
+            difficultyHeading=DeckText(menu.transform,"TRUDNOŚĆ",11,Gold,new Vector2(122,-27),new Vector2(236,15),true);
+            modeSelect=DeckButton(menu.transform,"TRYB",new Vector2(-122,MenuDeckLayout.ModeY),new Vector2(236,40),Slate,Ice,()=>{if(game.SetRunOptions((game.SelectedMode+1)%3,game.SelectedDifficulty))RefreshRunOptions(true);},17);
+            difficultySelect=DeckButton(menu.transform,"TRUDNOŚĆ",new Vector2(122,MenuDeckLayout.ModeY),new Vector2(236,40),Slate,Gold,()=>{if(game.SetRunOptions(game.SelectedMode,(game.SelectedDifficulty+1)%3))RefreshRunOptions(true);},17);
+            DeckText(menu.transform,"PRZEJŚCIA  /  ROZWÓJ I WIEDZA",11,new Color(.74f,.72f,.81f),new Vector2(0,-83),new Vector2(482,12),true);
+            skillLink=DeckButton(menu.transform,"KUŹNIA",new Vector2(-82,MenuDeckLayout.DestinationY),new Vector2(316,40),new Color(.08f,.23f,.25f),Ice,()=>{if(game.AtRest)OpenWorkshop();else game.Retire();},17);
+            heroShortcut=DeckButton(menu.transform,"KLASY",new Vector2(162,MenuDeckLayout.DestinationY),new Vector2(156,40),Slate,Gold,OpenHeroes,17);
+            DeckButton(menu.transform,"JAK GRAĆ",new Vector2(-162,MenuDeckLayout.UtilityY),new Vector2(156,44),Slate,ivory,()=>ShowDetails(1),16);
+            prologueButton=DeckButton(menu.transform,"PROLOG",new Vector2(0,MenuDeckLayout.UtilityY),new Vector2(156,44),Slate,Gold,()=>{if(game.Paused)OpenRunStats();else if(game.MainMenu)game.ReplayPrologue();else OpenRanking();},16);
+            DeckButton(menu.transform,"OPCJE",new Vector2(162,MenuDeckLayout.UtilityY),new Vector2(156,44),Slate,ivory,()=>ShowDetails(2),16);
+            Line(menu.transform,-192,480,new Color(.71f,.42f,.19f,.5f));
+            menuFooter=DeckText(menu.transform,"PRZETRWAJ  •  ZDOBYWAJ DARY  •  WRÓĆ SILNIEJSZY",11,new Color(.74f,.72f,.81f),new Vector2(0,-213),new Vector2(482,25),true);
             BuildTraining();BuildWorkshop();BuildRanking();BuildRunStats();BuildCodex();BuildHeroes();
+            foreach(var card in new[]{trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard})DressDeck(card.GetComponent<Image>());
             RefreshAccount();
-            detailCard=Panel(overlay.transform,"Detail deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,490),new Color(.035f,.023f,.038f,.98f)).gameObject;
+            detailCard=Panel(overlay.transform,"Detail deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,490),Color.white).gameObject;
+            DressDeck(detailCard.GetComponent<Image>());
             detailTitle=Label(detailCard.transform,"ARSENAŁ",29,copper,new Vector2(0,196),new Vector2(650,48));detailTitle.fontStyle=FontStyle.Bold;
             detailBody=Label(detailCard.transform,"",17,ivory,new Vector2(0,18),new Vector2(610,225));
             MenuButton(detailCard.transform,"WRÓĆ",new Vector2(0,-223),new Vector2(230,43),new Color(.16f,.12f,.18f),ivory,()=>{detailCard.SetActive(false);menuCard.SetActive(true);});
@@ -264,10 +276,46 @@ namespace EmberArena
         Text MenuButton(Transform parent,string label,Vector2 at,Vector2 size,Color bg,Color fg,UnityEngine.Events.UnityAction onClick)
         {
             var image=Panel(parent,label,new Vector2(.5f,.5f),new Vector2(.5f,.5f),at,size,bg);
-            image.sprite=plate;
+            image.sprite=menuButtonFace;image.type=Image.Type.Sliced;
             var b=image.gameObject.AddComponent<Button>();b.targetGraphic=image;b.onClick.AddListener(onClick);
-            var colors=b.colors;colors.highlightedColor=new Color(1.25f,1.25f,1.25f,1);colors.fadeDuration=.08f;colors.pressedColor=new Color(.7f,.7f,.7f,1);b.colors=colors;
-            var t=Label(image.transform,label,20,fg,Vector2.zero,size);t.fontStyle=FontStyle.Bold;return t;
+            var colors=b.colors;colors.highlightedColor=new Color(1.22f,1.22f,1.22f,1);colors.selectedColor=new Color(1.14f,1.14f,1.14f,1);colors.fadeDuration=.08f;colors.pressedColor=new Color(.72f,.72f,.72f,1);colors.disabledColor=new Color(.65f,.65f,.65f,.85f);b.colors=colors;
+            var t=Label(image.transform,label,20,fg,Vector2.zero,size-new Vector2(12,4));t.fontStyle=FontStyle.Bold;return t;
+        }
+        void DressDeck(Image image){image.sprite=deckFrame;image.type=Image.Type.Sliced;image.color=Color.white;}
+        Text DeckText(Transform parent,string label,int size,Color color,Vector2 at,Vector2 bounds,bool bold=false){
+            var text=Label(parent,label,size,color,at,bounds);text.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
+            text.resizeTextForBestFit=true;text.resizeTextMinSize=System.Math.Max(10,size-4);text.resizeTextMaxSize=size;
+            text.verticalOverflow=VerticalWrapMode.Truncate;deckTexts.Add(text);return text;
+        }
+        Text DeckButton(Transform parent,string label,Vector2 at,Vector2 size,Color bg,Color fg,UnityEngine.Events.UnityAction onClick,int fontSize){
+            var t=MenuButton(parent,label,at,size,bg,fg,onClick);t.fontSize=fontSize;t.resizeTextForBestFit=true;
+            t.resizeTextMinSize=System.Math.Max(12,fontSize-3);t.resizeTextMaxSize=fontSize;t.verticalOverflow=VerticalWrapMode.Truncate;
+            deckTargets.Add((RectTransform)t.transform.parent);deckTexts.Add(t);return t;
+        }
+        // Small, original 9-sliced etched-frame textures: no texture stretching,
+        // repeated assets, package dependencies or extra camera/postprocess.
+        Sprite MakeDeckFrame(){
+            const int n=64,border=12;var tex=assets.Own(new Texture2D(n,n,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;tex.wrapMode=TextureWrapMode.Clamp;
+            var pixels=new Color32[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                int dx=System.Math.Min(x,n-1-x),dy=System.Math.Min(y,n-1-y),edge=System.Math.Min(dx,dy),cut=dx+dy;
+                if(cut<9){pixels[y*n+x]=new Color32(0,0,0,0);continue;}
+                Color32 c=edge==0||cut==9?new Color32(9,8,16,255):edge==1||cut==10?new Color32(153,89,44,255):edge==2||cut==11?new Color32(74,38,27,255):edge==3?new Color32(31,22,32,255):edge==5?new Color32(91,52,36,255):new Color32(18,16,27,246);
+                if(dx<8&&dy<8&&cut>=12&&cut<=14)c=new Color32(218,141,69,255);
+                pixels[y*n+x]=c;
+            }
+            tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,n,n),Mid,100,0,SpriteMeshType.FullRect,new Vector4(border,border,border,border)));
+        }
+        Sprite MakeMenuFace(){
+            const int n=48,border=8;var tex=assets.Own(new Texture2D(n,n,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;tex.wrapMode=TextureWrapMode.Clamp;
+            var pixels=new Color32[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                int dx=System.Math.Min(x,n-1-x),dy=System.Math.Min(y,n-1-y),edge=System.Math.Min(dx,dy),cut=dx+dy;
+                if(cut<5){pixels[y*n+x]=new Color32(0,0,0,0);continue;}
+                byte shade=(byte)(edge==0||cut==5?88:edge==1||cut==6?250:edge==2?164:232);
+                pixels[y*n+x]=new Color32(shade,shade,shade,255);
+            }
+            tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,n,n),Mid,100,0,SpriteMeshType.FullRect,new Vector4(border,border,border,border)));
         }
         public void OpenSmokeDetails(int page){if(game.SmokeMode)ShowDetails(page);}
         void ShowDetails(int page)
@@ -797,12 +845,16 @@ namespace EmberArena
             RefreshRunOptions();
             var p=game.Profile;if(prologueButton){prologueButton.text=game.Paused?"STATYSTYKI":game.MainMenu?"PROLOG":"WYNIKI";}
             account.text="POZIOM "+p.Level+"  /  "+(p.Required>0?p.Current+" z "+p.Required+" PD":"MAKSYMALNY")+(p.selectedHero==0?"":"  •  "+HeroRules.Name(p.selectedHero));
-            expFill.rectTransform.sizeDelta=new Vector2(390*(p.Required==0?1:Mathf.Clamp01((float)p.Current/p.Required)),4);
+            expFill.rectTransform.sizeDelta=new Vector2(MenuDeckLayout.XpWidth*(p.Required==0?1:Mathf.Clamp01((float)p.Current/p.Required)),5);
             heroShortcut.transform.parent.gameObject.SetActive(game.AtRest);
             var shopLink=(RectTransform)skillLink.transform.parent;
-            shopLink.anchoredPosition=new Vector2(game.AtRest?-72:0,-99);
-            shopLink.sizeDelta=new Vector2(game.AtRest?256:400,45);
-            skillLink.rectTransform.sizeDelta=shopLink.sizeDelta;
+            shopLink.anchoredPosition=new Vector2(game.AtRest?-82:0,MenuDeckLayout.DestinationY);
+            shopLink.sizeDelta=new Vector2(game.AtRest?316:480,40);
+            skillLink.rectTransform.sizeDelta=shopLink.sizeDelta-new Vector2(12,4);
+            stateKicker.text=game.Paused?"PRÓBA WSTRZYMANA   /   POWRÓT":game.MainMenu?"BRAMA OTCHŁANI   /   KATEDRA I":"KRONIKA PRÓBY   /   WYNIK";
+            modeHeading.text=game.AtRest?"TRYB  /  ZMIEŃ":"BIEŻĄCY TRYB";
+            difficultyHeading.text=game.AtRest?"TRUDNOŚĆ  /  ZMIEŃ":"BIEŻĄCA TRUDNOŚĆ";
+            menuFooter.text=game.Paused?"WZNÓW WALKĘ LUB ZAKOŃCZ PRÓBĘ Z NAGRODĄ":game.MainMenu?"PRZETRWAJ  •  ZDOBYWAJ DARY  •  WRÓĆ SILNIEJSZY":"WYNIKI ZAPISANE  •  ULEPSZ POSTAĆ W SKLEPIE";
             skillLink.text=game.AtRest?"SKLEP    /    "+p.credits+" PD":"ZAKOŃCZ PRÓBĘ    /    +"+game.Rewards.Preview(game.GameTime)+" PD";
         }
         Sprite MakeSeal()
@@ -907,7 +959,7 @@ namespace EmberArena
                     crest.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(Time.unscaledTime*.72f)*8);
                     float pulse=.5f+.5f*Mathf.Sin(Time.unscaledTime*1.6f);
                     crest.color=Color.Lerp(new Color(.82f,.55f,.19f),new Color(1,.92f,.65f),pulse);
-                }
+                }else{crest.rectTransform.localRotation=Quaternion.identity;crest.color=Gold;}
             }
             if(perkCard&&perkCard.activeInHierarchy&&!game.Player.ReduceMotion){
                 for(int i=0;i<perkChoices.Length;i++)if(perkChoices[i].gameObject.activeSelf){
@@ -934,7 +986,56 @@ namespace EmberArena
                     if(local.x<bounds.xMin-.5f||local.x>bounds.xMax+.5f||local.y<bounds.yMin-.5f||local.y>bounds.yMax+.5f)return false;
                 }
             }
+            if(!menuCard.activeInHierarchy)return true;
+            if(!VerifyDeckComposition())return false;
+            if(!menuDeckSafeAreasVerified&&game.MainMenu){
+                if(!VerifySimulatedMenuAreas())return false;
+                menuDeckSafeAreasVerified=true;Debug.Log("EMBER MENU DECK PASS: live card, touch targets, text metrics and simulated safe areas");
+            }
             return true;
+        }
+        bool VerifySimulatedMenuAreas(){
+            // Real RectTransforms and font metrics are used even for a synthetic
+            // portrait/cutout viewport, without altering device orientation.
+            Vector2 min=menuRoot.anchorMin,max=menuRoot.anchorMax,low=menuRoot.offsetMin,high=menuRoot.offsetMax;
+            var size=new Vector2Int(Screen.width,Screen.height);var safe=Screen.safeArea;
+            float narrow=Mathf.Min(safe.width*.92f,safe.height*.58f);bool valid=true;
+            try{
+                foreach(var area in new[]{new Rect(safe.x+safe.width*.05f,safe.y+safe.height*.04f,safe.width*.90f,safe.height*.92f),
+                    new Rect(safe.center.x-narrow*.5f,safe.y+safe.height*.035f,narrow,safe.height*.93f)}){
+                    SetSafeRoot(menuRoot,area,size);Canvas.ForceUpdateCanvases();UpdateMenuLayout();Canvas.ForceUpdateCanvases();
+                    bool fit=VerifyDeckComposition();valid&=fit;
+                    if(!fit)Debug.LogError("EMBER MENU DECK: invalid simulated safe area "+menuRoot.rect.size);
+                }
+            }finally{
+                menuRoot.anchorMin=min;menuRoot.anchorMax=max;menuRoot.offsetMin=low;menuRoot.offsetMax=high;Canvas.ForceUpdateCanvases();UpdateMenuLayout();Canvas.ForceUpdateCanvases();
+            }
+            return valid&&VerifyDeckComposition();
+        }
+        bool VerifyDeckComposition(){
+            RectTransform root=(RectTransform)menuCard.transform;var bounds=root.rect;var worldCorners=new Vector3[4];
+            var boxes=new System.Collections.Generic.List<Rect>();
+            foreach(var target in deckTargets){
+                if(!target||!target.gameObject.activeInHierarchy)continue;
+                target.GetWorldCorners(worldCorners);Vector3 lo=root.InverseTransformPoint(worldCorners[0]),hi=root.InverseTransformPoint(worldCorners[2]);
+                var box=Rect.MinMaxRect(lo.x,lo.y,hi.x,hi.y);
+                if(box.xMin<bounds.xMin+MenuDeckLayout.Margin||box.xMax>bounds.xMax-MenuDeckLayout.Margin||box.yMin<bounds.yMin+MenuDeckLayout.Margin||box.yMax>bounds.yMax-MenuDeckLayout.Margin||box.width<120||box.height<39)return false;
+                foreach(var other in boxes)if(box.Overlaps(other))return false;
+                boxes.Add(box);var button=target.GetComponent<Button>();var label=target.GetComponentInChildren<Text>();
+                if(!button||!button.targetGraphic.raycastTarget||!label||label.raycastTarget||!label.resizeTextForBestFit||label.resizeTextMinSize<12||label.rectTransform.rect.width>box.width+.1f||label.rectTransform.rect.height>box.height+.1f)return false;
+            }
+            // Verify the minimum supported text size can fit all live content;
+            // TextGenerator uses Unity's real font metrics rather than character counts.
+            var generator=new TextGenerator();
+            foreach(var text in deckTexts){
+                if(!text||!text.gameObject.activeInHierarchy||string.IsNullOrEmpty(text.text))continue;
+                var size=text.rectTransform.rect.size;var gen=text.GetGenerationSettings(size);
+                gen.resizeTextForBestFit=false;gen.fontSize=text.resizeTextMinSize;gen.verticalOverflow=VerticalWrapMode.Overflow;
+                if(generator.GetPreferredHeight(text.text,gen)/text.pixelsPerUnit>size.y+2)return false;
+            }
+            // Most submenu screens use the same checked FitCard path; the main
+            // deck uniquely has a two-state shop/finish control and safe docking.
+            return boxes.Count==(game.AtRest?8:7)&&MenuDeckLayout.Fits(menuRoot.rect.width,menuRoot.rect.height,game.MainMenu);
         }
         static void FitCard(GameObject card,Rect bounds){
             if(!card||!card.activeSelf)return;
@@ -947,8 +1048,8 @@ namespace EmberArena
             var r=menuCard.GetComponent<RectTransform>();
             float width=menuRoot.rect.width,height=menuRoot.rect.height;
             if(width<=16||height<=16)return;
-            float scale=Mathf.Min(1f,Mathf.Min((height-16)/464f,(width-16)/472f));
-            float x=game.MainMenu&&width>=780?-width*.5f+width*.054f+236*scale:0;
+            float scale=MenuDeckLayout.Scale(width,height);
+            float x=MenuDeckLayout.DockX(width,height,game.MainMenu);
             if(Mathf.Abs(r.anchoredPosition.x-x)>1)r.anchoredPosition=new Vector2(x,0);
             if(!Mathf.Approximately(r.localScale.x,scale))r.localScale=Vector3.one*scale;
         }
