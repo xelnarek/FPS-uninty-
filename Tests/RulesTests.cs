@@ -6,6 +6,17 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        Check(HdrQualityRules.UseHdr(true,2,true)&&HdrQualityRules.UseHdr(true,1,true)&&!HdrQualityRules.UseHdr(true,0,true)&&!HdrQualityRules.UseHdr(true,2,false)&&!HdrQualityRules.UseHdr(false,2,true),"HDR preference and SDR fallback");
+        HdrQualityRules.NativeSize(3840,2160,false,8192,out int nw,out int nh);
+        Check(nw==3840&&nh==2160,"desktop native 4K no 1080p ceiling");
+        HdrQualityRules.NativeSize(3200,1440,true,8192,out nw,out nh);
+        Check((long)nw*nh<=HdrQualityRules.MobileNativePixels&&nh>1080&&Math.Abs((float)nw/nh-3200f/1440)<.01f,"mobile native optional pixel budget");
+        HdrQualityRules.NativeSize(7680,4320,false,4096,out nw,out nh);
+        Check(nw<=4096&&nh<=4096&&(long)nw*nh<=HdrQualityRules.DesktopNativePixels,"native size limited by GPU capability and buffer budget");
+        Check(HdrQualityRules.CapTarget(0,false,144)==-1&&HdrQualityRules.CapTarget(0,true,120)==120&&HdrQualityRules.CapTarget(120,true,90)==90&&HdrQualityRules.CapTarget(60,true,120)==60,"uncapped desktop and refresh-aware mobile");
+        Check(HdrQualityRules.NextCap(30)==60&&HdrQualityRules.NextCap(60)==90&&HdrQualityRules.NextCap(90)==120&&HdrQualityRules.NextCap(120)==0&&HdrQualityRules.NextCap(0)==30,"FPS limits all reachable");
+        Check(HdrQualityRules.Shoulder(.1f)==.1f&&HdrQualityRules.Shoulder(2)>HdrQualityRules.Shoulder(1)&&HdrQualityRules.Shoulder(8)<1,"HDR highlights compress while dim silhouettes retain contrast");
+        Check(HdrQualityRules.Samples(2,false,3840,2160)==1&&HdrQualityRules.Samples(2,false,1920,1080)==4&&HdrQualityRules.Samples(2,true,1920,1080)==1,"native pixel budget avoids multiplying framebuffer memory");
         Check(BodyCollisionRules.SweepSphere(-4,0,0,8,0,0,1,out float crossing)&&Math.Abs(crossing-.375f)<.001f,"opposing fast projectiles meet before tunnelling");
         Check(!BodyCollisionRules.SweepSphere(-4,2,0,8,0,0,1,out _)&&!BodyCollisionRules.SweepSphere(.5f,0,0,1,0,0,1,out _),"misses and exiting overlap stay unblocked");
         Check(BodyCollisionRules.SweepPlayer(0,0,0,4,0,0,2,.85f,0,.45f,out float bodyContact,out float nx,out float ny,out float nz)&&bodyContact>.25f&&bodyContact<.35f&&nx<-.99f,"hero stops at sphere side, not at centre");

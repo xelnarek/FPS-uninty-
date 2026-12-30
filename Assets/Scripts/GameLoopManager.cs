@@ -638,6 +638,13 @@ namespace EmberArena
             int contacts=0;foreach(var e in visualEnemies)if(e.VerifySmokeContact())contacts++;
             if(contacts!=3){Debug.LogError("EMBER SMOKE FAIL: ground contact "+contacts);Application.Quit(191);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"47-visual-depth-high.png"));
+            if(!Renderer.VerifySmokeHdrQuality()){Debug.LogError("EMBER SMOKE FAIL: HDR buffer or native resolution");Application.Quit(196);yield break;}
+            Renderer.SetHdr(true);Renderer.SetQuality(2);
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"50-hdr-fp16.png"));
+            Renderer.SetHdr(false);
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"51-sdr-reference.png"));
+            Renderer.SetHdr(true);
+            Debug.Log("EMBER HDR PASS: real FP16 scene buffer, tone-map presentation, SDR toggle, low fallback and native resolution budgets");
             Renderer.SetQuality(0);foreach(var e in visualEnemies)if(!e.VerifySmokeContact()){Debug.LogError("EMBER SMOKE FAIL: low quality contact");Application.Quit(192);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"48-visual-depth-low.png"));
             Renderer.SetQuality(2);Pool.ResetAll();

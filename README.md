@@ -1,5 +1,12 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.24.0 — HDR renderowania i ustawienia jakości
+
+- W średniej i wysokiej jakości bufor FP16 zachowuje jasne światła i jest kompresowany łagodną krzywą tonalną na ekran SDR; niski preset i nieobsługiwane GPU pozostają SDR. To wewnętrzny HDR renderowania, nie sprzętowy HDR ekranu, którego Built-in Render Pipeline nie obsługuje.
+- Opcje → Obraz: przełącz HDR, wybierz AUTO lub natywną rozdzielczość (do 4K na PC, limit pamięci renderowania na Androidzie), 30/60/90/120 FPS lub MAX. MAX na Androidzie respektuje częstotliwość ekranu, na PC znosi limit programowy. Nie zmieniono ograniczeń ruchu, areny, botów ani profilu.
+- AUTO zachowuje adaptacyjny governor; tryb natywny jest świadomym wyborem jakości i może obciążyć urządzenie. FPS/bateria wymagają rzeczywistego telefonu.
+
+
 ## 1.23.0 — [Jak grać](docs/JAK-GRAC.md)
 
 Poradnik dostępny w menu i pauzie opisuje wszystkie trzy tryby, trudności, sterowanie, ewolucje, rytuał i rozwój postaci.
