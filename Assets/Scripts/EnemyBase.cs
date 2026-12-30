@@ -29,7 +29,7 @@ namespace EmberArena
         protected GameLoopManager Game;
         protected RetroAssets Assets;
         protected Transform Visual;
-        protected Renderer MainRenderer;GameObject warning;
+        protected Renderer MainRenderer;GameObject warning,eliteMark;Renderer eliteRing,eliteGlyph;MeshFilter eliteGlyphMesh;
         protected AudioSource Loop;
         protected float Age,Telegraph,Flash;
         public Vector3 Travel {get;private set;}
@@ -54,6 +54,8 @@ namespace EmberArena
         }
         protected float Health;
         public EnemyKind Kind {get;private set;}
+        public EliteAffix Mutation{get;private set;}
+        public bool EliteMarkVisible=>eliteMark&&eliteMark.activeInHierarchy;
         public bool Active {get;private set;}
         public bool Enraged{get;private set;}
         public bool Armed=>Active&&Telegraph<=0;
@@ -62,7 +64,7 @@ namespace EmberArena
         public virtual string PhaseLabel=>"";
         bool tintActive;
         public virtual string BossTitle=>null;
-        public float HealthFraction=>Health/HP;
+        public float HealthFraction=>Health/(HP*EliteRules.Health(Mutation));
         public int PoolIndex {get;set;}=-1;
         MaterialPropertyBlock block;
         static readonly int Emission=Shader.PropertyToID("_EmissionColor");
@@ -73,7 +75,14 @@ namespace EmberArena
             Visual=new GameObject("Body").transform;Visual.SetParent(transform,false);
             block=new MaterialPropertyBlock();
             Loop=gameObject.AddComponent<AudioSource>();Loop.playOnAwake=false;Loop.loop=true;Loop.spatialBlend=1;Loop.rolloffMode=AudioRolloffMode.Logarithmic;Loop.minDistance=1.5f;Loop.maxDistance=30;Loop.volume=.25f;
-            Build();warning=Assets.MeshObject(transform,"Summon warning",Assets.Ring,BossTitle==null?Assets.Amber:Assets.Violet,Vector3.zero);warning.SetActive(false);gameObject.SetActive(false);
+            Build();warning=Assets.MeshObject(transform,"Summon warning",Assets.Ring,BossTitle==null?Assets.Amber:Assets.Violet,Vector3.zero);warning.SetActive(false);
+            if(EliteRules.Eligible(Kind)){
+                eliteMark=new GameObject("Elite mutation seal");eliteMark.transform.SetParent(transform,false);eliteMark.transform.localPosition=Vector3.up*.95f;
+                var ring=Assets.MeshObject(eliteMark.transform,"Elite halo",Assets.IrisRim,Assets.ProjectileAmber,Vector3.zero);ring.transform.localScale=new Vector3(.74f,.16f,.74f);eliteRing=ring.GetComponent<Renderer>();
+                var symbol=Assets.MeshObject(eliteMark.transform,"Elite glyph",Assets.Gem,Assets.ProjectileAmber,Vector3.up*.22f);symbol.transform.localScale=Vector3.one*.78f;eliteGlyph=symbol.GetComponent<Renderer>();eliteGlyphMesh=symbol.GetComponent<MeshFilter>();
+                eliteRing.shadowCastingMode=eliteGlyph.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;eliteMark.SetActive(false);
+            }
+            gameObject.SetActive(false);
         }
         protected abstract void Build();
         protected virtual void OnSpawn(){}
@@ -81,10 +90,12 @@ namespace EmberArena
         protected virtual float HitRadius=>.6f;
         protected virtual Sfx Voice=>Sfx.SkullLoop;
         protected virtual float HP=>1f;
-        public void Spawn(Vector3 p)
+        public void Spawn(Vector3 p,EliteAffix mutation=EliteAffix.None)
         {
+            Mutation=EliteRules.Valid(Kind,mutation);
             transform.SetPositionAndRotation(p,Quaternion.identity);
-            Travel=Vector3.zero;brand=chill=stagger=0;Active=true;Enraged=false;gameObject.SetActive(true);Age=0;deflectAt=0;Telegraph=.95f;Flash=0;Health=HP;
+            Travel=Vector3.zero;brand=chill=stagger=0;Active=true;Enraged=false;gameObject.SetActive(true);Age=0;deflectAt=0;Telegraph=EliteRules.Warning(Mutation);Flash=0;Health=HP*EliteRules.Health(Mutation);
+            if(eliteMark){eliteMark.SetActive(Mutation!=EliteAffix.None);if(Mutation!=EliteAffix.None){Material ink=Mutation==EliteAffix.Carapace?Assets.ProjectileAmber:Mutation==EliteAffix.Frenzy?Assets.ProjectileCyan:Assets.ProjectileEmber;eliteRing.sharedMaterial=eliteGlyph.sharedMaterial=ink;eliteGlyphMesh.sharedMesh=Mutation==EliteAffix.Carapace?Assets.Gem:Mutation==EliteAffix.Frenzy?Assets.Dagger:Assets.ImpactStar;eliteMark.transform.localRotation=Quaternion.identity;}}
             if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.volume=.25f*Game.Audio.SfxVolume;Loop.Play();}
             OnSpawn();Face(new Vector3(Game.Player.transform.position.x,p.y,Game.Player.transform.position.z),1);warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
         }
@@ -99,9 +110,10 @@ namespace EmberArena
                 stagger>0?new Color(.6f,.2f,1):brand>0?new Color(1.55f,.39f,.025f)*(1+.3f*Mathf.Sin(Age*21)):
                 chill>0?new Color(.03f,.67f,.33f):Enraged?new Color(1.45f,.13f,.04f)*(1+.18f*Mathf.Sin(Age*9)):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
             tintActive=animateTint;
-            if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/.95f);warning.transform.localScale=new Vector3(radius,1,radius);return;}
+            if(eliteMark&&Mutation!=EliteAffix.None&&!Game.Player.ReduceMotion)eliteMark.transform.localRotation=Quaternion.Euler(0,Age*55f,0);
+            if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/EliteRules.Warning(Mutation));warning.transform.localScale=new Vector3(radius,1,radius);return;}
             Vector3 from=transform.position;
-            if(stagger<=0)Step((BossTitle==null?dt*Game.ArenaEvents.EnemySpeed:dt)*RunOptions.EnemyTempo(Game.RunDifficulty)*(chill>0?.52f:1));
+            if(stagger<=0)Step((BossTitle==null?dt*Game.ArenaEvents.EnemySpeed:dt)*RunOptions.EnemyTempo(Game.RunDifficulty)*(chill>0?.52f:1)*EliteRules.Tempo(Mutation));
             if(!Active)return;
             if(dt>.0001f)Travel=Vector3.Lerp(Travel,Vector3.ClampMagnitude((transform.position-from)/dt,13f),Mathf.Min(1,dt*15));
             if(WindingUp){
@@ -112,7 +124,7 @@ namespace EmberArena
                 float r=(BossTitle==null?.86f:1.55f)+.10f*Mathf.Sin(Age*18);
                 warning.transform.localScale=new Vector3(r,1,r);
             }else if(warning.activeSelf)warning.SetActive(false);
-            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f,from))Game.EnemyContact(transform.position,Kind==EnemyKind.Centipede||Kind==EnemyKind.Maw||BossTitle!=null?55:Kind==EnemyKind.Squid||Kind==EnemyKind.SkullII||Kind==EnemyKind.Wraith||Kind==EnemyKind.RiftMoth?45:34);
+            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f,from))Game.EnemyContact(transform.position,EliteRules.ContactDamage(Kind==EnemyKind.Centipede||Kind==EnemyKind.Maw||BossTitle!=null?55:Kind==EnemyKind.Squid||Kind==EnemyKind.SkullII||Kind==EnemyKind.Wraith||Kind==EnemyKind.RiftMoth?45:34,Mutation));
             if(Active&&transform.position.y<-8f)Game.Pool.ReturnEnemy(this);
         }
         protected virtual bool CanContact(Vector3 player,Vector3 from)
@@ -155,7 +167,7 @@ namespace EmberArena
         {
             if(!Active)return;
             Game.RegisterKill(BossTitle!=null,Kind);Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,BossTitle!=null?.9f:.7f,BossTitle!=null?.64f:Kind==EnemyKind.Wraith?1.27f:Kind==EnemyKind.Maw?.76f:1f);Game.Pool.DeathBurst(p,Kind,BossTitle!=null);
-            int reward=Game.ArenaEvents.BonusDrops(Drops,BossTitle!=null)+(Game.Profile.ExtraGem(Game.Score.Kills)?1:0)+(Kind==EnemyKind.SkullI&&WaveBudget.BonusGem(Game.Score.Kills,Game.Rules.Level)?1:0);for(int i=0;i<reward;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
+            int reward=Game.ArenaEvents.BonusDrops(Drops,BossTitle!=null)+EliteRules.ExtraDrops(Mutation)+(Game.Profile.ExtraGem(Game.Score.Kills)?1:0)+(Kind==EnemyKind.SkullI&&WaveBudget.BonusGem(Game.Score.Kills,Game.Rules.Level)?1:0);for(int i=0;i<reward;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
             Game.Pool.ReturnEnemy(this);
         }
         protected void AttachHit(GameObject g,float r,bool weak=false,int segment=-1)
@@ -172,6 +184,6 @@ namespace EmberArena
             Vector3 dir=target-transform.position;if(dir.sqrMagnitude>.0001f)transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(dir),Mathf.Clamp01(speed*dt));
         }
         public void StopLoop(){if(Loop)Loop.Stop();}
-        public virtual void Despawn(){Active=false;PoolIndex=-1;if(Loop)Loop.Stop();gameObject.SetActive(false);}
+        public virtual void Despawn(){Active=false;Mutation=EliteAffix.None;if(eliteMark)eliteMark.SetActive(false);PoolIndex=-1;if(Loop)Loop.Stop();gameObject.SetActive(false);}
     }
 }

@@ -280,6 +280,7 @@ namespace EmberArena
         public int ActiveEnemies=>enemies.Count;public int ActiveGems=>gems.Count;public int ActiveDaggers=>daggers.Count;
         public bool CanSpawnDaggers(int count)=>count>=0&&freeDaggers.Count>=count;
         public bool CanSpawnGems(int count)=>count>=0&&freeGems.Count>=count;public int VisibleDaggers{get{int n=0;foreach(var e in daggers)if(e.VisibleTracer)n++;return n;}}
+        public int ActiveElites{get{int n=0;for(int i=0;i<enemies.Count;i++)if(enemies[i].Mutation!=EliteAffix.None)n++;return n;}}
         public EnemyBase ActiveBoss {get{for(int i=0;i<enemies.Count;i++)if(enemies[i].BossTitle!=null)return enemies[i];return null;}}
         public void Setup(GameLoopManager owner,RetroAssets a){game=owner;assets=a;}
         public void PrewarmAll()
@@ -310,7 +311,8 @@ namespace EmberArena
             }
         }
         GameObject New(string name){var o=new GameObject(name);o.transform.SetParent(transform,false);return o;}
-        public bool SpawnEnemy(EnemyKind kind,Vector3 p){var stack=freeEnemies[(int)kind];if(stack.Count==0)return false;var e=stack.Pop();e.PoolIndex=enemies.Count;enemies.Add(e);e.Spawn(p);lastRelease=game.GameTime;return true;}
+        public bool CanSpawnEnemy(EnemyKind kind)=>(uint)kind<freeEnemies.Length&&freeEnemies[(int)kind].Count>0;
+        public bool SpawnEnemy(EnemyKind kind,Vector3 p,EliteAffix mutation=EliteAffix.None){if(!CanSpawnEnemy(kind))return false;var stack=freeEnemies[(int)kind];var e=stack.Pop();e.PoolIndex=enemies.Count;mutation=EliteRules.Valid(kind,mutation);if(mutation!=EliteAffix.None&&ActiveElites>=EliteRules.Cap(game.GameTime))mutation=EliteAffix.None;enemies.Add(e);e.Spawn(p,mutation);lastRelease=game.GameTime;return true;}
         public bool TrySummon(EnemyKind kind,Vector3 position){if(enemies.Count+summons.Count>=WaveBudget.Cap(game.GameTime)||summons.Count>=6)return false;
             var gap=position-game.Player.transform.position;gap.y=0;if(gap.sqrMagnitude<16f)return false;summons.Enqueue(new SummonRequest(kind,position,game.GameTime+3f));return true;
         }
