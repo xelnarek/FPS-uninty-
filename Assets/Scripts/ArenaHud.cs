@@ -15,12 +15,12 @@ namespace EmberArena
         readonly Text[] perkNames=new Text[RelicRules.Count],perkEffects=new Text[RelicRules.Count],perkEvolution=new Text[RelicRules.Count],training=new Text[EmberProfile.Skills];
         readonly Button[] perkChoices=new Button[RelicRules.Count],trainingButtons=new Button[EmberProfile.Skills];
         readonly string[] talents={"ŻAR","LEKKI KROK","PRZYCIĄGANIE","REFLEKS","ŻNIWA"};
-        readonly string[] perks={"WĘDROWIEC","REZONANS","SKUPIENIE","SZYBKOSTRZAŁ","KONDENSATOR","TARCZA OTCHŁANI","DANINA","POGŁOS","ODWET","FALOCHRON","SÓL GŁĘBIN"};
-        readonly string[] effectsText={"+10% szybkości","+2 m zasięgu magnesu","−12% rozrzutu","+15% tempa ataku","Zabójstwo z namierzaniem\nzwraca ładunek","Zatrzymaj jeden cios\naż do końca próby","Co 3. zabójstwo w serii\n+6 PŻ za rangę","Co 3. salwa lub czar\n+6 ostrzy","Idealny unik kasuje kule\nw promieniu 10 m","Unik w barierę kasuje\npociski w zasięgu 10 m","Trafienie w słaby punkt\nspowalnia zwykłe cele"};
+        readonly string[] perks={"WĘDROWIEC","REZONANS","SKUPIENIE","SZYBKOSTRZAŁ","KONDENSATOR","TARCZA OTCHŁANI","DANINA","POGŁOS","ODWET","FALOCHRON","SÓL GŁĘBIN","KRWAWE ŻNIWO","CHÓR OSTRZY","KOTWICA","PRYZMAT"};
+        readonly string[] effectsText={"+10% szybkości","+2 m zasięgu magnesu","−12% rozrzutu","+15% tempa ataku","Zabójstwo z namierzaniem\nzwraca ładunek","Zatrzymaj jeden cios\naż do końca próby","Co 3. zabójstwo w serii\n+6 PŻ za rangę","Co 3. salwa lub czar\n+6 ostrzy","Idealny unik kasuje kule\nw promieniu 10 m","Unik w barierę kasuje\npociski w zasięgu 10 m","Trafienie w słaby punkt\nspowalnia zwykłe cele","+3 PŻ co 3 zabójstwa\nDanina: dodatkowe +3","+10% tempo ataku\nPogłos: +3 dodatkowe ostrza","+1,5 m magnes\nRezonans: dodatkowe +2,5 m","+8% mocy magii\nSkupienie: dodatkowe +12%"};
         Text account,skillLink,bankLabel,records,runXp,stepState,dashButton,phaseLabel;
         Image expFill,dashFill,comboBar,arrow,crest,healthFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1;
         GameObject trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard;Text heroName,heroDetail,heroStatus,heroAction;int heroPage;Text codexSummary,codexPageText,codexTitleButton;int codexTab,codexPage;readonly Text[] codexName=new Text[5],codexDetail=new Text[5],codexStatus=new Text[5];readonly GameObject[] codexRows=new GameObject[5];Text modeSelect,difficultySelect,rankingBody,rankingHint,statsDary,statsRun,fpsLabel,fpsText;
-        Text ultimateStatus,ultimateCaption,heroPowerDetail;Image ultimateButton;int lastPowerKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil;
+        Text ultimateStatus,ultimateCaption,heroPowerDetail;Image ultimateButton;int lastPowerKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil,checkpointUntil,loreUntil;int lastLore=-1;
         Text[][] settingsPages;
         readonly Text[] settingsTabs=new Text[5];
         Text echoSummary,echoStatus,echoCopy,echoPaste,echoUndo,echoConfirm,echoCancel;
@@ -39,6 +39,8 @@ namespace EmberArena
             "Na odwrocie tarczy ktoś wyrył twoją twarz. Jako dziecko.",
             "Ostrza wróciły do gniazda. Wołały cię po imieniu.",
             "Wrota nie miały zamka. Miały puls. Twój."};
+        static readonly string[] LoreTitles={"VI / Rana świata","VII / Ostatnie słońce","VIII / Obserwatorzy","IX / Cena paktu","X / Imiona zatopionych","XI / Odwrócona pieczęć"};
+        static readonly string[] LoreRecords={"Miasto zbudowano nad raną świata; kamień ją zasłaniał.","Iskra jest wspomnieniem słońca, którego już nie ma.","Obserwatorzy nie mają oczu. Widzą przez twoje cienie.","Każdy pakt ma cenę. Otchłań zacznie ją pobierać.","Morze wypowiada imiona zatopionych podczas snu.","To nie my uwięziliśmy Otchłań."};
         static readonly string[] bellKeys={"PROLOG","ZNAJDŹ OKO","WEŹ TARCZĘ","WEŹ OSTRZA","OBIE DROGI"};
         Text capSetting,introSetting,sanitySetting,sanityText,hdrSetting,nativeSetting,arenaStyleSetting;Image sanityPanel,sanityFill;int lastSanityKey=-1;
         int optionPage,frameCap;
@@ -162,10 +164,10 @@ namespace EmberArena
             eventFill=Panel(eventRail.transform,"Remaining time",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,Gold);
             eventFill.rectTransform.pivot=new Vector2(0,.5f);eventFill.raycastTarget=false;
             eventCard.gameObject.SetActive(false);
-            var stagePanel=Panel(safeRoot,"Run objective",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-221),new Vector2(204,40),new Color(.018f,.012f,.013f,.60f));
+            var stagePanel=Panel(safeRoot,"Run objective",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-221),new Vector2(204,53),new Color(.018f,.012f,.013f,.60f));
             stagePanel.sprite=plate;stagePanel.raycastTarget=false;stageNode=stagePanel.rectTransform;
-            stageText=Label(stagePanel.transform,"",13,Ice,Vector2.zero,new Vector2(196,37));stageText.raycastTarget=false;
-            var powerPanel=Panel(safeRoot,"Ultimate meter",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-276),new Vector2(204,38),new Color(.018f,.012f,.013f,.55f));powerPanel.raycastTarget=false;powerPanel.sprite=plate;ultimateNode=powerPanel.rectTransform;
+            stageText=Label(stagePanel.transform,"",12,Ice,Vector2.zero,new Vector2(196,50));stageText.raycastTarget=false;
+            var powerPanel=Panel(safeRoot,"Ultimate meter",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-287),new Vector2(204,38),new Color(.018f,.012f,.013f,.55f));powerPanel.raycastTarget=false;powerPanel.sprite=plate;ultimateNode=powerPanel.rectTransform;
             ultimateStatus=Label(powerPanel.transform,"",12,Ice,Vector2.zero,new Vector2(194,35));powerPanel.gameObject.SetActive(false);
             assistLabel=Label(safeRoot,"ASYSTA",11,Ice,new Vector2(0,-39),new Vector2(100,16));assistLabel.raycastTarget=false;assistLabel.gameObject.SetActive(false);
             progress.sprite=relicStatus.sprite=high.sprite=plate;
@@ -255,7 +257,7 @@ namespace EmberArena
             detailCard.SetActive(false);
             perkCard=Panel(overlay.transform,"Perk deck",Mid,Mid,Vector2.zero,new Vector2(792,400),Ink).gameObject;
             perkTitle=Label(perkCard.transform,"WYBIERZ DAR",29,ivory,new Vector2(0,155),new Vector2(740,45));perkTitle.fontStyle=FontStyle.Bold;
-            perkSubtitle=Label(perkCard.transform,"Dobieraj dary parami. Ewolucje działają do końca próby.",15,Ice,new Vector2(0,120),new Vector2(740,30));
+            perkSubtitle=Label(perkCard.transform,"Dobieraj dary parami. Synergie i ewolucje trwają do końca próby.",15,Ice,new Vector2(0,120),new Vector2(740,30));
             redraw=MenuButton(perkCard.transform,"",new Vector2(0,-137),new Vector2(400,55),Slate,Ice,game.Redraw);
             redraw.fontSize=16;
             pactSwitch=MenuButton(perkCard.transform,"PAKTY",new Vector2(215,-137),new Vector2(240,55),new Color(.23f,.075f,.12f),Gold,TogglePacts);pactSwitch.fontSize=16;
@@ -662,6 +664,10 @@ namespace EmberArena
                     case 6:mark=Mathf.Abs(r-.46f+.19f*v)<.062f&&v<.35f||Mathf.Abs(a+v*.63f-.50f)<.065f&&v>.25f||r<.13f;break;
                     case 7:mark=Mathf.Abs(a-.14f-.48f*Mathf.Abs(v))<.055f&&Mathf.Abs(v)<.62f||a<.05f;break;
                     case 9:mark=Mathf.Abs(r-.69f)<.065f||a<.065f||Mathf.Abs(a+v-.28f)<.07f;break;
+                    case 11:mark=Mathf.Abs(r-.46f+.2f*v)<.065f&&v<.35f||Mathf.Abs(a-.22f-.25f*v)<.06f&&v>.1f;break;
+                    case 12:mark=Mathf.Abs(u-v*.85f)<.065f||Mathf.Abs(u+v*.85f)<.065f||Mathf.Abs(r-.56f)<.04f;break;
+                    case 13:mark=a<.065f&&Mathf.Abs(v)<.65f||Mathf.Abs(r-.48f)<.07f&&v<.18f;break;
+                    case 14:mark=Mathf.Abs(a+Mathf.Abs(v)*.65f-.62f)<.055f||r<.12f;break;
                     case 10:mark=Mathf.Abs(a*.9f+Mathf.Abs(v)*.65f-.46f)<.07f||r<.18f;break;
                     case 8:mark=Mathf.Abs(r-.64f)<.055f||Mathf.Abs(a+Mathf.Abs(v)-.46f)<.085f;break;
                     case 5:mark=Mathf.Abs(a-Mathf.Min(.57f,.74f+v*.86f))<.083f&&v<.48f||Mathf.Abs(v-.56f+.26f*a)<.09f&&a<.63f||r<.2f;break;
@@ -842,6 +848,7 @@ namespace EmberArena
             if(!game.Paused)return;menuCard.SetActive(false);statsCard.SetActive(true);var r=game.Relics;var a=new System.Text.StringBuilder();
             for(int i=0;i<perks.Length;i++){int rank=r.Rank((PerkKind)i);if(rank>0)a.Append(perks[i]).Append(" ×").Append(rank).AppendLine();}
             if(a.Length==0)a.AppendLine("Brak aktywnych darów.");
+            for(int i=0;i<RelicRules.SynergyCount;i++)if(r.HasSynergy(i))a.AppendLine("• "+RelicRules.SynergyName(i));
             a.AppendLine().AppendLine("RELIKTY CZASOWE");bool active=false;string[] names={"Zasłona","Przyspieszenie","Grawitacja"};for(int i=0;i<3;i++){float left=r.Remaining((RelicKind)i);if(left>0){active=true;a.Append(names[i]).Append(" / ").Append(Mathf.CeilToInt(left)).AppendLine(" s");}}if(!active)a.AppendLine("Brak aktywnych reliktów.");
             statsDary.text=a.ToString();statsRun.text="CZAS  "+game.GameTime.ToString("0.0")+" s\nETAP  "+game.Stages.Stage+"/5 / FALA "+game.WaveNumber+"\nRANGA  "+RunRanking.Rank(game.RankedScore)+" / "+game.RankedScore+" PKT\nPŻ  "+game.Vitality.Hp+" / "+game.Vitality.Capacity+"\nPOKONANI  "+game.Score.Kills+" / BOSSY "+game.Rewards.Bosses+"\nKLEJNOTY  "+game.Rules.Gems+" / MOC "+game.Rules.Level+"\nNAJLEPSZA SERIA  ×"+game.Score.PeakCombo+"\nDARY WYBRANE  "+r.Picks+"\nPD DO ZAPISU  "+game.Rewards.Preview(game.GameTime)+(r.Pact==PactKind.None?"":"\n"+PactRules.Name(r.Pact)+"\n"+PactRules.Terms(r.Pact));
             var d=game.Diagnostics;
@@ -875,17 +882,22 @@ namespace EmberArena
             MenuButton(panel.transform,"WRÓĆ DO KUŹNI",new Vector2(205,-218),new Vector2(235,42),Gold,Ink,OpenWorkshop).fontSize=15;codexCard.SetActive(false);
         }
         void OpenCodex(){if(!game.AtRest)return;shopCard.SetActive(false);rankingCard.SetActive(false);menuCard.SetActive(false);trainingCard.SetActive(false);codexCard.SetActive(true);codexTab=0;codexPage=0;RefreshCodex();ReflowMenu();}
-        int CodexItems=>codexTab==2?bellTitles.Length:codexTab==0?ArenaCodex.EnemyCount:ArenaCodex.AchievementCount;
+        int CodexItems=>codexTab==2?bellTitles.Length+LoreClock.Count:codexTab==0?ArenaCodex.EnemyCount:ArenaCodex.AchievementCount;
         int CodexPages=>(CodexItems+4)/5;
         void ChangeCodexPage(int delta){codexPage=(codexPage+CodexPages+delta)%CodexPages;RefreshCodex();}
         void CycleCodexTitle(){if(!game.AtRest)return;int n=game.Profile.equippedTitle;for(int i=0;i<=ArenaCodex.AchievementCount;i++){n++;if(n>=ArenaCodex.AchievementCount)n=-1;if(n==-1||game.Profile.HasAchievement(n)){game.SelectTitle(n);break;}}RefreshCodex();}
         void RefreshCodex(){
-            var p=game.Profile;codexSummary.text=codexTab==2?"DZWON POD KATEDRĄ  /  FRAGMENTY":codexTab==0?"ODKRYTE TYPY "+p.Discovered+" / "+ArenaCodex.EnemyCount:"ODZNACZENIA "+p.Achievements+" / "+ArenaCodex.AchievementCount;
+            var p=game.Profile;codexSummary.text=codexTab==2?"DZWON I SZEPTY  /  FRAGMENTY":codexTab==0?"ODKRYTE TYPY "+p.Discovered+" / "+ArenaCodex.EnemyCount:"ODZNACZENIA "+p.Achievements+" / "+ArenaCodex.AchievementCount;
             codexTitleButton.text="TYTUŁ: "+p.Title;codexTitleButton.transform.parent.gameObject.SetActive(codexTab==1);
             codexPageText.text=(codexPage+1)+" / "+CodexPages;
             for(int i=0;i<5;i++){
                 int index=codexPage*5+i;bool shown=index<CodexItems;codexRows[i].SetActive(shown);if(!shown)continue;
                 if(codexTab==2){
+                    if(index>=bellTitles.Length){
+                        int loreIndex=index-bellTitles.Length;bool heard=p.KnowsLore(loreIndex);
+                        codexName[i].text=LoreTitles[loreIndex];codexDetail[i].text=heard?LoreRecords[loreIndex]:"Szukaj szeptów podczas prób.";
+                        codexStatus[i].text=heard?"ODKRYTO":"NIEZNANE";codexStatus[i].color=heard?Ice:Gold;continue;
+                    }
                     bool known=p.KnowsVerse(index);
                     codexName[i].text=bellTitles[index];codexDetail[i].text=known?bellRecords[index]:"Jeszcze nie słyszysz tej części opowieści.";
                     codexStatus[i].text=known?"ODCZYTANO":bellKeys[index];codexStatus[i].color=known?Ice:Gold;
@@ -894,6 +906,11 @@ namespace EmberArena
                 if(codexTab==0){var kind=(EnemyKind)index;int count=p.KillsOf(kind);codexName[i].text=ArenaCodex.Name(kind);codexDetail[i].text=ArenaCodex.Tactic(kind);codexStatus[i].text=count>0?"POK. "+count:"NIEODKRYTY";codexStatus[i].color=count>0?Ice:new Color(.65f,.60f,.62f);}
                 else{bool achieved=p.HasAchievement(index);codexName[i].text=ArenaCodex.Achievement(index);codexDetail[i].text=ArenaCodex.Objective(index);codexStatus[i].text=achieved?"ZDOBYTE":"+"+ArenaCodex.Reward(index)+" PD";codexStatus[i].color=achieved?Gold:Ice;}
             }
+        }
+        public bool VerifyLoreCodex(){
+            if(!game.SmokeMode||!game.AtRest)return false;
+            OpenCodex();codexTab=2;codexPage=1;RefreshCodex();
+            return codexCard.activeSelf&&codexStatus[0].text=="ODKRYTO"&&codexStatus[1].text=="NIEZNANE"&&VerifySmokeMenuBounds();
         }
         public bool VerifySmokeCodex(bool achievement){
             if(!game.SmokeMode)return false;OpenCodex();codexTab=achievement?1:0;int found=-1;var p=game.Profile;
@@ -1307,7 +1324,7 @@ namespace EmberArena
             powerNode.anchoredPosition=new Vector2(108,-25);relicNode.anchoredPosition=new Vector2(108,-68);
             modeLabel.rectTransform.anchoredPosition=new Vector2(108,-101);stepState.rectTransform.anchoredPosition=new Vector2(0,-23);
             dashFill.rectTransform.anchoredPosition=new Vector2(-85,-37);
-            stageNode.anchoredPosition=new Vector2(108,-166);ultimateNode.anchoredPosition=new Vector2(108,-207);
+            stageNode.anchoredPosition=new Vector2(108,-166);ultimateNode.anchoredPosition=new Vector2(108,-219);
             float top=mobile?83:23;
             healthPanel.rectTransform.anchoredPosition=new Vector2(-106,-top);
             sanityPanel.rectTransform.anchoredPosition=new Vector2(-106,-(top+39));
@@ -1323,7 +1340,7 @@ namespace EmberArena
             if(now<nextCriticalCue)return false;
             nextCriticalCue=now+.12f;return true;
         }
-        public void ClearHitFeedback(){hitPulse=criticalUntil=nextCriticalCue=0;UpdateCriticalMarker(Time.unscaledTime);}
+        public void ClearHitFeedback(){stageUntil=checkpointUntil=loreUntil=0;lastStageKey=-1;lastLore=-1;hitPulse=criticalUntil=nextCriticalCue=0;UpdateCriticalMarker(Time.unscaledTime);}
         public bool CriticalVisible=>criticalCaption&&criticalCaption.gameObject.activeSelf;
         void UpdateCriticalMarker(float now){
             float left=criticalUntil-now;bool visible=left>0;
@@ -1537,6 +1554,8 @@ namespace EmberArena
                 m.rectTransform.anchoredPosition=turn*(Vector3.up*(i==2?86:64));
             }
         }
+        public void MarkLore(int index){lastLore=index;loreUntil=Time.unscaledTime+4f;lastStageKey=-1;}
+        public void MarkCheckpoint(){checkpointUntil=Time.unscaledTime+2.8f;lastStageKey=-1;}
         public void MarkStage(){stageUntil=Time.unscaledTime+2.2f;lastStageKey=-1;}
         void UpdateStage(float time){
             BellOverlay();
@@ -1555,11 +1574,16 @@ namespace EmberArena
             int stage=game.Stages.Stage;
             bool cleared=Time.unscaledTime<stageUntil&&stage>1;
             int seconds=stage==1?Mathf.CeilToInt(Mathf.Max(0,30-time)):stage==4?Mathf.CeilToInt(Mathf.Max(0,150-time)):0;
-            int key=stage*1000+seconds+(cleared?100:0)+game.RunMode*10000;
+                        var cp=game.Checkpoints;bool sealCleared=cp.Completed>0&&Time.unscaledTime<checkpointUntil;
+            int cpTime=cp.TimeLeft(time),cpKills=cp.KillsLeft(game.Score.Kills),cpBoss=cp.BossesLeft(game.Rewards.Bosses,game.RunMode);
+            int key=unchecked(stage*1000+seconds+(cleared?100:0)+game.RunMode*10000+cp.Completed*137219+cpTime*311+cpKills*379+cpBoss*851+(sealCleared?214748:0)+(lastLore>=0&&Time.unscaledTime<loreUntil?872133:0));
             if(lastStageKey==key)return;lastStageKey=key;
             string objective=game.RunMode==RunOptions.Rush?(stage<5?"Pokonaj bossa "+stage+"/4":"Rytuał bez końca"):stage==1?"Przetrwaj "+seconds+" s":stage==2?"Pokonaj Strażnika":stage==3?"Pokonaj Wyrocznię":stage==4?"Przetrwaj "+seconds+" s":"Próba bez końca";
             stageText.text=cleared?"ETAP ZALICZONY\n+20 PD • +20 PŻ":"ETAP "+stage+"/5\n"+objective;
-            stageText.color=cleared?Gold:Ice;
+            string seal=sealCleared?"PIECZĘĆ "+cp.Completed+"/6  +"+cp.Reward+" PD":cp.Final?"6/6 • PIECZĘCIE ZDOBYTE":game.RunMode==RunOptions.Rush?"PIECZĘĆ "+(cp.Completed+1)+"/6  • Boss "+cpBoss:"PIECZĘĆ "+(cp.Completed+1)+"/6  • "+(cpTime>0?cpTime+"s ":"")+(cpKills>0?cpKills+" celów ":"")+(cpBoss>0?cpBoss+" boss":"");
+            bool loreNew=lastLore>=0&&Time.unscaledTime<loreUntil;
+            stageText.text+="\n"+(loreNew?"SZEPT ODKRYTY • KODEKS":seal);
+            stageText.color=cleared||sealCleared?Gold:Ice;
         }
         void UpdateArenaEvent(){
             var clock=game.ArenaEvents;
@@ -1570,8 +1594,8 @@ namespace EmberArena
             int key=(int)clock.Kind*1000+(int)clock.Phase*100+seconds;
             if(key!=eventKey){
                 eventKey=key;bool warning=clock.Phase==ArenaEventPhase.Warning;
-                string name=clock.Kind==ArenaEventKind.BloodSurge?"KRWAWY REZONANS":clock.Kind==ArenaEventKind.RiftGravity?"SZCZELINA GRAWITACYJNA":clock.Kind==ArenaEventKind.CrystalEcho?"ECHO KRYSZTAŁÓW":clock.Kind==ArenaEventKind.GemRain?"BURZA KRYSZTAŁÓW":clock.Kind==ArenaEventKind.Frenzy?"SZAŁ ROJU":"PRZEŁADOWANIE";
-                string bonus=clock.Kind==ArenaEventKind.BloodSurge?"+20% tempo czarów":clock.Kind==ArenaEventKind.RiftGravity?"-28% grawitacja":clock.Kind==ArenaEventKind.CrystalEcho?"+4 m magnes":clock.Kind==ArenaEventKind.GemRain?"8 klejnotów w czasie":clock.Kind==ArenaEventKind.Frenzy?"+15% tempo wrogów / więcej klejnotów":"4 ładunki lub klejnoty / unik";
+                string name=clock.Kind==ArenaEventKind.BloodSurge?"KRWAWY REZONANS":clock.Kind==ArenaEventKind.RiftGravity?"SZCZELINA GRAWITACYJNA":clock.Kind==ArenaEventKind.CrystalEcho?"ECHO KRYSZTAŁÓW":clock.Kind==ArenaEventKind.GemRain?"BURZA KRYSZTAŁÓW":clock.Kind==ArenaEventKind.Frenzy?"SZAŁ ROJU":clock.Kind==ArenaEventKind.Quiet?"MARTWA CISZA":clock.Kind==ArenaEventKind.Debt?"DŁUG KRWI":"PRZEŁADOWANIE";
+                string bonus=clock.Kind==ArenaEventKind.BloodSurge?"+20% tempo czarów":clock.Kind==ArenaEventKind.RiftGravity?"-28% grawitacja":clock.Kind==ArenaEventKind.CrystalEcho?"+4 m magnes":clock.Kind==ArenaEventKind.GemRain?"8 klejnotów w czasie":clock.Kind==ArenaEventKind.Frenzy?"+15% tempo wrogów / więcej klejnotów":clock.Kind==ArenaEventKind.Quiet?"-20% tempo wrogów":clock.Kind==ArenaEventKind.Debt?"+25% moc / +15% otrzym. obrażeń":"4 ładunki lub klejnoty / unik";
                 eventText.text=name+"   "+(warning?"ZA ":"")+seconds+"s\n"+bonus;
                 eventText.color=warning?Gold:clock.Kind==ArenaEventKind.BloodSurge?new Color(1,.48f,.36f):clock.Kind==ArenaEventKind.RiftGravity?new Color(.74f,.64f,1):Ice;
                 eventFill.color=eventText.color;
@@ -1629,7 +1653,7 @@ namespace EmberArena
         public bool VerifySmokePactSelect(){if(!game.SmokeMode||!PactMode)return false;pactButtons[0].transform.parent.GetComponent<Button>().onClick.Invoke();return !PactMode&&game.Relics.Pact==PactKind.Blood;}
         public bool VerifySmokePactStatus()=>game.SmokeMode&&relicText.text.Contains("KREW");
         public void ShowPerks(){
-            PactMode=false;perkSubtitle.text="Dobieraj dary parami. Ewolucje działają do końca próby.";
+            PactMode=false;perkSubtitle.text="Dobieraj dary parami. Synergie i ewolucje trwają do końca próby.";
             foreach(var button in pactButtons)button.transform.parent.gameObject.SetActive(false);
             bool available=game.Relics.PactsAvailable;pactSwitch.transform.parent.gameObject.SetActive(available);
             ((RectTransform)pactSwitch.transform.parent).anchoredPosition=new Vector2(215,-137);
@@ -1651,7 +1675,8 @@ namespace EmberArena
                 perkEffects[i].text=i==4&&!game.Rules.HomingEnabled?"Zwrot ładunku za zabójstwo\nod III poziomu mocy":effectsText[i];
                 int mask=game.Relics.EvolutionUnlocks(kind),count=0;string shortName="";
                 for(int form=0;form<EvolutionRules.Forms;form++)if((mask&(1<<form))!=0){count++;shortName=EvolutionRules.ShortName((FocusMode)form);}
-                perkEvolution[i].text=count==0?"":count==1?"EWOLUCJA\n"+shortName:"EWOLUCJE\n×"+count;
+                int synergy=game.Relics.SynergyUnlocks(kind);
+                perkEvolution[i].text=synergy!=0?(count>0?"SYNERGIA +\nEWOLUCJA":"SYNERGIA\nNOWA"):count==0?"":count==1?"EWOLUCJA\n"+shortName:"EWOLUCJE\n×"+count;
                 rect.localScale=Vector3.one;
             }
             safeRoot.gameObject.SetActive(false);overlay.SetActive(true);menuCard.SetActive(false);

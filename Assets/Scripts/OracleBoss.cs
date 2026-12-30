@@ -4,16 +4,19 @@ namespace EmberArena
     // An original cosmic-horror sentry, distinct from the charging Veil Guardian.
     public sealed class OracleBoss:EnemyBase
     {
-        Transform eye,orbit;readonly Transform[] veins=new Transform[8];Light eyeGlow;float angle,nextBrood,wake;
-        protected override float HP=>23;
-        protected override int Drops=>11;
-        protected override float HitRadius=>1.15f;
+        Transform eye,orbit;readonly Transform[] veins=new Transform[8];Light eyeGlow;float angle,nextBrood,wake;bool cycleRage;
+        protected override float HP=>BossEncounterRules.Health(Kind);
+        protected override int Drops=>13;
+        protected override float HitRadius=>1.15f*BossEncounterRules.Scale(Kind);
         protected override Sfx Voice=>Sfx.SquidLoop;
-        public override string PhaseLabel=>!Armed?"PRZYWOŁANIE":wake<1.1f?"PANCERZ":wake>5.8f?"ZAMYKA OKO":"CELUJ W OKO";
+        bool Shielded=>wake<1.1f||wake>=5.8f;
+        public override bool WindingUp=>Armed&&BossEncounterRules.OracleWarning(wake,cycleRage);
+        public override string PhaseLabel=>!Armed?"PRZYWOŁANIE":Shielded?(wake>=5.8f?"ZAMYKA OKO":"PANCERZ"):WindingUp?(wake>=BossEncounterRules.OracleSecondBolt-BossEncounterRules.OracleTell?"DRUGI POCISK":"NADCIĄGA POCISK"):"CELUJ W OKO";
         public override string BossTitle=>"WYROCZNIA GŁĘBIN";
         public override Vector3 Aim=>eye?eye.position:transform.position;
         protected override void Build()
         {
+            Visual.localScale=Vector3.one*BossEncounterRules.Scale(Kind);
             var body=Assets.MeshObject(Visual,"Oracle rough starseed",Assets.OracleShell,Assets.OraclePlating,Vector3.zero);MainRenderer=body.GetComponent<Renderer>();
             AttachHit(Visual.gameObject,.88f);
             Part(PrimitiveType.Sphere,"Oracle iris socket",Assets.Verdigris,new Vector3(0,.15f,.67f),new Vector3(.94f,.99f,.29f));
@@ -28,16 +31,20 @@ namespace EmberArena
             for(int j=0;j<8;j++){float a=j*Mathf.PI*.25f;var vein=Assets.MeshObject(Visual,"Twisted carapace crest",Assets.Tendril,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.56f,Mathf.Sin(a)*.68f,.42f));vein.transform.localRotation=Quaternion.Euler(25,0,a*Mathf.Rad2Deg-90);vein.transform.localScale=new Vector3(.77f,.64f,.77f);veins[j]=vein.transform;}
             eyeGlow=RetroAssets.Glow(gem.transform,new Color(.15f,.85f,.55f),7,1.8f);
         }
-        protected override void OnSpawn(){angle=Mathf.Atan2(transform.position.z,transform.position.x);nextBrood=6;wake=0;}
+        protected override void OnSpawn(){angle=Mathf.Atan2(transform.position.z,transform.position.x);nextBrood=6;wake=0;cycleRage=false;}
         public override void Hit(float amount,EnemyHitbox box,Vector3 where)
         {
             if(!Active)return;
-            if(box==null||!box.isWeakPoint||wake<1.1f){Deflect(where);return;}
+            if(box==null||!box.isWeakPoint||Shielded){Deflect(where);return;}
             base.Hit(amount,box,where);
         }
         protected override void Step(float dt)
         {
-            float prior=wake;wake=(wake+dt)%6.5f;if(prior<2.2f&&wake>=2.2f)Game.Pool.CastBolt(this);if(wake<prior)Game.Audio.Play(Sfx.BossCue,transform.position,.75f,1.12f);eye.localScale=Vector3.one*(wake<1.1f?.55f:2.7f);
+            float prior=wake;wake=(wake+dt)%BossEncounterRules.OracleCycle;
+            if(wake<prior){cycleRage=Enraged;Game.Audio.Play(Sfx.BossCue,transform.position,.75f,1.12f);}
+            else if(BossEncounterRules.OracleBolt(prior,wake,cycleRage))Game.Pool.CastBolt(this);
+            if(WindingUp&&!BossEncounterRules.OracleWarning(prior,cycleRage))Game.Audio.Play(Sfx.BossCue,transform.position,.58f,1.32f);
+            eye.localScale=Vector3.one*(Shielded?.55f:WindingUp?2.7f+.27f*Mathf.Sin(Age*18):2.7f);
             angle+=.22f*dt*(Enraged?1.18f:1f);float radius=13+Mathf.Sin(Age*.7f)*3.2f;
             transform.position=new Vector3(Mathf.Cos(angle)*radius,2.0f+Mathf.Sin(Age*2)*.6f,Mathf.Sin(angle)*radius);
             Face(Game.Player.transform.position+Vector3.up*1.35f,dt,4);

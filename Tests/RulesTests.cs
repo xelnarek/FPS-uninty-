@@ -6,6 +6,32 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        Check(RelicRules.Count==15,"four additional gifts");
+        var odysseyRelics=new RelicRules();odysseyRelics.StartRun(0);
+        odysseyRelics.Offer();Check(odysseyRelics.Choose((PerkKind)11),"new blood gift offered");
+        odysseyRelics.Offer();Check(odysseyRelics.Choose(PerkKind.Bloodchain),"blood synergy pair");
+        Check(odysseyRelics.ChainHealing(3)==12&&odysseyRelics.ChainHealing(4)==0,"blood synergy heals only each third combo");
+                Check(odysseyRelics.HasSynergy(0)&&odysseyRelics.SynergyMask==1,"blood bit");
+        odysseyRelics.Reset();Check(odysseyRelics.ChainHealing(3)==0&&odysseyRelics.SynergyMask==0,"run isolated synergy");
+        odysseyRelics.Offer();Check(odysseyRelics.Choose(PerkKind.Echo),"echo first");
+        odysseyRelics.Offer();Check(odysseyRelics.SynergyUnlocks(PerkKind.Chorus)==2&&odysseyRelics.Choose(PerkKind.Chorus),"chorus preview and reverse order");
+        Check(odysseyRelics.ExtraKnives()==0&&odysseyRelics.ExtraKnives()==0&&odysseyRelics.ExtraKnives()==9&&Math.Abs(odysseyRelics.FireRate-1.10f)<.001f,"chorus every third volley");
+        odysseyRelics.Offer();Check(odysseyRelics.Choose(PerkKind.Anchor)&&odysseyRelics.MagnetRadius==11.5f,"anchor base");
+        odysseyRelics.Offer();Check(odysseyRelics.Choose(PerkKind.Resonance)&&odysseyRelics.MagnetRadius==16f,"anchor resonance");
+        odysseyRelics.Offer();Check(odysseyRelics.Choose(PerkKind.Prism)&&Math.Abs(odysseyRelics.MagicScale-1.08f)<.001f,"prism base");
+        odysseyRelics.Offer();Check(odysseyRelics.Choose(PerkKind.Focus)&&Math.Abs(odysseyRelics.MagicScale-1.20f)<.001f,"prism focus");
+        Check(odysseyRelics.SynergyMask==14&&!odysseyRelics.CanChoose(PerkKind.Prism),"three distinct pairs and cap");
+        var seals=new RunCheckpoints();
+        Check(!seals.Advance(14.99f,10,0,0)&&!seals.Advance(15,3,0,0)&&seals.Advance(15,4,0,0),"first seal time and kill objective");
+        Check(seals.Completed==1&&seals.Reward==18&&seals.Healing==8&&!seals.Advance(15,4,0,0),"checkpoint payout once");
+        Check(seals.Advance(45,12,0,0)&&seals.Advance(90,24,1,0)&&seals.Advance(120,36,2,0)&&seals.Advance(180,55,3,0)&&seals.Advance(240,80,3,0)&&!seals.Advance(999,999,999,0),"six finite survival seals");
+        seals.Reset();Check(seals.Completed==0&&!seals.Advance(float.NaN,999,999,0)&&!seals.Advance(999,999,0,1)&&seals.Advance(1,0,1,1),"rush seal only after boss");
+        var lore=new LoreClock(14);var loreTwin=new LoreClock(14);int loreMask=0;
+        Check(lore.Next(21,true,0)==-1&&lore.Next(30,false,0)==-1,"lore respects opening and priority");
+        for(int i=0;i<6;i++){int found=lore.Next(40+i*60,true,loreMask);Check(found>=0&&found<6&&(loreMask&(1<<found))==0,"undiscovered before repeats");Check(lore.Next(40+i*60,true,loreMask)==-1,"one whisper per interval");loreMask|=1<<found;}
+        Check(loreMask==63&&loreTwin.Next(40,true,0)>=0,"six lore entries");
+        lore.Reset(14);loreTwin.Reset(14);Check(lore.Next(40,true,0)==loreTwin.Next(40,true,0),"lore seed independent and repeatable");
+        var loreProfile=new EmberProfile();Check(!loreProfile.KnowsLore(0)&&loreProfile.RememberLore(0)&&loreProfile.KnowsLore(0)&&!loreProfile.RememberLore(0)&&!loreProfile.RememberLore(8),"durable discovery once");
         Check(HdrQualityRules.UseHdr(true,2,true)&&HdrQualityRules.UseHdr(true,1,true)&&!HdrQualityRules.UseHdr(true,0,true)&&!HdrQualityRules.UseHdr(true,2,false)&&!HdrQualityRules.UseHdr(false,2,true),"HDR preference and SDR fallback");
         HdrQualityRules.NativeSize(3840,2160,false,8192,out int nw,out int nh);
         Check(nw==3840&&nh==2160,"desktop native 4K no 1080p ceiling");
@@ -311,14 +337,14 @@ static class RulesTests
         Check(eventsA.Advance(35)==ArenaEventTransition.Started&&eventsA.Phase==ArenaEventPhase.Active,"event begins");
         var seenEvents=new System.Collections.Generic.HashSet<ArenaEventKind>();
         float at=35;
-        for(int i=0;i<6;i++){
-            seenEvents.Add(eventsA.Kind);
-            Check((eventsA.FireRate>1?1:0)+(eventsA.Gravity<1?1:0)+(eventsA.MagnetBonus>0?1:0)+(eventsA.EnemySpeed>1?1:0)+(eventsA.Kind==ArenaEventKind.GemRain?1:0)+(eventsA.Kind==ArenaEventKind.Overcharge?1:0)==1,"one tactical bonus at a time");
+        for(int i=0;i<8;i++){
+            seenEvents.Add(eventsA.Kind);if(eventsA.Kind==ArenaEventKind.Debt)Check(eventsA.MagicScale==1.25f&&eventsA.IncomingDamage(20)==23,"debt trade-off");if(eventsA.Kind==ArenaEventKind.Quiet)Check(eventsA.EnemySpeed==.8f&&eventsA.BonusDrops(3,false)==3,"quiet window");
+            Check((eventsA.FireRate>1?1:0)+(eventsA.Gravity<1?1:0)+(eventsA.MagnetBonus>0?1:0)+(eventsA.EnemySpeed>1?1:0)+(eventsA.Kind==ArenaEventKind.GemRain?1:0)+(eventsA.Kind==ArenaEventKind.Overcharge?1:0)+(eventsA.EnemySpeed<1?1:0)+(eventsA.MagicScale>1?1:0)==1,"one tactical bonus at a time");
             Check(eventsA.Advance(at+11)==ArenaEventTransition.None&&eventsA.Remaining>0,"duration stable");
-            Check(eventsA.Advance(at+12)==ArenaEventTransition.Ended&&eventsA.FireRate==1&&eventsA.Gravity==1&&eventsA.MagnetBonus==0,"event expires");
-            if(i<5){at+=52;Check(eventsA.Advance(at)==ArenaEventTransition.Warning,"no missed warning after time jump");at+=3;Check(eventsA.Advance(at)==ArenaEventTransition.Started,"next event starts");}
+            Check(eventsA.Advance(at+12)==ArenaEventTransition.Ended&&eventsA.FireRate==1&&eventsA.Gravity==1&&eventsA.MagnetBonus==0&&eventsA.EnemySpeed==1&&eventsA.MagicScale==1&&eventsA.IncomingDamage(20)==20,"event expires");
+            if(i<7){at+=52;Check(eventsA.Advance(at)==ArenaEventTransition.Warning,"no missed warning after time jump");at+=3;Check(eventsA.Advance(at)==ArenaEventTransition.Started,"next event starts");}
         }
-        Check(seenEvents.Count==6,"shuffle bag exposes all events");
+        Check(seenEvents.Count==8,"shuffle bag exposes all events");
         eventsA.Reset(991);Check(eventsA.Kind==ArenaEventKind.None&&eventsA.Advance(float.NaN)==ArenaEventTransition.None&&eventsA.Advance(32)==ArenaEventTransition.Warning&&eventsA.Kind==eventsB.Kind,"restart and invalid time safe");
         float gx=30,gz=40;Check(MobileAssistRules.Clamp(ref gx,ref gz)&&Math.Abs(Math.Sqrt(gx*gx+gz*gz)-MobileAssistRules.SafeRadius)<.001f,"guard clamps circle");
         gx=2;gz=3;Check(!MobileAssistRules.Clamp(ref gx,ref gz)&&gx==2&&gz==3,"guard keeps interior");
@@ -365,8 +391,19 @@ static class RulesTests
         Check(TacticalRules.Ward(3.9f,false,false)==.65f&&TacticalRules.Ward(4.1f,false,false)==1&&TacticalRules.Ward(1,true,false)==1&&TacticalRules.Ward(1,false,true)==1,"ward bounded and no boss/weak protection");
         Check(TacticalRules.Blast(1.5f)>0&&TacticalRules.Blast(3.3f)==0,"kamikaze readable blast radius");
         var tactical=new EncounterDeck(720);bool bomber=false,knight=false;for(int i=0;i<500;i++){var k=tactical.Pick(110);bomber|=k==EnemyKind.Shatterling;knight|=k==EnemyKind.AbyssKnight;Check(tactical.Pick(30)!=EnemyKind.Shatterling&&tactical.Pick(50)!=EnemyKind.AbyssKnight,"tactical debut gate");}Check(bomber&&knight,"tactical deck diversity");
-        var cycleEvents=new ArenaEventClock(27);int eventGrants=0,eventPulses=0;for(int e=0;e<6;e++){float start=35+e*55;Check(cycleEvents.Advance(start-3)==ArenaEventTransition.Warning&&cycleEvents.Advance(start)==ArenaEventTransition.Started,"extended event starts");if(cycleEvents.Kind==ArenaEventKind.GemRain){for(int j=0;j<12;j++){cycleEvents.Advance(start+j);if(cycleEvents.TryGemPulse())eventPulses++;}Check(!cycleEvents.TryGemPulse(),"gem pulse never duplicated at same time");}if(cycleEvents.Kind==ArenaEventKind.Overcharge){if(cycleEvents.TakeOvercharge())eventGrants++;Check(!cycleEvents.TakeOvercharge(),"overcharge grant once");}if(cycleEvents.Kind==ArenaEventKind.Frenzy)Check(cycleEvents.EnemySpeed==1.15f&&cycleEvents.BonusDrops(3,false)==6&&cycleEvents.BonusDrops(0,false)==1&&cycleEvents.BonusDrops(4,true)==4,"frenzy speed and nonboss gems");Check(cycleEvents.Advance(start+12)==ArenaEventTransition.Ended&&cycleEvents.EnemySpeed==1&&cycleEvents.BonusDrops(3,false)==3,"extended event clears");}Check(eventGrants==1&&eventPulses==8,"all six events with bounded rain and grant");
+        var cycleEvents=new ArenaEventClock(27);int eventGrants=0,eventPulses=0;for(int e=0;e<8;e++){float start=35+e*55;Check(cycleEvents.Advance(start-3)==ArenaEventTransition.Warning&&cycleEvents.Advance(start)==ArenaEventTransition.Started,"extended event starts");if(cycleEvents.Kind==ArenaEventKind.GemRain){for(int j=0;j<12;j++){cycleEvents.Advance(start+j);if(cycleEvents.TryGemPulse())eventPulses++;}Check(!cycleEvents.TryGemPulse(),"gem pulse never duplicated at same time");}if(cycleEvents.Kind==ArenaEventKind.Overcharge){if(cycleEvents.TakeOvercharge())eventGrants++;Check(!cycleEvents.TakeOvercharge(),"overcharge grant once");}if(cycleEvents.Kind==ArenaEventKind.Frenzy)Check(cycleEvents.EnemySpeed==1.15f&&cycleEvents.BonusDrops(3,false)==6&&cycleEvents.BonusDrops(0,false)==1&&cycleEvents.BonusDrops(4,true)==4,"frenzy speed and nonboss gems");Check(cycleEvents.Advance(start+12)==ArenaEventTransition.Ended&&cycleEvents.EnemySpeed==1&&cycleEvents.BonusDrops(3,false)==3,"extended event clears");}Check(eventGrants==1&&eventPulses==8,"all eight events with bounded rain and grant");
         var chargeRules=new ArenaRules();Check(chargeRules.GrantEventCharges(4)==0,"charge locked before tier 3");for(int i=0;i<70;i++)chargeRules.Collect();Check(chargeRules.GrantEventCharges(4)==4&&chargeRules.Charges==4,"event grants actual homing charges");for(int i=0;i<145;i++)chargeRules.Collect();Check(chargeRules.Level==3&&chargeRules.GrantEventCharges(4)==0&&chargeRules.Charges==149,"event grant cannot skip tier milestone");
+        Check(BossEncounterRules.Health(EnemyKind.VeilBoss)>=36&&BossEncounterRules.Health(EnemyKind.OracleBoss)>BossEncounterRules.Health(EnemyKind.VeilBoss)&&BossEncounterRules.Health(EnemyKind.TideLord)>BossEncounterRules.Health(EnemyKind.OracleBoss),"boss health ladder");
+        Check(BossEncounterRules.Health(EnemyKind.TideWarden)>BossEncounterRules.Health(EnemyKind.Undertow)*4&&BossEncounterRules.Scale(EnemyKind.TideWarden)>BossEncounterRules.Scale(EnemyKind.Undertow)*1.5f&&BossEncounterRules.Scale(EnemyKind.TideLord)>BossEncounterRules.Scale(EnemyKind.TideWarden),"miniboss differentiated by durability and scale");
+        Check(BossEncounterRules.VeilPhase(.2f,false)==1&&BossEncounterRules.VeilPhase(1.0f,false)==2&&BossEncounterRules.VeilPhase(3.0f,false)==0&&BossEncounterRules.VeilPhase(3.0f,true)==1&&BossEncounterRules.VeilPhase(3.6f,true)==2&&BossEncounterRules.VeilPhase(4.5f,true)==0,"Veil gains a second clearly warned lunge in rage only");
+        Check(BossEncounterRules.OracleBolt(2.1f,2.25f,false)&&!BossEncounterRules.OracleBolt(5.3f,5.45f,false)&&!BossEncounterRules.OracleBolt(5.1f,5.25f,true)&&BossEncounterRules.OracleBolt(5.3f,5.45f,true)&&!BossEncounterRules.OracleBolt(5.45f,5.5f,true)&&!BossEncounterRules.OracleBolt(6.4f,.1f,true),"Oracle rage gains a spaced second bolt crossing without repeated casts");
+        Check(BossEncounterRules.SealRadius(3)>BossEncounterRules.SealRadius(2)&&BossEncounterRules.SealRadius(2)>BossEncounterRules.SealRadius(1)&&BossEncounterRules.SealSpacing(3)>BossEncounterRules.SealRadius(3)*1.7f&&BossEncounterRules.SealSpacing(2)>BossEncounterRules.SealRadius(2)*1.7f,"tide rank danger grows with escapable seal spacing");
+        var wardens=new EncounterDeck(83721);bool wardenSeen=false;for(int i=0;i<800;i++){Check(wardens.Pick(90)!=EnemyKind.TideWarden,"no recurring miniboss before late gate");wardenSeen|=wardens.Pick(145)==EnemyKind.TideWarden;}Check(wardenSeen,"late encounter deck revisits the miniboss");
+        Check(EliteRules.Eligible(EnemyKind.Maw)&&EliteRules.Eligible(EnemyKind.AbyssKnight)&&EliteRules.Valid(EnemyKind.Maw,EliteAffix.Carapace)==EliteAffix.Carapace&&EliteRules.Valid(EnemyKind.AbyssKnight,EliteAffix.Frenzy)==EliteAffix.Frenzy&&EliteRules.Valid(EnemyKind.TideWarden,EliteAffix.Blood)==EliteAffix.None,"specialized elites diversify bounded mutations without promoting minibosses");
+        Check(BossEncounterRules.SealDamage(1)<BossEncounterRules.SealDamage(2)&&BossEncounterRules.SealDamage(2)<BossEncounterRules.SealDamage(3)&&BossEncounterRules.SealDamage(3)<55,"rank-specific seal damage remains below a heavy body hit");
+        Check(BossEncounterRules.OracleWarning(1.7f,false)&&!BossEncounterRules.OracleWarning(2.2f,false)&&BossEncounterRules.OracleWarning(4.9f,true)&&!BossEncounterRules.OracleWarning(4.7f,true)&&!BossEncounterRules.OracleWarning(4.9f,false),"each oracle attack receives an advance warning");
+        Check((BossEncounterRules.OracleSecondBolt-BossEncounterRules.OracleFirstBolt)/RunOptions.EnemyTempo(2)>2.6f&&(BossEncounterRules.OracleCycle-BossEncounterRules.OracleSecondBolt+BossEncounterRules.OracleFirstBolt)/RunOptions.EnemyTempo(2)>2.6f,"oracle bolt cooldown remains reachable at nightmare tempo");
+        Check(themeA.PickForWave(150,WaveTheme.Ritual,4)==EnemyKind.EchoStalker&&themeA.PickForWave(150,WaveTheme.Swarm,4)==EnemyKind.Shatterling,"late ritual and swarm introduce tactical pairings");
         Check(RunOptions.RushBoss(3)==EnemyKind.TideLord&&TideRules.Rings(EnemyKind.TideLord)==3&&TideRules.Rings(EnemyKind.TideWarden)==2,"tide progression");
         Check(!TideRules.InSeal(1.7f,0,1.7f)&&TideRules.InSeal(-1,1,1.7f)&&TideRules.Warning(3,true)<TideRules.Warning(3,false),"safe boundary and telegraph");
         for(int i=0;i<ArenaCodex.EnemyCount;i++)Check(ArenaCodex.Name((EnemyKind)i).Length>0&&ArenaCodex.Tactic((EnemyKind)i).Length>0,"complete codex");

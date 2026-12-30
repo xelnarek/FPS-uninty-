@@ -37,6 +37,9 @@ namespace EmberArena
         AudioSource narrator;
         AudioClip introClip;
         readonly AudioClip[] milestoneClips=new AudioClip[4];
+        static readonly string[] CueNames={"EmberCueBossWarning","EmberCueMiniBoss","EmberCueBossSlain","EmberCueCheckpoint","EmberCueFinal","EmberCueSynergy","EmberCueEventWarning","EmberCueEventEnd"};
+        readonly AudioClip[] cueClips=new AudioClip[CueNames.Length]; readonly AudioClip[] loreClips=new AudioClip[LoreClock.Count];
+        public bool CuesReady{get{foreach(var clip in cueClips)if(!clip||clip.length<=0)return false;foreach(var clip in loreClips)if(!clip||clip.length<=0)return false;return true;}}
         bool milestonePlaying;
         Camera view;
         Action onComplete;
@@ -56,6 +59,8 @@ namespace EmberArena
             introClip=Resources.Load<AudioClip>("EmberPrologue");
             narrator.clip=introClip;
             for(int i=0;i<milestoneClips.Length;i++)milestoneClips[i]=Resources.Load<AudioClip>("EmberStage"+(i+1));
+            for(int i=0;i<CueNames.Length;i++)cueClips[i]=Resources.Load<AudioClip>(CueNames[i]);
+            for(int i=0;i<loreClips.Length;i++)loreClips[i]=Resources.Load<AudioClip>("EmberLore"+i);
         }
         public bool TryPlay(Action completed, bool replay=false)
         {
@@ -84,6 +89,15 @@ namespace EmberArena
                narrator.isPlaying||game.Audio.SfxVolume<=0||!milestoneClips[stage-2])return false;
             narrator.clip=milestoneClips[stage-2];narrator.volume=game.Audio.SfxVolume;
             narrator.Play();milestonePlaying=true;return true;
+        }
+        public bool CanLore=>game!=null&&game.Playing&&!Active&&!Narrating&&!game.Bell.Speaking;
+        public void PlayLore(int index){
+            if(!CanLore||game.SmokeMode||game.Audio.SfxVolume<=0||(uint)index>=loreClips.Length||!loreClips[index])return;
+            narrator.clip=loreClips[index];narrator.volume=game.Audio.SfxVolume;narrator.Play();milestonePlaying=true;
+        }
+        public bool PlayCue(int cue){
+            if(game==null||game.SmokeMode||game.Bell.Speaking||!game.Playing||Active||!narrator||narrator.isPlaying||game.Audio.SfxVolume<=0||(uint)cue>=cueClips.Length||!cueClips[cue])return false;
+            narrator.clip=cueClips[cue];narrator.volume=game.Audio.SfxVolume;narrator.Play();milestonePlaying=true;return true;
         }
         // Never allow a gameplay voice to carry into pause, perk choice, death or another menu.
         public void StopMilestone()

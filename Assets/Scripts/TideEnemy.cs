@@ -9,20 +9,20 @@ namespace EmberArena
         Transform[] arms, marks, clocks;
         float cooldown, remaining, warningDuration, side;
         int rank;
-        const float Radius = 2.15f;
+        float Radius=>BossEncounterRules.SealRadius(rank);
         public override string BossTitle => Kind == EnemyKind.TideLord ? "LEWIATAN BEZ DNA" : null;
         public override string PhaseLabel => remaining > 0 ? "PRZERWIJ RYTUAŁ • TRAF W OKO" : Enraged ? "CZARNY PRZYPŁYW" : "ODPŁYW";
         public override bool WindingUp => remaining > 0;
         public override Vector3 Aim => eye ? eye.position : transform.position;
-        protected override float HP => rank == 3 ? 92 : rank == 2 ? 18 : 4;
-        protected override int Drops => rank == 3 ? 14 : rank == 2 ? 6 : 2;
-        protected override float HitRadius => .52f * rank;
+        protected override float HP => BossEncounterRules.Health(Kind);
+        protected override int Drops => rank == 3 ? 16 : rank == 2 ? 8 : 2;
+        protected override float HitRadius => .52f * rank * (rank>=2?1.12f:1f);
         protected override Sfx Voice => Sfx.SquidLoop;
 
         protected override void Build()
         {
             rank = TideRules.Rings(Kind);
-            Visual.localScale = Vector3.one * (.6f + .41f * rank);
+            Visual.localScale = Vector3.one * BossEncounterRules.Scale(Kind);
             var bell = Assets.MeshObject(Visual,"Drowned shell",Assets.SquidShell,Assets.Verdigris,Vector3.zero);
             bell.transform.localScale = new Vector3(.82f,.92f,.72f);
             MainRenderer = bell.GetComponent<Renderer>();
@@ -39,7 +39,7 @@ namespace EmberArena
                 var arm=Assets.MeshObject(Visual,"Frond",Assets.Tendril,i%2==0?Assets.Obsidian:Assets.Verdigris,turn*Vector3.up*.62f).transform;
                 arm.localScale=new Vector3(.66f,.85f,.66f);
                 arms[i]=arm;
-                if(rank>1)Assets.MeshObject(halo,"Tide fang",Assets.Dagger,Assets.Bone,turn*Vector3.up).transform.localRotation=turn;
+                if(rank>1){var fang=Assets.MeshObject(halo,"Tide fang",Assets.Dagger,Assets.Bone,turn*Vector3.up).transform;fang.localRotation=turn;fang.localScale=Vector3.one*(rank==3?1.35f:1.10f);}
             }
             marks=new Transform[rank];clocks=new Transform[rank];
             for(int i=0;i<rank;i++){
@@ -67,7 +67,7 @@ namespace EmberArena
         void Inscribe(Vector3 player,Vector3 lateral){
             remaining=warningDuration=TideRules.Warning(rank,Enraged);
             for(int i=0;i<rank;i++){
-                var p=player+(i==0?0:i==1?4:-4)*lateral;
+                var p=player+(i==0?0:i==1?1:-1)*BossEncounterRules.SealSpacing(rank)*lateral;
                 p.y=.055f;
                 marks[i].SetPositionAndRotation(p,Quaternion.identity);
                 clocks[i].localScale=Vector3.one;
@@ -94,7 +94,7 @@ namespace EmberArena
                 if(remaining<=0){
                     ClearMarks();cooldown=Enraged?1.95f:5.6f-rank*.72f;
                     side=-side;
-                    if(caught&&target.y<1.1f)Game.EnemyContact(target,rank==3?45:28);
+                    if(caught&&target.y<1.1f)Game.EnemyContact(target,BossEncounterRules.SealDamage(rank));
                     if(rank==3&&Game.Playing)Game.Pool.CastBolt(this);
                 }
                 return;

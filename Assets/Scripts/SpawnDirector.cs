@@ -81,7 +81,7 @@ namespace EmberArena
             if(waiting.Count>0&&game.Pool.CanReleaseNormal(time)&&WaveBudget.NormalReleaseAllowed(time,nextRelease,game.Pool.ActiveEnemies)){
                 var e=waiting.Dequeue();nextRelease=time+WaveBudget.Interval(time);
                 var position=Position(e.Kind,e.Angle);
-                if(game.Pool.CanSpawnEnemy(e.Kind))game.Pool.SpawnEnemy(e.Kind,position,elites.Pick(e.Kind,time,game.Pool.ActiveElites,game.RunDifficulty));
+                if(game.Pool.CanSpawnEnemy(e.Kind)&&game.Pool.SpawnEnemy(e.Kind,position,elites.Pick(e.Kind,time,game.Pool.ActiveElites,game.RunDifficulty))&&e.Kind==EnemyKind.TideWarden)game.Prologue.PlayCue(1);
             }
         }
         void Enqueue(EnemyKind kind,float angle,int count,float time){
@@ -91,7 +91,7 @@ namespace EmberArena
                 waiting.Enqueue(new Pending(kind,angle+spread));
             }
         }
-        void SpawnBoss(EnemyKind kind,float angle){if(!game.Pool.ActiveBoss)game.Pool.SpawnEnemy(kind,Position(kind,angle));}
+        void SpawnBoss(EnemyKind kind,float angle){if(!game.Pool.ActiveBoss&&game.Pool.SpawnEnemy(kind,Position(kind,angle)))game.Prologue.PlayCue(0);}
         Vector3 Position(EnemyKind kind,float angle)
         {
             float radius=kind==EnemyKind.Squid?21.5f:kind==EnemyKind.VeilBoss||kind==EnemyKind.OracleBoss?17f:kind==EnemyKind.Centipede?19f:kind==EnemyKind.Wraith||kind==EnemyKind.BellPriest?19.5f:22.3f;
