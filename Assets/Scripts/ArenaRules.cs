@@ -242,6 +242,24 @@ namespace EmberArena
             list.Sort((a,b)=>{int score=b.score.CompareTo(a.score);return score!=0?score:b.seconds.CompareTo(a.seconds);});if(list.Count>5)list.RemoveRange(5,list.Count-5);return list.ToArray();
         }
     }
+    // Permanent discoverable enemy records and one-time rewards. Keep enum ordinals stable for old saves.
+    public static class ArenaCodex
+    {
+        public const int EnemyCount=15,AchievementCount=12;
+        static readonly string[] enemyNames={"Ośmiornica","Czaszka I","Czaszka II","Stonoga","Pająk","Jajo pająka","Pajączek","Strażnik Zasłony","Wyrocznia Głębin","Widmo","Paszcza","Ćma otchłani","Kapłan dzwonu","Pękacz","Rycerz Otchłani"};
+        static readonly string[] tactics={"Celuj w kryształ; przerwij przyzywanie.","Utrzymuj ruch; groźne w grupach.","Zmień kierunek po zapowiedzi szarży.","Trafiaj w widoczne segmenty.","Uskocz podczas przygotowania skoku.","Zniszcz przed wykluciem małych.","Nie pozwól otoczyć się rojowi.","Uskok w bok; trafiaj w odsłonięte oko.","Poczekaj na otwarcie oka; unikaj pocisków.","Niszcz z dystansu, unikaj magicznych pocisków.","Atakuj rdzeń, gdy otwiera osłonę.","Omiń kierunek rzutu po zapowiedzi.","Najpierw kapłan; fioletowy krąg chroni innych.","Opuść czerwony krąg albo zniszcz rdzeń przed wybuchem.","Obejdź gardę; celuj w rdzeń na plecach."};
+        static readonly string[] achNames={"Pierwszy Zryw","Żniwiarz","Łamacz Koron","Płomienna Seria","Iskra","Podtrzymany Ogień","Złoty Żar","Nieugaszony","Wybraniec Darów","Wędrowiec Czasu","Kronikarz","Strażnik Iskry"};
+        static readonly string[] objectives={"Pokonaj 25 przeciwników łącznie.","Pokonaj 200 przeciwników łącznie.","Pokonaj pierwszego bossa.","Osiągnij serię 15.","Przetrwaj 30 sekund.","Przetrwaj 60 sekund.","Przetrwaj 120 sekund.","Przetrwaj 180 sekund.","Wybierz 3 dary w jednej próbie.","Wykonaj 3 idealne uniki w jednej próbie.","Pokonaj wszystkie 15 typów.","Osiągnij piąty etap."};
+        static readonly int[] rewards={10,24,16,18,8,12,22,32,14,16,35,28};
+        public static string Name(EnemyKind kind)=>(uint)kind<EnemyCount?enemyNames[(int)kind]:"Nieznany";
+        public static string Tactic(EnemyKind kind)=>(uint)kind<EnemyCount?tactics[(int)kind]:"";
+        public static string Achievement(int n)=>n>=0&&n<AchievementCount?achNames[n]:"—";
+        public static string Objective(int n)=>n>=0&&n<AchievementCount?objectives[n]:"";
+        public static int Reward(int n)=>n>=0&&n<AchievementCount?rewards[n]:0;
+        public static bool Qualifies(int n,EmberProfile p,float seconds,int stage,int picks,int evades){
+            switch(n){case 0:return p.totalKills>=25;case 1:return p.totalKills>=200;case 2:return p.bosses>0;case 3:return p.bestCombo>=15;case 4:return seconds>=30;case 5:return seconds>=60;case 6:return seconds>=120;case 7:return seconds>=180;case 8:return picks>=3;case 9:return evades>=3;case 10:return p.Discovered>=EnemyCount;case 11:return stage>=5;default:return false;}
+        }
+    }
     [Serializable]
     public sealed class EmberProfile
     {
@@ -249,6 +267,21 @@ namespace EmberArena
         public int version=1,experience,deaths,bestCombo,totalKills,bosses;
                 public int[] ranks=new int[Skills];
         public int credits,shopVersion,bestStage;public ArenaRunRecord[] topRuns=new ArenaRunRecord[0];public void AddRecord(ArenaRunRecord record){topRuns=RunRanking.Top(topRuns,record);}
+        public int[] enemyKills=new int[ArenaCodex.EnemyCount];public int achievementMask,equippedTitle=-1;
+        public int KillsOf(EnemyKind kind)=>enemyKills!=null&&(uint)kind<enemyKills.Length?Math.Max(0,enemyKills[(int)kind]):0;
+        public int Discovered{get{int n=0;if(enemyKills!=null)for(int i=0;i<Math.Min(enemyKills.Length,ArenaCodex.EnemyCount);i++)if(enemyKills[i]>0)n++;return n;}}
+        public bool HasAchievement(int n)=>n>=0&&n<ArenaCodex.AchievementCount&&(achievementMask&(1<<n))!=0;
+        public int Achievements{get{int n=0;for(int i=0;i<ArenaCodex.AchievementCount;i++)if(HasAchievement(i))n++;return n;}}
+        public string Title=>HasAchievement(equippedTitle)?ArenaCodex.Achievement(equippedTitle):"Bez tytułu";
+        public void RepairCodex(){
+            if(enemyKills==null)enemyKills=new int[ArenaCodex.EnemyCount];else if(enemyKills.Length!=ArenaCodex.EnemyCount)Array.Resize(ref enemyKills,ArenaCodex.EnemyCount);
+            for(int i=0;i<enemyKills.Length;i++)enemyKills[i]=Math.Max(0,enemyKills[i]);if(achievementMask<0)achievementMask=0;achievementMask&=(1<<ArenaCodex.AchievementCount)-1;if(!HasAchievement(equippedTitle))equippedTitle=-1;
+        }
+        public bool EquipTitle(int index){if(index!=-1&&!HasAchievement(index))return false;equippedTitle=index;return true;}
+        public void AddEnemyKills(int[] counts){RepairCodex();if(counts==null)return;for(int i=0;i<Math.Min(counts.Length,enemyKills.Length);i++)enemyKills[i]=(int)Math.Min(int.MaxValue,(long)enemyKills[i]+Math.Max(0,counts[i]));}
+        public int UnlockAchievements(float seconds,int stage,int picks,int evades){
+            RepairCodex();RepairShop();int unlocked=0;for(int i=0;i<ArenaCodex.AchievementCount;i++)if(!HasAchievement(i)&&ArenaCodex.Qualifies(i,this,seconds,stage,picks,evades)){achievementMask|=1<<i;unlocked++;credits=(int)Math.Min(int.MaxValue,(long)credits+ArenaCodex.Reward(i));}return unlocked;
+        }
         public int[] shopRanks=new int[3];
         public const int ShopItems=3;
         public int StartingHp=>100+15*shopRanks[0];
@@ -291,7 +324,7 @@ namespace EmberArena
         }
         public void Respec(){Array.Clear(ranks,0,ranks.Length);}
         public void Repair(){
-            experience=Math.Max(0,experience);RepairShop();topRuns=RunRanking.Top(topRuns);deaths=Math.Max(0,deaths);
+            experience=Math.Max(0,experience);RepairShop();RepairCodex();topRuns=RunRanking.Top(topRuns);deaths=Math.Max(0,deaths);
             totalKills=Math.Max(0,totalKills);bosses=Math.Max(0,bosses);bestCombo=Math.Max(0,bestCombo);
             if(ranks==null||ranks.Length!=Skills)ranks=new int[Skills];
             foreach(int n in ranks)if(n<0||n>MaxRank){Respec();return;}
@@ -305,11 +338,11 @@ namespace EmberArena
         public int Bosses{get;private set;}
         public int Earned{get;private set;}
         public int LevelsGained{get;private set;} public int CreditsEarned{get;private set;}
-        public bool Banked{get;private set;}
-        public void Begin(){Kills=Bosses=Earned=LevelsGained=CreditsEarned=0;Banked=false;}
-        public void Kill(bool boss,int combo){
+        public bool Banked{get;private set;}readonly int[] byKind=new int[ArenaCodex.EnemyCount];
+        public void Begin(){Kills=Bosses=Earned=LevelsGained=CreditsEarned=0;Banked=false;Array.Clear(byKind,0,byKind.Length);}
+        public void Kill(bool boss,int combo,EnemyKind? type=null){
             if(Banked)return;
-            Kills++;if(boss)Bosses++;
+            Kills++;if(boss)Bosses++;if(type.HasValue&&(uint)type.Value<byKind.Length&&byKind[(int)type.Value]<int.MaxValue)byKind[(int)type.Value]++;
             Earned+=6+Math.Min(4,Math.Max(0,combo-1))+(boss?44:0);
         }
         public void Gem(){if(!Banked)Earned+=2;} public void Milestone(){if(!Banked)Earned+=20;}
@@ -322,7 +355,7 @@ namespace EmberArena
             profile.experience=Add(profile.experience,Earned);
             profile.totalKills=Add(profile.totalKills,Kills);
             profile.deaths=Add(profile.deaths,1);profile.bosses=Add(profile.bosses,Bosses);
-            profile.bestCombo=Math.Max(profile.bestCombo,peak);
+            profile.bestCombo=Math.Max(profile.bestCombo,peak);profile.AddEnemyKills(byKind);
             LevelsGained=profile.Level-old;return true;
         }
     }
@@ -394,7 +427,7 @@ namespace EmberArena
         public float Recharge{get;private set;}
         public float Riposte{get;private set;}
         public bool Dodging=>Remaining>0;
-        bool rewarded;
+        bool rewarded;public int PerfectEvades{get;private set;}
         public bool Begin(float seconds=Cooldown){
             if(Recharge>0)return false;
             if(float.IsNaN(seconds)||float.IsInfinity(seconds))seconds=Cooldown;
@@ -402,7 +435,7 @@ namespace EmberArena
         }
         public bool Evade(){
             if(!Dodging)return false;
-            if(!rewarded){rewarded=true;Recharge=Math.Min(Recharge,1.3f);Riposte=1.7f;}
+            if(!rewarded){rewarded=true;PerfectEvades++;Recharge=Math.Min(Recharge,1.3f);Riposte=1.7f;}
             return true;
         }
         public float Tick(float dt){
@@ -413,7 +446,7 @@ namespace EmberArena
             return Distance*(before*before-after*after);
         }
         public void Refresh(){Recharge=Math.Max(0,Remaining);}
-        public void Reset(){Remaining=Recharge=Riposte=0;rewarded=false;}
+        public void Reset(){Remaining=Recharge=Riposte=0;PerfectEvades=0;rewarded=false;}
     }
 
     public static class RiftRules
