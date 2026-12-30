@@ -18,6 +18,22 @@ static class RulesTests
         Check(HdrQualityRules.Shoulder(.1f)==.1f&&HdrQualityRules.Shoulder(2)>HdrQualityRules.Shoulder(1)&&HdrQualityRules.Shoulder(8)<1,"HDR highlights compress while dim silhouettes retain contrast");
         Check(HdrQualityRules.Samples(2,false,3840,2160)==1&&HdrQualityRules.Samples(2,false,1920,1080)==4&&HdrQualityRules.Samples(2,true,1920,1080)==1,"native pixel budget avoids multiplying framebuffer memory");
         Check(OpenArenaRules.Mode(-1)==0&&OpenArenaRules.Mode(2)==1&&OpenArenaRules.OpenDuringRun(1,false,false)&&!OpenArenaRules.OpenDuringRun(1,true,false)&&!OpenArenaRules.OpenDuringRun(1,false,true)&&!OpenArenaRules.OpenDuringRun(0,false,false),"open arena style never replaces the cathedral menu or prologue");
+        // The physical arena is unchanged: only squared exponential opacity,
+        // and lighting/grade budgets change with the open arena presets.
+        foreach(float pressure in new[]{0f,.5f,1f}){
+            float clear=OpenAtmosphereRules.Transmission(0,8,pressure);
+            float fog=OpenAtmosphereRules.Transmission(1,8,pressure);
+            float abyss=OpenAtmosphereRules.Transmission(2,8,pressure);
+            Check(clear>fog&&fog>abyss&&abyss>.24f,"medium-range threats remain legible across open fog presets");
+            Check(OpenAtmosphereRules.Transmission(2,3,pressure)>.80f,"immediate threat and playable rim remain readable");
+            Check(OpenAtmosphereRules.Transmission(1,24,pressure)<.001f&&OpenAtmosphereRules.Transmission(2,24,pressure)<.0001f,"far floor fades to background at arena radius");
+            Check(OpenAtmosphereRules.Transmission(0,24,pressure)>.30f,"accessible preset retains long-range visibility");
+            for(int mode=0;mode<3;mode++)for(int d=0;d<32;d++)
+                Check(OpenAtmosphereRules.Transmission(mode,d,pressure)>=OpenAtmosphereRules.Transmission(mode,d+1,pressure),"no fog visibility jumps with depth");
+        }
+        Check(OpenAtmosphereRules.Density(2,1)>OpenAtmosphereRules.Density(2,0)&&OpenAtmosphereRules.Density(1,float.NaN)==OpenAtmosphereRules.Density(1,0),"fog pressure is bounded and deterministic");
+        Check(OpenAtmosphereRules.Key(0)>OpenAtmosphereRules.Key(1)&&OpenAtmosphereRules.Key(1)>OpenAtmosphereRules.Key(2)&&OpenAtmosphereRules.Rim(2)>OpenAtmosphereRules.Key(2)&&OpenAtmosphereRules.Rim(2)>.25f,"dark floor but persistent silhouette rim");
+        Check(OpenAtmosphereRules.Ambient(2)<OpenAtmosphereRules.Ambient(1)&&OpenAtmosphereRules.Ambient(1)<OpenAtmosphereRules.Ambient(0)&&OpenAtmosphereRules.ShadowGrade(2)<OpenAtmosphereRules.ShadowGrade(1)&&OpenAtmosphereRules.ShadowGrade(0)==1f,"accessible brightness plus progressive shadow grade");
         Check(OpenArenaRules.MarkInside(23.55f,.08f)&&OpenArenaRules.MarkInside(15f,.025f)&&!OpenArenaRules.MarkInside(24f,.1f)&&!OpenArenaRules.MarkInside(float.NaN,.1f),"flat scale cues stay inside arena floor");
         for(int i=0;i<32;i++){float angle=i*(float)(Math.PI/16);float x=(float)Math.Cos(angle)*25,z=(float)Math.Sin(angle)*25;Check(MobileAssistRules.Clamp(ref x,ref z)&&Math.Abs(Math.Sqrt(x*x+z*z)-MobileAssistRules.SafeRadius)<.002,"360-degree protective boundary remains uniform");}
         Check(BodyCollisionRules.SweepSphere(-4,0,0,8,0,0,1,out float crossing)&&Math.Abs(crossing-.375f)<.001f,"opposing fast projectiles meet before tunnelling");

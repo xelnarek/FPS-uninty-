@@ -1,5 +1,13 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.27.0 — Głębia Otchłani / nowy interfejs
+
+- Rzeczywista przebudowa menu startowego, nawigacji pauzy, pięciu kategorii ustawień oraz kompaktowego HUD i okrągłych przycisków dotyku. Wszystkie dotychczasowe akcje zachowane.
+- Kult Bohaterów: siedem bezpośrednio wybieranych klas, autorskie herby, broń startowa, umiejętności pasywne i Ultimate oraz rzeczywiste statystyki, koszt i warunki odblokowania. Bez zmian balansu.
+- Otwarta Otchłań: matowy bazalt bez sztucznej emisji, niemal czarne tło, gęsta mgła Exp2, lokalne światło przy zachowaniu czytelnej granicy. Dostępny jaśniejszy preset i Katedra. Zachowane HDR/SDR, skalowanie, kolizje i zapis.
+- Sześć oryginalnych modeli w Blenderze (trzy ołtarze i trzy relikwie; 5704 trójkąty razem). Te same interakcje i czasy; bez nowych kolizji i dodatkowych lamp.
+- Dodatkowe testy reguł UI, realnych presetów mroku, materiałów, bezpiecznego przejścia i 7 nowych kadrów natywnej weryfikacji. Kompilacja Android i Windows przed udostępnieniem.
+
 ## 1.26.0 — Otwarta Otchłań
 
 - Wariant wyglądu areny inspirowany swobodą ruchu Devil Daggers: płaska platforma, jednolity ciemny horyzont i delikatne okręgi pomiaru odległości. Nie kopiujemy zasobów ani geometrii tamtej gry.

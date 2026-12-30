@@ -16,6 +16,8 @@ Shader "UI/EmberAbyss/CinematicGrade"
         _BloomStrength ("Bloom Strength", Range(0,0.25)) = 0
         _AbyssTone ("Abyss Tone", Range(0,1)) = 0.5
         _EmberHeat ("Ember Heat", Range(0,1)) = 0
+        _OpenArena ("Open Arena", Float) = 0
+        _OpenShadowGrade ("Open arena shadow strength", Range(0,1)) = 1
     }
 
     SubShader
@@ -61,6 +63,8 @@ Shader "UI/EmberAbyss/CinematicGrade"
             float _BloomStrength;
             float _AbyssTone;
             float _EmberHeat;
+            float _OpenArena;
+            float _OpenShadowGrade;
 
             struct appdata_t
             {
@@ -110,7 +114,12 @@ Shader "UI/EmberAbyss/CinematicGrade"
                 float abyss = saturate(_AbyssTone);
                 float heat = saturate(_EmberHeat);
 
-                color += float3(-0.005, 0.002, 0.010) * shadows * abyss * grade;
+                color += float3(-0.005, 0.002, 0.010) * shadows * abyss * grade * (1-saturate(_OpenArena));
+                // Only neutral/shadow energy is reduced; saturated eyes and
+                // projectile/telegraph highlights retain their original hue and power.
+                float peakForShadow=max(color.r,max(color.g,color.b));
+                float shadowMask=1-smoothstep(0.06,0.28,peakForShadow);
+                color *= lerp(1.0, _OpenShadowGrade, shadowMask * _OpenArena);
                 color += float3(0.012, 0.002, -0.007) * highlights * grade;
                 color += float3(0.020, 0.002, -0.012) * highlights * heat * grade;
 

@@ -29,6 +29,8 @@ namespace EmberArena
         static readonly int BloomStrengthId=Shader.PropertyToID("_BloomStrength");
         static readonly int AbyssToneId=Shader.PropertyToID("_AbyssTone");
         static readonly int EmberHeatId=Shader.PropertyToID("_EmberHeat");
+        static readonly int OpenArenaId=Shader.PropertyToID("_OpenArena"), OpenShadowGradeId=Shader.PropertyToID("_OpenShadowGrade");
+        bool IsOpen=>game&&game.Presentation&&game.Presentation.OpenActive;
         Material gradeMaterial;
         float heat,ambientBase=1f,fogBase=.022f;Color moodFog=new Color(.014f,.010f,.025f); Light[] arenaLights;float[] arenaIntensities; bool nightContext; public int Darkness{get;private set;}=1;public int ActiveDarkness=>nightContext?Darkness:0; static readonly int AbyssId=Shader.PropertyToID("_Abyss");
         public bool SanityEffects{get;private set;}=true;
@@ -91,7 +93,7 @@ namespace EmberArena
         Texture2D mist;
         float illumination,drift;
         static readonly int DriftId=Shader.PropertyToID("_Drift"),TideId=Shader.PropertyToID("_Tide");
-        public float Sight=>curtain?AbyssLightRules.FogSight(ActiveDarkness,heat,illumination):30f;
+        public float Sight=>IsOpen?Mathf.Sqrt(-Mathf.Log(.15f))/OpenAtmosphereRules.Density(ActiveDarkness,heat):curtain?AbyssLightRules.FogSight(ActiveDarkness,heat,illumination):30f;
         void BuildCurtain(){
             var shader=Resources.Load<Shader>("UndertowFog");
             if(!shader||!shader.isSupported)return;
@@ -128,7 +130,7 @@ namespace EmberArena
         void LateUpdate(){
             if(game&&(phantomShown||sanityTint>0)&&(!game.Playing||game.Player.ReduceMotion))ClearSanityEffects();
             if(!curtain||!world)return;
-            bool show=ActiveDarkness>0;
+            bool show=ActiveDarkness>0&&!IsOpen;
             if(show!=curtain.gameObject.activeSelf)curtain.gameObject.SetActive(show);
             if(!show||!game.Player)return;
             if(game.Playing){
@@ -150,14 +152,27 @@ namespace EmberArena
         public void SetNightContext(bool active){if(nightContext==active)return;nightContext=active;ApplyAtmosphere();}
         public void RefreshPresentation(){ApplyAtmosphere();}
         void ApplyAtmosphere(bool staticLights=true){
-            int mode=ActiveDarkness;float ambient=AbyssLightRules.Ambient(mode);
-            if(staticLights){RenderSettings.ambientSkyColor=new Color(.49f,.52f,.63f)*ambient;RenderSettings.ambientEquatorColor=new Color(.30f,.32f,.40f)*ambient;RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f)*ambient;}
+            int mode=ActiveDarkness;bool open=IsOpen;
+            float ambient=open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
+            if(staticLights){
+                // Open arena is neutral charcoal, not a blue exterior daytime fill.
+                RenderSettings.ambientSkyColor=(open?new Color(.43f,.40f,.38f):new Color(.49f,.52f,.63f))*ambient;
+                RenderSettings.ambientEquatorColor=(open?new Color(.27f,.25f,.24f):new Color(.30f,.32f,.40f))*ambient;
+                RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f)*ambient;
+            }
             RenderSettings.ambientIntensity=ambientBase*(1f-heat*.18f);
-            RenderSettings.fogColor=mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
-            RenderSettings.fogDensity=mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
-            if(sky){sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat("_OpenArena",game.Presentation&&game.Presentation.OpenActive?1f:0f);}
-            if(gradeMaterial){gradeMaterial.SetFloat(AbyssToneId,mode*.5f);gradeMaterial.SetFloat(EmberHeatId,heat);}
-            if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){var l=arenaLights[i];float scale=l.type==LightType.Directional?(l.name=="Cold rim light"?VisualDepthRules.Rim(mode):VisualDepthRules.Key(mode)):VisualDepthRules.Beacon(mode);l.intensity=arenaIntensities[i]*scale;}
+            // Same fog color reaches the sky shader, so no artificial skyline.
+            if(open&&curtain&&curtain.gameObject.activeSelf)curtain.gameObject.SetActive(false);
+            RenderSettings.fogMode=open?FogMode.ExponentialSquared:FogMode.Exponential;
+            RenderSettings.fogColor=open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.007f,.006f,.009f):new Color(.0035f,.003f,.005f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
+            RenderSettings.fogDensity=open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
+            if(world&&world.clearFlags==CameraClearFlags.SolidColor)world.backgroundColor=RenderSettings.fogColor;
+            if(sky){sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat(OpenArenaId,open?1f:0f);}
+            if(gradeMaterial){gradeMaterial.SetFloat(AbyssToneId,mode*.5f);gradeMaterial.SetFloat(EmberHeatId,heat);gradeMaterial.SetFloat(OpenArenaId,open?1f:0f);gradeMaterial.SetFloat(OpenShadowGradeId,open?OpenAtmosphereRules.ShadowGrade(mode):1f);}
+            if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){
+                var l=arenaLights[i];float scale=l.type==LightType.Directional?(l.name=="Cold rim light"?(open?OpenAtmosphereRules.Rim(mode):VisualDepthRules.Rim(mode)):(open?OpenAtmosphereRules.Key(mode):VisualDepthRules.Key(mode))):VisualDepthRules.Beacon(mode);
+                l.intensity=arenaIntensities[i]*scale;
+            }
         }
         public void Eclipse(float dt,float seconds,bool boss,bool overdrive,bool reducedMotion){
             float next=Mathf.Min(.48f,seconds/240f)+(boss?.22f:0);if(overdrive&&!reducedMotion)next+=.30f;
@@ -169,6 +184,27 @@ namespace EmberArena
             if(Mathf.Abs(updated-heat)<.00001f&&delta<.00001f)return;heat=updated;moodFog=newFog;ApplyAtmosphere(false);
         }
         public bool VerifySmokeDarkness(){int saved=Darkness;bool context=nightContext;SetNightContext(true);SetDarkness(0);float old=RenderSettings.fogDensity;SetDarkness(1);float mid=RenderSettings.fogDensity;SetDarkness(2);bool valid=curtain&&veil&&Sight<=13&&RenderSettings.fogDensity>mid&&mid>old&&sky&&sky.GetFloat(AbyssId)>.9f;SetDarkness(saved);SetNightContext(context);return valid;}
+        // Invoked by the existing real arena smoke fixture for each cardinal
+        // view, and again after restoring Cathedral. Validates applied globals,
+        // actual scene lights, grade material, and absence of a fake cyan shell.
+        public bool VerifySmokeOpenAtmosphere(bool expected){
+            if(!game.SmokeMode||IsOpen!=expected||!sky||!gradeMaterial||!curtain)return false;
+            int mode=ActiveDarkness;
+            float density=expected?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
+            bool pass=RenderSettings.fog&&RenderSettings.fogMode==(expected?FogMode.ExponentialSquared:FogMode.Exponential)
+                &&Mathf.Abs(RenderSettings.fogDensity-density)<.0001f
+                &&Mathf.Abs(sky.GetFloat(OpenArenaId)-(expected?1f:0f))<.001f
+                &&Mathf.Abs(gradeMaterial.GetFloat(OpenArenaId)-(expected?1f:0f))<.001f
+                &&Mathf.Abs(gradeMaterial.GetFloat(OpenShadowGradeId)-(expected?OpenAtmosphereRules.ShadowGrade(mode):1f))<.001f;
+            if(expected)pass&=!curtain.gameObject.activeSelf&&Mathf.Max(RenderSettings.fogColor.r,Mathf.Max(RenderSettings.fogColor.g,RenderSettings.fogColor.b))<.024f;
+            for(int i=0;i<arenaLights.Length;i++){
+                var l=arenaLights[i];if(!l||l.type!=LightType.Directional)continue;
+                bool rim=l.name=="Cold rim light";
+                float scale=expected?(rim?OpenAtmosphereRules.Rim(mode):OpenAtmosphereRules.Key(mode)):(rim?VisualDepthRules.Rim(mode):VisualDepthRules.Key(mode));
+                pass&=Mathf.Abs(l.intensity-arenaIntensities[i]*scale)<.001f;
+            }
+            return pass;
+        }
         public void Setup(Camera camera)
         {
             world=camera;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();Darkness=game.SmokeMode?1:AbyssLightRules.Preset(PlayerPrefs.GetInt("emberarena.darkness",1));var lights=GetComponentsInChildren<Light>(true);var list=new System.Collections.Generic.List<Light>();foreach(var l in lights)if(l.transform.parent==transform)list.Add(l);arenaLights=list.ToArray();arenaIntensities=new float[arenaLights.Length];for(int i=0;i<arenaLights.Length;i++)arenaIntensities[i]=arenaLights[i].intensity;
@@ -240,6 +276,8 @@ namespace EmberArena
             if(bloom>0)gradeMaterial.EnableKeyword("EMBER_DESKTOP_GLOW");else gradeMaterial.DisableKeyword("EMBER_DESKTOP_GLOW");
             gradeMaterial.SetFloat(AbyssToneId,ActiveDarkness*.5f);
             gradeMaterial.SetFloat(EmberHeatId,heat);
+            gradeMaterial.SetFloat(OpenArenaId,IsOpen?1f:0f);
+            gradeMaterial.SetFloat(OpenShadowGradeId,IsOpen?OpenAtmosphereRules.ShadowGrade(ActiveDarkness):1f);
         }
         void Resize(int w,int h,bool adapt){
             int width,height;

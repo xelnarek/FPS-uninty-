@@ -871,6 +871,22 @@ namespace EmberArena
         public static float ThreatRange(int preset)=>Preset(preset)==0?8f:12f;
         public static int Mood(int preset,bool bossRage,bool overdrive,bool reduced)=>Preset(preset)==0?0:reduced?1:overdrive?3:bossRage?2:1;
     }
+    // Open arena only. Squared exponential fog keeps nearby threats legible,
+    // then closes in quickly without a bright transparent horizon curtain.
+    public static class OpenAtmosphereRules
+    {
+        static int Preset(int value)=>AbyssLightRules.Preset(value);
+        static float Unit(float value)=>float.IsNaN(value)?0:Math.Max(0,Math.Min(1,value));
+        public static float Density(int preset,float pressure)=>Preset(preset)==0?.045f:Preset(preset)==1?.112f+Unit(pressure)*.010f:.137f+Unit(pressure)*.012f;
+        public static float Transmission(int preset,float distance,float pressure){
+            if(float.IsNaN(distance))return 0;
+            double x=Math.Max(0,distance)*Density(preset,pressure);return (float)Math.Exp(-x*x);
+        }
+        public static float Ambient(int preset)=>Preset(preset)==0?.84f:Preset(preset)==1?.24f:.13f;
+        public static float Key(int preset)=>Preset(preset)==0?.86f:Preset(preset)==1?.21f:.12f;
+        public static float Rim(int preset)=>Preset(preset)==0?.92f:Preset(preset)==1?.44f:.30f;
+        public static float ShadowGrade(int preset)=>Preset(preset)==0?1f:Preset(preset)==1?.80f:.62f;
+    }
     public static class MotionRules
     {
         public const float GroundFriction=7.8f,GroundAcceleration=11.5f,AirAcceleration=14.2f,GroundSpeed=11.4f,AirWishSpeed=2.8f,JumpSpeed=9.4f,CoyoteWindow=.085f,JumpBuffer=.12f;
