@@ -1,0 +1,149 @@
+Shader "UI/EmberAbyss/CinematicGrade"
+{
+    Properties
+    {
+        [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
+        _Color ("Tint", Color) = (1,1,1,1)
+        _StencilComp ("Stencil Comparison", Float) = 8
+        _Stencil ("Stencil ID", Float) = 0
+        _StencilOp ("Stencil Operation", Float) = 0
+        _StencilWriteMask ("Stencil Write Mask", Float) = 255
+        _StencilReadMask ("Stencil Read Mask", Float) = 255
+        _ColorMask ("Color Mask", Float) = 15
+        _HdrEnabled ("FP16 tonemap", Float) = 0
+        _GradeStrength ("Grade Strength", Range(0,1)) = 0.72
+        _VignetteStrength ("Vignette Strength", Range(0,0.12)) = 0.045
+        _BloomStrength ("Bloom Strength", Range(0,0.25)) = 0
+        _AbyssTone ("Abyss Tone", Range(0,1)) = 0.5
+        _EmberHeat ("Ember Heat", Range(0,1)) = 0
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "Queue"="Transparent"
+            "IgnoreProjector"="True"
+            "RenderType"="Transparent"
+            "PreviewType"="Plane"
+            "CanUseSpriteAtlas"="True"
+        }
+        Stencil
+        {
+            Ref [_Stencil]
+            Comp [_StencilComp]
+            Pass [_StencilOp]
+            ReadMask [_StencilReadMask]
+            WriteMask [_StencilWriteMask]
+        }
+        Cull Off
+        Lighting Off
+        ZWrite Off
+        ZTest [unity_GUIZTestMode]
+        Blend SrcAlpha OneMinusSrcAlpha
+        ColorMask [_ColorMask]
+
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 2.0
+            #pragma multi_compile_local __ EMBER_DESKTOP_GLOW
+            #include "UnityCG.cginc"
+
+            sampler2D _MainTex;
+            float4 _MainTex_TexelSize;
+            fixed4 _Color;
+            float _HdrEnabled;
+            float _GradeStrength;
+            float _VignetteStrength;
+            float _BloomStrength;
+            float _AbyssTone;
+            float _EmberHeat;
+
+            struct appdata_t
+            {
+                float4 vertex : POSITION;
+                fixed4 color : COLOR;
+                float2 uv : TEXCOORD0;
+            };
+
+            struct v2f
+            {
+                float4 vertex : SV_POSITION;
+                fixed4 color : COLOR;
+                float2 uv : TEXCOORD0;
+            };
+
+            v2f vert(appdata_t v)
+            {
+                v2f o;
+                o.vertex = UnityObjectToClipPos(v.vertex);
+                o.uv = v.uv;
+                o.color = v.color * _Color;
+                return o;
+            }
+
+            float3 GlowTap(float2 uv)
+            {
+                float2 safeUv = clamp(uv, float2(0.0, 0.0), float2(1.0, 1.0));
+                float3 sampleColor = tex2D(_MainTex, safeUv).rgb;
+                float peak = max(sampleColor.r, max(sampleColor.g, sampleColor.b));
+                return sampleColor * smoothstep(0.72, 0.96, peak);
+            }
+
+            float4 frag(v2f i) : SV_Target
+            {
+                float4 source = tex2D(_MainTex, i.uv);
+                float3 color = max(source.rgb, float3(0.0, 0.0, 0.0));
+                float grade = saturate(_GradeStrength);
+                float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
+
+                // Restrained contrast and saturation retain the original artwork,
+                // while separating warm ember highlights from cool abyss shadows.
+                color = lerp(luminance.xxx, color, 1.0 + 0.075 * grade);
+                color += (saturate(color)-0.5) * saturate(color) * (1.0-saturate(color)) * (0.25 * grade);
+
+                float shadows = 1.0 - smoothstep(0.08, 0.58, luminance);
+                float highlights = smoothstep(0.45, 0.92, luminance);
+                float abyss = saturate(_AbyssTone);
+                float heat = saturate(_EmberHeat);
+
+                color += float3(-0.005, 0.002, 0.010) * shadows * abyss * grade;
+                color += float3(0.012, 0.002, -0.007) * highlights * grade;
+                color += float3(0.020, 0.002, -0.012) * highlights * heat * grade;
+
+                // Four-tap selective glow is reserved for desktop High quality.
+                // Mobile and lower presets skip every extra texture sample.
+                #if defined(EMBER_DESKTOP_GLOW)
+                if (_BloomStrength > 0.001)
+                {
+                    float2 offset = _MainTex_TexelSize.xy * 5.0;
+                    float3 glow = GlowTap(i.uv + float2(offset.x, 0.0));
+                    glow += GlowTap(i.uv - float2(offset.x, 0.0));
+                    glow += GlowTap(i.uv + float2(0.0, offset.y));
+                    glow += GlowTap(i.uv - float2(0.0, offset.y));
+                    color += glow * (0.25 * _BloomStrength);
+                }
+
+                #endif
+
+                // Preserve chroma using a smooth highlight shoulder only for HDR input.
+                if(_HdrEnabled>.5) {
+                    color=max(color,0.0);float peak=max(color.r,max(color.g,color.b));
+                    float extra=max(0.0,peak-0.82);float mapped=peak<=0.82?peak:0.82+0.18*extra/(extra+0.18);
+                    color *= peak>0.00001?mapped/peak:1.0;
+                }
+                float aspect = _MainTex_TexelSize.z / max(_MainTex_TexelSize.w, 1.0);
+                float2 centered = (i.uv - 0.5) * float2(min(aspect, 2.4), 1.0);
+                float edge = smoothstep(0.28, 0.92, dot(centered, centered));
+                color *= 1.0 - edge * _VignetteStrength * grade;
+
+                return float4(saturate(color*i.color.rgb),i.color.a);
+            }
+            ENDCG
+        }
+    }
+    Fallback Off
+}

@@ -310,6 +310,33 @@ namespace EmberArena
         }
     }
 
+    // Display policy, separate from movement, collision and profile rules.
+    public static class HdrQualityRules
+    {
+        public const int MobileNativePixels=4200000,DesktopNativePixels=8294400;
+        public static bool UseHdr(bool requested,int quality,bool supported)=>requested&&quality>0&&supported;
+        public static void NativeSize(int screenWidth,int screenHeight,bool mobile,int maxTexture,out int width,out int height){
+            int w=Math.Max(2,screenWidth),h=Math.Max(2,screenHeight),max=Math.Max(2,maxTexture),pixels=mobile?MobileNativePixels:DesktopNativePixels;
+            double factor=Math.Min(1d,Math.Min((double)max/Math.Max(w,h),Math.Sqrt((double)pixels/((double)w*h))));
+            width=Math.Max(2,(int)(w*factor/2)*2);height=Math.Max(2,(int)(h*factor/2)*2);
+        }
+        public static int CapChoice(int value)=>value==0||value==30||value==60||value==90||value==120?value:60;
+        public static int NextCap(int current)=>current==30?60:current==60?90:current==90?120:current==120?0:30;
+        public static int CapTarget(int choice,bool mobile,int refresh){
+            choice=CapChoice(choice);int rate=refresh>=24&&refresh<=360?refresh:60;
+            return mobile?(choice==0?rate:Math.Min(choice,rate)):choice==0?-1:choice;
+        }
+        public static int Samples(int quality,bool mobile,int width,int height){
+            long pixels=(long)width*height;
+            return mobile||quality==0||pixels>4200000?1:quality==1||pixels>2400000?2:4;
+        }
+        // Smooth shoulder in displayed color space, preserves low tones and color ratios.
+        public static float Shoulder(float peak){
+            if(float.IsNaN(peak)||peak<=0)return 0;if(float.IsInfinity(peak))return 1;
+            if(peak<=.82f)return peak;float extra=peak-.82f;return .82f+.18f*extra/(extra+.18f);
+        }
+    }
+
     public static class VisualDepthRules
     {
         public const int MobilePixels=2400000;

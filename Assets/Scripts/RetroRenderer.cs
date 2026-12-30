@@ -14,8 +14,22 @@ namespace EmberArena
         float previousShadowDistance,previousAmbientIntensity,previousReflectionIntensity,previousFogDensity;
         int previousShadowCascades,previousAntiAliasing,previousPixelLights;bool previousFog,capturedQuality,capturedRenderSettings;
         public int Width=>target?target.width:0;public int Height=>target?target.height:0;public int Quality {get;private set;}
+        bool halfSupported;
+        public bool HdrRequested{get;private set;}=true;
+        public bool NativeResolution{get;private set;}
+        public bool HdrActive=>target&&target.format==RenderTextureFormat.ARGBHalf&&world&&world.allowHDR&&output&&output.material==gradeMaterial&&gradeMaterial&&gradeMaterial.GetFloat(HdrEnabledId)>.5f;
+        public bool HdrSupported=>halfSupported&&gradeMaterial;
+        public void SetHdr(bool value){HdrRequested=value;if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.hdr",value?1:0);PlayerPrefs.Save();}Resize(Screen.width,Screen.height,adaptive);}
+        public void SetNativeResolution(bool value){NativeResolution=value;governor.Reset();if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.native",value?1:0);PlayerPrefs.Save();}Resize(Screen.width,Screen.height,adaptive);}
         public string QualityName=>Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
+        static readonly int HdrEnabledId=Shader.PropertyToID("_HdrEnabled");
+        static readonly int GradeStrengthId=Shader.PropertyToID("_GradeStrength");
+        static readonly int VignetteStrengthId=Shader.PropertyToID("_VignetteStrength");
+        static readonly int BloomStrengthId=Shader.PropertyToID("_BloomStrength");
+        static readonly int AbyssToneId=Shader.PropertyToID("_AbyssTone");
+        static readonly int EmberHeatId=Shader.PropertyToID("_EmberHeat");
+        Material gradeMaterial;
         float heat,ambientBase=1f,fogBase=.022f;Color moodFog=new Color(.014f,.010f,.025f); Light[] arenaLights;float[] arenaIntensities; bool nightContext; public int Darkness{get;private set;}=1;public int ActiveDarkness=>nightContext?Darkness:0; static readonly int AbyssId=Shader.PropertyToID("_Abyss");
         public bool SanityEffects{get;private set;}=true;
         readonly GameObject[] phantoms=new GameObject[2];
@@ -141,6 +155,7 @@ namespace EmberArena
             RenderSettings.fogColor=mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
             RenderSettings.fogDensity=mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
             if(sky){sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);}
+            if(gradeMaterial){gradeMaterial.SetFloat(AbyssToneId,mode*.5f);gradeMaterial.SetFloat(EmberHeatId,heat);}
             if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){var l=arenaLights[i];float scale=l.type==LightType.Directional?(l.name=="Cold rim light"?VisualDepthRules.Rim(mode):VisualDepthRules.Key(mode)):VisualDepthRules.Beacon(mode);l.intensity=arenaIntensities[i]*scale;}
         }
         public void Eclipse(float dt,float seconds,bool boss,bool overdrive,bool reducedMotion){
@@ -166,6 +181,9 @@ namespace EmberArena
             previousFog=RenderSettings.fog;previousFogMode=RenderSettings.fogMode;previousFogColor=RenderSettings.fogColor;
             previousFogDensity=RenderSettings.fogDensity;previousSkybox=RenderSettings.skybox;capturedRenderSettings=true;
             BuildCurtain();SanityEffects=game.SmokeMode||PlayerPrefs.GetInt("emberarena.sanityfx",1)!=0;BuildPhantoms();
+            HdrRequested=game.SmokeMode||PlayerPrefs.GetInt("emberarena.hdr",1)!=0;
+            NativeResolution=!game.SmokeMode&&PlayerPrefs.GetInt("emberarena.native",adaptive?0:1)!=0;
+            halfSupported=SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
             world.clearFlags=CameraClearFlags.Skybox;world.backgroundColor=new Color(.055f,.040f,.071f);world.allowHDR=false;world.nearClipPlane=.07f;world.farClipPlane=85;
 
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.49f,.52f,.63f);RenderSettings.ambientEquatorColor=new Color(.30f,.32f,.40f);RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f);RenderSettings.ambientIntensity=1f;RenderSettings.reflectionIntensity=0;var horizon=Resources.Load<Shader>("AbyssHorizon");if(horizon){sky=new Material(horizon);RenderSettings.skybox=sky;}else{RenderSettings.skybox=null;world.clearFlags=CameraClearFlags.SolidColor;}RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;RenderSettings.fogColor=new Color(.055f,.040f,.071f);RenderSettings.fogDensity=.022f;
@@ -173,7 +191,10 @@ namespace EmberArena
             canvasObject=new GameObject("Retro output",typeof(RectTransform),typeof(Canvas));var c=canvasObject.GetComponent<Canvas>();c.renderMode=RenderMode.ScreenSpaceOverlay;c.sortingOrder=0;
             var black=new GameObject("Letterbox",typeof(RectTransform),typeof(Image));black.transform.SetParent(c.transform,false);Stretch(black.GetComponent<RectTransform>());black.GetComponent<Image>().color=Color.black;black.GetComponent<Image>().raycastTarget=false;
             var image=new GameObject("Point filtered frame",typeof(RectTransform),typeof(RawImage),typeof(AspectRatioFitter));image.transform.SetParent(c.transform,false);Stretch(image.GetComponent<RectTransform>());
-            output=image.GetComponent<RawImage>();output.raycastTarget=false;fit=image.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fit.aspectRatio=16f/9f;SetQuality(Mathf.Clamp(PlayerPrefs.GetInt("emberarena.render",1),0,2));
+            output=image.GetComponent<RawImage>();output.raycastTarget=false;
+            var gradeShader=Resources.Load<Shader>("AbyssColorGrade");
+            if(gradeShader&&gradeShader.isSupported){gradeMaterial=new Material(gradeShader){name="Ember cinematic color grade"};output.material=gradeMaterial;}
+            fit=image.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fit.aspectRatio=16f/9f;SetQuality(Mathf.Clamp(PlayerPrefs.GetInt("emberarena.render",1),0,2));
         }
         public void SetQuality(int value){
             Quality=Mathf.Clamp(value,0,2);governor.Reset();
@@ -198,33 +219,101 @@ namespace EmberArena
             world.allowMSAA=!adaptive&&Quality>0;
             ambientBase=Quality==0?.90f:Quality==1?1f:1.10f;
             fogBase=Quality==0?.026f:.022f;
+            ApplyColorGrade(adaptive);
             ApplyAtmosphere();
         }
+        RenderTexture MakeTarget(int width,int height,int depth,RenderTextureFormat format,int samples){
+            var desc=new RenderTextureDescriptor(width,height,format,depth){msaaSamples=samples,useMipMap=false,autoGenerateMips=false};
+            desc.msaaSamples=Mathf.Max(1,SystemInfo.GetRenderTextureSupportedMSAASampleCount(desc));
+            var frame=new RenderTexture(desc){name="Ember retro frame",filterMode=Quality==0?FilterMode.Point:FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+            if(frame.Create())return frame;frame.Release();Destroy(frame);return null;
+        }
+        void ApplyColorGrade(bool forMobile){
+            if(!gradeMaterial)return;
+            float strength=Quality==0?.42f:Quality==1?.72f:1f;
+            float vignette=Quality==0?.022f:Quality==1?.040f:.058f;
+            float bloom=!forMobile&&Quality==2?.15f:0f;
+            gradeMaterial.SetFloat(GradeStrengthId,strength);
+            gradeMaterial.SetFloat(VignetteStrengthId,vignette);
+            gradeMaterial.SetFloat(BloomStrengthId,bloom);
+            if(bloom>0)gradeMaterial.EnableKeyword("EMBER_DESKTOP_GLOW");else gradeMaterial.DisableKeyword("EMBER_DESKTOP_GLOW");
+            gradeMaterial.SetFloat(AbyssToneId,ActiveDarkness*.5f);
+            gradeMaterial.SetFloat(EmberHeatId,heat);
+        }
         void Resize(int w,int h,bool adapt){
-            int height=adapt?VisualDepthRules.BudgetHeight(governor.Height(Quality,h),w,h):Quality==0?360:Quality==1?720:1080;
+            int width,height;
+            if(NativeResolution)HdrQualityRules.NativeSize(w,h,adapt,SystemInfo.maxTextureSize,out width,out height);
+            else{
+                height=adapt?VisualDepthRules.BudgetHeight(governor.Height(Quality,h),w,h):Quality==0?360:Quality==1?720:1080;
 #if UNITY_STANDALONE_WIN
-            // Retain 4x MSAA and the high shadow tier. Avoid supersampling above
-            // the actual output size in a window, particularly on integrated GPUs.
-            if(!adapt&&Quality==2)height=Mathf.Clamp(Mathf.Min(h,w*9/16),720,1080);
+                if(!adapt&&Quality==2)height=Mathf.Clamp(Mathf.Min(h,w*9/16),720,1080);
 #endif
-            int width=MobileDisplayRules.RenderWidth(height,w,h,adapt);screenW=w;screenH=h;
-            int antiAliasing=!adapt&&Quality>=2?4:!adapt&&Quality==1?2:1;
-            if(target&&target.height==height&&target.width==width
-#if UNITY_STANDALONE_WIN
-                &&target.antiAliasing==antiAliasing
-#endif
-            )return;
-            fit.aspectRatio=(float)width/height;
-            world.targetTexture=null;if(target){target.Release();Destroy(target);}
+                width=MobileDisplayRules.RenderWidth(height,w,h,adapt);
+            }
             int depth=Quality>=2?24:16;
-            target=new RenderTexture(width,height,depth,RenderTextureFormat.ARGB32){name="Ember retro frame",filterMode=Quality==0?FilterMode.Point:FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,antiAliasing=antiAliasing,useMipMap=false,autoGenerateMips=false};target.Create();world.targetTexture=target;output.texture=target;
+            var format=HdrQualityRules.UseHdr(HdrRequested,Quality,HdrSupported)?RenderTextureFormat.ARGBHalf:RenderTextureFormat.ARGB32;
+            int samples=HdrQualityRules.Samples(Quality,adapt,width,height);
+            var desc=new RenderTextureDescriptor(width,height,format,depth){msaaSamples=samples,useMipMap=false,autoGenerateMips=false};
+            samples=Mathf.Max(1,SystemInfo.GetRenderTextureSupportedMSAASampleCount(desc));
+            FilterMode filter=Quality==0?FilterMode.Point:FilterMode.Bilinear;
+            screenW=w;screenH=h;
+            if(target&&target.IsCreated()&&target.height==height&&target.width==width&&target.format==format&&target.depth==depth&&target.antiAliasing==samples&&target.filterMode==filter){ApplyColorGrade(adapt);return;}
+            world.targetTexture=null;output.texture=null;if(target){target.Release();Destroy(target);}
+            target=MakeTarget(width,height,depth,format,samples);
+            if(!target){
+                // A failed driver allocation must not leave the UI sampling a null buffer.
+                NativeResolution=false;halfSupported=false;governor.Reset();
+                height=adapt?VisualDepthRules.BudgetHeight(360,w,h):360;width=MobileDisplayRules.RenderWidth(height,w,h,adapt);
+                target=MakeTarget(width,height,16,RenderTextureFormat.ARGB32,1);
+            }
+            if(!target){world.allowHDR=false;output.material=null;output.enabled=false;return;}
+            fit.aspectRatio=(float)target.width/target.height;
+            world.allowHDR=target.format==RenderTextureFormat.ARGBHalf;world.allowMSAA=target.antiAliasing>1;
+            output.material=gradeMaterial?gradeMaterial:null;
+            if(gradeMaterial){gradeMaterial.SetFloat(HdrEnabledId,world.allowHDR?1f:0f);ApplyColorGrade(adapt);}
+            world.targetTexture=target;output.texture=target;output.enabled=true;
         }
         void Update(){
 #if UNITY_STANDALONE_WIN
-            if(!adaptive&&(Screen.width!=screenW||Screen.height!=screenH))Resize(Screen.width,Screen.height,false);
+            if(!adaptive&&(Screen.width!=screenW||Screen.height!=screenH||!target||!target.IsCreated()))Resize(Screen.width,Screen.height,false);
 #endif
-            if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH;if(game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;if(resize)Resize(Screen.width,Screen.height,true);}
-        public bool VerifySmokeAspect(){int q=Quality;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1800)<=2&&Height==810;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-364)<=2&&Height==810;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;Resize(Screen.width,Screen.height,adaptive);return pass;}
+            if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH||!target||!target.IsCreated();
+            if(!NativeResolution&&game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;
+            if(resize)Resize(Screen.width,Screen.height,true);
+        }
+        // Verify real render target selection and presentation shader, not just preference flags.
+        public bool VerifySmokeHdrQuality(){
+            if(!game.SmokeMode||!HdrSupported)return false;
+            bool oldHdr=HdrRequested,oldNative=NativeResolution;int old=Quality;NativeResolution=false;SetQuality(2);SetHdr(true);
+            bool pass=HdrActive&&output.texture==target;SetHdr(false);pass&=!HdrActive&&target&&target.format==RenderTextureFormat.ARGB32&&!world.allowHDR;
+            SetHdr(true);pass&=HdrActive;SetQuality(0);pass&=!HdrActive;SetQuality(2);NativeResolution=true;
+            Resize(2560,1440,false);pass&=Width==2560&&Height==1440&&HdrActive;
+            Resize(3200,1440,true);pass&=Height>1080&&(long)Width*Height<=HdrQualityRules.MobileNativePixels;
+            HdrRequested=oldHdr;NativeResolution=oldNative;SetQuality(old);
+            return pass;
+        }
+        public bool VerifySmokeAspect(){int q=Quality;bool native=NativeResolution;NativeResolution=false;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1800)<=2&&Height==810;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-364)<=2&&Height==810;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;NativeResolution=native;Resize(Screen.width,Screen.height,adaptive);return pass;}
+        public bool VerifySmokeColorGrade(){
+            if(!game.SmokeMode||!gradeMaterial||!gradeMaterial.shader.isSupported||output.material!=gradeMaterial)return false;
+            int previous=Quality;
+            SetQuality(0);
+            bool low=Mathf.Abs(gradeMaterial.GetFloat(GradeStrengthId)-.42f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f;
+            SetQuality(1);
+            bool medium=Mathf.Abs(gradeMaterial.GetFloat(GradeStrengthId)-.72f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(VignetteStrengthId)-.040f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f;
+            SetQuality(2);
+            bool high=Mathf.Abs(gradeMaterial.GetFloat(GradeStrengthId)-1f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(VignetteStrengthId)-.058f)<.001f;
+            bool bloom=adaptive?Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f:
+                gradeMaterial.GetFloat(BloomStrengthId)>=.14f;
+            ApplyColorGrade(true);bool mobileBypass=gradeMaterial.GetFloat(BloomStrengthId)==0&&!gradeMaterial.IsKeywordEnabled("EMBER_DESKTOP_GLOW");ApplyColorGrade(adaptive);
+            bool mood=Mathf.Abs(gradeMaterial.GetFloat(AbyssToneId)-ActiveDarkness*.5f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(EmberHeatId)-heat)<.001f;
+            SetQuality(previous);
+            return low&&medium&&high&&bloom&&mood&&mobileBypass;
+        }
         public bool VerifySmokeLighting()
         {
             int before=Quality;
@@ -238,10 +327,10 @@ namespace EmberArena
         }
         public bool VerifySmokeVisualDepth(){
             if(!game.SmokeMode)return false;
-            int old=Quality;SetQuality(2);Resize(1920,1080,true);
+            int old=Quality;bool native=NativeResolution;NativeResolution=false;SetQuality(2);Resize(1920,1080,true);
             bool full=Width==1920&&Height==1080;Resize(3200,1440,true);
             bool budget=Height<1080&&(long)Width*Height<=VisualDepthRules.MobilePixels;
-            SetQuality(old);Resize(Screen.width,Screen.height,adaptive);
+            NativeResolution=native;SetQuality(old);Resize(Screen.width,Screen.height,adaptive);
             int shadowKeys=0;foreach(var light in arenaLights)if(light&&light.shadows!=LightShadows.None)shadowKeys++;
             return full&&budget&&shadowKeys==1&&arenaLights.Length>=2;
         }
@@ -253,6 +342,7 @@ namespace EmberArena
             if(veil)Destroy(veil);
             if(mist)Destroy(mist);
             if(sky)Destroy(sky);
+            if(gradeMaterial)Destroy(gradeMaterial);
             if(world)world.targetTexture=null;
             if(target){target.Release();Destroy(target);}
             if(canvasObject)Destroy(canvasObject);
