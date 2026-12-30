@@ -1009,7 +1009,9 @@ namespace EmberArena
             stateKicker.text=game.Paused?"PRÓBA / PAUZA":game.MainMenu?"WROTA / 01":"KRONIKA / WYNIK";
             modeHeading.text=game.AtRest?"TRYB  /  ZMIEŃ":"BIEŻĄCY TRYB";
             difficultyHeading.text=game.AtRest?"TRUDNOŚĆ  /  ZMIEŃ":"BIEŻĄCA TRUDNOŚĆ";
-            menuFooter.text=game.Paused?"WZNÓW WALKĘ LUB ZAKOŃCZ PRÓBĘ Z NAGRODĄ":game.MainMenu?"PRZETRWAJ  •  ZDOBYWAJ DARY  •  WRÓĆ SILNIEJSZY":"WYNIKI ZAPISANE  •  ULEPSZ POSTAĆ W SKLEPIE";
+            menuFooter.text=game.Paused?"WZNÓW WALKĘ LUB ZAKOŃCZ PRÓBĘ Z NAGRODĄ":game.MainMenu?"Kapi-Kluska by Piotr Production":"WYNIKI ZAPISANE  •  ULEPSZ POSTAĆ W SKLEPIE";
+            menuFooter.fontStyle=game.MainMenu?FontStyle.BoldAndItalic:FontStyle.Bold;
+            menuFooter.color=game.MainMenu?Gold:new Color(.75f,.67f,.61f);
             skillLink.text=game.AtRest?"KUŹNIA / "+p.credits+" PD":"ZAKOŃCZ / +"+game.Rewards.Preview(game.GameTime)+" PD";
         }
         Sprite MakeSeal()

@@ -20,7 +20,134 @@ Shader "UI/EmberAbyss/CinematicGrade"
         _OpenShadowGrade ("Open arena shadow strength", Range(0,1)) = 1
     }
 
-    SubShader
+    // URP pass port; retain the original Built-in subshader exactly for rollback.
+ SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline"
+            "Queue"="Transparent"
+            "IgnoreProjector"="True"
+            "RenderType"="Transparent"
+            "PreviewType"="Plane"
+            "CanUseSpriteAtlas"="True"
+        }
+        Stencil
+        {
+            Ref [_Stencil]
+            Comp [_StencilComp]
+            Pass [_StencilOp]
+            ReadMask [_StencilReadMask]
+            WriteMask [_StencilWriteMask]
+        }
+        Cull Off
+        Lighting Off
+        ZWrite Off
+        ZTest [unity_GUIZTestMode]
+        Blend SrcAlpha OneMinusSrcAlpha
+        ColorMask [_ColorMask]
+
+        Pass { Name "EmberURP"
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.0
+            #pragma multi_compile_local __ EMBER_DESKTOP_GLOW
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            CBUFFER_START(UnityPerMaterial)
+            float4 _MainTex_TexelSize; float4 _Color; float _HdrEnabled, _GradeStrength, _VignetteStrength, _BloomStrength, _AbyssTone, _EmberHeat, _OpenArena, _OpenShadowGrade;
+            CBUFFER_END
+
+            struct appdata_t
+            {
+                float4 vertex : POSITION;
+                half4 color : COLOR;
+                float2 uv : TEXCOORD0;
+            };
+
+            struct v2f
+            {
+                float4 vertex : SV_POSITION;
+                half4 color : COLOR;
+                float2 uv : TEXCOORD0;
+            };
+
+            v2f vert(appdata_t v)
+            {
+                v2f o;
+                o.vertex = TransformObjectToHClip(v.vertex.xyz);
+                o.uv = v.uv;
+                o.color = v.color * _Color;
+                return o;
+            }
+
+            float3 GlowTap(float2 uv)
+            {
+                float2 safeUv = clamp(uv, float2(0.0, 0.0), float2(1.0, 1.0));
+                float3 sampleColor = SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex, safeUv).rgb;
+                float peak = max(sampleColor.r, max(sampleColor.g, sampleColor.b));
+                return sampleColor * smoothstep(0.72, 0.96, peak);
+            }
+
+            float4 frag(v2f i) : SV_Target
+            {
+                float4 source = SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex, i.uv);
+                float3 color = max(source.rgb, float3(0.0, 0.0, 0.0));
+                float grade = saturate(_GradeStrength);
+                float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
+
+                // Restrained contrast and saturation retain the original artwork,
+                // while separating warm ember highlights from cool abyss shadows.
+                color = lerp(luminance.xxx, color, 1.0 + 0.075 * grade);
+                color += (saturate(color)-0.5) * saturate(color) * (1.0-saturate(color)) * (0.25 * grade);
+
+                float shadows = 1.0 - smoothstep(0.08, 0.58, luminance);
+                float highlights = smoothstep(0.45, 0.92, luminance);
+                float abyss = saturate(_AbyssTone);
+                float heat = saturate(_EmberHeat);
+
+                color += float3(-0.005, 0.002, 0.010) * shadows * abyss * grade * (1-saturate(_OpenArena));
+                // Only neutral/shadow energy is reduced; saturated eyes and
+                // projectile/telegraph highlights retain their original hue and power.
+                float peakForShadow=max(color.r,max(color.g,color.b));
+                float shadowMask=1-smoothstep(0.06,0.28,peakForShadow);
+                color *= lerp(1.0, _OpenShadowGrade, shadowMask * _OpenArena);
+                color += float3(0.012, 0.002, -0.007) * highlights * grade;
+                color += float3(0.020, 0.002, -0.012) * highlights * heat * grade;
+
+                // Four-tap selective glow is reserved for desktop High quality.
+                // Mobile and lower presets skip every extra texture sample.
+                #if defined(EMBER_DESKTOP_GLOW)
+                if (_BloomStrength > 0.001)
+                {
+                    float2 offset = _MainTex_TexelSize.xy * 5.0;
+                    float3 glow = GlowTap(i.uv + float2(offset.x, 0.0));
+                    glow += GlowTap(i.uv - float2(offset.x, 0.0));
+                    glow += GlowTap(i.uv + float2(0.0, offset.y));
+                    glow += GlowTap(i.uv - float2(0.0, offset.y));
+                    color += glow * (0.25 * _BloomStrength);
+                }
+
+                #endif
+
+                // Preserve chroma using a smooth highlight shoulder only for HDR input.
+                if(_HdrEnabled>.5) {
+                    color=max(color,0.0);float peak=max(color.r,max(color.g,color.b));
+                    float extra=max(0.0,peak-0.82);float mapped=peak<=0.82?peak:0.82+0.18*extra/(extra+0.18);
+                    color *= peak>0.00001?mapped/peak:1.0;
+                }
+                float aspect = _MainTex_TexelSize.z / max(_MainTex_TexelSize.w, 1.0);
+                float2 centered = (i.uv - 0.5) * float2(min(aspect, 2.4), 1.0);
+                float edge = smoothstep(0.28, 0.92, dot(centered, centered));
+                color *= 1.0 - edge * _VignetteStrength * grade;
+
+                return float4(saturate(color*i.color.rgb),i.color.a);
+            }
+            ENDHLSL
+        }
+    }
+
+ SubShader
     {
         Tags
         {
