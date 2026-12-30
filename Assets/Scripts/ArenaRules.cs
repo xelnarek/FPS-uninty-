@@ -556,15 +556,21 @@ namespace EmberArena
         public const int Limit=100;
         public int Hero {get;private set;}
         public int Charge {get;private set;}
-        public bool Available=>Hero>0;
+        public bool Available {get;private set;}
+        public float CueUntil {get;private set;} public int CueAmount {get;private set;}
         public bool Ready=>Available&&Charge==Limit;
-        public void Reset(int hero){Hero=hero>0&&hero<HeroRules.Count?hero:0;Charge=0;}
+        public void Reset(int hero){Available=hero>=0&&hero<HeroRules.Count;Hero=Available?hero:0;Charge=0;CueUntil=0;CueAmount=0;}
         void Gain(int value){if(Available)Charge=Math.Min(Limit,Charge+value);}
         public void Kill(bool boss)=>Gain(boss?30:6);
         public void Gem()=>Gain(2);
         public bool Spend(){if(!Ready)return false;Charge=0;return true;}
-        public static string Name(int hero)=>hero==1?"KROK CIENIA":hero==2?"KORONA ŻARU":hero==3?"PIECZĘĆ SĄDU":hero==4?"KRWAWE ŻNIWA":hero==5?"CHÓR DUSZ":hero==6?"TRANSMUTACJA":"";
-        public static string Describe(int hero)=>hero==1?"Unik, pęd i jednorazowa osłona.":hero==2?"Osiem ognistych kul wokół bohatera.":hero==3?"Tarcza i trzy przebijające lance.":hero==4?"Odzyskaj 35 PŻ i rzuć 9 sierpów.":hero==5?"Fala dusz, bliski wybuch, grawitacja.":hero==6?"Sześć klejnotów i grawitacja.":"Bez Ultimate; klasyczny balans.";
+        public static string Name(int hero)=>hero==0?"LATARNIA SPOKOJU":hero==1?"KROK CIENIA":hero==2?"KORONA ŻARU":hero==3?"PIECZĘĆ SĄDU":hero==4?"KRWAWE ŻNIWA":hero==5?"CHÓR DUSZ":hero==6?"TRANSMUTACJA":"";
+        public static string Describe(int hero)=>hero==0?"Przywróć do 36 punktów poczytalności.":hero==1?"Unik, pęd i jednorazowa osłona.":hero==2?"Osiem ognistych kul wokół bohatera.":hero==3?"Tarcza i trzy przebijające lance.":hero==4?"Odzyskaj 35 PŻ i rzuć 9 sierpów.":hero==5?"Fala dusz, bliski wybuch, grawitacja.":hero==6?"Sześć klejnotów i grawitacja.":"Nieznana moc.";
+        public void RecordFeedback(float now,int amount){if(!Available||float.IsNaN(now)||float.IsInfinity(now))return;CueUntil=now+2.2f;CueAmount=Math.Max(0,amount);}
+        public bool FeedbackActive(float now)=>Available&&CueUntil>0&&now<CueUntil;
+        public string CueText()=>Hero==0?"POCZYTALNOŚĆ +"+CueAmount+"%":Hero==1?"PĘD / OSŁONA":Hero==2?"8 OGNISTYCH KUL":Hero==3?"OSŁONA / 3 LANCE":Hero==4?"+"+CueAmount+" PŻ / 9 SIERPÓW":Hero==5?"FALA DUSZ / GRAWITACJA":Hero==6?"6 KLEJNOTÓW / MAGNES":"";
+        public static int VisualMarks(int hero)=>hero==0?4:hero==1?3:hero==2?8:hero==3?4:hero==4?5:hero==5?7:hero==6?6:0;
+        public static float VisualRadius(int hero)=>hero==5?3.2f:hero==2?2.8f:hero==0?2.1f:2.4f;
     }
     // Field-only save format works with Unity JsonUtility. It never contains
     // pending rewards, combat state, active relics, or a reference to a scene.
