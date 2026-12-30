@@ -713,4 +713,13 @@ namespace EmberArena
         public bool TakePulse(){bool result=pulse;pulse=false;return result;}
     }
 
+    // Shared HUD slot metrics: measured from the top of the safe area.
+    public static class SanityHudLayout
+    {
+        public const int SanityHeight=34, ScoreHeight=54;
+        public static int HealthY(bool touch)=>touch?101:28;
+        public static int SanityY(bool touch)=>touch?139:66;
+        public static int ScoreY(bool touch)=>touch?185:112;
+    }
+
 }

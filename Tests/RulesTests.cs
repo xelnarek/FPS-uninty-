@@ -6,6 +6,14 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        foreach(bool touchLayout in new[]{false,true}){
+            float healthBottom=SanityHudLayout.HealthY(touchLayout)+19;
+            float sanityTop=SanityHudLayout.SanityY(touchLayout)-SanityHudLayout.SanityHeight*.5f;
+            float sanityBottom=SanityHudLayout.SanityY(touchLayout)+SanityHudLayout.SanityHeight*.5f;
+            float scoreTop=SanityHudLayout.ScoreY(touchLayout)-SanityHudLayout.ScoreHeight*.5f;
+            Check(sanityTop>=healthBottom+2&&scoreTop>=sanityBottom+2,"HUD vertical spacing windows/touch");
+            if(touchLayout)Check(SanityHudLayout.ScoreY(true)+42+11 < 249,"touch XP ends before dodge");
+        }
         var sanity=new SanityClock();
         Check(sanity.Value==100f&&sanity.Stage==0&&sanity.MagnetScale==1f,"sanity fresh");
         sanity.Advance(float.NaN,1f,true);sanity.Advance(-1,1f,true);
