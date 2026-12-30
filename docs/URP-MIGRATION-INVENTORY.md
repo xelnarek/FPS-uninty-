@@ -20,3 +20,7 @@ Restore point: Built-in main `e35196dd870cbcefef7b6f6be7dbd77bec6ee9c6`, tree `a
 ## Current verification and limitations
 
 `python3 scripts/check-unity-meta.py` passed with 114 unique GUIDs and tracked asset coverage. `ProjectSettings/ProjectVersion.txt` reports 6000.6.12f1; this environment has no identified Unity Editor. This document is a source inventory, not evidence that URP, Render Graph, SRP Batcher, Android graphics APIs, HDR output or shader parity work. No package, graphics settings, scene, material or shader has been changed in this step.
+
+## Repeatable source inventory
+
+Run `python3 scripts/urp-inventory.py --output /tmp/ember-urp-inventory.json`. The JSON records shader include directives, pragmas and literal resource loaders, plus matching material and render-target source lines with line numbers. Run it on each candidate branch and compare outputs to identify newly introduced dependencies before the Editor parity pass. This is static discovery, not shader compilation. Dynamic names, indirect material calls, shader includes outside `Assets/Resources`, and visual or performance regressions still require manual and runtime investigation.
