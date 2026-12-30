@@ -460,10 +460,10 @@ namespace EmberArena
                 if(hero==1){Pause();if(TryUltimate()||Ultimate.Charge!=100){Debug.LogError("EMBER SMOKE FAIL: paused ultimate");Application.Quit(146);yield break;}BeginOrRestart();Dash.Begin();}
                 if(hero==3&&Relics.WardReady){Relics.AbsorbContact();Relics.Tick(2f);}
                 if(hero==4)Vitality.TakeHit(40);
-                Pool.ResetAll();int hpBefore=Vitality.Hp;hud.Tick(GameTime,CurrentRecord);
+                Pool.ResetAll();int ultimateHpBefore=Vitality.Hp;hud.Tick(GameTime,CurrentRecord);
                 if(hero==2){yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"38-ultimate.png"));if(!hud.VerifySmokeUltimatePress()){Debug.LogError("EMBER SMOKE FAIL: ultimate mobile pointer");Application.Quit(147);yield break;}}
                 else if(!TryUltimate()){Debug.LogError("EMBER SMOKE FAIL: ultimate activation "+hero);Application.Quit(148);yield break;}
-                bool effect=hero==1?Dash.Recharge<=RiftStep.Duration&&Relics.Remaining(RelicKind.Haste)>0&&Relics.Remaining(RelicKind.Veil)>0:hero==2?Pool.ActiveDaggers==8:hero==3?Relics.WardReady&&Pool.ActiveDaggers==3:hero==4?Vitality.Hp==hpBefore+35&&Pool.ActiveDaggers==9:hero==5?Relics.Remaining(RelicKind.Gravity)>0:Pool.ActiveGems==6&&Relics.Remaining(RelicKind.Gravity)>0;
+                bool effect=hero==1?Dash.Recharge<=RiftStep.Duration&&Relics.Remaining(RelicKind.Haste)>0&&Relics.Remaining(RelicKind.Veil)>0:hero==2?Pool.ActiveDaggers==8:hero==3?Relics.WardReady&&Pool.ActiveDaggers==3:hero==4?Vitality.Hp==ultimateHpBefore+35&&Pool.ActiveDaggers==9:hero==5?Relics.Remaining(RelicKind.Gravity)>0:Pool.ActiveGems==6&&Relics.Remaining(RelicKind.Gravity)>0;
                 if(!effect||Ultimate.Charge!=0||TryUltimate()){Debug.LogError("EMBER SMOKE FAIL: actual class effect or double spend "+hero);Application.Quit(149);yield break;}
                 Restart();if(Ultimate.Charge!=0||Ultimate.Ready){Debug.LogError("EMBER SMOKE FAIL: stale class power");Application.Quit(150);yield break;}
             }
