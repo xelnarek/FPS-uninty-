@@ -68,9 +68,9 @@ namespace EmberArena
             var ashlar=assets.Surface(new Color(.54f,.42f,.39f),new Color(.035f,.023f,.019f));
             var relief=assets.Surface(new Color(.66f,.58f,.52f),new Color(.049f,.035f,.029f));
             var bronze=assets.Surface(new Color(.63f,.39f,.20f),new Color(.16f,.075f,.022f));
-            var shadow=assets.Surface(new Color(.13f,.106f,.18f),new Color(.028f,.018f,.045f)); ashlar.mainTexture=assets.Stone.mainTexture;relief.mainTexture=assets.Stone.mainTexture;ashlar.SetFloat("_Glossiness",.1f);
+            var shadow=assets.Surface(new Color(.13f,.106f,.18f),new Color(.028f,.018f,.045f)); ashlar.mainTexture=assets.Stone.mainTexture;relief.mainTexture=assets.Stone.mainTexture;ArenaMaterialPipeline.SetSmoothness(ashlar,.1f);
             bronze.mainTexture=assets.Metal.mainTexture;
-            bronze.SetFloat("_Metallic",.57f);bronze.SetFloat("_Glossiness",.49f);
+            bronze.SetFloat("_Metallic",.57f);ArenaMaterialPipeline.SetSmoothness(bronze,.49f);
             var stoneNormal=assets.Stone.GetTexture("_BumpMap");
             if(stoneNormal){
                 foreach(var m in new[]{ashlar,relief}){

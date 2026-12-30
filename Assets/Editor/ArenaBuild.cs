@@ -41,7 +41,7 @@ namespace EmberArena.Editor
             if(graphics.Length>0){
                 var settings=new SerializedObject(graphics[0]);var shaders=settings.FindProperty("m_AlwaysIncludedShaders");
                 if(shaders!=null&&shaders.isArray){
-                    foreach(string name in new[]{"Standard","Diffuse","Sprites/Default","UI/Default","Unlit/Color"}){
+                    foreach(string name in (ArenaMaterialPipeline.IsUniversal?new[]{ArenaMaterialPipeline.UrpLit,ArenaMaterialPipeline.UrpUnlit,"Sprites/Default","UI/Default"}:new[]{"Standard","Diffuse","Sprites/Default","UI/Default","Unlit/Color"})){
                         var shader=Shader.Find(name);if(!shader)continue;bool found=false;
                         for(int i=0;i<shaders.arraySize;i++)if(shaders.GetArrayElementAtIndex(i).objectReferenceValue==shader){found=true;break;}
                         if(!found){int i=shaders.arraySize;shaders.InsertArrayElementAtIndex(i);shaders.GetArrayElementAtIndex(i).objectReferenceValue=shader;}
@@ -57,27 +57,28 @@ namespace EmberArena.Editor
             }
             var anchor=AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/ArenaShaderAnchor.mat");
             if(!anchor){
-                Shader standard=Shader.Find("Standard");
-                if(!standard)throw new BuildFailedException("Built-in Standard shader not found.");
+                Shader standard=ArenaMaterialPipeline.LitShader();
+                if(!standard)throw new BuildFailedException("Selected pipeline Lit shader not found.");
                 anchor=new Material(standard);AssetDatabase.CreateAsset(anchor,"Assets/Resources/ArenaShaderAnchor.mat");
             }
+            if(!ArenaMaterialPipeline.MatchesLit(anchor)){var current=ArenaMaterialPipeline.LitShader();if(!current)throw new BuildFailedException("Selected Lit shader not found.");anchor.shader=current;}
             anchor.EnableKeyword("_EMISSION");anchor.EnableKeyword("_NORMALMAP");anchor.SetTexture("_BumpMap",Resources.Load<Texture2D>("ArenaStoneNormal"));anchor.SetColor("_EmissionColor",Color.white);EditorUtility.SetDirty(anchor);
             // Keep the original PBR maps referenced by one build-generated material.
             // Their tracked import settings carry platform-specific texture limits.
             var basaltPath="Assets/Resources/OpenBasaltAnchor.mat";
             var basalt=AssetDatabase.LoadAssetAtPath<Material>(basaltPath);
             if(!basalt){
-                var standard=Shader.Find("Standard");
-                if(!standard)throw new BuildFailedException("Built-in Standard shader not found for basalt.");
+                var standard=ArenaMaterialPipeline.LitShader();
+                if(!standard)throw new BuildFailedException("Selected pipeline Lit shader not found for basalt.");
                 basalt=new Material(standard);AssetDatabase.CreateAsset(basalt,basaltPath);
             }
+            if(!ArenaMaterialPipeline.MatchesLit(basalt)){var current=ArenaMaterialPipeline.LitShader();if(!current)throw new BuildFailedException("Selected Lit shader not found for basalt.");basalt.shader=current;}
             var albedo=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/WetBasalt_Albedo.png");
             var normal=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/WetBasalt_Normal.png");
             var packed=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/WetBasalt_MetalAO_Smooth.png");
             if(!albedo||!normal||!packed)throw new BuildFailedException("Basalt PBR source maps are missing.");
             basalt.mainTexture=albedo;basalt.SetTexture("_BumpMap",normal);basalt.SetFloat("_BumpScale",.65f);basalt.EnableKeyword("_NORMALMAP");
-            basalt.SetTexture("_MetallicGlossMap",packed);basalt.SetTexture("_OcclusionMap",packed);
-            basalt.SetFloat("_GlossMapScale",.42f);basalt.SetFloat("_OcclusionStrength",.7f);basalt.EnableKeyword("_METALLICGLOSSMAP");
+            ArenaMaterialPipeline.ApplyPackedSurface(basalt,packed,.42f,.7f);
             EditorUtility.SetDirty(basalt);
             AssetDatabase.SaveAssets();
         }

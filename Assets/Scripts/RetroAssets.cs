@@ -42,9 +42,9 @@ namespace EmberArena
                     }
                 }
             }
-            Metal.SetFloat("_Glossiness",.58f);Metal.SetFloat("_Metallic",.72f);
-            Obsidian.SetFloat("_Glossiness",.52f);Obsidian.SetFloat("_Metallic",.44f);
-            Verdigris.SetFloat("_Glossiness",.38f);Verdigris.SetFloat("_Metallic",.24f);IrisRim=Own(EldritchModels.Torus());ProjectileEmber=Unlit(new Color(1,.27f,.045f));ProjectileAmber=Unlit(new Color(1,.72f,.08f));ProjectileViolet=Unlit(new Color(.8f,.42f,1));ProjectileCyan=Unlit(new Color(.25f,.9f,1));ProjectileGreen=Unlit(new Color(.28f,1,.48f));ProjectileCore=Unlit(new Color(1,.97f,.78f));
+            ArenaMaterialPipeline.SetSmoothness(Metal,.58f);Metal.SetFloat("_Metallic",.72f);
+            ArenaMaterialPipeline.SetSmoothness(Obsidian,.52f);Obsidian.SetFloat("_Metallic",.44f);
+            ArenaMaterialPipeline.SetSmoothness(Verdigris,.38f);Verdigris.SetFloat("_Metallic",.24f);IrisRim=Own(EldritchModels.Torus());ProjectileEmber=Unlit(new Color(1,.27f,.045f));ProjectileAmber=Unlit(new Color(1,.72f,.08f));ProjectileViolet=Unlit(new Color(.8f,.42f,1));ProjectileCyan=Unlit(new Color(.25f,.9f,1));ProjectileGreen=Unlit(new Color(.28f,1,.48f));ProjectileCore=Unlit(new Color(1,.97f,.78f));
             Texture2D tiles = Own(new Texture2D(128,128,TextureFormat.RGBA32,false));
             tiles.name="Procedural stone"; tiles.filterMode=FilterMode.Point; tiles.wrapMode=TextureWrapMode.Repeat;
             var px = new Color32[128*128];var rng=new System.Random(263);
@@ -59,7 +59,7 @@ namespace EmberArena
             if(!sourced)Stone.color=new Color(.48f,.46f,.50f);
             var normal=Resources.Load<Texture2D>("ArenaStoneNormal");
             if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.84f);}
-            Stone.SetFloat("_Glossiness",.23f);
+            ArenaMaterialPipeline.SetSmoothness(Stone,.23f);
             var shadowShader=Resources.Load<Shader>("ContactShadow");
             if(shadowShader&&shadowShader.isSupported){ContactShadow=Own(new Material(shadowShader));ContactQuad=Own(MakeContactQuad());}
             Crescent=Own(SpellMesh(false));ImpactStar=Own(SpellMesh(true));
@@ -72,7 +72,7 @@ namespace EmberArena
                         var imported=Resources.Load<Mesh>("RelicSkull");var skullColor=Resources.Load<Texture2D>("RelicSkullColor");var skullNormal=Resources.Load<Texture2D>("RelicSkullNormal");
             ImportedSkull=imported&&skullColor;SkullShell=ImportedSkull?imported:Own(EldritchModels.Skull());
             RelicBone=Surface(new Color(.96f,.86f,.72f),new Color(.045f,.027f,.014f));RelicElite=Surface(new Color(.60f,.68f,.78f),new Color(.07f,.035f,.09f));
-            if(ImportedSkull){foreach(var mat in new[]{RelicBone,RelicElite}){mat.mainTexture=skullColor;mat.SetFloat("_Glossiness",.17f);if(skullNormal&&mat.HasProperty("_BumpMap")){mat.SetTexture("_BumpMap",skullNormal);mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.8f);}}}
+            if(ImportedSkull){foreach(var mat in new[]{RelicBone,RelicElite}){mat.mainTexture=skullColor;ArenaMaterialPipeline.SetSmoothness(mat,.17f);if(skullNormal&&mat.HasProperty("_BumpMap")){mat.SetTexture("_BumpMap",skullNormal);mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.8f);}}}
             var squid=BlenderEnemyArt.Load("Squid",2500,new Vector3(.675f,.8f,.60f));
             var spider=BlenderEnemyArt.Load("Spider",2500,new Vector3(.54f,.35f,.455f));
             var oracle=BlenderEnemyArt.Load("Oracle",2500,new Vector3(.95f,.95f,.80f));
@@ -92,7 +92,7 @@ namespace EmberArena
         Material Plating(string resource,Texture2D atlas,Color glow,float metallic,float gloss){
             var mat=Surface(new Color(1f,1f,1f),glow);mat.mainTexture=atlas;
             if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",metallic);
-            if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",gloss);
+            ArenaMaterialPipeline.SetSmoothness(mat,gloss);
             var normal=Resources.Load<Texture2D>("BlenderEnemies/"+resource+"Normal");
             if(normal&&mat.HasProperty("_BumpMap")){
                 mat.SetTexture("_BumpMap",normal);mat.EnableKeyword("_NORMALMAP");
@@ -129,19 +129,16 @@ namespace EmberArena
             }
             tex.SetPixels32(px);tex.Apply(true,true);return tex;
         }
-        Material Unlit(Color color){Shader shader=Shader.Find("Unlit/Color");if(!shader)shader=Shader.Find("Sprites/Default");var material=Own(new Material(shader));if(material.HasProperty("_Color"))material.color=color;return material;}
+        Material Unlit(Color color){Shader shader=ArenaMaterialPipeline.UnlitShader();if(!shader)throw new System.InvalidOperationException("Missing unlit shader for selected pipeline");var material=Own(new Material(shader));ArenaMaterialPipeline.SetBaseColor(material,color);return material;}
         public Material Surface(Color baseColor,Color glow)
         {
             var anchor=Resources.Load<Material>("ArenaShaderAnchor");
-            Shader sh=anchor?anchor.shader:Shader.Find("Standard");
-            if(!sh)sh=Shader.Find("Universal Render Pipeline/Lit");
-            if(!sh)sh=Shader.Find("Diffuse");
-            if(!sh)sh=Shader.Find("Sprites/Default");
+            Shader sh=ArenaMaterialPipeline.LitShader(anchor);
+            if(!sh)throw new System.InvalidOperationException("Missing lit shader for selected pipeline");
             var mat=Own(new Material(sh));
-            if(mat.HasProperty("_Color"))mat.SetColor("_Color",baseColor);
-            if(mat.HasProperty("_BaseColor"))mat.SetColor("_BaseColor",baseColor);
+            ArenaMaterialPipeline.SetBaseColor(mat,baseColor);
             if(mat.HasProperty("_EmissionColor")){mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",glow);}
-            if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.15f);
+            ArenaMaterialPipeline.SetSmoothness(mat,.15f);
             return mat;
         }
         // A single ridged strip, flared into individual backward curving chisels.
