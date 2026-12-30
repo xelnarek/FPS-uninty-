@@ -2,6 +2,10 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.10.2 — Mgła wojny
+
+Otwórz Opcje → Obraz → Mgła. W Otchłani zasłona zaczyna się 17 m od gracza, w Głębi 13 m. W miarę narastania zaćmienia zasięg spada do 15 albo 11 m. Atak rozświetla do 5 m więcej, lecz wstrzymuje przyciąganie klejnotów. Asysta nie wybiera celu za zasłoną. Tryb WYŁ. przywraca klasyczne oświetlenie. Opcja ograniczonych wstrząsów zatrzymuje ruch chmur i łagodzi zmianę promienia.
+
 ## 1.10.1 — Czarny przypływ
 
 Na telefonie przeciągaj palcem po przycisku ognia lub pocisków naprowadzanych. Szybki obrót chwilowo wyłącza korektę. W ustawieniach wybierz lekką, normalną albo mocną asystę lub ją wyłącz.

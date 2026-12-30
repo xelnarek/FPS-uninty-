@@ -206,6 +206,8 @@ static class RulesTests
         var goals=new ArenaStages();Check(!goals.Advance(29,0)&&goals.Stage==1&&goals.Advance(30,0)&&goals.Stage==2&&!goals.Advance(69,0),"first stage");Check(goals.Advance(70,1)&&goals.Stage==3&&goals.Advance(105,2)&&goals.Stage==4&&goals.Advance(150,2)&&goals.Stage==5&&!goals.Advance(200,2),"boss stages one-time");goals.Reset();Check(goals.Stage==1,"fresh stage run");
         var governor=new MobileRenderGovernor();Check(governor.Height(2,1080)==900&&governor.Height(2,540)==540,"mobile resolution upper bound");
         for(int i=0;i<120;i++)governor.Sample(.03f,2);Check(governor.Step>0&&governor.Height(2,1080)<900,"slow frame downscale");governor.Reset();Check(governor.Step==0,"quality reset");
+        Check(AbyssLightRules.FogSight(0,1,0)==30&&AbyssLightRules.FogSight(1,0,0)==17&&
+            AbyssLightRules.FogSight(2,1,0)==11&&AbyssLightRules.FogSight(2,1,1)==16,"mist follows pressure and weapon light");
         Check(AbyssLightRules.Preset(-1)==0&&AbyssLightRules.Preset(9)==2,"night preset range");
         Check(AbyssLightRules.Density(0,0)<AbyssLightRules.Density(1,0)&&AbyssLightRules.Density(1,0)<AbyssLightRules.Density(2,0),"three distinct darkness modes");
         Check(AbyssLightRules.Density(1,1)>AbyssLightRules.Density(1,0)&&AbyssLightRules.Density(2,1)<=.095f,"bounded pressure darkness");

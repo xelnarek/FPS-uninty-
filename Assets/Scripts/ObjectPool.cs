@@ -346,10 +346,10 @@ namespace EmberArena
         public void Sparks(Vector3 p,int count){for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p);}}
         public void ReturnSpark(SparkFX b){int i=b.PoolIndex;if(i<0)return;int last=sparks.Count-1;var tail=sparks[last];sparks[i]=tail;tail.PoolIndex=i;sparks.RemoveAt(last);b.PoolIndex=-1;b.gameObject.SetActive(false);freeSparks.Push(b);}
         public bool TryAimTarget(Vector3 origin,Vector3 forward,EnemyBase prior,out EnemyBase target,int strength=2){
-            target=null;float best=float.NegativeInfinity;
+            target=null;float best=float.NegativeInfinity,visibility=game.Renderer.Sight;
             for(int i=0;i<enemies.Count;i++){
                 var e=enemies[i];if(!e.Armed)continue;
-                Vector3 delta=e.Aim-origin;float distance=delta.magnitude;if(distance<=.01f)continue;
+                Vector3 delta=e.Aim-origin;float distance=delta.magnitude;if(distance<=.01f||distance>visibility)continue;
                 float alignment=Vector3.Dot(forward,delta/distance);
                 if(alignment<MobileAssistRules.Cone(strength,e==prior))continue;
                 float score=MobileAssistRules.AimScore(distance,alignment,e==prior);

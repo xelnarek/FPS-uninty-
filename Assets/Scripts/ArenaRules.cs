@@ -575,6 +575,8 @@ namespace EmberArena
         public static int Preset(int value)=>Math.Max(0,Math.Min(2,value));
         static float Unit(float value)=>float.IsNaN(value)?0:Math.Max(0,Math.Min(1,value));
         public static float Density(int preset,float pressure)=>Preset(preset)==0?.022f:Preset(preset)==1?.062f+Unit(pressure)*.012f:.080f+Unit(pressure)*.015f;
+        public static float FogSight(int preset,float pressure,float light)=>Preset(preset)==0?30:
+            (Preset(preset)==1?17f:13f)-2*Unit(pressure)+5*Unit(light);
         public static float Ambient(int preset)=>Preset(preset)==0?1:Preset(preset)==1?.36f:.20f;
         public static float Lantern(int preset,float pulse,bool reduced)=>Preset(preset)==0?0:(Preset(preset)==1?.38f:.58f)+(reduced?0:Unit(pulse)*.38f);
         public static float ThreatRange(int preset)=>Preset(preset)==0?8f:12f;
