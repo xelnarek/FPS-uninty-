@@ -27,6 +27,7 @@ namespace EmberArena
         Image verseCard;
         readonly Text[] sealMarkers=new Text[3];
         int previousVerse=-1;
+        Vector2 captionArea;int captionLayout=-2;bool captionsFit;
         static readonly string[] bellDialogue={"Słyszysz dzwon? Nie liczy godzin. Liczy tych, którzy jeszcze oddychają.","A jednak bije dwa razy. Przecież nikogo tu ze mną nie ma.","Pod katedrą śpi morze. Zostawiono mi klucz. Tobie zostawiono wybór.","Weź moją tarczę. Tylko nie patrz, czyja twarz jest po drugiej stronie.","Wypuściłeś moje dzieci. Dawno już nie polowały w świetle.","To nie jest echo. Pod kamieniem ktoś oddycha razem ze mną.","Tak długo dzwoniłem, aż wreszcie nauczyłeś się otwierać drzwi.","Nie ma żadnych drzwi. To ja jestem przejściem."};
         static readonly string[] bellSpeakers={"DZWONNIK","STRAŻNIK ISKRY","DZWONNIK","DZWONNIK","MATKA GŁĘBI","STRAŻNIK ISKRY","DZWONNIK","STRAŻNIK ISKRY"};
         static readonly string[] bellTitles={"I    /   Puste wieże","II   /   Głosy w krypcie","III  /   Srebrna tarcza","IV  /   Sześć par skrzydeł","V   /   Przejście"};
@@ -99,10 +100,10 @@ namespace EmberArena
             for(int i=0;i<4;i++){reticle[i]=Panel(safeRoot,"Aim ray "+i,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,i<2?new Vector2(6,2):new Vector2(2,6),ivory);reticle[i].raycastTarget=false;}
             Panel(safeRoot,"Aim dot",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(2,2),ivory).raycastTarget=false;
             var bottom=new Vector2(.5f,0);
-            verseCard=Panel(safeRoot,"Głosy zza przypływu",bottom,bottom,new Vector2(0,64),new Vector2(326,65),new Color(.013f,.009f,.028f,.88f));
+            verseCard=Panel(safeRoot,"Głosy zza przypływu",bottom,bottom,new Vector2(0,120),new Vector2(326,80),new Color(.013f,.009f,.028f,.88f));
             verseCard.sprite=plate;verseCard.raycastTarget=false;
-            verseName=Label(verseCard.transform,"",11,Gold,new Vector2(0,21),new Vector2(310,16));
-            verse=Label(verseCard.transform,"",14,ivory,new Vector2(0,-8),new Vector2(312,42));
+            verseName=Label(verseCard.transform,"",11,Gold,new Vector2(0,29),new Vector2(310,16));
+            verse=Label(verseCard.transform,"",14,ivory,new Vector2(0,-9),new Vector2(312,56));
             verseName.raycastTarget=verse.raycastTarget=false;verseCard.gameObject.SetActive(false);
             for(int i=0;i<3;i++){
                 var marker=sealMarkers[i]=Label(safeRoot,"^",20,i==0?new Color(.94f,.66f,1):i==1?Ice:Gold,Vector2.zero,new Vector2(24,22));
@@ -853,6 +854,85 @@ namespace EmberArena
             var corners=new Vector3[4];node.GetWorldCorners(corners);
             var lo=safeRoot.InverseTransformPoint(corners[0]);var hi=safeRoot.InverseTransformPoint(corners[2]);
             return Rect.MinMaxRect(lo.x,lo.y,hi.x,hi.y);
+        }
+        CaptionBox ToCaptionBox(RectTransform node){
+            var r=HudRect(node);var bounds=safeRoot.rect;
+            return new CaptionBox(r.xMin-bounds.xMin,r.yMin-bounds.yMin,r.width,r.height);
+        }
+        System.Collections.Generic.List<CaptionBox> CaptionObstacles(){
+            var bounds=safeRoot.rect;float w=bounds.width,h=bounds.height;
+            var list=new System.Collections.Generic.List<CaptionBox>(25);
+            void Reserve(float x,float y,float a,float b)=>list.Add(new CaptionBox(x-a*.5f,y-b*.5f,a,b));
+            // These fixed groups include the objective, sanity, score and boss/event text,
+            // even when a particular panel is hidden, so the subtitle doesn't jump around.
+            list.Add(new CaptionBox(0,h-299,225,299));list.Add(new CaptionBox(w-250,h-250,250,250));
+            Reserve(w*.5f,h-48,282,96);Reserve(w*.5f,h-120,330,52);Reserve(w*.5f,h-165,340,30);Reserve(w*.5f,h-207,300,45);
+            Reserve(w*.5f,h*.5f,116,112);Reserve(w*.5f,14,248,19);
+            if(touch.activeSelf){
+                // Include even the currently locked Ultimate. Reserve actual button corners
+                // and visible joystick/camera artwork, not the transparent drag surfaces.
+                foreach(var button in touchButtons)list.Add(ToCaptionBox(button));
+                foreach(Transform child in moveZone)if(child is RectTransform r)list.Add(ToCaptionBox(r));
+                foreach(Transform child in lookZone)if(child is RectTransform r)list.Add(ToCaptionBox(r));
+            }
+            return list;
+        }
+        void PlaceCaption(RectTransform node,CaptionBox box){
+            var bounds=safeRoot.rect;node.anchorMin=node.anchorMax=new Vector2(.5f,0);node.pivot=Mid;
+            node.sizeDelta=new Vector2(box.W,box.H);
+            node.anchoredPosition=new Vector2(box.X+box.W*.5f-bounds.width*.5f,box.Y+box.H*.5f);
+        }
+        void ReflowCaptions(bool force=false){
+            if(!verseCard||!edgeWarning||!touch||!safeRoot)return;
+            var size=safeRoot.rect.size;if(size.x<1||size.y<1)return;
+            int layout=touch.activeSelf?game.Player.TouchLayout:-1;
+            if(!force&&size==captionArea&&layout==captionLayout)return;
+            captionArea=size;captionLayout=layout;
+            var blockers=CaptionObstacles();
+            captionsFit=CaptionLayout.TryPlace(size.x,size.y,blockers,out var card,out var warning);
+            if(!captionsFit)return;
+            PlaceCaption(verseCard.rectTransform,card);PlaceCaption(edgeWarning.rectTransform,warning);
+            float scale=card.H/80f;
+            verseName.rectTransform.anchoredPosition=new Vector2(0,29*scale);verseName.rectTransform.sizeDelta=new Vector2(card.W-12,16*scale);
+            verse.rectTransform.anchoredPosition=new Vector2(0,-9*scale);verse.rectTransform.sizeDelta=new Vector2(card.W-14,56*scale);
+            verseName.fontSize=Mathf.Max(9,Mathf.RoundToInt(11*scale));
+            verse.fontSize=Mathf.Max(10,Mathf.RoundToInt((card.W<240?13:14)*scale));
+            edgeWarning.fontSize=warning.W<240||warning.H<34?13:15;
+        }
+        void LateUpdate(){ReflowCaptions();}
+        bool VerifyCaptionRects(){
+            var card=ToCaptionBox(verseCard.rectTransform);var warning=ToCaptionBox(edgeWarning.rectTransform);
+            var size=safeRoot.rect.size;
+            if(!captionsFit||!card.Inside(size.x,size.y)||!warning.Inside(size.x,size.y)||card.Overlaps(warning,4))return false;
+            foreach(var reserved in CaptionObstacles())if(card.Overlaps(reserved,4)||warning.Overlaps(reserved,4))return false;
+            return verse.preferredHeight<=verse.rectTransform.rect.height+1&&verseName.preferredHeight<=verseName.rectTransform.rect.height+1&&
+                edgeWarning.preferredHeight<=edgeWarning.rectTransform.rect.height+1&&!verseCard.raycastTarget&&!verse.raycastTarget;
+        }
+        public bool VerifySmokeCaptionLayout(){
+            if(!game.SmokeMode||!verseCard.gameObject.activeSelf||!EventSystem.current)return false;
+            int oldLayout=game.Player.TouchLayout;bool oldTouch=touch.activeSelf,oldVoice=game.Bell.VoiceOn,oldUlt=ultimateButton.gameObject.activeSelf;
+            string oldName=verseName.text,oldLine=verse.text,oldWarning=edgeWarning.text;
+            int longest=0;for(int i=1;i<bellDialogue.Length;i++)if(bellDialogue[i].Length>bellDialogue[longest].Length)longest=i;
+            verseName.text=bellSpeakers[longest];verse.text=bellDialogue[longest];edgeWarning.text="UWAGA / KRAWĘDŹ ARENY";ultimateButton.gameObject.SetActive(true);
+            bool valid=true;var screen=new Vector2Int(Screen.width,Screen.height);var safe=Screen.safeArea;
+            try{
+                foreach(var simulated in new[]{safe,new Rect(safe.x+safe.width*.04f,safe.y+safe.height*.02f,safe.width*.92f,safe.height*.96f)}){
+                    SetSafeRoot(safeRoot,simulated,screen);
+                    for(int layout=0;layout<ArenaControlRules.LayoutCount;layout++){
+                        game.Player.SetTouchLayout(layout);ApplyTouchLayout();SetTouch(true);Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();
+                        game.Bell.SetVoice(false);valid&=verseCard.gameObject.activeSelf&&VerifyCaptionRects();
+                        game.Bell.SetVoice(true);valid&=VerifyCaptionRects();
+                        bool jump=RoutePointer(touchButtons[2],106,MobileHoldTrigger.Kind.Jump,out var data,out var target);
+                        if(target)ExecuteEvents.Execute(target,data,ExecuteEvents.pointerUpHandler);
+                        valid&=jump;
+                        if(!valid)Debug.LogError("EMBER CAPTION LAYOUT: "+layout+" "+safeRoot.rect.size+" card="+HudRect(verseCard.rectTransform)+" edge="+HudRect(edgeWarning.rectTransform)+" text="+verse.preferredHeight);
+                    }
+                }
+            }finally{
+                game.Bell.SetVoice(oldVoice);game.Player.SetTouchLayout(oldLayout);ApplyTouchLayout();SetTouch(oldTouch);ultimateButton.gameObject.SetActive(oldUlt);
+                verseName.text=oldName;verse.text=oldLine;edgeWarning.text=oldWarning;SetSafeRoot(safeRoot,safe,screen);Canvas.ForceUpdateCanvases();ReflowCaptions(true);
+            }
+            return valid;
         }
         bool VerifySanityLayout(){
             var sanity=HudRect(sanityPanel.rectTransform);var health=HudRect(healthPanel.rectTransform);

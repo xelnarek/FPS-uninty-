@@ -6,6 +6,23 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        foreach(var size in new[]{(960f,540f),(1240f,540f),(900f,540f),(880f,580f),(850f,540f),(850f,500f)})
+        foreach(int layout in new[]{0,1,2,3}){
+            float w=size.Item1,h=size.Item2,scale=ArenaControlRules.ButtonScale(layout);
+            var blocked=new System.Collections.Generic.List<CaptionBox>();
+            void Add(float x,float y,float a,float b)=>blocked.Add(new CaptionBox(x-a*.5f,y-b*.5f,a,b));
+            foreach(var button in new[]{(.91f,.24f,108f,96f),(.78f,.15f,110f,66f),(.65f,.14f,92f,64f),(.58f,.34f,96f,49f),(.838f,.478f,100f,58f),(.94f,.91f,76f,50f),(.59f,.53f,102f,58f)})
+                Add(w*ArenaControlRules.TouchX(button.Item1,layout),h*button.Item2,button.Item3*scale,button.Item4*scale);
+            float moveX=w*(layout==1?.765f:.235f);
+            Add(moveX,h*.34f-112,160,28);Add(moveX,h*.34f-55,100,100);
+            Add(w-moveX,h*.34f+55,160,28);Add(w*.5f,h*.5f,116,112);
+            blocked.Add(new CaptionBox(0,h-299,225,299));blocked.Add(new CaptionBox(w-250,h-250,250,250));
+            Add(w*.5f,14,248,19);Add(w*.5f,h-48,282,96);Add(w*.5f,h-120,330,52);Add(w*.5f,h-165,340,30);Add(w*.5f,h-207,300,45);
+            Check(CaptionLayout.TryPlace(w,h,blocked,out var card,out var warning),"caption and warning fit "+w+"x"+h+" layout "+layout);
+            Check(card.W>=160&&card.H>=64&&warning.W>=160&&warning.H>=27,"caption readable size");
+            Check(card.Inside(w,h)&&warning.Inside(w,h)&&!card.Overlaps(warning,4),"caption and edge warning separated");
+            foreach(var b in blocked)Check(!card.Overlaps(b,4)&&!warning.Overlaps(b,4),"caption avoids actual reserved controls");
+        }
         Check(LivingArchitectureRules.Pillars==12&&LivingArchitectureRules.VertexBudget<=4096,"living architecture bounded mesh");
         Check(LivingArchitectureRules.InnerRadius-LivingArchitectureRules.MaxReach>ArenaRules.Radius,"architecture outside arena");
         Check(LivingArchitectureRules.Phase(15,false,2)>0&&LivingArchitectureRules.Phase(15,true,2)==0&&LivingArchitectureRules.Phase(15,false,0)==0,"static low-quality or reduced motion");

@@ -853,6 +853,78 @@ namespace EmberArena
         }
     }
 
+    // Rectangles in safe-area UI units, measured from its lower left.
+    public readonly struct CaptionBox
+    {
+        public readonly float X,Y,W,H;
+        public CaptionBox(float x,float y,float w,float h){X=x;Y=y;W=w;H=h;}
+        public bool Inside(float w,float h)=>W>0&&H>0&&X>=0&&Y>=0&&X+W<=w&&Y+H<=h;
+        public bool Overlaps(CaptionBox b,float gap=0)=>X<b.X+b.W+gap&&X+W+gap>b.X&&Y<b.Y+b.H+gap&&Y+H+gap>b.Y;
+    }
+
+    // Reflow only the two text surfaces; fixed controls retain their muscle memory.
+    public static class CaptionLayout
+    {
+        const float Gap=6, Margin=8;
+        static readonly float[] CardWidths={326,300,280,260,240,220,200};
+        static readonly float[] WarningWidths={280,260,240,220,200};
+        static bool Find(float w,float h,float width,float height,float targetY,System.Collections.Generic.IList<CaptionBox> blocked,out CaptionBox result)
+        {
+            result=default;if(w<width+2*Margin||h<height+2*Margin)return false;
+            float targetX=(w-width)*.5f,y=targetY-height*.5f;
+            var xs=new System.Collections.Generic.List<float>{Margin,w-width-Margin,targetX};
+            var ys=new System.Collections.Generic.List<float>{Margin,h-height-Margin,y};
+            foreach(var b in blocked){
+                xs.Add(b.X-width-Gap);xs.Add(b.X+b.W+Gap);
+                ys.Add(b.Y-height-Gap);ys.Add(b.Y+b.H+Gap);
+            }
+            float score=float.PositiveInfinity;
+            foreach(float rawX in xs)foreach(float rawY in ys){
+                float x=Math.Max(Margin,Math.Min(w-width-Margin,rawX));
+                float yy=Math.Max(Margin,Math.Min(h-height-Margin,rawY));
+                var candidate=new CaptionBox(x,yy,width,height);
+                float cost=Math.Abs(x-targetX)+1.8f*Math.Abs(yy-y);
+                if(cost>=score)continue;
+                bool clear=true;foreach(var b in blocked)if(candidate.Overlaps(b,Gap)){clear=false;break;}
+                if(!clear)continue;score=cost;result=candidate;
+            }
+            return !float.IsPositiveInfinity(score);
+        }
+        public static bool TryPlace(float w,float h,System.Collections.Generic.IList<CaptionBox> reserved,out CaptionBox card,out CaptionBox warning)
+        {
+            card=warning=default;if(w<=0||h<=0||reserved==null)return false;
+            var blocked=new System.Collections.Generic.List<CaptionBox>(reserved);
+            foreach(float width in CardWidths){
+                if(!Find(w,h,width,80,120,blocked,out var c))continue;
+                blocked.Add(c);
+                foreach(float ww in WarningWidths)if(Find(w,h,ww,34,50,blocked,out warning)){card=c;return true;}
+                blocked.RemoveAt(blocked.Count-1);
+            }
+            foreach(float ww in WarningWidths){
+                if(!Find(w,h,ww,34,50,blocked,out var b))continue;
+                blocked.Add(b);
+                foreach(float width in CardWidths)if(Find(w,h,width,80,120,blocked,out card)){warning=b;return true;}
+                blocked.RemoveAt(blocked.Count-1);
+            }
+            // Very tight cutout safe areas: use compact typography before ever moving buttons.
+            foreach(float scale in new[]{.9f,.8f}){
+                foreach(float width in CardWidths){
+                    if(!Find(w,h,width*scale,80*scale,120,blocked,out var c))continue;
+                    blocked.Add(c);
+                    foreach(float ww in WarningWidths)if(Find(w,h,ww*scale,34*scale,50,blocked,out warning)){card=c;return true;}
+                    blocked.RemoveAt(blocked.Count-1);
+                }
+                foreach(float ww in WarningWidths){
+                    if(!Find(w,h,ww*scale,34*scale,50,blocked,out var b))continue;
+                    blocked.Add(b);
+                    foreach(float width in CardWidths)if(Find(w,h,width*scale,80*scale,120,blocked,out card)){warning=b;return true;}
+                    blocked.RemoveAt(blocked.Count-1);
+                }
+            }
+            return false;
+        }
+    }
+
     // Shared HUD slot metrics: measured from the top of the safe area.
     public static class SanityHudLayout
     {
