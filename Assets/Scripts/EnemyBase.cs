@@ -144,7 +144,7 @@ namespace EmberArena
             if(contact){contact.enabled=false;contactOpacity=-1;}
             transform.SetPositionAndRotation(p,Quaternion.identity);
             Travel=Vector3.zero;brand=chill=stagger=0;Active=true;Enraged=false;gameObject.SetActive(true);Age=0;deflectAt=0;Telegraph=EliteRules.Warning(Mutation);Flash=0;Health=HP*EliteRules.Health(Mutation);
-            if(eliteMark){eliteMark.SetActive(Mutation!=EliteAffix.None);if(Mutation!=EliteAffix.None){Material ink=Mutation==EliteAffix.Carapace?Assets.ProjectileAmber:Mutation==EliteAffix.Frenzy?Assets.ProjectileCyan:Assets.ProjectileEmber;eliteRing.sharedMaterial=eliteGlyph.sharedMaterial=ink;eliteGlyphMesh.sharedMesh=Mutation==EliteAffix.Carapace?Assets.Gem:Mutation==EliteAffix.Frenzy?Assets.Dagger:Assets.ImpactStar;eliteMark.transform.localRotation=Quaternion.identity;}}
+            if(eliteMark){eliteMark.SetActive(Mutation!=EliteAffix.None);if(Mutation!=EliteAffix.None){Material ink=Mutation==EliteAffix.Carapace?Assets.ProjectileAmber:Mutation==EliteAffix.Frenzy?Assets.ProjectileCyan:Assets.ProjectileEmber;eliteRing.sharedMaterial=eliteGlyph.sharedMaterial=ink;eliteGlyphMesh.sharedMesh=Mutation==EliteAffix.Carapace?Assets.EliteArmorGlyph:Mutation==EliteAffix.Frenzy?Assets.EliteFrenzyGlyph:Assets.EliteBloodGlyph;eliteMark.transform.localRotation=Quaternion.identity;}}
             if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.volume=.25f*Game.Audio.SfxVolume;Loop.Play();}
             OnSpawn();Face(new Vector3(Game.Player.transform.position.x,p.y,Game.Player.transform.position.z),1);warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
         }
