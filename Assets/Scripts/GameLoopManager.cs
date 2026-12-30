@@ -803,7 +803,7 @@ namespace EmberArena
             if(!hud.VerifySmokeHeroMastery()){Debug.LogError("EMBER SMOKE FAIL: class mastery purchase");Application.Quit(240);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"80-class-mastery.png"));
             Restart();if(!hud.VerifySmokeLoreCaption()){Debug.LogError("EMBER SMOKE FAIL: new lore captions");Application.Quit(241);yield break;}
-            int seed=0;do{Contracts.Reset(++seed,0,Rules.Gems,0);}while(Contracts.Kind!=0&&seed<100);
+            int contractSeed=0;do{Contracts.Reset(++contractSeed,0,Rules.Gems,0);}while(Contracts.Kind!=0&&contractSeed<100);
             int objective=Contracts.Target,beforeContract=Rewards.Earned;for(int i=0;i<objective;i++)RegisterKill();
             if(Contracts.Completed!=1||Rewards.Earned<beforeContract+18){Debug.LogError("EMBER SMOKE FAIL: contract payout");Application.Quit(242);yield break;}
             Debug.Log("EMBER CLASS AND CONTRACT PASS: purchase, UI, bounded payout and new caption");
