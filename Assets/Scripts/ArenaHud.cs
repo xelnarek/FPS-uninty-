@@ -487,7 +487,7 @@ namespace EmberArena
             });
             hdrSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.SetHdr(!game.Renderer.HdrRequested);RefreshSettings();});
             nativeSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.CycleResolution();RefreshSettings();});
-            arenaStyleSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Presentation.SetMode(1-game.Presentation.Mode);RefreshSettings();});
+            arenaStyleSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Presentation.SetMode(OpenArenaRules.Next(game.Presentation.Mode));RefreshSettings();});
             introSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Gold,()=>{
                 StoreOption(EmberPrologue.PlayKey,(EmberPrologue.PlayMode+1)%3);RefreshSettings();
             });
@@ -1677,8 +1677,8 @@ namespace EmberArena
             int key=(int)clock.Kind*1000+(int)clock.Phase*100+seconds;
             if(key!=eventKey){
                 eventKey=key;bool warning=clock.Phase==ArenaEventPhase.Warning;
-                string name=clock.Kind==ArenaEventKind.BloodSurge?"KRWAWY REZONANS":clock.Kind==ArenaEventKind.RiftGravity?"SZCZELINA GRAWITACYJNA":clock.Kind==ArenaEventKind.CrystalEcho?"ECHO KRYSZTAŁÓW":clock.Kind==ArenaEventKind.GemRain?"BURZA KRYSZTAŁÓW":clock.Kind==ArenaEventKind.Frenzy?"SZAŁ ROJU":clock.Kind==ArenaEventKind.Quiet?"MARTWA CISZA":clock.Kind==ArenaEventKind.Debt?"DŁUG KRWI":clock.Kind==ArenaEventKind.EmberHunt?"ŁOWY ŻARU":"PRZEŁADOWANIE";
-                string bonus=clock.Kind==ArenaEventKind.BloodSurge?"+20% tempo czarów":clock.Kind==ArenaEventKind.RiftGravity?"-28% grawitacja":clock.Kind==ArenaEventKind.CrystalEcho?"+4 m magnes":clock.Kind==ArenaEventKind.GemRain?"8 klejnotów w czasie":clock.Kind==ArenaEventKind.Frenzy?"+15% tempo wrogów / więcej klejnotów":clock.Kind==ArenaEventKind.Quiet?"-20% tempo wrogów":clock.Kind==ArenaEventKind.Debt?"+25% moc / +15% otrzym. obrażeń":clock.Kind==ArenaEventKind.EmberHunt?"+8% tempo wrogów / nagroda co 3 cele":"4 ładunki lub klejnoty / unik";
+                string name=clock.Kind==ArenaEventKind.BloodSurge?"KRWAWY REZONANS":clock.Kind==ArenaEventKind.RiftGravity?"SZCZELINA GRAWITACYJNA":clock.Kind==ArenaEventKind.CrystalEcho?"ECHO KRYSZTAŁÓW":clock.Kind==ArenaEventKind.GemRain?"BURZA KRYSZTAŁÓW":clock.Kind==ArenaEventKind.Frenzy?"SZAŁ ROJU":clock.Kind==ArenaEventKind.Quiet?"MARTWA CISZA":clock.Kind==ArenaEventKind.Debt?"DŁUG KRWI":clock.Kind==ArenaEventKind.EmberHunt?"ŁOWY ŻARU":clock.Kind==ArenaEventKind.BlackTide?"CZARNY PRZYPŁYW":"PRZEŁADOWANIE";
+                string bonus=clock.Kind==ArenaEventKind.BloodSurge?"+20% tempo czarów":clock.Kind==ArenaEventKind.RiftGravity?"-28% grawitacja":clock.Kind==ArenaEventKind.CrystalEcho?"+4 m magnes":clock.Kind==ArenaEventKind.GemRain?"8 klejnotów w czasie":clock.Kind==ArenaEventKind.Frenzy?"+15% tempo wrogów / więcej klejnotów":clock.Kind==ArenaEventKind.Quiet?"-20% tempo wrogów":clock.Kind==ArenaEventKind.Debt?"+25% moc / +15% otrzym. obrażeń":clock.Kind==ArenaEventKind.EmberHunt?"+8% tempo wrogów / nagroda co 3 cele":clock.Kind==ArenaEventKind.BlackTide?"Wrogowie +12% / 3 ryzyk. klejnoty +6 PŻ":"4 ładunki lub klejnoty / unik";
                 eventText.text=name+"   "+(warning?"ZA ":"")+seconds+"s\n"+bonus;
                 eventText.color=warning?Gold:clock.Kind==ArenaEventKind.BloodSurge?new Color(1,.48f,.36f):clock.Kind==ArenaEventKind.RiftGravity?new Color(.74f,.64f,1):Ice;
                 eventFill.color=eventText.color;
