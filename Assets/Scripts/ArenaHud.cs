@@ -433,13 +433,13 @@ namespace EmberArena
             return guideIndex==0&&VerifySmokeMenuBounds();
         }
         void BuildOptions(){
-            frameCap=HdrQualityRules.CapChoice(PlayerPrefs.GetInt("emberarena.cap",0));
+            frameCap=Application.isMobilePlatform?HdrQualityRules.CapChoice(PlayerPrefs.GetInt("emberarena.cap",0)):DesktopRenderRules.CapChoice(PlayerPrefs.GetInt("emberarena.cap",0));
             ApplyCap();
             capSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{
-                frameCap=HdrQualityRules.NextCap(frameCap);ApplyCap();StoreOption("emberarena.cap",frameCap);RefreshSettings();
+                frameCap=Application.isMobilePlatform?HdrQualityRules.NextCap(frameCap):DesktopRenderRules.NextCap(frameCap);ApplyCap();StoreOption("emberarena.cap",frameCap);RefreshSettings();
             });
             hdrSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.SetHdr(!game.Renderer.HdrRequested);RefreshSettings();});
-            nativeSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.SetNativeResolution(!game.Renderer.NativeResolution);RefreshSettings();});
+            nativeSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.CycleResolution();RefreshSettings();});
             arenaStyleSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Presentation.SetMode(1-game.Presentation.Mode);RefreshSettings();});
             introSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Gold,()=>{
                 StoreOption(EmberPrologue.PlayKey,(EmberPrologue.PlayMode+1)%3);RefreshSettings();
@@ -539,7 +539,7 @@ namespace EmberArena
         static int RefreshRate()=>Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
         void ApplyCap(){
             if(game.SmokeMode)return;
-            QualitySettings.vSyncCount=0;Application.targetFrameRate=HdrQualityRules.CapTarget(frameCap,Application.isMobilePlatform,RefreshRate());
+            QualitySettings.vSyncCount=0;Application.targetFrameRate=Application.isMobilePlatform?HdrQualityRules.CapTarget(frameCap,true,RefreshRate()):frameCap==0?-1:DesktopRenderRules.CapChoice(frameCap);
         }
         void SetPage(int page){
             if(page>=0)optionPage=page;
@@ -554,7 +554,7 @@ namespace EmberArena
             settingsHeading.gameObject.SetActive(page>=0);
             if(page>=0){
                 settingsHeading.text=new[]{"WYDAJNOŚĆ","STEROWANIE","DŹWIĘK I INTRO","KOPIA PROFILU","OBRAZ I EFEKTY"}[page];
-                detailBody.text=page==3?"Kod przenosi rozwój, zakupy i rekordy. Ustawienia zostają na urządzeniu.":page==0?"Dotknij wartości, aby zmienić. HDR FP16 zależy od urządzenia.":page==1?
+                detailBody.text=page==3?"Kod przenosi rozwój, zakupy i rekordy. Ustawienia zostają na urządzeniu.":page==0?(Application.isMobilePlatform?"Dotknij wartości, aby zmienić. HDR FP16 zależy od urządzenia.":"ULTRA: cienie 4K. SSAA: render do 4K. Zmniejsz, jeśli FPS spada."):page==1?
                     "Kamera: przesuń palcem po wolnym polu.":page==4?"Zmniejsz wstrząsy lub powidoki, jeśli męczą wzrok.":"Prolog można również uruchomić z menu głównego.";
                 LayoutSettings();RefreshSettings();
             }
@@ -593,17 +593,18 @@ namespace EmberArena
         }
         void RefreshSettings(){
             sanitySetting.text=game.Renderer.SanityEffects?"WŁĄCZONE":"WYŁĄCZONE";
-            capSetting.text=frameCap==0?(Application.isMobilePlatform?"MAX "+HdrQualityRules.CapTarget(0,true,RefreshRate()):"BEZ LIMITU"):HdrQualityRules.CapTarget(frameCap,Application.isMobilePlatform,RefreshRate())+" FPS";
+            capSetting.text=frameCap==0?(Application.isMobilePlatform?"MAX "+HdrQualityRules.CapTarget(0,true,RefreshRate()):"BEZ LIMITU"):(Application.isMobilePlatform?HdrQualityRules.CapTarget(frameCap,true,RefreshRate()):DesktopRenderRules.CapChoice(frameCap))+" FPS";
             var renderer=game.Renderer;
             hdrSetting.text=renderer.HdrActive?"WŁ. FP16":!renderer.HdrRequested?"WYŁ.":!renderer.HdrSupported?"SDR / BRAK WSPARCIA":"SDR / NISKA JAKOŚĆ";
-            nativeSetting.text=renderer.NativeResolution?"NATYWNA":"AUTO";
+            nativeSetting.text=renderer.ResolutionName;
             arenaStyleSetting.text=game.Presentation.Name;
             bellVoice.text=game.Bell.VoiceOn?"WŁĄCZONE":"NAPISY";
             introSetting.text=new[]{"PIERWSZA GRA","ZAWSZE","TYLKO RĘCZNIE"}[EmberPrologue.PlayMode];
             fpsText.text=fpsEnabled?"WŁĄCZONY":"WYŁĄCZONY";darknessText.text=new[]{"WYŁ.","OTCHŁAŃ","GŁĘBIA"}[game.Renderer.Darkness];
             qualityText.text=game.Renderer.QualityName+" / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text=Mathf.RoundToInt(game.Audio.SfxVolume*100)+"%";sensitivityText.text=Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text=game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE";fovText.text=Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text=game.Player.InvertY?"TAK":"NIE";layoutText.text=new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text=Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";ambientText.text=Mathf.RoundToInt(game.Audio.AmbientVolume*100)+"%";paletteText.text=game.Player.PaletteName+" ("+game.Player.NextPaletteHint+")";aimText.text=new[]{"WYŁ.","LEKKA","NORMALNA","MOCNA"}[game.Player.AssistLevel];guardText.text=game.Player.GuardVisible?"WŁ.":"WYŁ.";
         }
-        void ChangeQuality(){int q=(game.Renderer.Quality+1)%3;game.Renderer.SetQuality(q);StoreOption("emberarena.render",q);RefreshSettings();}
+        public bool VerifySmokeDesktopOptions(){if(!game.SmokeMode||Application.isMobilePlatform)return false;RefreshSettings();return qualityText.text.Contains("ULTRA")&&nativeSetting.text.Contains("200%")&&VerifySmokeMenuBounds();}
+        void ChangeQuality(){int q=(game.Renderer.QualityChoice+1)%(Application.isMobilePlatform?3:4);game.Renderer.SetQuality(q);StoreOption("emberarena.render",q);RefreshSettings();}
         void ChangeSensitivity(){float next=game.Player.LookSensitivity<.9f?1:game.Player.LookSensitivity<1.1f?1.35f:.7f;game.Player.SetSensitivity(next);RefreshSettings();}
         void ChangeMotion(){game.Player.SetReduceMotion(!game.Player.ReduceMotion);RefreshSettings();}
         void ChangeVolume(){float v=game.Audio.SfxVolume-.25f;if(v<-.01f)v=1;game.Audio.SetVolumes(v,game.Audio.AmbientVolume);PlayerPrefs.SetFloat("emberarena.volume",game.Audio.SfxVolume);PlayerPrefs.Save();RefreshSettings();}

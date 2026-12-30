@@ -21,11 +21,30 @@ namespace EmberArena
         bool halfSupported;
         public bool HdrRequested{get;private set;}=true;
         public bool NativeResolution{get;private set;}
+        int desktopResolution;
+        public bool DesktopUltra{get;private set;}
+        public int QualityChoice=>DesktopUltra?3:Quality;
+        public int DesktopResolutionMode=>NativeResolution?Mathf.Max(1,desktopResolution):0;
+        public string ResolutionName=>!NativeResolution?"AUTO":adaptive?"NATYWNA":DesktopResolutionMode==1?"NATYWNA":DesktopRenderRules.Percent(DesktopResolutionMode)+"% SSAA";
         public bool HdrActive=>target&&target.format==RenderTextureFormat.ARGBHalf&&world&&world.allowHDR&&output&&output.material==gradeMaterial&&gradeMaterial&&gradeMaterial.GetFloat(HdrEnabledId)>.5f;
         public bool HdrSupported=>halfSupported&&gradeMaterial;
         public void SetHdr(bool value){HdrRequested=value;if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.hdr",value?1:0);PlayerPrefs.Save();}Resize(Screen.width,Screen.height,adaptive);}
-        public void SetNativeResolution(bool value){NativeResolution=value;governor.Reset();if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.native",value?1:0);PlayerPrefs.Save();}Resize(Screen.width,Screen.height,adaptive);}
-        public string QualityName=>Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
+        public void SetNativeResolution(bool value){
+            NativeResolution=value;if(!adaptive)desktopResolution=value?1:0;
+            ApplyResolutionChoice();
+        }
+        public void SetDesktopResolution(int mode){
+            if(adaptive)return;
+            desktopResolution=DesktopRenderRules.Resolution(mode);NativeResolution=desktopResolution>0;
+            ApplyResolutionChoice();
+        }
+        public void CycleResolution(){if(adaptive)SetNativeResolution(!NativeResolution);else SetDesktopResolution(DesktopRenderRules.NextResolution(DesktopResolutionMode));}
+        void ApplyResolutionChoice(){
+            governor.Reset();
+            if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.native",NativeResolution?1:0);if(!adaptive)PlayerPrefs.SetInt("emberarena.desktopResolution",DesktopResolutionMode);PlayerPrefs.Save();}
+            Resize(Screen.width,Screen.height,adaptive);
+        }
+        public string QualityName=>DesktopUltra?"ULTRA":Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
         static readonly int HdrEnabledId=Shader.PropertyToID("_HdrEnabled");
         static readonly int GradeStrengthId=Shader.PropertyToID("_GradeStrength");
@@ -224,6 +243,7 @@ namespace EmberArena
             BuildCurtain();SanityEffects=game.SmokeMode||PlayerPrefs.GetInt("emberarena.sanityfx",1)!=0;BuildPhantoms();
             HdrRequested=game.SmokeMode||PlayerPrefs.GetInt("emberarena.hdr",1)!=0;
             NativeResolution=!game.SmokeMode&&PlayerPrefs.GetInt("emberarena.native",adaptive?0:1)!=0;
+            if(!adaptive){desktopResolution=game.SmokeMode?0:DesktopRenderRules.Resolution(PlayerPrefs.GetInt("emberarena.desktopResolution",NativeResolution?1:0));NativeResolution=desktopResolution>0;}
             halfSupported=SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
             world.clearFlags=CameraClearFlags.Skybox;world.backgroundColor=new Color(.055f,.040f,.071f);world.allowHDR=false;world.nearClipPlane=.07f;world.farClipPlane=85;
 
@@ -235,10 +255,10 @@ namespace EmberArena
             output=image.GetComponent<RawImage>();output.raycastTarget=false;
             var gradeShader=Resources.Load<Shader>("AbyssColorGrade");
             if(gradeShader&&gradeShader.isSupported){gradeMaterial=new Material(gradeShader){name="Ember cinematic color grade"};output.material=gradeMaterial;}
-            fit=image.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fit.aspectRatio=16f/9f;SetQuality(Mathf.Clamp(PlayerPrefs.GetInt("emberarena.render",1),0,2));
+            fit=image.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fit.aspectRatio=16f/9f;SetQuality(DesktopRenderRules.QualityChoice(PlayerPrefs.GetInt("emberarena.render",adaptive?1:2),adaptive));
         }
         public void SetQuality(int value){
-            Quality=Mathf.Clamp(value,0,2);governor.Reset();
+            int chosen=DesktopRenderRules.QualityChoice(value,adaptive);DesktopUltra=chosen==3;Quality=Mathf.Min(2,chosen);governor.Reset();
             ApplyQuality();
             Resize(Screen.width,Screen.height,adaptive);
         }
@@ -250,10 +270,10 @@ namespace EmberArena
             QualitySettings.shadows=Quality==0?ShadowQuality.Disable:
                 adaptive?(Quality==2?ShadowQuality.HardOnly:ShadowQuality.Disable):
                 Quality==1?ShadowQuality.HardOnly:ShadowQuality.All;
-            QualitySettings.shadowDistance=VisualDepthRules.ShadowDistance(Quality,adaptive);
+            QualitySettings.shadowDistance=DesktopUltra?DesktopRenderRules.ShadowDistance(true):VisualDepthRules.ShadowDistance(Quality,adaptive);
             QualitySettings.shadowResolution=Quality==0?ShadowResolution.Low:
-                adaptive?(Quality==2?ShadowResolution.Medium:ShadowResolution.Low):Quality==1?ShadowResolution.Medium:ShadowResolution.High;
-            QualitySettings.shadowCascades=Quality==2&&!adaptive?2:1;
+                adaptive?(Quality==2?ShadowResolution.Medium:ShadowResolution.Low):Quality==1?ShadowResolution.Medium:DesktopUltra?ShadowResolution.VeryHigh:ShadowResolution.High;
+            QualitySettings.shadowCascades=DesktopUltra?4:Quality==2&&!adaptive?2:1;
             QualitySettings.antiAliasing=adaptive?0:Quality==0?0:Quality==1?2:4;
             QualitySettings.pixelLightCount=adaptive?(Quality==0?1:Quality==1?2:4):(Quality==0?4:Quality==1?8:16);
             QualitySettings.anisotropicFiltering=Quality==0?AnisotropicFiltering.Disable:
@@ -274,19 +294,19 @@ namespace EmberArena
                 urpCamera=world.GetUniversalAdditionalCameraData();previousUrpShadows=urpCamera.renderShadows;
                 QualitySettings.renderPipeline=runtimeUrp;
             }
-            runtimeUrp.shadowDistance=VisualDepthRules.ShadowDistance(Quality,adaptive);
-            runtimeUrp.maxAdditionalLightsCount=VisualDepthRules.UrpLightBudget(Quality,adaptive);
-            runtimeUrp.mainLightShadowmapResolution=Quality>=2&&!adaptive?2048:1024;
+            runtimeUrp.shadowDistance=DesktopUltra?DesktopRenderRules.ShadowDistance(true):VisualDepthRules.ShadowDistance(Quality,adaptive);
+            runtimeUrp.maxAdditionalLightsCount=DesktopUltra?DesktopRenderRules.LightBudget(true):VisualDepthRules.UrpLightBudget(Quality,adaptive);
+            runtimeUrp.mainLightShadowmapResolution=DesktopUltra?DesktopRenderRules.ShadowMap(true):Quality>=2&&!adaptive?2048:1024;runtimeUrp.shadowCascadeCount=DesktopUltra?4:Quality>=2&&!adaptive?2:1;
             urpCamera.renderShadows=runtimeUrp.shadowDistance>0;
             foreach(var light in arenaLights)if(light&&light.shadows!=LightShadows.None)light.shadows=Quality>=2&&!adaptive?LightShadows.Soft:LightShadows.Hard;
         }
         bool VerifyUniversalBudget(){
             if(!ArenaMaterialPipeline.IsUniversal)return runtimeUrp==null;
             return runtimeUrp&&urpCamera&&QualitySettings.renderPipeline==runtimeUrp&&
-                Mathf.Approximately(runtimeUrp.shadowDistance,VisualDepthRules.ShadowDistance(Quality,adaptive))&&
-                runtimeUrp.maxAdditionalLightsCount==VisualDepthRules.UrpLightBudget(Quality,adaptive)&&
+                Mathf.Approximately(runtimeUrp.shadowDistance,DesktopUltra?DesktopRenderRules.ShadowDistance(true):VisualDepthRules.ShadowDistance(Quality,adaptive))&&
+                runtimeUrp.maxAdditionalLightsCount==(DesktopUltra?DesktopRenderRules.LightBudget(true):VisualDepthRules.UrpLightBudget(Quality,adaptive))&&
                 urpCamera.renderShadows==(runtimeUrp.shadowDistance>0)&&
-                runtimeUrp.mainLightShadowmapResolution==(Quality>=2&&!adaptive?2048:1024);
+                runtimeUrp.mainLightShadowmapResolution==(DesktopUltra?DesktopRenderRules.ShadowMap(true):Quality>=2&&!adaptive?2048:1024)&&runtimeUrp.shadowCascadeCount==(DesktopUltra?4:Quality>=2&&!adaptive?2:1);
         }
         RenderTexture MakeTarget(int width,int height,int depth,RenderTextureFormat format,int samples){
             var desc=new RenderTextureDescriptor(width,height,format,depth){msaaSamples=samples,useMipMap=false,autoGenerateMips=false};
@@ -310,7 +330,7 @@ namespace EmberArena
         }
         void Resize(int w,int h,bool adapt){
             int width,height;
-            if(NativeResolution)HdrQualityRules.NativeSize(w,h,adapt,SystemInfo.maxTextureSize,out width,out height);
+            if(NativeResolution){if(adapt)HdrQualityRules.NativeSize(w,h,true,SystemInfo.maxTextureSize,out width,out height);else DesktopRenderRules.Size(w,h,DesktopResolutionMode,SystemInfo.maxTextureSize,out width,out height);}
             else{
                 height=adapt?VisualDepthRules.BudgetHeight(governor.Height(Quality,h),w,h):Quality==0?360:Quality==1?720:1080;
 #if UNITY_STANDALONE_WIN
@@ -330,7 +350,7 @@ namespace EmberArena
             target=MakeTarget(width,height,depth,format,samples);
             if(!target){
                 // A failed driver allocation must not leave the UI sampling a null buffer.
-                NativeResolution=false;halfSupported=false;governor.Reset();
+                NativeResolution=false;desktopResolution=0;halfSupported=false;governor.Reset();
                 height=adapt?VisualDepthRules.BudgetHeight(360,w,h):360;width=MobileDisplayRules.RenderWidth(height,w,h,adapt);
                 target=MakeTarget(width,height,16,RenderTextureFormat.ARGB32,1);
             }
@@ -358,6 +378,19 @@ namespace EmberArena
             Resize(2560,1440,false);pass&=Width==2560&&Height==1440&&HdrActive;
             Resize(3200,1440,true);pass&=Height>1080&&(long)Width*Height<=HdrQualityRules.MobileNativePixels;
             HdrRequested=oldHdr;NativeResolution=oldNative;SetQuality(old);
+            return pass;
+        }
+        public bool VerifySmokeDesktopGraphics(){
+            if(!game.SmokeMode)return false;
+            if(adaptive)return !DesktopUltra&&QualityChoice<=2;
+            int old=QualityChoice,oldMode=DesktopResolutionMode;bool oldHdr=HdrRequested;
+            SetQuality(3);SetHdr(true);SetDesktopResolution(4);
+            Resize(1920,1080,false);
+            bool pass=DesktopUltra&&Quality==2&&QualityChoice==3&&Width==3840&&Height==2160&&target&&target.IsCreated()&&VerifyUniversalBudget()&&QualitySettings.shadowCascades==4&&QualitySettings.shadowResolution==ShadowResolution.VeryHigh;
+            SetDesktopResolution(3);Resize(2560,1440,false);pass&=Width==3840&&Height==2160;
+            SetDesktopResolution(2);Resize(1920,1080,false);pass&=Width==2400&&Height==1350;
+            SetDesktopResolution(4);Resize(3440,1440,false);pass&=(long)Width*Height<=HdrQualityRules.DesktopNativePixels&&Mathf.Abs((float)Width/Height-3440f/1440)<.01f;
+            SetQuality(2);pass&=!DesktopUltra&&VerifyUniversalBudget();SetHdr(oldHdr);SetDesktopResolution(oldMode);SetQuality(old);
             return pass;
         }
         public bool VerifySmokeAspect(){int q=Quality;bool native=NativeResolution;NativeResolution=false;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1800)<=2&&Height==810;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-364)<=2&&Height==810;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;NativeResolution=native;Resize(Screen.width,Screen.height,adaptive);return pass;}

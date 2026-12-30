@@ -35,6 +35,14 @@ static class RulesTests
         Check(VisualDepthRules.FocusEmission(1,false)<.7f&&VisualDepthRules.FocusEmission(4,true)<=1.05f&&VisualDepthRules.FocusEmission(4,true)>VisualDepthRules.FocusEmission(1,false),"restrained but progressive weapon emission");
         Check(VisualDepthRules.FocusEmission(-99,false)==VisualDepthRules.FocusEmission(1,false)&&VisualDepthRules.FocusEmission(99,true)==VisualDepthRules.FocusEmission(4,true),"bounded weapon emission");
         Check(LoreClock.CanInterrupt(true,0)&&LoreClock.CanInterrupt(true,6)&&!LoreClock.CanInterrupt(true,7)&&!LoreClock.CanInterrupt(false,0),"boss and warning voice may interrupt only incidental lore");
+        DesktopRenderRules.Size(1920,1080,4,8192,out int ux,out int uy);
+        Check(ux==3840&&uy==2160,"desktop 200 percent Full HD equals 4K render");
+        DesktopRenderRules.Size(2560,1440,3,8192,out ux,out uy);Check(ux==3840&&uy==2160,"1440p supersample reaches 4K");
+        DesktopRenderRules.Size(3440,1440,4,8192,out ux,out uy);Check((long)ux*uy<=HdrQualityRules.DesktopNativePixels&&Math.Abs((double)ux/uy-3440d/1440)<.01,"ultrawide ratio and GPU pixel guard");
+        DesktopRenderRules.Size(7680,4320,4,4096,out ux,out uy);Check(ux<=4096&&uy<=4096&&(long)ux*uy<=HdrQualityRules.DesktopNativePixels,"driver guard");
+        Check(DesktopRenderRules.NextResolution(4)==0&&DesktopRenderRules.NextResolution(1)==2&&DesktopRenderRules.QualityChoice(3,true)==2&&DesktopRenderRules.QualityChoice(3,false)==3,"PC-only ultra, valid resolution cycle");
+        Check(DesktopRenderRules.ShadowDistance(true)==52&&DesktopRenderRules.ShadowMap(true)==4096&&DesktopRenderRules.LightBudget(true)==8,"explicit Ultra budget");
+        Check(DesktopRenderRules.NextCap(120)==144&&DesktopRenderRules.NextCap(144)==165&&DesktopRenderRules.NextCap(165)==240&&DesktopRenderRules.NextCap(240)==0,"desktop refresh caps and unlimited");
         Check(HdrQualityRules.UseHdr(true,2,true)&&HdrQualityRules.UseHdr(true,1,true)&&!HdrQualityRules.UseHdr(true,0,true)&&!HdrQualityRules.UseHdr(true,2,false)&&!HdrQualityRules.UseHdr(false,2,true),"HDR preference and SDR fallback");
         HdrQualityRules.NativeSize(3840,2160,false,8192,out int nw,out int nh);
         Check(nw==3840&&nh==2160,"desktop native 4K no 1080p ceiling");

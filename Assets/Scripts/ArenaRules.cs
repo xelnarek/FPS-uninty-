@@ -397,6 +397,24 @@ namespace EmberArena
         }
     }
 
+    // An opt-in desktop budget independent of Android quality and dynamic resolution.
+    public static class DesktopRenderRules
+    {
+        public static int QualityChoice(int value,bool mobile)=>Math.Max(0,Math.Min(mobile?2:3,value));
+        public static int Resolution(int value)=>Math.Max(0,Math.Min(4,value));
+        public static int NextResolution(int value)=>(Resolution(value)+1)%5;
+        public static int Percent(int mode)=>Resolution(mode)==2?125:Resolution(mode)==3?150:Resolution(mode)==4?200:100;
+        public static void Size(int screenWidth,int screenHeight,int mode,int maxTexture,out int width,out int height){
+            int w=Math.Max(2,screenWidth),h=Math.Max(2,screenHeight),max=Math.Max(2,maxTexture);
+            double factor=Math.Min(Percent(mode)/100d,Math.Min((double)max/Math.Max(w,h),Math.Sqrt((double)HdrQualityRules.DesktopNativePixels/((double)w*h))));
+            width=Math.Max(2,(int)(w*factor/2)*2);height=Math.Max(2,(int)(h*factor/2)*2);
+        }
+        public static float ShadowDistance(bool ultra)=>ultra?52:38;
+        public static int ShadowMap(bool ultra)=>ultra?4096:2048;
+        public static int LightBudget(bool ultra)=>ultra?8:4;
+        public static int CapChoice(int value)=>value==144||value==165||value==240?value:HdrQualityRules.CapChoice(value);
+        public static int NextCap(int current)=>current==120?144:current==144?165:current==165?240:current==240?0:HdrQualityRules.NextCap(CapChoice(current));
+    }
     public static class VisualDepthRules
     {
         public const int MobilePixels=2400000;
