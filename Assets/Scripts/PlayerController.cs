@@ -85,7 +85,7 @@ namespace EmberArena
             if(View){View.fieldOfView=FieldOfView;View.transform.localRotation=Quaternion.identity;View.transform.localPosition=new Vector3(0,1.56f,0);}
         }
         public void SetSensitivity(float value){LookSensitivity=ArenaControlRules.Sensitivity(value);PlayerPrefs.SetFloat("emberarena.sensitivity",LookSensitivity);PlayerPrefs.Save();}
-        public void SetReduceMotion(bool value){ReduceMotion=value;PlayerPrefs.SetInt("emberarena.reduceMotion",value?1:0);PlayerPrefs.Save();}
+        public void SetReduceMotion(bool value){ReduceMotion=value;if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.reduceMotion",value?1:0);PlayerPrefs.Save();}if(value&&Game.Renderer)Game.Renderer.ClearSanityEffects();}
         bool SetPalette(int value,float best,bool persist){if(value<0||value>=paletteColors.Length||!AtmosphereRules.PaletteUnlocked(value,best))return false;Palette=value;bracerStyle.color=paletteColors[value];if(persist&&!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.palette",Palette);PlayerPrefs.Save();}return true;}
         public void CyclePalette(){SetPalette(AtmosphereRules.NextPalette(Palette,Game.BestTime),Game.BestTime,true);}
         public string NextPaletteHint=>Game.BestTime<30?"30s":Game.BestTime<60?"60s":Game.BestTime<120?"120s":"MAX";

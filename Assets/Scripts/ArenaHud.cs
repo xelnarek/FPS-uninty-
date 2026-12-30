@@ -23,7 +23,7 @@ namespace EmberArena
         Text ultimateStatus,ultimateCaption,heroPowerDetail;Image ultimateButton;int lastPowerKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil;
         Text[][] settingsPages;
         readonly Text[] settingsTabs=new Text[3];
-        Text capSetting,introSetting;
+        Text capSetting,introSetting,sanitySetting,sanityText;Image sanityPanel,sanityFill;int lastSanityKey=-1;
         int optionPage,frameCap;
         Text sigilPage,redraw,heroShortcut,pactSwitch,perkSubtitle;
         readonly Text[] pactButtons=new Text[3];
@@ -67,6 +67,12 @@ namespace EmberArena
             var hpRail=Panel(hpPanel.transform,"Vitality track",Mid,Mid,new Vector2(0,-11),new Vector2(174,6),new Color(.17f,.08f,.1f));hpRail.raycastTarget=false;
             healthFill=Panel(hpRail.transform,"Vitality fill",Vector2.zero,new Vector2(0,1),Vector2.zero,Vector2.zero,Gold);
             healthFill.rectTransform.pivot=new Vector2(0,.5f);healthFill.raycastTarget=false;
+            sanityPanel=Panel(safeRoot,"Sanity",new Vector2(1,1),new Vector2(1,1),new Vector2(-113,-SanityHudLayout.SanityY(false)),new Vector2(195,SanityHudLayout.SanityHeight),new Color(.045f,.025f,.075f,.9f));
+            sanityPanel.raycastTarget=false;sanityPanel.sprite=plate;
+            sanityText=Label(sanityPanel.transform,"POCZYTALNOŚĆ 100%",11,Ice,new Vector2(0,3),new Vector2(188,26));sanityText.raycastTarget=false;
+            var sanityRail=Panel(sanityPanel.transform,"Sanity track",Mid,Mid,new Vector2(0,-14),new Vector2(174,4),Slate);sanityRail.raycastTarget=false;
+            sanityFill=Panel(sanityRail.transform,"Sanity fill",Vector2.zero,new Vector2(0,1),Vector2.zero,Vector2.zero,Ice);
+            sanityFill.rectTransform.pivot=new Vector2(0,.5f);sanityFill.raycastTarget=false;
             var timer=Panel(safeRoot,"Clock",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-29),new Vector2(282,48),new Color(0,0,0,.62f));timer.raycastTarget=false;
             timer.sprite=plate;
             // Keep the millisecond clock on its own canvas so each digit swap
@@ -99,7 +105,7 @@ namespace EmberArena
             bossRail=Panel(safeRoot,"Boss bar",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-120),new Vector2(248,7),new Color(.09f,.04f,.14f));bossRail.raycastTarget=false;
             bossFill=Panel(bossRail.transform,"Veil health",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,new Color(.65f,.2f,.98f));bossFill.rectTransform.pivot=new Vector2(0,.5f);bossFill.raycastTarget=false;
             bossText=Label(bossRail.transform,"STRAŻNIK ZASŁONY",12,new Color(.83f,.63f,1),new Vector2(0,15),new Vector2(250,22));bossRail.gameObject.SetActive(false);
-            combatScore=Label(safeRoot,"",15,ivory,new Vector2(0,0),new Vector2(240,62));combatScore.rectTransform.anchorMin=combatScore.rectTransform.anchorMax=new Vector2(1,1);combatScore.rectTransform.anchoredPosition=new Vector2(-126,-76);
+            combatScore=Label(safeRoot,"",15,ivory,new Vector2(0,0),new Vector2(240,SanityHudLayout.ScoreHeight));combatScore.rectTransform.anchorMin=combatScore.rectTransform.anchorMax=new Vector2(1,1);combatScore.rectTransform.anchoredPosition=new Vector2(-126,-SanityHudLayout.ScoreY(false));
             edgeWarning=Label(safeRoot,"",17,new Color(1,.34f,.12f),Vector2.zero,new Vector2(340,34));edgeWarning.rectTransform.anchorMin=edgeWarning.rectTransform.anchorMax=new Vector2(.5f,0);edgeWarning.rectTransform.anchoredPosition=new Vector2(0,50);edgeWarning.fontStyle=FontStyle.Bold;
             modeLabel=Label(safeRoot,"",13,new Color(.95f,.77f,.46f),Vector2.zero,new Vector2(220,28));modeLabel.rectTransform.anchorMin=modeLabel.rectTransform.anchorMax=new Vector2(0,1);modeLabel.rectTransform.anchoredPosition=new Vector2(121,-151);
             threatLabel=Label(safeRoot,"",18,new Color(1,.52f,.22f),Vector2.zero,new Vector2(340,30));threatLabel.rectTransform.anchorMin=threatLabel.rectTransform.anchorMax=new Vector2(.5f,1);threatLabel.rectTransform.anchoredPosition=new Vector2(0,-154);threatLabel.fontStyle=FontStyle.Bold;
@@ -194,6 +200,7 @@ namespace EmberArena
             darknessText=MenuButton(detailCard.transform,"CIEMNOŚĆ",new Vector2(-153,-184),new Vector2(288,34),new Color(.15f,.12f,.18f),ivory,()=>{game.Renderer.SetDarkness((game.Renderer.Darkness+1)%3);RefreshSettings();});
             fpsText=MenuButton(detailCard.transform,"LICZNIK FPS",new Vector2(153,-184),new Vector2(288,34),new Color(.15f,.12f,.18f),ivory,()=>{SetFps(!fpsEnabled);RefreshSettings();});
             foreach(var text in new[]{qualityText,volumeText,sensitivityText,motionText,fovText,invertText,layoutText,opacityText,ambientText,paletteText,aimText,guardText,darknessText,fpsText})text.fontSize=15;
+            sanitySetting=MenuButton(detailCard.transform,"POWIDOKI / SZEPTY",Vector2.zero,new Vector2(288,36),new Color(.15f,.12f,.18f),ivory,()=>{game.Renderer.SetSanityEffects(!game.Renderer.SanityEffects);RefreshSettings();});
             BuildOptions();
             AudioListener.volume=1;
             detailCard.SetActive(false);
@@ -263,7 +270,7 @@ namespace EmberArena
                 settingsTabs[i].fontSize=16;
             }
             settingsPages=new[]{
-                new[]{qualityText,darknessText,capSetting,fpsText,motionText,paletteText},
+                new[]{qualityText,darknessText,capSetting,fpsText,motionText,paletteText,sanitySetting},
                 new[]{sensitivityText,fovText,invertText,aimText,layoutText,opacityText,guardText},
                 new[]{volumeText,ambientText,introSetting}
             };
@@ -292,10 +299,11 @@ namespace EmberArena
                     t.fontSize=15;t.rectTransform.sizeDelta=r.sizeDelta-new Vector2(10,4);
                 }
             }
-            if(page>=0)detailBody.text=page==0?"Limit klatek jest celem. Zmierz płynność licznikiem FPS.":page==1?
+            if(page>=0)detailBody.text=page==0?"Powidoki i szepty można wyłączyć; poczytalność pozostaje częścią gry.":page==1?
                 "Przesuń palcem po wolnym polu, aby obrócić kamerę.":"Prolog można też uruchomić ręcznie z menu głównego.";
         }
         void RefreshSettings(){
+            sanitySetting.text="POWIDOKI / SZEPTY  /  "+(game.Renderer.SanityEffects?"WŁ.":"WYŁ.");
             capSetting.text="LIMIT  /  "+frameCap+" FPS";
             introSetting.text="PROLOG   /   "+new[]{"PIERWSZA GRA","ZAWSZE","TYLKO RĘCZNIE"}[EmberPrologue.PlayMode];
             fpsText.text="LICZNIK FPS / "+(fpsEnabled?"WŁ.":"WYŁ.");darknessText.text="MGŁA / "+new[]{"WYŁ.","OTCHŁAŃ","GŁĘBIA"}[game.Renderer.Darkness];qualityText.text="GRAFIKA / "+game.Renderer.QualityName+" / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text="EFEKTY / "+Mathf.RoundToInt(game.Audio.SfxVolume*100)+"%";sensitivityText.text="CZUŁOŚĆ  /  "+Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text="WSTRZĄSY  /  "+(game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE");fovText.text="POLE WIDZENIA / "+Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text="ODWRÓĆ Y / "+(game.Player.InvertY?"TAK":"NIE");layoutText.text="DOTYK / "+new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text="PRZEZROCZ. / "+Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";ambientText.text="TŁO / "+Mathf.RoundToInt(game.Audio.AmbientVolume*100)+"%";paletteText.text="SKÓRKA / "+game.Player.PaletteName+" ("+game.Player.NextPaletteHint+")";aimText.text="ASYSTA / "+new[]{"WYŁ.","LEKKA","NORMALNA","MOCNA"}[game.Player.AssistLevel];guardText.text="ZNAK BARIERY / "+(game.Player.GuardVisible?"WŁ.":"WYŁ.");}
@@ -664,7 +672,7 @@ namespace EmberArena
         public bool VerifySmokePointers(){
             if(!game.SmokeMode||!EventSystem.current)return false;var p=game.Player;int previous=p.TouchLayout;bool all=true;
             foreach(int layout in new[]{0,1,2,3}){
-                p.SetTouchLayout(layout);ApplyTouchLayout();SetTouch(true);Canvas.ForceUpdateCanvases();
+                p.SetTouchLayout(layout);ApplyTouchLayout();SetTouch(true);Canvas.ForceUpdateCanvases();all&=VerifySanityLayout();
                 bool m=RoutePointer(moveZone,101,MobileHoldTrigger.Kind.Move,out var move,out var moveTarget);
                 bool l=RoutePointer(lookZone,102,MobileHoldTrigger.Kind.Look,out var look,out var lookTarget);
                 bool f=RoutePointer(touchButtons[0],103,MobileHoldTrigger.Kind.Fire,out var fire,out var fireTarget);
@@ -733,7 +741,12 @@ namespace EmberArena
             if(Mathf.Abs(r.anchoredPosition.x-x)>1)r.anchoredPosition=new Vector2(x,0);
             if(!Mathf.Approximately(r.localScale.x,scale))r.localScale=Vector3.one*scale;
         }
-        public void SetTouch(bool visible){if(touch)touch.SetActive(visible);if(combatScore){combatScore.rectTransform.anchoredPosition=new Vector2(-126,visible?-150:-76);if(healthPanel)healthPanel.rectTransform.anchoredPosition=new Vector2(-113,visible?-101:-28);}}
+        public void SetTouch(bool visible){
+            if(touch)touch.SetActive(visible);
+            if(combatScore)combatScore.rectTransform.anchoredPosition=new Vector2(-126,-SanityHudLayout.ScoreY(visible));
+            if(healthPanel)healthPanel.rectTransform.anchoredPosition=new Vector2(-113,-SanityHudLayout.HealthY(visible));
+            if(sanityPanel)sanityPanel.rectTransform.anchoredPosition=new Vector2(-113,-SanityHudLayout.SanityY(visible));
+        }
         // Feedback uses unscaled time so a brief dramatic slow-motion never stretches the hit marker.
         public bool MarkHit(bool weak=false){
             hitPulse=.15f;if(!weak)return false;
@@ -778,7 +791,34 @@ namespace EmberArena
             ultimateStatus.color=power.Ready?Gold:Ice;ultimateCaption.text=power.Ready?"ULT\nGOTOWE":"ULT\n"+power.Charge+"%";
             ultimateButton.color=power.Ready?new Color(.23f,.16f,.06f,.97f):new Color(.10f,.13f,.19f,.8f);
         }
-        public void Tick(float time,float record){
+        void UpdateSanityHud(){
+            var sanity=game.Sanity;int points=Mathf.FloorToInt(sanity.Value),key=points+101*sanity.Stage;
+            if(key==lastSanityKey)return;lastSanityKey=key;
+            var tint=sanity.Stage==2?new Color(.85f,.55f,1):sanity.Stage==1?Gold:Ice;
+            sanityText.color=sanityFill.color=tint;
+            sanityText.text="POCZYTALNOŚĆ "+points+"%"+(sanity.Stage==2?"\nMAGNES −15%":sanity.Stage==1?"\nNIEPOKÓJ":"");
+            sanityFill.rectTransform.sizeDelta=new Vector2(174*points/100f,0);
+        }
+        Rect HudRect(RectTransform node){
+            var corners=new Vector3[4];node.GetWorldCorners(corners);
+            var lo=safeRoot.InverseTransformPoint(corners[0]);var hi=safeRoot.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(lo.x,lo.y,hi.x,hi.y);
+        }
+        bool VerifySanityLayout(){
+            var sanity=HudRect(sanityPanel.rectTransform);var health=HudRect(healthPanel.rectTransform);
+            var score=HudRect(combatScore.rectTransform);var xp=HudRect(runXp.rectTransform);
+            if(sanity.Overlaps(health)||sanity.Overlaps(score)||sanity.Overlaps(xp)||score.Overlaps(health))return false;
+            if(touch.activeSelf)foreach(var button in touchButtons)
+                if(button.gameObject.activeSelf&&(sanity.Overlaps(HudRect(button))||xp.Overlaps(HudRect(button))))return false;
+            return true;
+        }
+        public bool VerifySmokeSanity(){
+            if(!game.SmokeMode||!sanityText.text.Contains("MAGNES −15%"))return false;
+            bool prior=touch.activeSelf;SetTouch(false);Canvas.ForceUpdateCanvases();bool valid=VerifySanityLayout();
+            SetTouch(true);Canvas.ForceUpdateCanvases();valid&=VerifySanityLayout();
+            SetTouch(prior);return valid;
+        }
+        public void Tick(float time,float record){UpdateSanityHud();
             UpdateUltimate();UpdateArenaEvent();UpdateStage(time);if(assistLabel.gameObject.activeSelf!=game.Player.AssistLocked)assistLabel.gameObject.SetActive(game.Player.AssistLocked);
             var vitality=game.Vitality;
             if(lastHp!=vitality.Hp){

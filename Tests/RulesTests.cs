@@ -6,6 +6,34 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        foreach(bool touchLayout in new[]{false,true}){
+            float healthBottom=SanityHudLayout.HealthY(touchLayout)+19;
+            float sanityTop=SanityHudLayout.SanityY(touchLayout)-SanityHudLayout.SanityHeight*.5f;
+            float sanityBottom=SanityHudLayout.SanityY(touchLayout)+SanityHudLayout.SanityHeight*.5f;
+            float scoreTop=SanityHudLayout.ScoreY(touchLayout)-SanityHudLayout.ScoreHeight*.5f;
+            Check(sanityTop>=healthBottom+2&&scoreTop>=sanityBottom+2,"HUD vertical spacing windows/touch");
+            if(touchLayout)Check(SanityHudLayout.ScoreY(true)+42+11 < 249,"touch XP ends before dodge");
+        }
+        var sanity=new SanityClock();
+        Check(sanity.Value==100f&&sanity.Stage==0&&sanity.MagnetScale==1f,"sanity fresh");
+        sanity.Advance(float.NaN,1f,true);sanity.Advance(-1,1f,true);
+        Check(sanity.Value==100f,"invalid sanity delta");
+        for(int i=0;i<200;i++)sanity.Advance(.05f,1f,true);
+        Check(sanity.Value<65f&&sanity.Value>35f&&sanity.Stage==1,"sustained danger causes unease");
+        sanity.Hit(100);sanity.Hit(100);sanity.Hit(100);
+        Check(sanity.Stage==2&&sanity.MagnetScale==.85f,"fracture and transparent penalty");
+        sanity.Advance(.05f,1f,true);
+        Check(sanity.TakePulse()&&!sanity.TakePulse()&&sanity.PhantomRemaining>2f,"one initial hallucination");
+        for(int i=0;i<50;i++)sanity.Advance(.05f,1f,true);
+        Check(sanity.PhantomRemaining==0&&!sanity.TakePulse(),"no persistent or spammed phantom");
+        for(int i=0;i<90;i++)sanity.Advance(.05f,1f,true);
+        Check(sanity.TakePulse(),"bounded recurring pulse");
+        sanity.Kill(true);sanity.Gem();
+        for(int i=0;i<450;i++)sanity.Advance(.05f,0f,false);
+        Check(sanity.Value==100&&sanity.Stage==0&&sanity.PhantomRemaining==0&&!sanity.TakePulse(),"recovery clears hallucinations");
+        sanity.Hit(50);float once=sanity.Value;sanity.Hit(0);sanity.Hit(-1);
+        Check(sanity.Value==once,"no fictitious damage");
+        sanity.Reset();Check(sanity.Value==100&&sanity.MagnetScale==1&&sanity.PhantomRemaining==0,"reset all sanity state");
         var opening=new StartupIntroGate();
         Check(opening.Begin()&&!opening.Begin()&&opening.Active,"startup once per process");
         Check(!opening.Tick(7.9f,false)&&opening.Tick(.2f,false)&&!opening.Active&&!opening.Finish()&&!opening.Begin(),"loading timeout, no replay");
@@ -368,6 +396,6 @@ static class RulesTests
         Check(EliteRules.ContactDamage(34,EliteAffix.Blood)==43&&EliteRules.ContactDamage(int.MaxValue,EliteAffix.Blood)==int.MaxValue&&EliteRules.ContactDamage(0,EliteAffix.Blood)==0,"blood damage bounded");
         Check(EliteRules.ExtraDrops(EliteAffix.None)==0&&EliteRules.ExtraDrops(EliteAffix.Blood)==2&&EliteRules.Warning(EliteAffix.Frenzy)>EliteRules.Warning(EliteAffix.None),"elite reward and readable warning");
         Check(EliteRules.Valid(EnemyKind.VeilBoss,EliteAffix.Blood)==EliteAffix.None&&EliteRules.Valid(EnemyKind.SkullI,(EliteAffix)99)==EliteAffix.None,"invalid mutation safely downgraded");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates and elites PASS");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites and sanity PASS");
     }
 }

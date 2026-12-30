@@ -680,4 +680,46 @@ namespace EmberArena
             var bytes=new byte[lengths[index]];Buffer.BlockCopy(data,offsets[index],bytes,0,bytes.Length);return bytes;
         }
     }
+    // Run-local pressure; phantoms are a visual cue, never targets or damage.
+    public sealed class SanityClock
+    {
+        public float Value {get;private set;}=100f;
+        public int Stage=>Value<35f?2:Value<65f?1:0;
+        public float MagnetScale=>Stage==2?.85f:1f;
+        public float PhantomRemaining {get;private set;}
+        float untilPulse;bool pulse;
+        public void Reset(){Value=100f;ClearPhantoms();}
+        void ClearPhantoms(){PhantomRemaining=untilPulse=0;pulse=false;}
+        void Change(float amount){
+            Value=Math.Max(0f,Math.Min(100f,Value+amount));
+            if(Stage!=2)ClearPhantoms();
+        }
+        public void Hit(int actualDamage){if(actualDamage>0)Change(-Math.Min(12f,actualDamage*.18f));}
+        public void Kill(bool boss){Change(boss?14f:2.5f);}
+        public void Gem(){Change(.8f);}
+        public void Advance(float dt,float danger,bool boss)
+        {
+            if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;
+            dt=Math.Min(.05f,dt);
+            if(float.IsNaN(danger)||float.IsInfinity(danger))danger=0f;
+            danger=Math.Max(0f,Math.Min(1f,danger));
+            if(danger>.25f||boss)Change(-(0.9f+danger*2f+(boss?.65f:0f))*dt);
+            else if(danger<.18f)Change(4f*dt);
+            if(Stage!=2)return;
+            PhantomRemaining=Math.Max(0f,PhantomRemaining-dt);
+            untilPulse-=dt;
+            if(untilPulse<=0f){untilPulse=6.5f;PhantomRemaining=2.4f;pulse=true;}
+        }
+        public bool TakePulse(){bool result=pulse;pulse=false;return result;}
+    }
+
+    // Shared HUD slot metrics: measured from the top of the safe area.
+    public static class SanityHudLayout
+    {
+        public const int SanityHeight=34, ScoreHeight=54;
+        public static int HealthY(bool touch)=>touch?101:28;
+        public static int SanityY(bool touch)=>touch?139:66;
+        public static int ScoreY(bool touch)=>touch?185:112;
+    }
+
 }

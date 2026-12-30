@@ -2,11 +2,11 @@ using UnityEngine;
 
 namespace EmberArena
 {
-    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue,Enrage,CriticalHit }
+    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue,Enrage,CriticalHit,AbyssWhisper }
     [DefaultExecutionOrder(-100)]
     public sealed class ProceduralAudio : MonoBehaviour
     {
-        readonly AudioClip[] clips=new AudioClip[18];
+        readonly AudioClip[] clips=new AudioClip[19];
         const int SampleRate=24000;
         AudioSource[] emitters;readonly float[] emitterGain=new float[32];AudioSource wind,heartbeat;AudioClip windClip,heartbeatClip;
         public float SfxVolume{get;private set;}=1;public float AmbientVolume{get;private set;}=.55f;public int EnrageCueCount{get;private set;}public int CriticalHitCueCount{get;private set;}
@@ -50,8 +50,21 @@ namespace EmberArena
                 samples[i]=Mathf.Clamp(value*Mathf.Min(1,Mathf.Min(i,n-1-i)/120f),-.9f,.9f);
             }var clip=AudioClip.Create(pulse?"Danger pulse":"Arena air",n,1,SampleRate,false);clip.SetData(samples,0);return clip;
         }
+        public void StopWhisper(){if(!Ready)return;var whisper=Clip(Sfx.AbyssWhisper);foreach(var emitter in emitters)if(emitter.clip==whisper&&emitter.isPlaying)emitter.Stop();}
+        // Original filtered breath/noise, contains no speech or melody.
+        static AudioClip Whisper(){
+            int n=SampleRate*2;var data=new float[n];float low=0,mid=0;var rng=new System.Random(18431);
+            for(int i=0;i<n;i++){
+                float u=i/(float)n,raw=(float)(rng.NextDouble()*2-1);
+                low=Mathf.Lerp(low,raw,.035f);mid=Mathf.Lerp(mid,raw,.21f);
+                float body=Mathf.Sin(Mathf.PI*u),breath=(.53f+.47f*Mathf.Sin(u*Mathf.PI*2+.4f));
+                data[i]=Mathf.Clamp((mid-low)*body*body*breath*1.6f,-.8f,.8f);
+            }
+            var clip=AudioClip.Create("Abyss breath",n,1,SampleRate,false);clip.SetData(data,0);return clip;
+        }
         static AudioClip Generate(Sfx s)
         {
+            if(s==Sfx.AbyssWhisper)return Whisper();
             bool loop=s==Sfx.SkullLoop||s==Sfx.SquidLoop||s==Sfx.CentipedeLoop;
             float seconds=loop?1.2f:s==Sfx.LevelUpChord?.65f:s==Sfx.PlayerDeath?.8f:s==Sfx.BossCue?.78f:s==Sfx.Enrage?.92f:s==Sfx.SpawnBass?.5f:s==Sfx.ShotgunShot?.22f:s==Sfx.GemChime?.24f:s==Sfx.CriticalHit?.16f:.11f;
             int n=(int)(seconds*SampleRate);var data=new float[n];var rng=new System.Random(111+(int)s*913);
