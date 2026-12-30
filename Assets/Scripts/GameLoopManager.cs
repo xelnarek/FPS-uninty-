@@ -69,6 +69,7 @@ namespace EmberArena
         public bool MainMenu=>state==State.Ready;public bool Paused=>state==State.Paused;
         public MenuShowcase Showcase {get;private set;}
         public EmberPrologue Prologue {get;private set;}
+        StartupCinematic startup;
         public bool SmokeMode {get;private set;}
         public ArenaRandom Random {get;private set;} public ArenaRandom PerkRandom {get;private set;}
         int NewRunSeed()=>SmokeMode?0x454D4245:unchecked(System.Environment.TickCount^(int)DateTime.UtcNow.Ticks);
@@ -98,11 +99,13 @@ namespace EmberArena
             if(!FindAnyObjectByType<EventSystem>()){var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(transform,false);}
             hud=new GameObject("Crisp HUD",typeof(RectTransform)).AddComponent<ArenaHud>();hud.transform.SetParent(transform,false);hud.Setup(this,Assets,Player);
             Prologue=gameObject.AddComponent<EmberPrologue>();Prologue.Setup(this,hud.gameObject);
+            startup=gameObject.AddComponent<StartupCinematic>();startup.Setup(this,hud.gameObject);
         }
         void Start(){
             Pool.PrewarmAll();initialized=true;Showcase.SetVisible(true);Showcase.Tick(0);Player.Hand.gameObject.SetActive(false);hud.Tick(0,best);Debug.Log("EMBER READY: arena + pools + HUD");
             var arguments=System.Environment.GetCommandLineArgs();int flag=Array.IndexOf(arguments,"-arena-smoke");
             if(flag>=0&&flag+1<arguments.Length){SmokeMode=true;Application.runInBackground=true;StartCoroutine(Smoke(arguments[flag+1]));}
+            else startup.Begin();
         }
         // Gameplay clamps each frame to 50 ms. Slow software GPUs can take several
         // real seconds to advance a one-second spawn or cooldown.
@@ -118,6 +121,14 @@ namespace EmberArena
         {
             Directory.CreateDirectory(directory);
             // QA is opt-in and does not change player records or options.
+            if(!startup.Begin()){Debug.LogError("EMBER SMOKE FAIL: startup clip not available");Application.Quit(88);yield break;}
+            float introWatch=Time.realtimeSinceStartup+8;
+            while(startup.Active&&!startup.FrameReady&&Time.realtimeSinceStartup<introWatch)yield return null;
+            if(!startup.FrameReady||!MainMenu||hud.gameObject.activeSelf||GameTime!=0){Debug.LogError("EMBER SMOKE FAIL: startup film playback");Application.Quit(88);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"00-startup.png"));
+            startup.Finish();startup.Finish();
+            if(startup.Active||startup.Begin()||!hud.gameObject.activeSelf||!MainMenu){Debug.LogError("EMBER SMOKE FAIL: startup menu restore");Application.Quit(88);yield break;}
+            Debug.Log("EMBER STARTUP PASS: local film frame, skip, restored menu, one launch");
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"01-menu.png"));
             if(!Prologue.VerifySmoke()){Debug.LogError("EMBER SMOKE FAIL: prologue restore and recorded narration");Application.Quit(86);yield break;}Debug.Log("EMBER PROLOGUE PASS: shot transitions, subtitles, skip-once, restored camera, recorded voice");
             if(Prologue.TryPlay(null,true)){
@@ -536,7 +547,7 @@ namespace EmberArena
         public void ReplayPrologue(){if(initialized&&MainMenu)Prologue.TryPlay(null,true);}
         public void BeginOrRestart()
         {
-            if(!initialized||Prologue.Active)return;
+            if(!initialized||Prologue.Active||startup.Active)return;
             if(MainMenu&&Prologue.TryPlay(BeginOrRestart))return;
             if(state==State.Dead||state==State.Ready){ResetRun();}
             state=State.Playing;Player.EnsureArenaPosition();Showcase.SetVisible(false);Player.Hand.gameObject.SetActive(true);Time.timeScale=1;AudioListener.pause=false;
@@ -560,6 +571,7 @@ namespace EmberArena
         void Update()
         {
             if(!initialized)return;
+            if(startup.Active){startup.Tick(Time.unscaledDeltaTime);return;}
             Renderer.SetNightContext(!MainMenu&&!Prologue.Active);if(Prologue.Active){Prologue.Tick(Time.unscaledDeltaTime);return;}
             Showcase.SetVisible(MainMenu);Showcase.Tick(Time.unscaledTime);
             if(Player.Hand.gameObject.activeSelf==MainMenu)Player.Hand.gameObject.SetActive(!MainMenu);

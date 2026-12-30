@@ -632,4 +632,19 @@ namespace EmberArena
         public static bool CanJump(float buffer,bool grounded,float coyote)=>buffer>0&&(grounded||coyote>0);
         public static int TapBurstRemaining(int count)=>Math.Max(0,count-1);
     }
+    // A boot film is strictly optional to the game and consumes no saved progress.
+    public sealed class StartupIntroGate
+    {
+        bool started;
+        float waiting,playing;
+        public bool Active {get;private set;}
+        public bool Begin(){if(started)return false;started=Active=true;return true;}
+        public bool Finish(){if(!Active)return false;Active=false;return true;}
+        public bool Tick(float dt,bool prepared)
+        {
+            if(!Active||float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return false;
+            if(prepared)playing+=dt;else waiting+=dt;
+            return (waiting>=8f||playing>=18f)&&Finish();
+        }
+    }
 }
