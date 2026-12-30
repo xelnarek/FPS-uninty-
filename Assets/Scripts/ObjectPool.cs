@@ -87,6 +87,17 @@ namespace EmberArena
                     game.Pool.CutBolt(p,Direction*flight,flight/speed);
                 }
             }
+            if(!scythe){
+                // Opposing spells meet before the first body/terrain impact. Friendly
+                // salvos and the scythe's deliberate cutting mechanic remain unchanged.
+                float barrel=extent-distance;
+                bool stopped=barrel>0&&game.Pool.InterceptBolt(source,Direction*Mathf.Min(barrel,best),0,radius);
+                if(!stopped&&best>barrel){
+                    float flight=Mathf.Min(distance,best-barrel);
+                    stopped=game.Pool.InterceptBolt(p,Direction*flight,flight/speed,radius);
+                }
+                if(stopped){game.Pool.ReturnDagger(this);return;}
+            }
             if(chosen||floor){
                 EnemyBase direct=chosen?chosen.Owner:null;
                 if(chosen){
@@ -195,6 +206,17 @@ namespace EmberArena
             game.Pool.Impact(Position,game.Assets.ProjectileGreen,.92f);game.Pool.Sparks(Position,10);game.Pool.SpawnGem(Position);
             game.Audio.Play(Sfx.EnemyDeflect,Position,.7f,1.35f);Hide();return true;
         }
+        const float CoreRadius=.29f;
+        public bool InterceptTime(Vector3 p,Vector3 sweep,float flight,float radius,out float fraction){
+            fraction=0;if(!Active||Incoming)return false;
+            Vector3 gap=p-Position,relative=sweep-velocity*flight;
+            return BodyCollisionRules.ProjectileHit(gap.x,gap.y,gap.z,relative.x,relative.y,relative.z,CoreRadius+radius,out fraction);
+        }
+        public void Intercept(float flightTime){
+            var where=Position+velocity*Mathf.Max(0,flightTime);
+            game.Pool.Impact(where,game.Assets.ProjectileCyan,.64f);game.Pool.Sparks(where,4);
+            game.Audio.Play(Sfx.EnemyDeflect,where,.42f,1.3f,true);Hide();
+        }
         public void Tick(float dt){
             float prior=age,frame=dt;age+=dt;
             orbit.localRotation=Quaternion.AngleAxis(age*210,Vector3.forward)*Quaternion.Euler(90,0,0);
@@ -211,9 +233,9 @@ namespace EmberArena
             }
             var delta=velocity*dt;
             var playerTravel=game.Player.FrameDisplacement*(frame>0?dt/frame:0);
-            var gap=Position-(game.Player.transform.position+Vector3.up*1.05f)+playerTravel;
-            var relative=delta-playerTravel;
-            if(RiftRules.Intersects(gap.x,gap.y,gap.z,relative.x,relative.y,relative.z,.63f)){
+            var playerStart=game.Player.transform.position-playerTravel;var relative=playerTravel-delta;var boltStart=Position;
+            if(BodyCollisionRules.PlayerOverlap(playerStart.x,playerStart.y,playerStart.z,boltStart.x,boltStart.y,boltStart.z,CoreRadius)||
+                BodyCollisionRules.SweepPlayer(playerStart.x,playerStart.y,playerStart.z,relative.x,relative.y,relative.z,boltStart.x,boltStart.y,boltStart.z,CoreRadius,out _,out _,out _,out _)){
                 game.EnemyContact(Position);Hide();return;
             }
             root.position+=delta;
@@ -265,6 +287,12 @@ namespace EmberArena
                 bolt.Cast(source,target);nextBolt=game.GameTime+2.6f;return true;
             }
             return false;
+        }
+        public bool InterceptBolt(Vector3 p,Vector3 sweep,float flight,float radius){
+            RiftBolt chosen=null;float first=2;
+            foreach(var bolt in bolts)if(bolt.InterceptTime(p,sweep,flight,radius,out float at)&&at<first){chosen=bolt;first=at;}
+            if(chosen==null)return false;
+            chosen.Intercept(flight*first);return true;
         }
         public bool CutBolt(Vector3 p,Vector3 sweep,float flight){
             foreach(var bolt in bolts)if(bolt.Cut(p,sweep,flight))return true;
@@ -415,6 +443,108 @@ namespace EmberArena
         {
             for(int i=0;i<gems.Count;i++){var g=gems[i];Vector3 diff=g.transform.position-origin;if(diff.sqrMagnitude<36&&Vector3.Dot(diff.normalized,forward)>.25f)g.Push(diff.normalized*10+Vector3.up*2.4f);}
         }
+        // A two-contact swept capsule slide, before CharacterController.Move.
+        // Explicit geometry avoids adding rigidbodies or changing attack hitboxes.
+        public Vector3 ResolvePlayerStep(Vector3 origin,Vector3 step,out EnemyBase contact,out Vector3 lastNormal){
+            contact=null;lastNormal=Vector3.zero;Vector3 moved=Vector3.zero,remaining=step;
+            for(int pass=0;pass<2&&remaining.sqrMagnitude>.00000001f;pass++){
+                float best=2;EnemyBase chosen=null;Vector3 normal=Vector3.zero;
+                var start=origin+moved;
+                foreach(var e in enemies){
+                    for(int i=0;i<e.BodyVolumeCount;i++){
+                        if(!e.TryBodySphere(i,out var center,out float r))continue;
+                        if(BodyCollisionRules.SweepPlayer(start.x,start.y,start.z,remaining.x,remaining.y,remaining.z,center.x,center.y,center.z,r,
+                            out float at,out float nx,out float ny,out float nz)&&at<best){
+                            best=at;chosen=e;normal=new Vector3(nx,ny,nz);
+                        }
+                    }
+                }
+                if(!chosen){moved+=remaining;return moved;}
+                contact=chosen;lastNormal=normal;
+                float fraction=Mathf.Max(0,best-.012f/Mathf.Max(.012f,remaining.magnitude));
+                moved+=remaining*fraction;
+                remaining*=1-fraction;float into=Vector3.Dot(remaining,normal);if(into<0)remaining-=normal*into;
+            }
+            return moved;
+        }
+        static Vector3 DeepestOverlap(EnemyBase a,EnemyBase b,float fallback){
+            Vector3 deepest=Vector3.zero;
+            for(int i=0;i<a.BodyVolumeCount;i++){
+                if(!a.TryBodySphere(i,out var ac,out float ar))continue;
+                for(int j=0;j<b.BodyVolumeCount;j++){
+                    if(!b.TryBodySphere(j,out var bc,out float br))continue;
+                    if(BodyCollisionRules.Push(ac.x,ac.y,ac.z,bc.x,bc.y,bc.z,ar+br,fallback,out float x,out float z)){
+                        var push=new Vector3(x,0,z);if(push.sqrMagnitude>deepest.sqrMagnitude)deepest=push;
+                    }
+                }
+            }
+            return deepest;
+        }
+        // Three bounded relaxation passes. The usual live cap is 22; a centipede
+        // contributes its living segment spheres, not one enormous invisible body.
+        void ResolveSolidBodies(){
+            EnemyBase contact=null;
+            for(int pass=0;pass<3;pass++){
+                for(int i=0;i<enemies.Count;i++){
+                    var a=enemies[i];
+                    for(int j=i+1;j<enemies.Count;j++){
+                        var b=enemies[j];var push=DeepestOverlap(a,b,((i+j)&1)==0?1:-1);
+                        if(push.sqrMagnitude<.000001f)continue;
+                        var half=Vector3.ClampMagnitude(push*.5f,.85f);var movedA=a.NudgeBody(half);
+                        b.NudgeBody(-half+(movedA-half));
+                    }
+                }
+                // Priority: avoid overlapping the hero; still register a contact hit
+                // through the existing grace, ward and dodge rules.
+                var player=game.Player.transform.position;
+                for(int k=0;k<enemies.Count;k++){
+                    var enemy=enemies[k];Vector3 deepest=Vector3.zero;
+                    for(int i=0;i<enemy.BodyVolumeCount;i++){
+                        if(!enemy.TryBodySphere(i,out var center,out float r))continue;
+                        float cy=Mathf.Clamp(center.y,player.y+BodyCollisionRules.HeroRadius,player.y+BodyCollisionRules.HeroHeight-BodyCollisionRules.HeroRadius);
+                        if(BodyCollisionRules.Push(center.x,center.y,center.z,player.x,cy,player.z,r+BodyCollisionRules.HeroRadius,k%2==0?1:-1,out float x,out float z)){
+                            var push=new Vector3(x,0,z);if(push.sqrMagnitude>deepest.sqrMagnitude)deepest=push;
+                        }
+                    }
+                    if(deepest.sqrMagnitude<.000001f)continue;
+                    contact=enemy;var desired=Vector3.ClampMagnitude(deepest,1f);var moved=enemy.NudgeBody(desired);
+                    // At the rim the mob may not have enough room. A small hero slide
+                    // resolves the residual while respecting the controller's boundary.
+                    var residual=desired-moved;if(residual.sqrMagnitude>.0004f){game.Player.ResolveBodyPush(-residual);player=game.Player.transform.position;}
+                }
+            }
+            if(contact&&game.Playing)game.EnemyContact(contact.transform.position,contact.CollisionDamage);
+        }
+        public bool VerifySmokeSolidBodies(){
+            if(!game.SmokeMode||!game.Playing)return false;
+            ResetAll();game.Player.ResetPlayer();var p=game.Player.transform.position;
+            if(!SpawnEnemy(EnemyKind.SkullI,p+new Vector3(2,.85f,0))||!SpawnEnemy(EnemyKind.SkullI,p+new Vector3(5,.85f,5)))return false;
+            var a=enemies[0];var b=enemies[1];
+            foreach(var e in enemies)for(int i=0;i<30&&!e.Armed;i++)e.Tick(.05f);
+            a.transform.position=p+new Vector3(2,.85f,0);b.transform.position=p+new Vector3(5,.85f,5);
+            Vector3 step=ResolvePlayerStep(p,Vector3.right*4,out var hit,out var normal);
+            if(hit!=a||normal.x>-.95f||step.x<.6f||step.x>1.5f)return false;
+            // Deliberately put the two bodies at the identical visible location.
+            var same=p+new Vector3(0,.85f,4.2f);a.transform.position=b.transform.position=same;
+            ResolveSolidBodies();
+            if(!a.TryBodySphere(0,out var ac,out float ar)||!b.TryBodySphere(0,out var bc,out float br)||
+                Vector3.Distance(ac,bc)<ar+br-.015f)return false;
+            Physics.SyncTransforms();return game.Playing&&ActiveEnemies==2;
+        }
+        public bool VerifySmokeProjectileCollision(){
+            if(!game.SmokeMode||!game.Playing)return false;
+            ResetAll();game.Player.ResetPlayer();var p=game.Player.transform.position;
+            if(!SpawnEnemy(EnemyKind.SkullI,p+new Vector3(0,1.1f,7)))return false;
+            var caster=enemies[0];var bolt=bolts[0];bolt.Cast(caster,p);
+            bolt.Tick(1.06f);if(!bolt.Active||bolt.Incoming)return false;
+            caster.transform.position=p+new Vector3(10,1.1f,10);Physics.SyncTransforms();
+            int kills=game.Score.Kills,gems=ActiveGems;
+            SpawnDagger(bolt.Position+Vector3.left*1.05f+Vector3.back*.25f,Vector3.right,false,1,false);
+            if(daggers.Count!=1)return false;
+            daggers[0].Tick(.05f);
+            bool result=!bolt.Active&&ActiveDaggers==0&&ActiveGems==gems&&game.Score.Kills==kills;
+            ResetAll();return result;
+        }
         public void Tick(float dt)
         {
             AnimateImpacts(dt);
@@ -423,6 +553,7 @@ namespace EmberArena
                 if(request.Until>=game.GameTime&&gap.sqrMagnitude>=16f)SpawnEnemy(request.Kind,request.Position);
             }
             for(int i=enemies.Count-1;i>=0&&game.Playing;i--)if(i<enemies.Count)enemies[i].Tick(dt);
+            if(game.Playing)ResolveSolidBodies();
             Physics.SyncTransforms();
             for(int i=daggers.Count-1;i>=0&&game.Playing;i--)if(i<daggers.Count)daggers[i].Tick(dt);
             foreach(var bolt in bolts)if(game.Playing&&bolt.Active)bolt.Tick(dt);

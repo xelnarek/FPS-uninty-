@@ -1,6 +1,19 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.23.0 — [Jak grać](docs/JAK-GRAC.md)
+
+Poradnik dostępny w menu i pauzie opisuje wszystkie trzy tryby, trudności, sterowanie, ewolucje, rytuał i rozwój postaci.
+
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
+
+## 1.23.0 — Głębia katedry, scenografia i kolizje
+
+- 12 tkanych, postrzępionych chorągwi, 8 zawieszonych relikwiarzy na łańcuchach, niskie odłamki kamienia i rozgałęzione pęknięcia posadzki.
+- Detale są łączone w siedem statycznych siatek materiałowych. Nie dodają kolizji, świateł punktowych ani aktualizacji co klatkę; pozostają poza głównym polem walki lub nisko przy obrzeżu posadzki.
+- Ciepła paleta oksydowanej miedzi i ciemnego wina kontrastuje z chłodnym światłem krawędziowym. Scenografia nie zmienia hitboxów ani reguł wrogów.
+- Uzupełnione miękkie cienie kontaktowe, rozdzielczość na Androidzie i wygładzone siatki z 1.21.0. Natywna kompilacja wydania zintegrowanego jest odrębnym etapem weryfikacji.
+- Ciągłe kolizje kapsuły bohatera z uzbrojonymi przeciwnikami, separacja obrysów wrogów, przechwytywanie przeciwnych magicznych pocisków. Własne salwy i zamierzone przebijanie zachowują reguły gry. Schemat zapisu pozostaje ten sam.
+
 
 ## 1.20.0 – Echo postaci
 

@@ -119,6 +119,23 @@ namespace EmberArena
         protected virtual void OnSpawn(){}
         protected virtual void Step(float dt){}
         protected virtual float HitRadius=>.6f;
+        // An armed body has its own solid radius, separate from attack range and weak points.
+        public virtual int BodyVolumeCount=>1;
+        public virtual bool TryBodySphere(int index,out Vector3 center,out float radius){
+            center=transform.position;
+            radius=Mathf.Clamp(HitRadius*.82f,.24f,1.35f);
+            return index==0&&Armed&&HitRadius>0&&center.y>=-.15f;
+        }
+        public virtual Vector3 NudgeBody(Vector3 correction){
+            correction.y=0;var before=transform.position;var after=before+correction;
+            if(ArenaRules.AtFloor(before.x,before.z)){
+                var flat=Vector2.ClampMagnitude(new Vector2(after.x,after.z),ArenaRules.Radius-.12f);
+                after.x=flat.x;after.z=flat.y;
+            }
+            transform.position=after;return after-before;
+        }
+        public int CollisionDamage=>EliteRules.ContactDamage(Kind==EnemyKind.Centipede||Kind==EnemyKind.Maw||BossTitle!=null?55:Kind==EnemyKind.Squid||Kind==EnemyKind.SkullII||Kind==EnemyKind.Wraith||Kind==EnemyKind.RiftMoth?45:34,Mutation);
+
         protected virtual Sfx Voice=>Sfx.SkullLoop;
         protected virtual float HP=>1f;
         public void Spawn(Vector3 p,EliteAffix mutation=EliteAffix.None)
@@ -156,7 +173,7 @@ namespace EmberArena
                 float r=(BossTitle==null?.86f:1.55f)+.10f*Mathf.Sin(Age*18);
                 warning.transform.localScale=new Vector3(r,1,r);
             }else if(warning.activeSelf)warning.SetActive(false);
-            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f,from))Game.EnemyContact(transform.position,EliteRules.ContactDamage(Kind==EnemyKind.Centipede||Kind==EnemyKind.Maw||BossTitle!=null?55:Kind==EnemyKind.Squid||Kind==EnemyKind.SkullII||Kind==EnemyKind.Wraith||Kind==EnemyKind.RiftMoth?45:34,Mutation));
+            if(Active&&CanContact(Game.Player.transform.position+Vector3.up*.83f,from))Game.EnemyContact(transform.position,CollisionDamage);
             if(Active&&transform.position.y<-8f)Game.Pool.ReturnEnemy(this);
         }
         protected virtual bool CanContact(Vector3 player,Vector3 from)

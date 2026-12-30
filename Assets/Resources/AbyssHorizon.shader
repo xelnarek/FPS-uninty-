@@ -35,6 +35,12 @@ Shader "Ember/AbyssHorizon" {
  float cloud=noise(p*2.7+wind)*.55+noise(p*6.2+wind*1.7)*.28+noise(p*13.8-wind)*.17;
  float wisps=smoothstep(.35,.76,cloud)*exp(-abs(d.y-.11)*3.2);
  sky+=wisps*lerp(float3(.22,.15,.29),float3(.52,.105,.15),_Eclipse);
+ // A second, lower cloud shelf creates a distinct horizon plane behind the arches.
+ float shelfNoise=noise(p*float2(7.2,2.6)+wind*1.8);
+ float shelf=smoothstep(.56,.80,shelfNoise)*exp(-abs(d.y-.028)*7.2);
+ float horizonGlow=exp(-abs(d.y-.012)*25);
+ sky+=shelf*lerp(float3(.095,.060,.125),float3(.23,.055,.030),_Eclipse)*.40;
+ sky+=horizonGlow*lerp(float3(.022,.014,.045),float3(.055,.016,.009),_Eclipse);
  sky+=_Eclipse*float3(.23,.054,.03)*(1-y);
  float3 sun=normalize(float3(.16,.18,.97));
  // Angular chord avoids a per-fragment acos. Break the corona into solar

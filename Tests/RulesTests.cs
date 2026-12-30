@@ -6,6 +6,17 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        Check(BodyCollisionRules.SweepSphere(-4,0,0,8,0,0,1,out float crossing)&&Math.Abs(crossing-.375f)<.001f,"opposing fast projectiles meet before tunnelling");
+        Check(!BodyCollisionRules.SweepSphere(-4,2,0,8,0,0,1,out _)&&!BodyCollisionRules.SweepSphere(.5f,0,0,1,0,0,1,out _),"misses and exiting overlap stay unblocked");
+        Check(BodyCollisionRules.SweepPlayer(0,0,0,4,0,0,2,.85f,0,.45f,out float bodyContact,out float nx,out float ny,out float nz)&&bodyContact>.25f&&bodyContact<.35f&&nx<-.99f,"hero stops at sphere side, not at centre");
+        Check(!BodyCollisionRules.SweepPlayer(0,3,0,4,0,0,2,.85f,0,.45f,out _,out _,out _,out _),"jump above enemy remains possible");
+        Check(BodyCollisionRules.SweepPlayer(0,2,0,0,-3,0,0,.85f,0,.45f,out float landing,out _,out float normalY,out _)&&landing>=0&&landing<1&&normalY>0,"landing sweep also respects body");
+        Check(BodyCollisionRules.Push(0,0,0,0,0,0,.8f,1,out float px,out float pz)&&Math.Abs(px-.8f)<.001f&&pz==0,"deterministic separation of coincident enemies");
+        Check(!BodyCollisionRules.Push(0,0,0,0,2,0,.8f,1,out _,out _),"flying enemies above each other do not collide");
+        Check(BodyCollisionRules.Push(.5f,0,0,0,0,0,.8f,1,out px,out pz)&&Math.Abs(px-.3f)<.001f,"penetrating bodies separate by actual radius");
+        Check(BodyCollisionRules.ProjectileHit(.2f,0,0,1,0,0,.4f,out float startBolt)&&startBolt==0,"opposing shots spawned overlapping intercept at t=0");
+        Check(BodyCollisionRules.ProjectileHit(-2,0,0,4,0,0,.35f,out float collisionTime)&&collisionTime<.5f,"hostile projectile intercepted at earliest contact");
+        Check(BodyCollisionRules.PlayerOverlap(0,0,0,0,.1f,0,.30f)&&BodyCollisionRules.PlayerOverlap(0,0,0,0,1.9f,0,.30f)&&!BodyCollisionRules.PlayerOverlap(0,0,0,0,2.4f,0,.30f),"projectile covers feet and crown of capsule, not above it");
         foreach(var size in new[]{(960f,540f),(1240f,540f),(900f,540f),(880f,580f),(850f,540f),(850f,500f)})
         foreach(int layout in new[]{0,1,2,3}){
             float w=size.Item1,h=size.Item2,scale=ArenaControlRules.ButtonScale(layout);
@@ -482,8 +493,15 @@ static class RulesTests
         snapshot.best=80;snapshot.profile.ranks[0]=-1;Check(!snapshot.Valid(),"corrupt skill rejected");
         snapshot.profile.ranks[0]=0;snapshot.profile.topRuns=new[]{new ArenaRunRecord{seconds=5,hero=HeroRules.Count}};
         Check(!snapshot.Valid(),"invalid hero on ranked record");
+        Check(ArenaDressingRules.BannerCount==12&&ArenaDressingRules.ChainCount==8&&ArenaDressingRules.DebrisCount==36,"cathedral dressing counts are fixed");
+        for(int i=0;i<ArenaDressingRules.DebrisCount;i++){
+            float radius=ArenaDressingRules.DebrisRadius(i),height=ArenaDressingRules.DebrisHeight(i);
+            Check(ArenaDressingRules.FloorDetailSafe(radius,height)&&radius>=ArenaDressingRules.DebrisMinRadius&&radius<=ArenaDressingRules.DebrisMaxRadius,"floor fragments stay low and inside the arena");
+            Check(ArenaDressingRules.DebrisAngle(i)>=0,"floor detail angles are deterministic");
+        }
+        Check(!ArenaDressingRules.FloorDetailSafe(24f,.08f)&&!ArenaDressingRules.FloorDetailSafe(21f,.31f)&&!ArenaDressingRules.FloorDetailSafe(float.NaN,.08f),"floor detail rejects unsafe or invalid placement");
         Console.WriteLine("Echo transfer integrity, bounds and record validation PASS");
         Console.WriteLine("Bell timings, choices, charges and chronicle PASS");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics and living architecture PASS");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics, living architecture and cathedral dressing PASS");
     }
 }

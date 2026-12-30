@@ -74,6 +74,12 @@ namespace EmberArena
             if(!MobileAssistRules.Recover(ref x,ref y,ref z))return false;
             Body.enabled=false;transform.position=new Vector3(x,y,z);Body.enabled=true;Velocity=Vector3.zero;FrameDisplacement=Vector3.zero;Physics.SyncTransforms();return true;
         }
+        public void ResolveBodyPush(Vector3 push){
+            if(!Game.Playing||!Body.enabled)return;
+            push.y=0;var before=transform.position;var after=before+Vector3.ClampMagnitude(push,.65f);
+            if(SafeArena){float x=after.x,z=after.z;MobileAssistRules.Clamp(ref x,ref z);after.x=x;after.z=z;}
+            Body.Move(after-before);FrameDisplacement+=transform.position-before;
+        }
         public void QueueJump(){jumpBuffer=MotionRules.JumpBuffer;}
         public Vector3 FrameDisplacement {get; private set;}
         public void ResetPlayer()
@@ -166,6 +172,13 @@ namespace EmberArena
                     step.x=x-previous.x;step.z=z-previous.z;
                     var normal=new Vector3(x,0,z).normalized;float outward=Vector3.Dot(v,normal);if(outward>0)v-=normal*outward;
                 }
+            }
+            step=Game.Pool.ResolvePlayerStep(previous,step,out var bodyContact,out var bodyNormal);
+            if(bodyContact){
+                Game.EnemyContact(bodyContact.transform.position,bodyContact.CollisionDamage);
+                if(!Game.Playing)return;
+                float into=Vector3.Dot(v,bodyNormal);if(into<0)v-=bodyNormal*into;
+                if(SafeArena){float x=previous.x+step.x,z=previous.z+step.z;MobileAssistRules.Clamp(ref x,ref z);step.x=x-previous.x;step.z=z-previous.z;}
             }
             var hit=Body.Move(step);
             bool recovered=EnsureArenaPosition();if(recovered)v=Vector3.zero;
