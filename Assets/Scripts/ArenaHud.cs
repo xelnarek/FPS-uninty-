@@ -1063,7 +1063,8 @@ namespace EmberArena
         {
             var btn=Panel(root,label,at,at,Vector2.zero,size,new Color(.54f,.34f,.20f,.94f));
             var trigger=btn.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
-            btn.sprite=touchDisc;btn.alphaHitTestMinimumThreshold=0;
+            // Image defaults to a rectangular touch target (threshold zero). Do not invoke the setter on the GPU-only generated disc texture.
+            btn.sprite=touchDisc;
             var caption=Label(btn.transform,label,label=="ATAK"?16:13,ivory,Vector2.zero,size-new Vector2(8,6));caption.resizeTextForBestFit=true;caption.resizeTextMinSize=10;caption.resizeTextMaxSize=label=="ATAK"?16:13;
             caption.raycastTarget=false;
             if(kind==MobileHoldTrigger.Kind.Dash){dashButton=caption;btn.color=new Color(.24f,.73f,.70f,.97f);}
@@ -1114,6 +1115,8 @@ namespace EmberArena
         bool VerifyRadialBounds(){
             var screen=safeRoot.rect;var boxes=new System.Collections.Generic.List<Rect>();
             foreach(var btn in touchButtons){
+                var image=btn.GetComponent<Image>();
+                if(!image||image.sprite!=touchDisc||!image.raycastTarget||image.alphaHitTestMinimumThreshold!=0)return false;
                 Rect r=HudRect(btn);
                 if(r.xMin<screen.xMin-.5f||r.xMax>screen.xMax+.5f||r.yMin<screen.yMin-.5f||r.yMax>screen.yMax+.5f)return false;
                 foreach(var other in boxes)if(r.Overlaps(other))return false;boxes.Add(r);
