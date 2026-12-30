@@ -9,7 +9,7 @@ namespace EmberArena
     public sealed class OpenArenaPresentation : MonoBehaviour
     {
         GameLoopManager game;
-        GameObject cathedral,dressing,openMarks;
+        GameObject cathedral,dressing,openMarks,openRuins;
         Renderer floor,rim;
         Material originalFloor,originalRim,openStone;
         readonly List<GameObject> beacons=new List<GameObject>(4);
@@ -43,6 +43,19 @@ namespace EmberArena
             MakeRibbons(assets,openMarks.transform,"Dim equal-distance rings",dim,new[]{8f,15f},.035f);
             MakeRibbons(assets,openMarks.transform,"Dim physical cliff edge",dim,new[]{23.55f},.045f);
             MakeRibbons(assets,openMarks.transform,"Continuous playable edge",edge,new[]{MobileAssistRules.SafeRadius},.065f);
+            // Reuse the authored, already-batched Blender columns as distant
+            // ruined silhouettes. One renderer, no collision or added lights.
+            var authored=cathedral?cathedral.transform.Find("Blender Riven Cathedral columns"):null;
+            if(authored){
+                var source=authored.GetComponent<MeshFilter>();var sourceRenderer=authored.GetComponent<MeshRenderer>();
+                if(source&&source.sharedMesh&&sourceRenderer&&sourceRenderer.sharedMaterial){
+                    openRuins=new GameObject("Abyss ruined skyline",typeof(MeshFilter),typeof(MeshRenderer));openRuins.transform.SetParent(transform,false);
+                    openRuins.transform.localRotation=Quaternion.Euler(0,15,0);openRuins.GetComponent<MeshFilter>().sharedMesh=source.sharedMesh;
+                    var material=assets.Own(new Material(sourceRenderer.sharedMaterial){name="Abyss weathered ruins"});
+                    material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",new Color(.045f,.021f,.012f));
+                    var renderer=openRuins.GetComponent<MeshRenderer>();renderer.sharedMaterial=material;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
+                }
+            }
             Mode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));
             Refresh();
         }
@@ -76,7 +89,7 @@ namespace EmberArena
         public void Refresh(){
             bool desired=OpenArenaRules.OpenDuringRun(Mode,game.MainMenu,game.Prologue&&game.Prologue.Active);
             if(applied&&OpenActive==desired)return;applied=true;OpenActive=desired;
-            if(cathedral)cathedral.SetActive(!desired);if(dressing)dressing.SetActive(!desired);if(openMarks)openMarks.SetActive(desired);
+            if(cathedral)cathedral.SetActive(!desired);if(dressing)dressing.SetActive(!desired);if(openMarks)openMarks.SetActive(desired);if(openRuins)openRuins.SetActive(desired);
             if(floor)floor.sharedMaterial=desired?openStone:originalFloor;if(rim)rim.sharedMaterial=desired?openStone:originalRim;
             foreach(var beacon in beacons)if(beacon)beacon.SetActive(!desired);
             if(game.Renderer)game.Renderer.RefreshPresentation();
@@ -85,6 +98,7 @@ namespace EmberArena
             if(!game.SmokeMode||OpenActive!=expected||!cathedral||!dressing||!openMarks||!floor||openMarks.activeSelf!=expected||cathedral.activeSelf==expected||dressing.activeSelf==expected)return false;
             if(floor.sharedMaterial!=(expected?openStone:originalFloor)||!floor.GetComponent<MeshCollider>()||floor.GetComponent<MeshCollider>().sharedMesh!=game.Assets.Platform)return false;
             if(openMarks.GetComponentsInChildren<Collider>(true).Length!=0||openMarks.GetComponentsInChildren<Light>(true).Length!=0)return false;
+            if(!openRuins||openRuins.activeSelf!=expected||openRuins.GetComponentsInChildren<Collider>(true).Length!=0||openRuins.GetComponentsInChildren<Light>(true).Length!=0||openRuins.GetComponentsInChildren<MeshRenderer>(true).Length!=1)return false;
             foreach(var filter in openMarks.GetComponentsInChildren<MeshFilter>(true))foreach(var v in filter.sharedMesh.vertices)if(v.x*v.x+v.z*v.z>=ArenaRules.Radius*ArenaRules.Radius)return false;
             foreach(var beacon in beacons)if(beacon.activeSelf==expected)return false;
             if(expected&&(openStone.GetColor("_EmissionColor")!=Color.black||Mathf.Abs(ArenaMaterialPipeline.GetSmoothness(openStone)-OpenAtmosphereRules.BasaltSmoothness(game.Renderer.Quality,Application.isMobilePlatform))>.01f||openStone.color.maxColorComponent>(HasBasaltPbr?.87f:.31f)))return false;

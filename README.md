@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.34.0 — Zwiadowca Mi-Go (w przygotowaniu)
+
+- Nowy przeciwnik inspirowany mitologią Cthulhu: Mi-Go zwiastuje szarżę, wystrzeliwuje przechwytywalny pocisk i ma widoczny słaby punkt. Może pojawiać się jako elita.
+- Otwartą Otchłań otaczają sylwetki ruin oparte na istniejącym modelu z Blendera, z jedną dodatkową partią renderowania, bez kolizji i dodatkowego światła.
+- Import profili z 18 i 19 rodzajami przeciwników zachowuje dotychczasowe wpisy. Wymaga kompilacji Unity i testu rozgrywki przed wydaniem.
+
 ## 1.33.0 — Mistrzostwo i próby
 
 - Trzy trwałe rangi mistrzostwa każdej odblokowanej klasy, kupowane za PD po próbie. Dar klasowy wzmacnia broń startową w bieżącej próbie.

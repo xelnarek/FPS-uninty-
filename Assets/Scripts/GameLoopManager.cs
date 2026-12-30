@@ -788,6 +788,19 @@ namespace EmberArena
             if(Pool.ActiveRiftBolts!=0||Pool.ActiveEnemies!=0||!Pool.CanSpawnEnemy(EnemyKind.EchoStalker)){Debug.LogError("EMBER SMOKE FAIL: Echo pooled return");Application.Quit(227);yield break;}
             Debug.Log("EMBER ECHO PASS: actual imported mesh, four pooled stalkers, stationary tell, one bolt, cancellation and reuse");
 
+            // A real encounter: warning, committed damaging charge and a pooled bolt.
+            Restart();Pool.ResetAll();Pool.SpawnEnemy(EnemyKind.RuinHarbinger,new Vector3(0,1.2f,4.5f));
+            var herald=FindAnyObjectByType<RuinHarbinger>();
+            for(int i=0;i<200&&herald&&!herald.WindingUp;i++)herald.Tick(.04f);
+            if(!herald||!herald.WindingUp||Pool.ActiveRiftBolts!=0){Debug.LogError("EMBER SMOKE FAIL: Mi-Go warning");Application.Quit(243);yield break;}
+            hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"81-migo-warning.png"));
+            int beforeHerald=Vitality.Hp;for(int i=0;i<150&&herald&&!herald.Fired;i++)herald.Tick(.04f);
+            bool firedBolt=herald.Fired&&Pool.ActiveRiftBolts==1;
+            for(int i=0;i<30&&herald&&herald.Charging;i++)herald.Tick(.04f);
+            if(!firedBolt||Vitality.Hp>=beforeHerald){Debug.LogError("EMBER SMOKE FAIL: Mi-Go charge or bolt");Application.Quit(244);yield break;}
+            Pool.ReturnEnemy(herald);if(Pool.ActiveRiftBolts!=0||!Pool.CanSpawnEnemy(EnemyKind.RuinHarbinger)){Debug.LogError("EMBER SMOKE FAIL: Mi-Go pool cleanup");Application.Quit(245);yield break;}
+            Debug.Log("EMBER MYTHOS PASS: visible warning, damaging charge, interceptable bolt and pool cleanup");
+
             ResetRun();GameTime=15;for(int i=0;i<4;i++)Score.Kill();
             Vitality.TakeHit(30);int preSealHp=Vitality.Hp;int preSealXp=Rewards.Earned;ApplyCheckpoint();ApplyCheckpoint();
             hud.Tick(GameTime,CurrentRecord);
