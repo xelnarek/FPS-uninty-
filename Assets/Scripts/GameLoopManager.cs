@@ -66,6 +66,7 @@ namespace EmberArena
         public ObjectPool Pool {get;private set;}
         public RetroRenderer Renderer {get;private set;}
         AbyssWatchers watchers;
+        LivingArchitecture livingArchitecture;
         public GameObject Arena {get;private set;}
         public float GameTime {get;private set;}
         public float BestTime=>Mathf.Max(best,classicBest); public float ClassicBest=>classicBest;public int WaveNumber=>director!=null?director.WaveNumber:1;
@@ -99,7 +100,7 @@ namespace EmberArena
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
             Player=new GameObject("Player").AddComponent<PlayerController>();Player.transform.SetParent(transform,false);Player.Setup(this,Assets);
-            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);Showcase=new MenuShowcase(this,Assets);watchers=gameObject.AddComponent<AbyssWatchers>();watchers.Setup(this,Assets);
+            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);Showcase=new MenuShowcase(this,Assets);watchers=gameObject.AddComponent<AbyssWatchers>();watchers.Setup(this,Assets);livingArchitecture=gameObject.AddComponent<LivingArchitecture>();livingArchitecture.Setup(this,Assets);
             Pool=gameObject.AddComponent<ObjectPool>();Pool.Setup(this,Assets);director=new SpawnDirector(this);Powerups=new RelicField(this,Assets);
             if(!FindAnyObjectByType<EventSystem>()){var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(transform,false);}
             hud=new GameObject("Crisp HUD",typeof(RectTransform)).AddComponent<ArenaHud>();hud.transform.SetParent(transform,false);hud.Setup(this,Assets,Player);
@@ -532,6 +533,15 @@ namespace EmberArena
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"42-diagnostics.png"));
             BeginOrRestart();Restart();if(Diagnostics.PointsAt(0)>=0||Diagnostics.Frames!=0){Debug.LogError("EMBER SMOKE FAIL: stale diagnostics");Application.Quit(172);yield break;}
             Debug.Log("EMBER DIAGNOSTICS PASS: actual milestone, recent valid frames, pause card and reset");
+            bool livingMotion=Player.ReduceMotion;int livingQuality=Renderer.Quality;
+            Renderer.SetQuality(2);Player.SetReduceMotion(false);GameTime=18;float phaseBefore=livingArchitecture.SmokePhase();
+            GameTime=19;if(phaseBefore<=0||Mathf.Abs(phaseBefore-livingArchitecture.SmokePhase())<.2f||!livingArchitecture.VerifySmoke()){Debug.LogError("EMBER SMOKE FAIL: living architecture mesh, visibility or pulse");Application.Quit(173);yield break;}
+            Player.SetReduceMotion(true);if(livingArchitecture.SmokePhase()!=0){Debug.LogError("EMBER SMOKE FAIL: motion-safe architecture");Application.Quit(174);yield break;}
+            Player.SetReduceMotion(false);Renderer.SetQuality(0);if(livingArchitecture.SmokePhase()!=0){Debug.LogError("EMBER SMOKE FAIL: low quality architecture");Application.Quit(175);yield break;}
+            Renderer.SetQuality(2);GameTime=23;livingArchitecture.SmokePhase();hud.Tick(GameTime,CurrentRecord);
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"43-living-cathedral.png"));
+            Player.SetReduceMotion(livingMotion);Renderer.SetQuality(livingQuality);Restart();
+            Debug.Log("EMBER LIVING CATHEDRAL PASS: single mesh, safe radius, pulse, camera and motion-safe presets");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.

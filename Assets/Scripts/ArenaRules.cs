@@ -779,6 +779,22 @@ namespace EmberArena
         public static float Motion(float seconds,bool reduced)=>reduced?0f:Math.Max(0,Valid(seconds,0));
     }
 
+    // Fixed visual budget. The breathing skin never enters the playable arena.
+    public static class LivingArchitectureRules
+    {
+        public const int Pillars=12, VertexBudget=4096;
+        public const float InnerRadius=26.5f, MaxReach=.5f;
+        static float Valid(float x,float fallback)=>float.IsNaN(x)||float.IsInfinity(x)?fallback:x;
+        public static float Phase(float seconds,bool reduced,int quality)
+            =>reduced||quality<=0?0f:Math.Max(0,Valid(seconds,0))*.73f%6.283185f;
+        public static float Intensity(float sanity,bool boss,bool reduced,int quality)
+        {
+            if(reduced||quality<=0)return .36f;
+            float s=Math.Max(0,Math.Min(100,Valid(sanity,100)));
+            return Math.Min(1f,.42f+(100-s)*.0042f+(boss?.16f:0f));
+        }
+    }
+
     // Shared HUD slot metrics: measured from the top of the safe area.
     public static class SanityHudLayout
     {
