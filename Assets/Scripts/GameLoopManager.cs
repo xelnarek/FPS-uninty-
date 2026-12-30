@@ -640,12 +640,16 @@ namespace EmberArena
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"47-visual-depth-high.png"));
             Renderer.SetQuality(0);foreach(var e in visualEnemies)if(!e.VerifySmokeContact()){Debug.LogError("EMBER SMOKE FAIL: low quality contact");Application.Quit(192);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"48-visual-depth-low.png"));
+            if(!Renderer.VerifySmokeColorGrade()){Debug.LogError("EMBER SMOKE FAIL: cinematic color grade");Application.Quit(196);yield break;}
+            Debug.Log("EMBER COLOR GRADE PASS: high/medium/low grading, desktop selective glow, mobile bloom bypass and dynamic abyss/ember tone");
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"49-color-grade-high.png"));
+            Renderer.SetQuality(0);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"50-color-grade-low.png"));
             Renderer.SetQuality(2);Pool.ResetAll();
             if(!ArenaDressing.Verify(transform)){Debug.LogError("EMBER SMOKE FAIL: cathedral field dressing");Application.Quit(193);yield break;}
             Debug.Log("EMBER DRESSING PASS: 12 woven banners, 8 suspended chain reliquaries, 36 low floor fragments, 12 floor fractures, batched and collider/light free");
             Debug.Log("EMBER VISUAL DEPTH PASS: shared smooth meshes, 1024 textures, pixel budget, three contacts on high/low, one real shadow key");
             if(!Pool.VerifySmokeSolidBodies()){Debug.LogError("EMBER SMOKE FAIL: solid player and enemy bodies");Application.Quit(194);yield break;}
-            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"49-solid-bodies.png"));
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"51-solid-bodies.png"));
             if(!Pool.VerifySmokeProjectileCollision()){Debug.LogError("EMBER SMOKE FAIL: opposing projectile interception");Application.Quit(195);yield break;}
             Debug.Log("EMBER COLLISION BODIES PASS: swept hero capsule, separate coincident enemies, opposing projectile hit with no duplicate reward");
 

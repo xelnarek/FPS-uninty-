@@ -16,6 +16,12 @@ namespace EmberArena
         public int Width=>target?target.width:0;public int Height=>target?target.height:0;public int Quality {get;private set;}
         public string QualityName=>Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
+        static readonly int GradeStrengthId=Shader.PropertyToID("_GradeStrength");
+        static readonly int VignetteStrengthId=Shader.PropertyToID("_VignetteStrength");
+        static readonly int BloomStrengthId=Shader.PropertyToID("_BloomStrength");
+        static readonly int AbyssToneId=Shader.PropertyToID("_AbyssTone");
+        static readonly int EmberHeatId=Shader.PropertyToID("_EmberHeat");
+        Material gradeMaterial;
         float heat,ambientBase=1f,fogBase=.022f;Color moodFog=new Color(.014f,.010f,.025f); Light[] arenaLights;float[] arenaIntensities; bool nightContext; public int Darkness{get;private set;}=1;public int ActiveDarkness=>nightContext?Darkness:0; static readonly int AbyssId=Shader.PropertyToID("_Abyss");
         public bool SanityEffects{get;private set;}=true;
         readonly GameObject[] phantoms=new GameObject[2];
@@ -141,6 +147,7 @@ namespace EmberArena
             RenderSettings.fogColor=mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
             RenderSettings.fogDensity=mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
             if(sky){sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);}
+            if(gradeMaterial){gradeMaterial.SetFloat(AbyssToneId,mode*.5f);gradeMaterial.SetFloat(EmberHeatId,heat);}
             if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){var l=arenaLights[i];float scale=l.type==LightType.Directional?(l.name=="Cold rim light"?VisualDepthRules.Rim(mode):VisualDepthRules.Key(mode)):VisualDepthRules.Beacon(mode);l.intensity=arenaIntensities[i]*scale;}
         }
         public void Eclipse(float dt,float seconds,bool boss,bool overdrive,bool reducedMotion){
@@ -173,7 +180,10 @@ namespace EmberArena
             canvasObject=new GameObject("Retro output",typeof(RectTransform),typeof(Canvas));var c=canvasObject.GetComponent<Canvas>();c.renderMode=RenderMode.ScreenSpaceOverlay;c.sortingOrder=0;
             var black=new GameObject("Letterbox",typeof(RectTransform),typeof(Image));black.transform.SetParent(c.transform,false);Stretch(black.GetComponent<RectTransform>());black.GetComponent<Image>().color=Color.black;black.GetComponent<Image>().raycastTarget=false;
             var image=new GameObject("Point filtered frame",typeof(RectTransform),typeof(RawImage),typeof(AspectRatioFitter));image.transform.SetParent(c.transform,false);Stretch(image.GetComponent<RectTransform>());
-            output=image.GetComponent<RawImage>();output.raycastTarget=false;fit=image.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fit.aspectRatio=16f/9f;SetQuality(Mathf.Clamp(PlayerPrefs.GetInt("emberarena.render",1),0,2));
+            output=image.GetComponent<RawImage>();output.raycastTarget=false;
+            var gradeShader=Resources.Load<Shader>("AbyssColorGrade");
+            if(gradeShader&&gradeShader.isSupported){gradeMaterial=new Material(gradeShader){name="Ember cinematic color grade"};output.material=gradeMaterial;}
+            fit=image.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fit.aspectRatio=16f/9f;SetQuality(Mathf.Clamp(PlayerPrefs.GetInt("emberarena.render",1),0,2));
         }
         public void SetQuality(int value){
             Quality=Mathf.Clamp(value,0,2);governor.Reset();
@@ -198,7 +208,19 @@ namespace EmberArena
             world.allowMSAA=!adaptive&&Quality>0;
             ambientBase=Quality==0?.90f:Quality==1?1f:1.10f;
             fogBase=Quality==0?.026f:.022f;
+            ApplyColorGrade();
             ApplyAtmosphere();
+        }
+        void ApplyColorGrade(){
+            if(!gradeMaterial)return;
+            float strength=Quality==0?.42f:Quality==1?.72f:1f;
+            float vignette=Quality==0?.022f:Quality==1?.040f:.058f;
+            float bloom=!adaptive&&Quality==2?.15f:0f;
+            gradeMaterial.SetFloat(GradeStrengthId,strength);
+            gradeMaterial.SetFloat(VignetteStrengthId,vignette);
+            gradeMaterial.SetFloat(BloomStrengthId,bloom);
+            gradeMaterial.SetFloat(AbyssToneId,ActiveDarkness*.5f);
+            gradeMaterial.SetFloat(EmberHeatId,heat);
         }
         void Resize(int w,int h,bool adapt){
             int height=adapt?VisualDepthRules.BudgetHeight(governor.Height(Quality,h),w,h):Quality==0?360:Quality==1?720:1080;
@@ -224,6 +246,26 @@ namespace EmberArena
             if(!adaptive&&(Screen.width!=screenW||Screen.height!=screenH))Resize(Screen.width,Screen.height,false);
 #endif
             if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH;if(game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;if(resize)Resize(Screen.width,Screen.height,true);}
+        public bool VerifySmokeColorGrade(){
+            if(!game.SmokeMode||!gradeMaterial||!gradeMaterial.shader.isSupported||output.material!=gradeMaterial)return false;
+            int previous=Quality;
+            SetQuality(0);
+            bool low=Mathf.Abs(gradeMaterial.GetFloat(GradeStrengthId)-.42f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f;
+            SetQuality(1);
+            bool medium=Mathf.Abs(gradeMaterial.GetFloat(GradeStrengthId)-.72f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(VignetteStrengthId)-.040f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f;
+            SetQuality(2);
+            bool high=Mathf.Abs(gradeMaterial.GetFloat(GradeStrengthId)-1f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(VignetteStrengthId)-.058f)<.001f;
+            bool bloom=adaptive?Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f:
+                gradeMaterial.GetFloat(BloomStrengthId)>=.14f;
+            bool mood=Mathf.Abs(gradeMaterial.GetFloat(AbyssToneId)-ActiveDarkness*.5f)<.001f&&
+                Mathf.Abs(gradeMaterial.GetFloat(EmberHeatId)-heat)<.001f;
+            SetQuality(previous);
+            return low&&medium&&high&&bloom&&mood;
+        }
         public bool VerifySmokeAspect(){int q=Quality;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1800)<=2&&Height==810;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-364)<=2&&Height==810;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;Resize(Screen.width,Screen.height,adaptive);return pass;}
         public bool VerifySmokeLighting()
         {
@@ -253,6 +295,7 @@ namespace EmberArena
             if(veil)Destroy(veil);
             if(mist)Destroy(mist);
             if(sky)Destroy(sky);
+            if(gradeMaterial)Destroy(gradeMaterial);
             if(world)world.targetTexture=null;
             if(target){target.Release();Destroy(target);}
             if(canvasObject)Destroy(canvasObject);
