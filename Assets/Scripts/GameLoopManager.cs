@@ -692,6 +692,8 @@ namespace EmberArena
             Pool.ResetAll();
             // Identical floor geometry in the two presentations. In the new
             // open variant, put one armed target on each cardinal heading.
+            if(!Presentation.HasBasaltPbr){Debug.LogError("EMBER SMOKE FAIL: missing basalt PBR material or maps");Application.Quit(209);yield break;}
+            Debug.Log("EMBER BASALT PASS: native material and three texture references");
             Player.ResetPlayer();var originalFloorCollider=Arena.GetComponent<MeshCollider>();Presentation.SetMode(1);
             yield return new WaitForEndOfFrame(); // Let LateUpdate hide the cathedral-only atmosphere before capturing.
             Pool.ResetAll();

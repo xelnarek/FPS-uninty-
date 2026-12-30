@@ -16,6 +16,7 @@ namespace EmberArena
         bool applied;
         public int Mode {get;private set;}
         public bool OpenActive {get;private set;}
+        public bool HasBasaltPbr {get;private set;}
         public string Name=>Mode==1?"OTCHŁAŃ":"KATEDRA";
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {
@@ -25,10 +26,12 @@ namespace EmberArena
             floor=game.Arena.GetComponent<Renderer>();originalFloor=floor.sharedMaterial;
             var cliff=transform.Find("Stone platform cliff edge");if(cliff){rim=cliff.GetComponent<Renderer>();if(rim)originalRim=rim.sharedMaterial;}
             foreach(Transform node in transform)if(node.name=="Arena beacon")beacons.Add(node.gameObject);
-            openStone=assets.Own(new Material(originalFloor){name="Open abyss dark slate"});
+            var basalt=Resources.Load<Material>("OpenBasaltAnchor");
+            HasBasaltPbr=basalt&&basalt.mainTexture&&basalt.GetTexture("_BumpMap")&&basalt.GetTexture("_MetallicGlossMap");
+            openStone=assets.Own(new Material(HasBasaltPbr?basalt:originalFloor){name="Open abyss dark slate"});
             // Retain the imported tiling and normal detail but remove the daylit
             // albedo, emissive wash and specular sheen from the open platform.
-            openStone.color=new Color(.30f,.285f,.275f,1f);
+            openStone.color=HasBasaltPbr?new Color(.86f,.86f,.86f,1f):new Color(.30f,.285f,.275f,1f);
             openStone.SetColor("_EmissionColor",Color.black);
             openStone.DisableKeyword("_EMISSION");
             openStone.SetFloat("_Glossiness",.08f);
@@ -78,7 +81,7 @@ namespace EmberArena
             if(openMarks.GetComponentsInChildren<Collider>(true).Length!=0||openMarks.GetComponentsInChildren<Light>(true).Length!=0)return false;
             foreach(var filter in openMarks.GetComponentsInChildren<MeshFilter>(true))foreach(var v in filter.sharedMesh.vertices)if(v.x*v.x+v.z*v.z>=ArenaRules.Radius*ArenaRules.Radius)return false;
             foreach(var beacon in beacons)if(beacon.activeSelf==expected)return false;
-            if(expected&&(openStone.GetColor("_EmissionColor")!=Color.black||openStone.GetFloat("_Glossiness")>.09f||openStone.color.maxColorComponent>.31f))return false;
+            if(expected&&(openStone.GetColor("_EmissionColor")!=Color.black||openStone.GetFloat("_Glossiness")>.09f||openStone.color.maxColorComponent>(HasBasaltPbr?.87f:.31f)))return false;
             return game.Renderer.VerifySmokeOpenAtmosphere(expected);
         }
     }
