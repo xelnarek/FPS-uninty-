@@ -110,6 +110,13 @@ namespace EmberArena
         }
         public void Reset(){Stage=1;}
     }
+    // A presentation choice only: the floor, enemy spawn rules and rankings stay identical.
+    public static class OpenArenaRules
+    {
+        public static int Mode(int value)=>Math.Max(0,Math.Min(1,value));
+        public static bool OpenDuringRun(int mode,bool mainMenu,bool prologue)=>Mode(mode)==1&&!mainMenu&&!prologue;
+        public static bool MarkInside(float radius,float halfWidth)=>!float.IsNaN(radius)&&!float.IsNaN(halfWidth)&&radius>=0&&halfWidth>0&&radius+halfWidth<=ArenaRules.Radius-.08f;
+    }
     public static class ArenaControlRules
     {
         public const int LayoutCount=4;

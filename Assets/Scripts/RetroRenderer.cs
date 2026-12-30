@@ -148,13 +148,14 @@ namespace EmberArena
         }
         public void SetDarkness(int preset){Darkness=AbyssLightRules.Preset(preset);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.darkness",Darkness);PlayerPrefs.Save();}ApplyAtmosphere();}
         public void SetNightContext(bool active){if(nightContext==active)return;nightContext=active;ApplyAtmosphere();}
+        public void RefreshPresentation(){ApplyAtmosphere();}
         void ApplyAtmosphere(bool staticLights=true){
             int mode=ActiveDarkness;float ambient=AbyssLightRules.Ambient(mode);
             if(staticLights){RenderSettings.ambientSkyColor=new Color(.49f,.52f,.63f)*ambient;RenderSettings.ambientEquatorColor=new Color(.30f,.32f,.40f)*ambient;RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f)*ambient;}
             RenderSettings.ambientIntensity=ambientBase*(1f-heat*.18f);
             RenderSettings.fogColor=mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
             RenderSettings.fogDensity=mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
-            if(sky){sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);}
+            if(sky){sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat("_OpenArena",game.Presentation&&game.Presentation.OpenActive?1f:0f);}
             if(gradeMaterial){gradeMaterial.SetFloat(AbyssToneId,mode*.5f);gradeMaterial.SetFloat(EmberHeatId,heat);}
             if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){var l=arenaLights[i];float scale=l.type==LightType.Directional?(l.name=="Cold rim light"?VisualDepthRules.Rim(mode):VisualDepthRules.Key(mode)):VisualDepthRules.Beacon(mode);l.intensity=arenaIntensities[i]*scale;}
         }

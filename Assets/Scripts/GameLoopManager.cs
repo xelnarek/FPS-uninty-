@@ -17,7 +17,7 @@ namespace EmberArena
         public int DiagnosticCap=>diagnosticCap;
         public readonly ClassPower Ultimate=new ClassPower();
         public readonly SanityClock Sanity=new SanityClock();
-        public readonly RunVitality Vitality=new RunVitality(); public readonly ArenaStages Stages=new ArenaStages(); public GameObject GuardRing{get;private set;}
+        public readonly RunVitality Vitality=new RunVitality(); public readonly ArenaStages Stages=new ArenaStages(); public GameObject GuardRing{get;private set;} public OpenArenaPresentation Presentation{get;private set;}
         public readonly ArenaEventClock ArenaEvents=new ArenaEventClock(0);
         public float FireRate=>Relics.FireRate*ArenaEvents.FireRate;
         public bool AtRest=>MainMenu||state==State.Dead;
@@ -134,7 +134,7 @@ namespace EmberArena
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
             Player=new GameObject("Player").AddComponent<PlayerController>();Player.transform.SetParent(transform,false);Player.Setup(this,Assets);
-            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);Showcase=new MenuShowcase(this,Assets);watchers=gameObject.AddComponent<AbyssWatchers>();watchers.Setup(this,Assets);livingArchitecture=gameObject.AddComponent<LivingArchitecture>();livingArchitecture.Setup(this,Assets);
+            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);Showcase=new MenuShowcase(this,Assets);watchers=gameObject.AddComponent<AbyssWatchers>();watchers.Setup(this,Assets);livingArchitecture=gameObject.AddComponent<LivingArchitecture>();livingArchitecture.Setup(this,Assets);Presentation=gameObject.AddComponent<OpenArenaPresentation>();Presentation.Setup(this,Assets);
             Pool=gameObject.AddComponent<ObjectPool>();Pool.Setup(this,Assets);director=new SpawnDirector(this);Powerups=new RelicField(this,Assets);Bell=new BellHunt(this);
             if(!FindAnyObjectByType<EventSystem>()){var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(transform,false);}
             hud=new GameObject("Crisp HUD",typeof(RectTransform)).AddComponent<ArenaHud>();hud.transform.SetParent(transform,false);hud.Setup(this,Assets,Player);
@@ -682,6 +682,25 @@ namespace EmberArena
             hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"56-blender-elites.png"));
             Debug.Log("EMBER BLENDER ART PASS: three authored enemy shells and glyph meshes, imported texture atlases, 12 batched cathedral columns, actual armed enemy lineup");
             Pool.ResetAll();
+            // Identical floor geometry in the two presentations. In the new
+            // open variant, put one armed target on each cardinal heading.
+            Player.ResetPlayer();var originalFloorCollider=Arena.GetComponent<MeshCollider>();Presentation.SetMode(1);
+            if(!Presentation.VerifySmoke(true)){Debug.LogError("EMBER SMOKE FAIL: open arena presentation");Application.Quit(203);yield break;}
+            var headings=new[]{0f,90f,180f,270f};
+            foreach(float angle in headings){Vector3 p=Quaternion.Euler(0,angle,0)*Vector3.forward*8+Vector3.up*1.1f;if(!Pool.SpawnEnemy(EnemyKind.SkullI,p)){Debug.LogError("EMBER SMOKE FAIL: open arena cardinal target spawn");Application.Quit(204);yield break;}}
+            var cardinal=FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
+            if(cardinal.Length!=4){Debug.LogError("EMBER SMOKE FAIL: open arena target count");Application.Quit(205);yield break;}
+            foreach(var e in cardinal)for(int i=0;i<32&&!e.Armed;i++)e.Tick(.05f);
+            if(Array.Exists(cardinal,e=>!e.Armed)){Debug.LogError("EMBER SMOKE FAIL: open arena target armed");Application.Quit(206);yield break;}
+            for(int i=0;i<headings.Length;i++){Vector3 p=Quaternion.Euler(0,headings[i],0)*Vector3.forward*8+Vector3.up*1.1f;cardinal[i].transform.SetPositionAndRotation(p,Quaternion.LookRotation(new Vector3(-p.x,0,-p.z)));}
+            for(int i=0;i<headings.Length;i++){
+                Player.transform.rotation=Quaternion.Euler(0,headings[i],0);Player.View.transform.localRotation=Quaternion.identity;
+                var viewport=Player.View.WorldToViewportPoint(cardinal[i].Aim);
+                if(viewport.z<=0||viewport.x<.42f||viewport.x>.58f||!Presentation.VerifySmoke(true)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: open arena heading "+headings[i]);Application.Quit(207);yield break;}
+                hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,(57+i)+"-open-arena-"+headings[i]+".png"));
+            }
+            Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}
+            Debug.Log("EMBER OPEN ARENA PASS: four cardinal target views, same physical floor and guard, reversible cathedral presentation");Pool.ResetAll();
 
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
@@ -766,6 +785,7 @@ namespace EmberArena
         {
             if(!initialized)return;
             if(startup.Active){startup.Tick(Time.unscaledDeltaTime);return;}
+            Presentation.Refresh();
             Renderer.SetNightContext(!MainMenu&&!Prologue.Active);if(Prologue.Active){Prologue.Tick(Time.unscaledDeltaTime);return;}
             Showcase.SetVisible(MainMenu);Showcase.Tick(Time.unscaledTime);
             if(Player.Hand.gameObject.activeSelf==MainMenu)Player.Hand.gameObject.SetActive(!MainMenu);
