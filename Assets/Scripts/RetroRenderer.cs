@@ -17,6 +17,60 @@ namespace EmberArena
         public string QualityName=>Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
         float heat,ambientBase=1f,fogBase=.022f;Color moodFog=new Color(.014f,.010f,.025f); Light[] arenaLights;float[] arenaIntensities; bool nightContext; public int Darkness{get;private set;}=1;public int ActiveDarkness=>nightContext?Darkness:0; static readonly int AbyssId=Shader.PropertyToID("_Abyss");
+        public bool SanityEffects{get;private set;}=true;
+        readonly GameObject[] phantoms=new GameObject[2];
+        Material phantomMaterial;float sanityTint;bool phantomShown;
+        public int VisiblePhantoms{get{int n=0;foreach(var ghost in phantoms)if(ghost&&ghost.activeSelf)n++;return n;}}
+        void BuildPhantoms(){
+            var shader=Resources.Load<Shader>("PhantomVeil");
+            if(!shader||!shader.isSupported)return;
+            phantomMaterial=new Material(shader);
+            for(int i=0;i<phantoms.Length;i++){
+                var ghost=game.Assets.MeshObject(transform,"Powidok Otchłani "+i,game.Assets.SkullShell,phantomMaterial,Vector3.zero);
+                var mesh=ghost.GetComponent<MeshRenderer>();mesh.shadowCastingMode=ShadowCastingMode.Off;mesh.receiveShadows=false;
+                ghost.transform.localScale=Vector3.one*(1.9f-i*.3f);ghost.SetActive(false);phantoms[i]=ghost;
+            }
+        }
+        public void SetSanityEffects(bool value){
+            SanityEffects=value;
+            if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.sanityfx",value?1:0);PlayerPrefs.Save();}
+            if(!value)ClearSanityEffects();
+        }
+        public void ClearSanityEffects(){
+            foreach(var ghost in phantoms)if(ghost&&ghost.activeSelf)ghost.SetActive(false);
+            if(phantomShown&&game&&game.Audio)game.Audio.StopWhisper();
+            phantomShown=false;sanityTint=0;
+            if(output)output.color=Color.white;
+        }
+        public void UpdateSanity(float dt,bool pulse){
+            if(!SanityEffects||game.Player.ReduceMotion||!game.Playing){ClearSanityEffects();return;}
+            var sanity=game.Sanity;
+            sanityTint=Mathf.MoveTowards(sanityTint,sanity.Stage==2?1f:sanity.Stage==1?.3f:0f,dt*1.8f);
+            output.color=Color.Lerp(Color.white,new Color(.84f,.77f,1f),sanityTint);
+            if(pulse&&phantomMaterial){
+                var p=game.Player.transform;var forward=p.forward;
+                for(int i=0;i<phantoms.Length;i++){
+                    var ghost=phantoms[i];if(!ghost)continue;
+                    var direction=Quaternion.AngleAxis(i==0?-23f:26f,Vector3.up)*forward;
+                    var where=p.position+direction*(7f+i*2f);
+                    var flat=Vector2.ClampMagnitude(new Vector2(where.x,where.z),20.5f);
+                    ghost.transform.position=new Vector3(flat.x,1.65f+i*.55f,flat.y);
+                    var face=p.position-ghost.transform.position;face.y=0;
+                    if(face.sqrMagnitude>.01f)ghost.transform.rotation=Quaternion.LookRotation(face);
+                    ghost.SetActive(true);
+                }
+                phantomShown=true;game.Audio.Play(Sfx.AbyssWhisper,p.position,.42f,1f,true);
+            }
+            if(phantomShown){
+                if(sanity.PhantomRemaining<=0f){foreach(var ghost in phantoms)if(ghost)ghost.SetActive(false);phantomShown=false;game.Audio.StopWhisper();}
+                else phantomMaterial.SetFloat("_Fade",Mathf.Min(1,Mathf.Min(sanity.PhantomRemaining/.45f,(2.4f-sanity.PhantomRemaining)/.35f)));
+            }
+        }
+        public bool VerifySmokePhantoms(){
+            if(!game.SmokeMode||!phantomMaterial||VisiblePhantoms!=2||!game.Audio.Clip(Sfx.AbyssWhisper))return false;
+            foreach(var ghost in phantoms)if(ghost.GetComponentInChildren<Collider>()||ghost.GetComponentInChildren<EnemyBase>()||new Vector2(ghost.transform.position.x,ghost.transform.position.z).magnitude>20.6f)return false;
+            return true;
+        }
         Transform curtain;
         Mesh veilMesh;
         Material veil;
@@ -58,6 +112,7 @@ namespace EmberArena
             curtain=shell.transform;shell.SetActive(false);
         }
         void LateUpdate(){
+            if(game&&(phantomShown||sanityTint>0)&&(!game.Playing||game.Player.ReduceMotion))ClearSanityEffects();
             if(!curtain||!world)return;
             bool show=ActiveDarkness>0;
             if(show!=curtain.gameObject.activeSelf)curtain.gameObject.SetActive(show);
@@ -110,7 +165,7 @@ namespace EmberArena
             previousAmbientIntensity=RenderSettings.ambientIntensity;previousReflectionIntensity=RenderSettings.reflectionIntensity;
             previousFog=RenderSettings.fog;previousFogMode=RenderSettings.fogMode;previousFogColor=RenderSettings.fogColor;
             previousFogDensity=RenderSettings.fogDensity;previousSkybox=RenderSettings.skybox;capturedRenderSettings=true;
-            BuildCurtain();
+            BuildCurtain();SanityEffects=game.SmokeMode||PlayerPrefs.GetInt("emberarena.sanityfx",1)!=0;BuildPhantoms();
             world.clearFlags=CameraClearFlags.Skybox;world.backgroundColor=new Color(.055f,.040f,.071f);world.allowHDR=false;world.nearClipPlane=.07f;world.farClipPlane=85;
 
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.49f,.52f,.63f);RenderSettings.ambientEquatorColor=new Color(.30f,.32f,.40f);RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f);RenderSettings.ambientIntensity=1f;RenderSettings.reflectionIntensity=0;var horizon=Resources.Load<Shader>("AbyssHorizon");if(horizon){sky=new Material(horizon);RenderSettings.skybox=sky;}else{RenderSettings.skybox=null;world.clearFlags=CameraClearFlags.SolidColor;}RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;RenderSettings.fogColor=new Color(.055f,.040f,.071f);RenderSettings.fogDensity=.022f;
@@ -183,6 +238,7 @@ namespace EmberArena
         }
         public bool VerifyArt()=>sky&&sky.shader.isSupported&&Width>=1280&&Height>=720;public static void Stretch(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
         void OnDestroy(){
+            if(phantomMaterial)Destroy(phantomMaterial);
             if(curtain)Destroy(curtain.gameObject);
             if(veilMesh)Destroy(veilMesh);
             if(veil)Destroy(veil);
