@@ -17,3 +17,5 @@ Więcej rozpoznawalnych sylwetek i zachowań, animowane dłonie, ograniczona bud
 
 ## Etap 5 – technologia (ciągła)
 Prawdziwy pomiar FPS na fizycznym Androidzie, budżety baterii/pamięci i puli, rozkład sterowania, kompatybilny podpis APK, kopie/zapisy postaci i test migracji. Automatyczny licznik FPS nie jest dowodem testu fizycznego urządzenia.
+
+- 1.14.0: lokalne filmowe intro dostarczone przez autora, przed menu, bez zmieniania prologu fabularnego; natywne odtworzenie i APK wymagają weryfikacji.

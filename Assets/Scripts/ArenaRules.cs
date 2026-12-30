@@ -632,4 +632,52 @@ namespace EmberArena
         public static bool CanJump(float buffer,bool grounded,float coyote)=>buffer>0&&(grounded||coyote>0);
         public static int TapBurstRemaining(int count)=>Math.Max(0,count-1);
     }
+    // A boot film is strictly optional to the game and consumes no saved progress.
+    public sealed class StartupIntroGate
+    {
+        bool started;
+        float waiting,playing;
+        public bool Active {get;private set;}
+        public bool Begin(){if(started)return false;started=Active=true;return true;}
+        public bool Finish(){if(!Active)return false;Active=false;return true;}
+        public bool Tick(float dt,bool prepared)
+        {
+            if(!Active||float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return false;
+            if(prepared)playing+=dt;else waiting+=dt;
+            return (waiting>=8f||playing>=18f)&&Finish();
+        }
+    }
+    // Decoder-independent, bounded 24fps frame stream; length prefixes are checked before copying.
+    public sealed class StartupFramePack
+    {
+        public const int FramesPerPack=60, PackCount=4, TotalFrames=240;
+        readonly byte[] data;
+        readonly int[] offsets,lengths;
+        StartupFramePack(byte[] bytes,int[] at,int[] sizes){data=bytes;offsets=at;lengths=sizes;}
+        public static int FrameAt(float seconds)
+        {
+            if(float.IsNaN(seconds)||seconds<=0)return 0;
+            if(seconds>=10f)return TotalFrames-1;
+            return (int)(seconds*24f);
+        }
+        static int Int32(byte[] bytes,int index)=>bytes[index]|(bytes[index+1]<<8)|(bytes[index+2]<<16)|(bytes[index+3]<<24);
+        public static bool TryRead(byte[] bytes,int count,out StartupFramePack pack)
+        {
+            pack=null;
+            if(bytes==null||count<1||count>FramesPerPack||bytes.Length<8+4*count||
+               bytes[0]!=69||bytes[1]!=77||bytes[2]!=66||bytes[3]!=49||Int32(bytes,4)!=count)return false;
+            var at=new int[count];var sizes=new int[count];int offset=8+4*count;
+            for(int i=0;i<count;i++){
+                int length=Int32(bytes,8+i*4);
+                if(length<=0||length>bytes.Length-offset)return false;
+                at[i]=offset;sizes[i]=length;offset+=length;
+            }
+            if(offset!=bytes.Length)return false;
+            pack=new StartupFramePack(bytes,at,sizes);return true;
+        }
+        public byte[] Frame(int index){
+            if(index<0||index>=offsets.Length)return null;
+            var bytes=new byte[lengths[index]];Buffer.BlockCopy(data,offsets[index],bytes,0,bytes.Length);return bytes;
+        }
+    }
 }
