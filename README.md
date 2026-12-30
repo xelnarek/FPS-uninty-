@@ -2,6 +2,14 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.22.0 — Głębia katedry i scenografia areny
+
+- 12 tkanych, postrzępionych chorągwi, 8 zawieszonych relikwiarzy na łańcuchach, niskie odłamki kamienia i rozgałęzione pęknięcia posadzki.
+- Detale są łączone w siedem statycznych siatek materiałowych. Nie dodają kolizji, świateł punktowych ani aktualizacji co klatkę; pozostają poza głównym polem walki lub nisko przy obrzeżu posadzki.
+- Ciepła paleta oksydowanej miedzi i ciemnego wina kontrastuje z chłodnym światłem krawędziowym. Nie zmieniono hitboxów, zachowania wrogów ani zapisów.
+- Uzupełnione miękkie cienie kontaktowe, rozdzielczość na Androidzie i wygładzone siatki z 1.21.0. Natywna kompilacja tej gałęzi nadal wymaga aktywacji Unity w GitHub Actions.
+
+
 ## 1.20.0 – Echo postaci
 
 **Przed zmianą telefonu lub reinstalacją** otwórz Ustawienia → Profil w menu głównym lub po śmierci. Wybierz **Kopiuj kod**, wklej go do swoich notatek i sprawdź, czy zaczyna się od `EMBER1.`. Sam schowek może zostać wyczyszczony przez system.
