@@ -23,7 +23,7 @@ namespace EmberArena
         {
             rank = TideRules.Rings(Kind);
             Visual.localScale = Vector3.one * BossEncounterRules.Scale(Kind);
-            var bell = Assets.MeshObject(Visual,"Drowned shell",Assets.SquidShell,Assets.Verdigris,Vector3.zero);
+            var bell = Assets.MeshObject(Visual,"Drowned shell",Assets.TideShell,Assets.TidePlating,Vector3.zero);
             bell.transform.localScale = new Vector3(.82f,.92f,.72f);
             MainRenderer = bell.GetComponent<Renderer>();
             AttachHit(Visual.gameObject,.64f);

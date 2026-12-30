@@ -1,51 +1,63 @@
 {
   "Squid": {
-    "vertices": 1570,
-    "triangles": 3072,
+    "vertices": 1662,
+    "triangles": 3216,
     "min": [
-      -0.6451,
+      -0.6481,
       -0.76,
-      -0.556
+      -0.5966
     ],
     "max": [
-      0.6451,
+      0.6311,
       0.8,
-      0.556
+      0.5258
     ],
     "uv": true,
-    "bytes": 43564
+    "bytes": 45900,
+    "components": 11,
+    "budget": 2050,
+    "atlas": 512,
+    "normal": 256
   },
   "Spider": {
-    "vertices": 1325,
-    "triangles": 2592,
+    "vertices": 1452,
+    "triangles": 2800,
     "min": [
       -0.54,
       -0.34,
-      -0.3922
+      -0.4161
     ],
     "max": [
-      0.54,
+      0.5071,
       0.35,
-      0.3711
+      0.3791
     ],
     "uv": true,
-    "bytes": 36764
+    "bytes": 40044,
+    "components": 11,
+    "budget": 1950,
+    "atlas": 512,
+    "normal": 256
   },
   "Oracle": {
-    "vertices": 1645,
-    "triangles": 3224,
+    "vertices": 1980,
+    "triangles": 3840,
     "min": [
-      -0.9376,
       -0.95,
-      -0.7883
+      -0.95,
+      -0.8
     ],
     "max": [
-      0.8957,
+      0.8991,
       0.93,
-      0.6504
+      0.6139
     ],
     "uv": true,
-    "bytes": 45676
+    "bytes": 54732,
+    "components": 13,
+    "budget": 2500,
+    "atlas": 1024,
+    "normal": 512
   },
   "EliteArmor": {
     "vertices": 368,
@@ -94,5 +106,65 @@
     ],
     "uv": true,
     "bytes": 7028
+  },
+  "Veil": {
+    "vertices": 2133,
+    "triangles": 4128,
+    "min": [
+      -1.1225,
+      -1.1,
+      -0.89
+    ],
+    "max": [
+      1.2029,
+      1.22,
+      0.7059
+    ],
+    "uv": true,
+    "bytes": 58908,
+    "components": 17,
+    "budget": 2500,
+    "atlas": 1024,
+    "normal": 512
+  },
+  "Tide": {
+    "vertices": 1806,
+    "triangles": 3488,
+    "min": [
+      -0.5907,
+      -0.76,
+      -0.5248
+    ],
+    "max": [
+      0.5646,
+      0.8,
+      0.5064
+    ],
+    "uv": true,
+    "bytes": 49836,
+    "components": 15,
+    "budget": 2300,
+    "atlas": 1024,
+    "normal": 512
+  },
+  "Centipede": {
+    "vertices": 805,
+    "triangles": 1536,
+    "min": [
+      -0.4422,
+      -0.3,
+      -0.3597
+    ],
+    "max": [
+      0.4765,
+      0.32,
+      0.3613
+    ],
+    "uv": true,
+    "bytes": 22108,
+    "components": 9,
+    "budget": 1050,
+    "atlas": 512,
+    "normal": 256
   }
 }

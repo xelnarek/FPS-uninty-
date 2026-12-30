@@ -27,6 +27,16 @@ namespace EmberArena
         Material bracerStyle;static readonly Color[] paletteColors={new Color(.07f,.065f,.08f),new Color(.46f,.23f,.08f),new Color(.08f,.42f,.29f),new Color(.39f,.17f,.52f)};
         public float groundFriction=MotionRules.GroundFriction, groundAccel=MotionRules.GroundAcceleration, airAccel=MotionRules.AirAcceleration, moveSpeed=MotionRules.GroundSpeed, gravity=24, jumpSpeed=MotionRules.JumpSpeed;
         float pitch,jumpBuffer,shake,coyote,bobPhase;Vector2 handSway;readonly Transform[] fingers=new Transform[4];
+        // One reusable hard-surface articulated scale replaces five smooth balls.
+        static Mesh GauntletScale(){
+            var outline=new[]{new Vector2(-.83f,-.48f),new Vector2(.83f,-.48f),new Vector2(1f,0),new Vector2(.64f,.60f),new Vector2(0,.85f),new Vector2(-.64f,.6f),new Vector2(-1,0)};
+            int n=outline.Length;var v=new Vector3[n*3+2];var uv=new Vector2[v.Length];float[] h={-.15f,.01f,.45f},factor={.85f,1,.62f};
+            for(int j=0;j<3;j++)for(int i=0;i<n;i++){var o=outline[i]*factor[j];v[j*n+i]=new Vector3(o.x,h[j],o.y);uv[j*n+i]=new Vector2(o.x*.45f+.5f,o.y*.45f+.5f);}
+            int floor=n*3,tip=floor+1;v[floor]=new Vector3(0,h[0],0);v[tip]=new Vector3(0,h[2],.2f);uv[floor]=uv[tip]=Vector2.one*.5f;
+            var tr=new int[n*18];int k=0;
+            for(int i=0;i<n;i++){int b=(i+1)%n;tr[k++]=floor;tr[k++]=i;tr[k++]=b;for(int j=0;j<2;j++){int a=j*n+i,c=j*n+b,d=(j+1)*n+b,e=(j+1)*n+i;tr[k++]=a;tr[k++]=d;tr[k++]=c;tr[k++]=a;tr[k++]=e;tr[k++]=d;}tr[k++]=tip;tr[k++]=2*n+b;tr[k++]=2*n+i;}
+            var mesh=new Mesh{name="Forged dorsal gauntlet scale",vertices=v,uv=uv,triangles=tr};mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
+        }
         public void Setup(GameLoopManager game,RetroAssets assets)
         {
             Game=game;FieldOfView=ArenaControlRules.Fov(PlayerPrefs.GetFloat("emberarena.fov",86));InvertY=PlayerPrefs.GetInt("emberarena.invertY",0)!=0;TouchLayout=ArenaControlRules.Layout(PlayerPrefs.GetInt("emberarena.touchLayout",0));TouchOpacity=ArenaControlRules.Opacity(PlayerPrefs.GetFloat("emberarena.touchOpacity",.78f));LookSensitivity=ArenaControlRules.Sensitivity(PlayerPrefs.GetFloat("emberarena.sensitivity",1));ReduceMotion=PlayerPrefs.GetInt("emberarena.reduceMotion",0)!=0;Body=gameObject.AddComponent<CharacterController>();Body.height=1.75f;Body.radius=.34f;Body.center=new Vector3(0,.875f,0);Body.stepOffset=.32f;Body.minMoveDistance=0;
@@ -40,13 +50,13 @@ namespace EmberArena
                 var proximal=assets.Primitive(joint,PrimitiveType.Capsule,"Glove first phalanx",assets.Ash,new Vector3(0,0,.043f),new Vector3(.045f,.055f,.045f));proximal.transform.localRotation=Quaternion.Euler(90,0,0);
                 var knuckle=assets.Primitive(joint,PrimitiveType.Sphere,"Copper knuckle guard",assets.Metal,new Vector3(0,.024f,.074f),new Vector3(.046f,.035f,.055f));
                 var tip=assets.Primitive(joint,PrimitiveType.Capsule,"Curved finger tip",assets.Obsidian,new Vector3(0,-.018f,.108f),new Vector3(.038f,.045f,.038f));tip.transform.localRotation=Quaternion.Euler(115,0,0);
-                var claw=assets.MeshObject(joint,"Small glint of talon",assets.Dagger,assets.Amber,new Vector3(0,-.032f,.145f));claw.transform.localRotation=Quaternion.Euler(110,0,0);claw.transform.localScale=new Vector3(.20f,.14f,.20f);
+                var claw=assets.MeshObject(joint,"Small glint of talon",assets.Dagger,assets.Metal,new Vector3(0,-.032f,.145f));claw.transform.localRotation=Quaternion.Euler(110,0,0);claw.transform.localScale=new Vector3(.20f,.14f,.20f);
             }
             var thumb=assets.Primitive(Hand,PrimitiveType.Capsule,"Articulated thumb",assets.Ash,new Vector3(-.13f,-.013f,.06f),new Vector3(.06f,.09f,.06f));thumb.transform.localRotation=Quaternion.Euler(65,32,-35);
             var wrist=assets.Primitive(Hand,PrimitiveType.Capsule,"Rounded engraved gauntlet cuff",assets.Obsidian,new Vector3(0,-.045f,-.16f),new Vector3(.24f,.126f,.20f));wrist.transform.localRotation=Quaternion.Euler(90,0,12);bracerStyle=assets.Own(new Material(assets.Obsidian));wrist.GetComponent<Renderer>().sharedMaterial=bracerStyle;SetPalette(0,Game.BestTime,false);SetPalette(PlayerPrefs.GetInt("emberarena.palette",0),Game.BestTime,false);
-            for(int i=-1;i<=1;i+=2){var inlay=assets.MeshObject(Hand,"Copper guard",assets.Dagger,assets.Amber,new Vector3(i*.11f,.025f,-.13f));inlay.transform.localScale=new Vector3(.43f,.36f,.48f);}
+            for(int i=-1;i<=1;i+=2){var inlay=assets.MeshObject(Hand,"Copper guard",assets.Dagger,assets.Metal,new Vector3(i*.11f,.025f,-.13f));inlay.transform.localScale=new Vector3(.43f,.36f,.48f);}
                         for(int j=0;j<3;j++){var seam=assets.MeshObject(Hand,"Chased bronze wrist band",assets.IrisRim,assets.Metal,new Vector3(0,-.039f,-.23f+j*.060f));seam.transform.localRotation=Quaternion.Euler(90,0,0);seam.transform.localScale=new Vector3(.113f,.10f,.09f);}
-            for(int j=0;j<5;j++){var plate=assets.Primitive(Hand,PrimitiveType.Sphere,"Overlapping dorsal scales",assets.Verdigris,new Vector3(0,.061f,-.07f+j*.040f),new Vector3(.155f,.032f,.070f));plate.transform.localRotation=Quaternion.Euler(0,0,(j-2)*3);}
+            var dorsalMesh=assets.Own(GauntletScale());for(int j=0;j<5;j++){var plate=assets.MeshObject(Hand,"Overlapping dorsal scales",dorsalMesh,j==0?assets.Metal:assets.Verdigris,new Vector3(0,.061f,-.07f+j*.040f));plate.transform.localScale=new Vector3(.08f,.055f,.036f);plate.transform.localRotation=Quaternion.Euler(0,0,(j-2)*3);}
             var emblem=assets.MeshObject(Hand,"Gauntlet rune",assets.Gem,assets.Verdigris,new Vector3(0,.063f,-.16f));emblem.transform.localScale=new Vector3(.28f,.12f,.29f);
             Weapon=gameObject.AddComponent<DaggerWeapon>();Weapon.Setup(game,this,assets);
             TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;aimPreferenceSet=!Game.SmokeMode&&PlayerPrefs.HasKey("emberarena.aimassist");AssistLevel=Game.SmokeMode?(TouchMode?2:0):

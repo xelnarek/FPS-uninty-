@@ -31,7 +31,7 @@ namespace EmberArena
             for(int i=0;i<Segments;i++){
                 var node=new GameObject("Centipede segment "+i);node.transform.SetParent(Visual,false);
                 var part=node.AddComponent<CentipedeSegment>();parts[i]=part;
-                Assets.MeshObject(node.transform,"Ridged chitin",Assets.CentipedeShell,Assets.Metal,Vector3.zero);
+                Assets.MeshObject(node.transform,"Ridged chitin",Assets.CentipedeShell,Assets.CentipedePlating,Vector3.zero);
                                 var gem=Assets.MeshObject(node.transform,"Segment gem",Assets.Gem,Assets.Ember,new Vector3(0,.35f,0));gem.transform.localScale=Vector3.one*.65f;
                 var crest=Assets.MeshObject(node.transform,"Layered dorsal armor",Assets.IrisRim,Assets.Verdigris,new Vector3(0,.045f,0));crest.transform.localScale=new Vector3(.40f,.48f,.33f);
                 if(i==0){for(int side=-1;side<=1;side+=2){Assets.Primitive(node.transform,PrimitiveType.Sphere,"Paired luminous eye",Assets.Amber,new Vector3(side*.17f,.12f,.34f),Vector3.one*.12f);var fang=Assets.MeshObject(node.transform,"Spined mandible",Assets.Tendril,Assets.Ash,new Vector3(side*.23f,-.10f,.36f));fang.transform.localRotation=Quaternion.Euler(65,0,side*32);fang.transform.localScale=new Vector3(.48f,.67f,.48f);}}

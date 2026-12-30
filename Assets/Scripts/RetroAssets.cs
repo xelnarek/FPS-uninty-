@@ -11,10 +11,10 @@ namespace EmberArena
         public Material ProjectileEmber,ProjectileAmber,ProjectileViolet,ProjectileCyan,ProjectileGreen,ProjectileCore;
         public Mesh Diadem,ForkedCrown,Helix,ShardSpine;
         public Mesh EliteArmorGlyph,EliteFrenzyGlyph,EliteBloodGlyph;
-        public Material SquidPlating,SpiderPlating,OraclePlating;
+        public Material SquidPlating,SpiderPlating,OraclePlating,VeilPlating,TidePlating,CentipedePlating;
         public bool ImportedBlenderShells{get;private set;}
         public Mesh Crescent,ImpactStar;
-        public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, Tendril, StoneRim;
+        public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, TideShell, Tendril, StoneRim;
         public Font Font { get; private set; } public bool ImportedSkull{get;private set;}
         public void Build()
         {
@@ -77,12 +77,19 @@ namespace EmberArena
             var spider=BlenderEnemyArt.Load("Spider",2500,new Vector3(.54f,.35f,.455f));
             var oracle=BlenderEnemyArt.Load("Oracle",2500,new Vector3(.95f,.95f,.80f));
             var squidColor=BlenderEnemyArt.Plating("Squid");var spiderColor=BlenderEnemyArt.Plating("Spider");var oracleColor=BlenderEnemyArt.Plating("Oracle");
-            ImportedBlenderShells=squid&&spider&&oracle&&squidColor&&spiderColor&&oracleColor;
+            var veil=BlenderEnemyArt.Load("Veil",2500,new Vector3(1.22f,1.22f,.89f));
+            var tide=BlenderEnemyArt.Load("Tide",2300,new Vector3(.675f,.8f,.60f));
+            var centipede=BlenderEnemyArt.Load("Centipede",1050,new Vector3(.52f,.32f,.41f));
+            var veilColor=BlenderEnemyArt.Plating("Veil");var tideColor=BlenderEnemyArt.Plating("Tide");var centipedeColor=BlenderEnemyArt.Plating("Centipede");
+            ImportedBlenderShells=squid&&spider&&oracle&&veil&&tide&&centipede&&squidColor&&spiderColor&&oracleColor&&veilColor&&tideColor&&centipedeColor;
             SquidShell=Own(squid?squid:EldritchModels.Squid());SpiderShell=Own(spider?spider:EldritchModels.Spider());
-            CentipedeShell=Own(EldritchModels.Centipede());VeilShell=Own(EldritchModels.Veil());OracleShell=Own(oracle?oracle:EldritchModels.Oracle());
+            CentipedeShell=Own(centipede?centipede:EldritchModels.Centipede());VeilShell=Own(veil?veil:EldritchModels.Veil());OracleShell=Own(oracle?oracle:EldritchModels.Oracle());TideShell=tide?Own(tide):SquidShell;
             SquidPlating=squid&&squidColor?Plating("Squid",squidColor,new Color(.022f,.075f,.058f),.24f,.43f):Verdigris;
             SpiderPlating=spider&&spiderColor?Plating("Spider",spiderColor,new Color(.09f,.033f,.021f),.14f,.39f):Ash;
             OraclePlating=oracle&&oracleColor?Plating("Oracle",oracleColor,new Color(.030f,.021f,.076f),.38f,.46f):Obsidian;
+            VeilPlating=veil&&veilColor?Plating("Veil",veilColor,new Color(.046f,.024f,.062f),.54f,.43f):Obsidian;
+            TidePlating=tide&&tideColor?Plating("Tide",tideColor,new Color(.020f,.065f,.066f),.34f,.42f):Verdigris;
+            CentipedePlating=centipede&&centipedeColor?Plating("Centipede",centipedeColor,new Color(.044f,.030f,.018f),.31f,.39f):Metal;
             var armor=BlenderEnemyArt.Load("EliteArmor",700,new Vector3(.33f,.34f,.12f));
             var frenzy=BlenderEnemyArt.Load("EliteFrenzy",700,new Vector3(.33f,.34f,.12f));
             var blood=BlenderEnemyArt.Load("EliteBlood",700,new Vector3(.33f,.34f,.12f));
@@ -101,10 +108,16 @@ namespace EmberArena
             return mat;
         }
         public bool VerifyBlenderArt(){
-            return ImportedBlenderShells&&SquidShell.vertexCount>=1400&&SpiderShell.vertexCount>=1100&&OracleShell.vertexCount>=1400&&
-                SquidShell.vertexCount<=2500&&SpiderShell.vertexCount<=2500&&OracleShell.vertexCount<=2500&&
-                SquidPlating.mainTexture.width==512&&SpiderPlating.mainTexture.width==512&&OraclePlating.mainTexture.width==512&&
+            int bossAtlas=Application.isMobilePlatform?512:1024;
+            return ImportedBlenderShells&&SquidShell.vertexCount==1662&&SpiderShell.vertexCount==1452&&OracleShell.vertexCount==1980&&
+                VeilShell.vertexCount==2133&&TideShell.vertexCount==1806&&CentipedeShell.vertexCount==805&&TideShell!=SquidShell&&
+                VerifyArmorTexture(SquidPlating,512)&&VerifyArmorTexture(SpiderPlating,512)&&VerifyArmorTexture(CentipedePlating,512)&&VerifyArmorTexture(OraclePlating,bossAtlas)&&VerifyArmorTexture(VeilPlating,bossAtlas)&&VerifyArmorTexture(TidePlating,bossAtlas)&&
                 EliteArmorGlyph!=Gem&&EliteFrenzyGlyph!=Dagger&&EliteBloodGlyph!=ImpactStar;
+        }
+        static bool VerifyArmorTexture(Material mat,int size){
+            if(!mat||!mat.mainTexture||mat.mainTexture.width!=size||mat.mainTexture.height!=size||!mat.HasProperty("_BumpMap"))return false;
+            var normal=mat.GetTexture("_BumpMap");
+            return normal&&normal.width==size/2&&normal.height==size/2&&mat.IsKeywordEnabled("_NORMALMAP");
         }
         static Mesh MakeContactQuad(){
             var m=new Mesh{name="Shared soft ground contact"};
@@ -244,7 +257,7 @@ namespace EmberArena
         {
             var g=new GameObject(name);g.transform.SetParent(parent,false);g.transform.localPosition=pos;
             g.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=mat;renderer.shadowCastingMode=(mesh==SkullShell||mesh==SquidShell||mesh==SpiderShell||mesh==CentipedeShell||mesh==VeilShell||mesh==OracleShell)?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;return g;
+            var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=mat;renderer.shadowCastingMode=(mesh==SkullShell||mesh==SquidShell||mesh==SpiderShell||mesh==CentipedeShell||mesh==VeilShell||mesh==OracleShell||mesh==TideShell)?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;return g;
         }
         public GameObject Primitive(Transform parent,PrimitiveType type,string name,Material mat,Vector3 pos,Vector3 scale)
         {

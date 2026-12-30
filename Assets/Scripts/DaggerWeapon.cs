@@ -57,6 +57,27 @@ namespace EmberArena
             var mesh=new Mesh{name="Forged bevel plate",vertices=vertices,triangles=indices};
             mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
         }
+        // Closed six-point bronze seal: front and rear bevels, UVs and solid thickness.
+        // Screen-facing VFX sprites are never reused as a physical weapon surface.
+        static Mesh ForgedStarSeal(){
+            const int n=12, rings=4;var v=new Vector3[n*rings+2];var uv=new Vector2[v.Length];
+            float[] shrink={.78f,1f,.96f,.78f},z={-.18f,-.07f,.07f,.13f};
+            for(int j=0;j<rings;j++)for(int i=0;i<n;i++){
+                float angle=i*Mathf.PI*2/n,r=(i%2==0?1f:.62f)*shrink[j];
+                var point=new Vector3(Mathf.Cos(angle)*r,Mathf.Sin(angle)*r,z[j]);v[j*n+i]=point;uv[j*n+i]=new Vector2(.5f+.5f*point.x,.5f+.5f*point.y);
+            }
+            int front=n*rings,back=front+1;v[front]=new Vector3(0,0,z[0]);v[back]=new Vector3(0,0,z[3]);uv[front]=uv[back]=Vector2.one*.5f;
+            var tris=new int[n*(rings-1)*6+n*6];int t=0;
+            for(int i=0;i<n;i++){
+                int k=(i+1)%n;tris[t++]=front;tris[t++]=k;tris[t++]=i;
+                for(int j=0;j<rings-1;j++){
+                    int a=j*n+i,b=j*n+k,c=(j+1)*n+k,d=(j+1)*n+i;
+                    tris[t++]=a;tris[t++]=b;tris[t++]=c;tris[t++]=a;tris[t++]=c;tris[t++]=d;
+                }
+                tris[t++]=back;tris[t++]=(rings-1)*n+i;tris[t++]=(rings-1)*n+k;
+            }
+            var m=new Mesh{name="Forged closed six-point seal",vertices=v,triangles=tris,uv=uv};m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();return m;
+        }
         void BuildFocusArt(RetroAssets a)
         {
             focusArt=Pivot(player.Hand,"Relic gauntlet focus",new Vector3(0,.082f,.09f));
@@ -97,11 +118,11 @@ namespace EmberArena
             }
             Part(a,forms[2],"Reaper spindle",a.Gem,brass,new Vector3(0,.025f,.055f),new Vector3(.26f,.42f,.26f),new Vector3(45,0,0));
             t=spinners[3];
-            Part(a,t,"Hammered star medallion",a.ImpactStar,brass,new Vector3(0,.005f,.06f),Vector3.one*.089f,new Vector3(-28,0,0));
-            // Offset along the actual medallion normal: the former gap was
+            var starSeal=a.Own(ForgedStarSeal());Part(a,t,"Hammered star medallion",starSeal,brass,new Vector3(0,.005f,.06f),Vector3.one*.089f,new Vector3(-28,0,0));
+            // Offset along the actual medallion normal: the former flat VFX mesh gap was
             // only 0.000245 m, effectively coplanar under the URP depth test.
             var starFace=Quaternion.Euler(-28,0,0)*Vector3.back;
-            Part(a,t,"Ember star inlay",a.ImpactStar,handMaterial,new Vector3(0,.005f,.06f)+starFace*.012f,Vector3.one*.063f,new Vector3(-28,0,23));
+            Part(a,t,"Ember star inlay",starSeal,handMaterial,new Vector3(0,.005f,.06f)+starFace*.032f,Vector3.one*.045f,new Vector3(-28,0,0));
             for(int i=0;i<4;i++){var r=Quaternion.Euler(0,0,90*i);
                 Part(a,t,"Solar filament",a.Dagger,a.Metal,new Vector3(0,.005f,.05f)+r*Vector3.up*.075f,new Vector3(.12f,.22f,.12f),new Vector3(0,0,90*i));
             }
@@ -114,7 +135,11 @@ namespace EmberArena
         public bool VerifySmokeFocusLayers(){
             if(!game.SmokeMode||!spinners[3])return false;
             var basePlate=spinners[3].Find("Hammered star medallion");var face=spinners[3].Find("Ember star inlay");
-            return basePlate&&face&&Vector3.Dot(face.localPosition-basePlate.localPosition,basePlate.localRotation*Vector3.back)>.009f;
+                        if(!basePlate||!face)return false;var mesh=basePlate.GetComponent<MeshFilter>().sharedMesh;
+            return mesh&&mesh.name=="Forged closed six-point seal"&&mesh.vertexCount==50&&mesh.triangles.Length==288&&mesh.bounds.size.z>.25f&&
+                   mesh.uv.Length==mesh.vertexCount&&face.GetComponent<MeshFilter>().sharedMesh==mesh&&
+                   Vector3.Dot(face.localPosition-basePlate.localPosition,basePlate.localRotation*Vector3.back)>.026f&&
+                   (!handMaterial.HasProperty("_EmissionColor")||handMaterial.GetColor("_EmissionColor").maxColorComponent<=1.05f);
         }
         public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=recoil=castPulse=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();}
         void ApplyLevel()
@@ -123,8 +148,8 @@ namespace EmberArena
             Color color=lastLevel==1?new Color(1,.17f,.07f):lastLevel==2?new Color(1,.54f,.08f):lastLevel==3?new Color(.65f,.2f,1):new Color(.23f,.95f,1);
             if(Mode==FocusMode.Lance)color=new Color(.18f,.72f,1f);else if(Mode==FocusMode.Scythe)color=new Color(.25f,1f,.42f);else if(Mode==FocusMode.EmberStar)color=new Color(1f,.75f,.08f);else if(Mode==FocusMode.StormOrb)color=new Color(.76f,.40f,1f);
             if(lastEvolved)color=Color.Lerp(color,new Color(1f,.88f,.46f),.42f);
-            ArenaMaterialPipeline.SetBaseColor(handMaterial,color);if(handMaterial.HasProperty("_EmissionColor"))handMaterial.SetColor("_EmissionColor",color*(1.7f+lastLevel*.4f));
-            handLight.color=color;handLight.intensity=1.35f+lastLevel*.34f;handLight.range=5+lastLevel;
+            ArenaMaterialPipeline.SetBaseColor(handMaterial,color*.65f);if(handMaterial.HasProperty("_EmissionColor"))handMaterial.SetColor("_EmissionColor",color*VisualDepthRules.FocusEmission(lastLevel,lastEvolved));
+            handLight.color=color;handLight.intensity=.95f+lastLevel*.27f;handLight.range=5+lastLevel;
             int index=ArtIndex(Mode);
             for(int i=0;i<forms.Length;i++)forms[i].gameObject.SetActive(i==index);
             rankRing.gameObject.SetActive(lastLevel>=2||lastEvolved);float seal=.105f+lastLevel*.009f+(lastEvolved?.032f:0);rankRing.localScale=new Vector3(seal,.033f,seal);
@@ -163,7 +188,7 @@ namespace EmberArena
             spinners[art].localScale=Vector3.one*(1+action*.06f*motion);
             if(art==0)for(int i=0;i<talons.Length;i++)talons[i].localRotation=Quaternion.Euler(-action*24*motion,0,(i-1)*(12+action*24*motion));
             float flash=player.ReduceMotion?0:Mathf.Clamp01(castPulse/.16f);
-            int darkness=game.Renderer.ActiveDarkness;handLight.intensity=1.35f+lastLevel*.34f+flash*flash*1.6f+AbyssLightRules.Lantern(darkness,flash,player.ReduceMotion);handLight.range=5+lastLevel+(darkness>0?4f:0);handLight.renderMode=darkness>0?LightRenderMode.ForcePixel:LightRenderMode.Auto;
+            int darkness=game.Renderer.ActiveDarkness;handLight.intensity=.95f+lastLevel*.27f+flash*flash*1.25f+AbyssLightRules.Lantern(darkness,flash,player.ReduceMotion);handLight.range=5+lastLevel+(darkness>0?4f:0);handLight.renderMode=darkness>0?LightRenderMode.ForcePixel:LightRenderMode.Auto;
             castPulse=Mathf.Max(0,castPulse-dt);if(castRing.activeSelf!=(castPulse>0))castRing.SetActive(castPulse>0);if(castRing.activeSelf){float outwards=1-castPulse/.16f;float size=.09f+outwards*.19f;castRing.transform.localScale=new Vector3(size,.16f,Mode==FocusMode.Lance?size*.72f:size);castRing.transform.localPosition=new Vector3(0,.085f,.25f+outwards*.22f);}
             if(castRing.activeSelf){
                 float t=castPulse/.16f;
