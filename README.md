@@ -2,6 +2,9 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.7.0 — Kodeks Otchłani
+
+Bestiariusz 15 typów demonów z prawdziwymi licznikami pokonanych jednostek i krótkimi wskazówkami taktycznymi. Dwanaście osiągnięć przystosowanych do własnej mechaniki Unity, każdorazowo jednorazowa nagroda pieczęci i opcjonalny tytuł. Dostęp: Kuźnia → Kodeks. Wpisy utrwalane po zakończeniu próby razem z dotychczasowym profilem; starsze zapisy zachowują wszystkie PD, pieczęcie, czasy i talenty. Nie zgadujemy typów wcześniej pokonanych demonów.
 ## 1.6.1 — Burza i pamięć próby
 
 Sześć losowanych wydarzeń bez sąsiadujących powtórek: istniejący rezonans, szczelina, echo oraz burza ośmiu klejnotów (co 1,5 s), szał roju (+15% tempa przeciwników i dodatkowe klejnoty poza bossami), przeładowanie (do 4 ładunków po odblokowaniu, pozostałe w postaci klejnotów; odnowienie uniku). Trzy sekundy ostrzeżenia, 12 s działania, bez kumulowania i bez obchodzenia progu mocy. Pauza zawiera wykaz aktywnych darów, reliktów i statystyk próby. Opcja FPS pokazuje aktualną liczbę klatek oraz faktyczną rozdzielczość renderowania, niezależnie od ustawienia jakości.

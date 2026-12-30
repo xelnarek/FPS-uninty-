@@ -2,7 +2,7 @@
 
 Porównanie z `xelnarek/FPS-unity-wersja-2-` (commit eb455077ec990f605eb77ce44754c9d120be1ff7) w zakresie gry, bez importowania natywnej aplikacji Android, identyfikatora pakietu, binariów APK, sekretów ani osobnego projektu LOBO.
 
-| Obszar | Stan Unity po 1.6.1 | Dalszy kierunek |
+| Obszar | Stan Unity po 1.7.0 | Dalszy kierunek |
 |---|---|---|
 | Ciemność, światła i retro render | Własny renderer Unity: trzy tryby ciemności, światło rękawicy, dynamiczna rozdzielczość i licznik FPS | Kontrola kontrastu na fizycznym Androidzie, ewentualny przełącznik CRT |
 | Punktacja, rangi, medale, TOP 5 i statystyki pauzy | Przeniesione z zachowaniem oddzielnej ekonomii PD/pieczęci | Szczegółowa statystyka typów pokonanych demonów i historia przyczyn porażek |
@@ -17,14 +17,17 @@ Każda pozycja w dalszym kierunku jest zaległością, nie deklaracją wdrożeni
 
 Repo `xelnarek/fps-versja-3-p.g` to rozwinięcie natywnego Kotlin/OpenGL, a nie projekt Unity. Kod źródłowy, nie test fizycznego APK, jest podstawą porównania.
 
-| Obszar | Wersja 3 | Ember Abyss 1.6.1 / priorytet portu |
+| Obszar | Wersja 3 | Ember Abyss 1.7.0 / priorytet portu |
 |---|---|---|
 | Tryby | Survival, Boss Rush, dzienny seed | Brak dwóch dodatkowych trybów; oddzielne rekordy, uczciwy zapis i osobna logika etapów |
 | Trudność | Normal, Hard, Nightmare, 4 klątwy | Brak wyboru poziomu trudności; nowy panel z realnym wpływem na walkę |
 | Ewolucje | Per-form kill threshold i synergie | 5 form magicznych zamiast 4 w Kotlin; przenieść ideę ewolucji z przypisaniem trafień/zdobycia punktów do faktycznego czaru |
-| Katalog i nagrody | Bestiariusz, 12 osiągnięć, tytuły | Brak; przygotować własną kartotekę 15 typów, statystyki per typ, osiągnięcia bez wielokrotnej nagrody |
+| Katalog i nagrody | Bestiariusz, 12 osiągnięć, tytuły | Wdrożono kartotekę 15 typów, liczniki, 12 osiągnięć, jednorazowe pieczęcie i wybór odblokowanego tytułu |
 | Walka | Chrono-Dodge, afiksy żywiołów, aktywna premia kontrowania | Istnieją unik/kontra, 6 wydarzeń, dwa nowe taktyczne demony i aura; adaptacja time-slow na idealnym uniku, afiksy po osobnych testach |
 | Grafika | Native/retro, CRT, 3 quality, FPS, proceduralne monolity | Unity ma domyślną ciemność i adaptacyjne skalowanie, własne modele oraz licznik FPS; brakuje opcjonalnego CRT i wyboru natywnego trybu renderowania |
 | Sterowanie i audio | Wibracje, Auto Fire, Aim Assist, reverb, skala dotyku | Unity ma asystę i barierę, 4 układy, osobne formy i polskie nagrania; brak wibracji, automatycznego ataku (opcjonalny) i skali dotyku |
 
 Rekomendowana kolejność: najpierw bestiariusz/osiągnięcia i personalizacja wyników albo odmienne tryby i trudności; potem ewolucje i synergie, na końcu opcjonalny CRT/haptics/sterowanie. Nie kopiować obcego APK ani zastępować własnego projektu.
+## Nowy commit V3 111bc9dc808b32bf27883f7d4d23d9527c4246db
+
+W kodzie 12 zmienionych plików: klasy bohaterów, ładowanie reliktów i wyposażenia, platformy skoku, adaptacyjny dźwięk, ulepszone VFX, HUD. Nie zmieniano muzyki w tym wydaniu. Klasy i platformy skoku wymagają osobnego zbilansowania i testów; nie są jeszcze wdrożone.
