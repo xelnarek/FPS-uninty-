@@ -1,0 +1,874 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 346aeda..6b73eca 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -13,11 +13,11 @@ android {
+   compileSdk { version = release(37) { minorApiLevel = 0 } }
+ 
+   defaultConfig {
+-    applicationId = "com.aistudio.infernalwave.wzirst"
++    applicationId = "com.xelnarek.emberabyss.v3preview2"
+     minSdk = 24
+     targetSdk = 37
+-    versionCode = 1
+-    versionName = "1.0"
++    versionCode = 192
++    versionName = "1.9.2-v3-preview"
+ 
+     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+   }
+diff --git a/app/src/main/java/com/example/game/data/GameProgression.kt b/app/src/main/java/com/example/game/data/GameProgression.kt
+index 4d7ee01..1c6c3e2 100644
+--- a/app/src/main/java/com/example/game/data/GameProgression.kt
++++ b/app/src/main/java/com/example/game/data/GameProgression.kt
+@@ -375,11 +375,11 @@ object BestiaryCatalog {
+             name = "Bossowie Areny",
+             category = "BOSS",
+             threatLabel = "ZAGROŻENIE: OMEGA · APOTEOZA",
+-            lore = "Trzej prastarzy Władcy Progu: Władca Żaru, Kolos Otchłani i Arcylisz Roju. Każdy z nich przechodzi przez trzy fazy apoteozy, zginając grawitację i czas areny.",
++            lore = "Czterej prastarzy Władcy Progu: Władca Żaru, Kolos Otchłani, Arcylisz Roju i Strażnik Zwierciadła. Każdy przechodzi trzy fazy; Strażnik wyznacza dwa następujące po sobie kręgi echa.",
+             oracleHint = "Co trzecią falę lub w próbie Boss Rush sam Władca Areny zstępuje ze świątyni...",
+             weakPoint = "Jądro fazy / korona wróżb",
+             elementalTip = "3 fazy ataków · w fazie III użyj Chrono-Dodge i ewoluowanej broni.",
+-            tacticTip = "Pokonanie Bossa zasypuje arenę fontanną klejnotów i daje Dar Otchłani.",
++            tacticTip = "Unikaj oznaczonych kręgów i lustrzanego drugiego echa. Pokonanie Bossa daje klejnoty i Dar Otchłani.",
+             accentHex = 0xFFFFCC33
+         )
+     )
+diff --git a/app/src/main/java/com/example/game/engine/ArenaBoundary.kt b/app/src/main/java/com/example/game/engine/ArenaBoundary.kt
+new file mode 100644
+index 0000000..445258a
+--- /dev/null
++++ b/app/src/main/java/com/example/game/engine/ArenaBoundary.kt
+@@ -0,0 +1,48 @@
++package com.example.game.engine
++
++import com.example.game.math.Vec3
++import kotlin.math.sqrt
++
++/** Non-allocating safety perimeter shared by ground, air, dodge and jump-pad movement. */
++internal object ArenaBoundary {
++    const val SAFE_RADIUS = GameConstants.ARENA_RADIUS - 0.8f
++    private const val SAFE_RADIUS_SQ = SAFE_RADIUS * SAFE_RADIUS
++
++    /** Returns true when position or velocity required correction. */
++    fun enforce(pos: Vec3, velocity: Vec3): Boolean {
++        if (!pos.x.isFinite() || !pos.y.isFinite() || !pos.z.isFinite() ||
++            !velocity.x.isFinite() || !velocity.y.isFinite() || !velocity.z.isFinite()) {
++            pos.set(0f, GameConstants.PLAYER_EYE_HEIGHT, 0f)
++            velocity.set(0f, 0f, 0f)
++            return true
++        }
++        var corrected = false
++        val radiusSq = pos.x * pos.x + pos.z * pos.z
++        if (!radiusSq.isFinite()) {
++            pos.set(0f, GameConstants.PLAYER_EYE_HEIGHT, 0f)
++            velocity.set(0f, 0f, 0f)
++            return true
++        }
++        if (radiusSq > SAFE_RADIUS_SQ) {
++            val radius = sqrt(radiusSq)
++            val nx = pos.x / radius
++            val nz = pos.z / radius
++            pos.x = nx * SAFE_RADIUS
++            pos.z = nz * SAFE_RADIUS
++            val outward = velocity.x * nx + velocity.z * nz
++            if (outward > 0f) {
++                velocity.x -= outward * nx
++                velocity.z -= outward * nz
++            }
++            corrected = true
++        }
++        if (pos.y < GameConstants.PLAYER_EYE_HEIGHT - .75f) {
++            pos.x *= .94f
++            pos.z *= .94f
++            pos.y = GameConstants.PLAYER_EYE_HEIGHT
++            velocity.set(0f, 0f, 0f)
++            corrected = true
++        }
++        return corrected
++    }
++}
+diff --git a/app/src/main/java/com/example/game/engine/ArenaSecret.kt b/app/src/main/java/com/example/game/engine/ArenaSecret.kt
+new file mode 100644
+index 0000000..db4c36d
+--- /dev/null
++++ b/app/src/main/java/com/example/game/engine/ArenaSecret.kt
+@@ -0,0 +1,45 @@
++package com.example.game.engine
++
++import kotlin.math.cos
++import kotlin.math.sin
++import kotlin.random.Random
++
++/** One hidden glyph per run, deterministic from a separate seed (daily-compatible). */
++class ArenaSecret {
++    var x: Float = 0f
++        private set
++    var z: Float = 0f
++        private set
++    var active: Boolean = false
++        private set
++    private var revealed = false
++    private var collected = false
++
++    fun reset(seed: Int) {
++        val secretRng = Random(seed xor 0x454D4245)
++        val angle = secretRng.nextFloat() * (2f * Math.PI.toFloat())
++        val radius = GameConstants.ARENA_RADIUS - 3.0f - secretRng.nextFloat() * .8f
++        x = cos(angle) * radius
++        z = sin(angle) * radius
++        active = true; revealed = true; collected = false
++    }
++
++    fun clear(){active=false;revealed=false;collected=false; x=0f;z=0f}
++
++    /** The second glyph is unlocked only by the collected first glyph. */
++    fun revealOppositeOf(first:ArenaSecret):Boolean{
++        if(revealed||!first.collected)return false
++        x=-first.x;z=-first.z
++        revealed=true;active=true;collected=false
++        return true
++    }
++
++    fun tryCollect(px: Float, py: Float, pz: Float): Boolean {
++        if (!active || !px.isFinite() || !py.isFinite() || !pz.isFinite() ||
++            kotlin.math.abs(py - GameConstants.PLAYER_EYE_HEIGHT) > 1.0f) return false
++        val dx = px - x; val dz = pz - z
++        if (dx * dx + dz * dz > 1.25f * 1.25f) return false
++        active = false; collected = true
++        return true
++    }
++}
+diff --git a/app/src/main/java/com/example/game/engine/BossEchoSequence.kt b/app/src/main/java/com/example/game/engine/BossEchoSequence.kt
+new file mode 100644
+index 0000000..a676761
+--- /dev/null
++++ b/app/src/main/java/com/example/game/engine/BossEchoSequence.kt
+@@ -0,0 +1,73 @@
++package com.example.game.engine
++import kotlin.math.hypot
++import kotlin.random.Random
++
++/** Two fixed, separately telegraphed magical pulses, one sequence per boss instance. */
++class BossEchoSequence {
++    var firstX = 0f; private set
++    var firstZ = 0f; private set
++    var secondX = 0f; private set
++    var secondZ = 0f; private set
++    var warningSeconds = 1.10f; private set
++    var remaining = 0f; private set
++    var radius = 5.2f; private set
++    var damage = 18f; private set
++    var stage = 0; private set
++    val active get() = stage != 0
++    val warningX get() = if (stage == 1) firstX else secondX
++    val warningZ get() = if (stage == 1) firstZ else secondZ
++
++    fun start(x:Float,z:Float,phase:Int):Boolean {
++        if (active || !x.isFinite() || !z.isFinite()) return false
++        val distance = hypot(x,z)
++        val maxR=GameConstants.ARENA_RADIUS-3f
++        val factor = if (distance>maxR) maxR/distance else 1f
++        firstX=x*factor; firstZ=z*factor
++        if (hypot(firstX,firstZ)<3.2f) {
++            secondX = if (firstX>=0f) -6.5f else 6.5f
++            secondZ = -firstZ
++        } else {
++            secondX=-firstX; secondZ=-firstZ
++        }
++        val tier=phase.coerceIn(1,3)
++        warningSeconds=1.10f-(tier-1)*.12f
++        radius=5.2f+(tier-1)*.7f
++        damage=18f+(tier-1)*5f
++        remaining=warningSeconds;stage=1
++        return true
++    }
++
++    /** 0=waiting, 1=first pulse and reveal the second, 2=second pulse. */
++    fun tick(dt:Float):Int {
++        if (!active||!dt.isFinite()||dt<=0f)return 0
++        remaining-=dt
++        if (remaining>0f)return 0
++        val event=stage
++        if(stage==1){stage=2;remaining=warningSeconds}else reset()
++        return event
++    }
++    fun reset(){stage=0;remaining=0f}
++}
++
++/** Stable preview, seeded shuffle, and a complete four-archetype cycle without repeats. */
++class BossCycle {
++    private var rng=Random(2026)
++    private var order=BossArchetype.entries.toMutableList()
++    private var index=0
++    private var last:BossArchetype?=null
++    fun reset(seed:Int){
++        rng=Random(seed);last=null;index=0
++        order=mutableListOf(BossArchetype.EMBER_OVERLORD)
++        order.addAll(BossArchetype.entries.filter{it!=BossArchetype.EMBER_OVERLORD}.shuffled(rng))
++    }
++    fun peek():BossArchetype=order[index]
++    fun consume():BossArchetype{
++        val value=peek();last=value;index++
++        if(index==order.size){
++            order=BossArchetype.entries.shuffled(rng).toMutableList()
++            if(order[0]==last){val t=order[1];order[1]=order[0];order[0]=t}
++            index=0
++        }
++        return value
++    }
++}
+diff --git a/app/src/main/java/com/example/game/engine/GameModels.kt b/app/src/main/java/com/example/game/engine/GameModels.kt
+index 0a81c94..e5cef2d 100644
+--- a/app/src/main/java/com/example/game/engine/GameModels.kt
++++ b/app/src/main/java/com/example/game/engine/GameModels.kt
+@@ -3,7 +3,7 @@ package com.example.game.engine
+ import com.example.game.math.Vec3
+ 
+ object GameConstants {
+-    const val ARENA_RADIUS = 24.0f
++    const val ARENA_RADIUS = 27.0f
+     const val VOID_DEATH_Y = -6.5f
+     const val PLAYER_EYE_HEIGHT = 2.0f
+     const val PLAYER_HIT_RADIUS = 0.72f
+@@ -379,7 +379,8 @@ enum class BossArchetype(
+ ) {
+     EMBER_OVERLORD("WŁADCA ŻARU", "Płomienna Furia", 1.00f, 0.36f, 0.08f),
+     ABYSS_COLOSSUS("KOLOS OTCHŁANI", "Pancerny Tytan", 0.92f, 0.14f, 0.28f),
+-    SWARM_ARCHLICH("ARCYLISZ ROJU", "Wskrzesiciel Ciemności", 0.66f, 0.26f, 1.00f)
++    SWARM_ARCHLICH("ARCYLISZ ROJU", "Wskrzesiciel Ciemności", 0.66f, 0.26f, 1.00f),
++    MIRROR_WARDEN("STRAŻNIK ZWIERCIADŁA", "Echo Zimnych Gwiazd", 0.18f, 0.91f, 0.94f)
+ }
+ 
+ open class EnemyBase {
+@@ -502,6 +503,7 @@ class NecroEntity : EnemyBase() {
+ }
+ 
+ class ArenaBossEntity : EnemyBase() {
++    val echo = BossEchoSequence()
+     var archetype = BossArchetype.EMBER_OVERLORD
+     var phase = 1
+     var attackTimer = 2.2f
+diff --git a/app/src/main/java/com/example/game/engine/GameSimulation.kt b/app/src/main/java/com/example/game/engine/GameSimulation.kt
+index f0a68a7..0601de8 100644
+--- a/app/src/main/java/com/example/game/engine/GameSimulation.kt
++++ b/app/src/main/java/com/example/game/engine/GameSimulation.kt
+@@ -73,6 +73,8 @@ class GameSimulation(
+     private val spawnDirector = SpawnDirector()
+     private val frameInput = InputController.FrameInput()
+     private var rng = Random(2026)
++    val arenaSecret = ArenaSecret()
++    val arenaEchoSecret = ArenaSecret()
+ 
+     private val tacticalHost = object : TacticalCombatHost {
+         override val playerPos: Vec3 get() = this@GameSimulation.playerPos
+@@ -804,7 +806,10 @@ class GameSimulation(
+         activeMode = selectedMode
+         activeDifficulty = selectedDifficulty
+         activeCurses = if (activeMode == GameMode.DAILY) dailyCursesForToday() else selectedCurses
+-        rng = if (activeMode == GameMode.DAILY) Random(dailySeedForToday()) else Random(System.nanoTime().toInt() xor 2026)
++        val runSeed = if (activeMode == GameMode.DAILY) dailySeedForToday() else System.nanoTime().toInt() xor 2026
++        rng = Random(runSeed)
++        arenaSecret.reset(runSeed)
++        arenaEchoSecret.clear()
+         spawnDirector.reset(rng)
+         bossRushBreatherTimer = if (activeMode == GameMode.BOSS_RUSH) 1.0f else 0f
+         bossRushCleared = 0
+@@ -1031,13 +1036,31 @@ class GameSimulation(
+         updateCameraLook(realDt)
+         updatePlayerPhysics(dt)
+ 
+-        if (playerPos.y < 0.25f) {
+-            playerPos.y = GameConstants.PLAYER_EYE_HEIGHT
+-            if (playerVel.y < 0f) playerVel.y = 0f
++        // Second pass guards displacement after pillar/platform collision.
++        if (ArenaBoundary.enforce(playerPos, playerVel) &&
++            playerPos.y <= GameConstants.PLAYER_EYE_HEIGHT) {
+             grounded = true
+             doubleJumpAvailable = true
+         }
+ 
++        if (arenaSecret.tryCollect(playerPos.x, playerPos.y, playerPos.z)) {
++            dropGemsRaw(arenaSecret.x, .6f, arenaSecret.z, 3)
++            spawnBurst(arenaSecret.x, .5f, arenaSecret.z, 16, .32f, .9f, .86f, 4.5f)
++            audio.playLevelUpChord(1)
++            arenaEchoSecret.revealOppositeOf(arenaSecret)
++            powerUpBanner = "ZAKAZANY GLIF · LUSTRO BUDZI SIĘ PO DRUGIEJ STRONIE"
++            powerUpBannerPulse = 1.65f
++        }
++
++        if (arenaEchoSecret.tryCollect(playerPos.x,playerPos.y,playerPos.z)) {
++            dropGemsRaw(arenaEchoSecret.x,.6f,arenaEchoSecret.z,5)
++            spawnPowerUp(arenaEchoSecret.x,.6f,arenaEchoSecret.z)
++            spawnBurst(arenaEchoSecret.x,.5f,arenaEchoSecret.z,22,.64f,.30f,1f,6f)
++            audio.playLevelUpChord(2)
++            powerUpBanner = "SEKRET II · ECHO GLIFU · RELIKT I KLEJNOTY"
++            powerUpBannerPulse = 1.75f
++        }
++
+         updateWeapon(realDt, dt)
+         updateArenaEvents(realDt, dt)
+         if (activeMode == GameMode.BOSS_RUSH) {
+@@ -1279,24 +1302,11 @@ class GameSimulation(
+         playerPos.y += playerVel.y * dt
+         playerPos.z += playerVel.z * dt
+ 
+-        // Arena edge containment barrier (prevents falling off the map during strafes, dashes, or jumps)
+-        val maxRimR = GameConstants.ARENA_RADIUS - 0.68f
+-        var distXZSq = playerPos.x * playerPos.x + playerPos.z * playerPos.z
+-        if (distXZSq > maxRimR * maxRimR) {
+-            val distXZ = sqrt(distXZSq).coerceAtLeast(1e-4f)
+-            val nx = playerPos.x / distXZ
+-            val nz = playerPos.z / distXZ
+-            playerPos.x = nx * maxRimR
+-            playerPos.z = nz * maxRimR
+-            val outwardVn = playerVel.x * nx + playerVel.z * nz
+-            if (outwardVn > 0f) {
+-                if (outwardVn > 10.5f) {
+-                    spawnBurst(playerPos.x, playerPos.y - 0.5f, playerPos.z, 4, 0.45f, 0.72f, 1.0f, 4.5f)
+-                }
+-                playerVel.x -= outwardVn * nx
+-                playerVel.z -= outwardVn * nz
+-            }
+-            distXZSq = maxRimR * maxRimR
++        // Containment and recovery share one tested, allocation-free rule.
++        val beforeSpeed = hypot(playerVel.x, playerVel.z)
++        val recovered = ArenaBoundary.enforce(playerPos, playerVel)
++        if (recovered && beforeSpeed - hypot(playerVel.x, playerVel.z) > 10.5f) {
++            spawnBurst(playerPos.x, playerPos.y - 0.5f, playerPos.z, 4, 0.45f, 0.72f, 1.0f, 4.5f)
+         }
+ 
+         // Arena disk floor collision
+@@ -2346,7 +2356,9 @@ class GameSimulation(
+     }
+ 
+     private fun spawnWaveEvent(kind: EnemyKind, angleRad: Float, distance: Float, count: Int) {
+-        val clampedDist = distance.coerceAtMost(GameConstants.ARENA_RADIUS - 2.2f)
++        // Original opening beats stay familiar; the expanded outer lane is used by later waves.
++        val scaledDist = if (elapsedSeconds < 12.0) distance else distance * (GameConstants.ARENA_RADIUS / 24f)
++        val clampedDist = scaledDist.coerceAtMost(GameConstants.ARENA_RADIUS - 2.2f)
+         val baseX = cos(angleRad) * clampedDist
+         val baseZ = sin(angleRad) * clampedDist
+         when (kind) {
+@@ -3140,7 +3152,7 @@ class GameSimulation(
+ 
+             sq.orbitAngle += sq.orbitDir * 0.14f * dt
+             sq.spinAngle += 0.95f * dt
+-            val r = 18.8f
++            val r = 18.8f * (GameConstants.ARENA_RADIUS / 24f)
+             sq.pos.x = cos(sq.orbitAngle) * r
+             sq.pos.z = sin(sq.orbitAngle) * r
+             sq.pos.y = 4.4f + sin(sq.age * 1.1f) * 0.55f
+diff --git a/app/src/main/java/com/example/game/engine/SpawnDirector.kt b/app/src/main/java/com/example/game/engine/SpawnDirector.kt
+index 614594e..2186813 100644
+--- a/app/src/main/java/com/example/game/engine/SpawnDirector.kt
++++ b/app/src/main/java/com/example/game/engine/SpawnDirector.kt
+@@ -57,7 +57,7 @@ class SpawnDirector {
+     private var nextEventIndex = 0
+     private var endlessCycle = 0
+     private var nextEndlessTime = 126.0f
+-    private var bossOrdinal = 0
++    private val bossCycle=BossCycle()
+     private var lastEndlessPattern = -1
+     private var pendingEndlessPattern = 0
+     private var runRng: Random = Random(2026)
+@@ -68,7 +68,7 @@ class SpawnDirector {
+         nextEventIndex = 0
+         endlessCycle = 0
+         nextEndlessTime = 126.0f
+-        bossOrdinal = 0
++        bossCycle.reset(seedRng.nextInt())
+         lastEndlessPattern = -1
+         pendingEndlessPattern = 0
+         runRng = seedRng
+@@ -83,17 +83,9 @@ class SpawnDirector {
+         return next
+     }
+ 
+-    fun nextBossArchetype(): BossArchetype {
+-        val entries = BossArchetype.entries
+-        return entries[bossOrdinal % entries.size]
+-    }
++    fun nextBossArchetype(): BossArchetype = bossCycle.peek()
+ 
+-    fun consumeNextBossArchetype(): BossArchetype {
+-        val entries = BossArchetype.entries
+-        val arch = entries[bossOrdinal % entries.size]
+-        bossOrdinal++
+-        return arch
+-    }
++    fun consumeNextBossArchetype(): BossArchetype = bossCycle.consume()
+ 
+     fun update(elapsedSec: Float, onSpawn: (EnemyKind, Float, Float, Int) -> Unit) {
+         while (nextEventIndex < timeline.size && elapsedSec >= timeline[nextEventIndex].timeSec) {
+diff --git a/app/src/main/java/com/example/game/engine/TacticalEnemySystem.kt b/app/src/main/java/com/example/game/engine/TacticalEnemySystem.kt
+index dd9b14f..fa2e93e 100644
+--- a/app/src/main/java/com/example/game/engine/TacticalEnemySystem.kt
++++ b/app/src/main/java/com/example/game/engine/TacticalEnemySystem.kt
+@@ -322,6 +322,7 @@ internal class TacticalEnemySystem(private val host: TacticalCombatHost) {
+         b.shieldPulse = 0f
+         b.slamPriming = false
+         b.slamTimer = 0f
++        b.echo.reset()
+         b.affix = ElementalAffix.NONE
+         host.spawnTelegraph(x, z, archetype.r, archetype.g, archetype.b)
+         host.showBanner("BOSS: ${archetype.displayName}!", 1.35f)
+@@ -740,6 +741,7 @@ internal class TacticalEnemySystem(private val host: TacticalCombatHost) {
+             b.orbitAngle += 0.24f * phaseMult * dt
+             val orbitR = when (b.archetype) {
+                 BossArchetype.ABYSS_COLOSSUS -> 10.5f + sin(b.age * 0.7f) * 2.5f
++                BossArchetype.MIRROR_WARDEN -> 16.8f + sin(b.age * 0.8f) * 2.6f
+                 else -> 13.8f + sin(b.age * 0.55f) * 2.8f
+             }
+             b.pos.x = cos(b.orbitAngle) * orbitR
+@@ -811,7 +813,7 @@ internal class TacticalEnemySystem(private val host: TacticalCombatHost) {
+ 
+             // Signature special attack (Radial Shockwave / Slam / Minion Summon)
+             b.specialTimer -= dt
+-            if (b.specialTimer <= 0f && !b.slamPriming) {
++            if (b.specialTimer <= 0f && !b.slamPriming && !b.echo.active) {
+                 b.specialTimer = if (b.phase >= 3) 3.8f else if (b.phase >= 2) 4.6f else 6.2f
+                 when (b.archetype) {
+                     BossArchetype.EMBER_OVERLORD -> {
+@@ -835,6 +837,13 @@ internal class TacticalEnemySystem(private val host: TacticalCombatHost) {
+                         b.slamZ = p.z.coerceIn(-18f, 18f)
+                         host.spawnTelegraph(b.slamX, b.slamZ, 1.0f, 0.2f, 0.2f)
+                     }
++                    BossArchetype.MIRROR_WARDEN -> {
++                        if (b.echo.start(p.x,p.z,b.phase)) {
++                            host.spawnTelegraph(b.echo.firstX,b.echo.firstZ,b.archetype.r,b.archetype.g,b.archetype.b)
++                            host.showBanner("ECHO ZIMNYCH GWIAZD · OPUŚĆ KRĄG!",1.05f)
++                            host.playLaserChargeAudio(b.pos.x,b.pos.y,b.pos.z)
++                        }
++                    }
+                     BossArchetype.SWARM_ARCHLICH -> {
+                         val skCount = if (b.phase >= 2) 3 else 2
+                         for (i in 0 until skCount) {
+@@ -851,6 +860,21 @@ internal class TacticalEnemySystem(private val host: TacticalCombatHost) {
+                 }
+             }
+ 
++            // Mirror Warden: two sequential bounded pulses, never instant or aimed again mid-warning.
++            when (b.echo.tick(dt)) {
++                1 -> {
++                    host.spawnShockwave(b.echo.firstX,b.echo.firstZ,b.echo.radius,9.5f,.20f,.90f,.96f,b.echo.damage,false)
++                    host.spawnBurst(b.echo.firstX,.25f,b.echo.firstZ,18,.20f,.90f,.96f,7f)
++                    host.spawnTelegraph(b.echo.secondX,b.echo.secondZ,.64f,.30f,1f)
++                    host.showBanner("LUSTRZANE ECHO · DRUGI KRĄG!",1.0f)
++                }
++                2 -> {
++                    host.spawnShockwave(b.echo.secondX,b.echo.secondZ,b.echo.radius,9.5f,.64f,.30f,1f,b.echo.damage,false)
++                    host.spawnBurst(b.echo.secondX,.25f,b.echo.secondZ,18,.64f,.30f,1f,7f)
++                    host.playGolemSlamAudio(b.echo.secondX,.35f,b.echo.secondZ)
++                }
++            }
++
+             if (b.slamPriming) {
+                 b.slamTimer -= dt
+                 if (b.slamTimer <= 0f) {
+@@ -1189,6 +1213,7 @@ internal class TacticalEnemySystem(private val host: TacticalCombatHost) {
+     private fun defeatBoss(b: ArenaBossEntity, d: DaggerEntity?) {
+         b.active = false
+         b.slamPriming = false
++        b.echo.reset()
+         host.onTacticalEnemyKilled(EnemyKind.ARENA_BOSS, b.pos.x, b.pos.y, b.pos.z, b.affix)
+         host.registerKillFeedback(heavy = true, hitstopSec = 0.065f, d = d)
+         host.addCameraShake(0.85f)
+diff --git a/app/src/main/java/com/example/game/render/CodexPreviewRenderer.kt b/app/src/main/java/com/example/game/render/CodexPreviewRenderer.kt
+index e0afb8d..cd96259 100644
+--- a/app/src/main/java/com/example/game/render/CodexPreviewRenderer.kt
++++ b/app/src/main/java/com/example/game/render/CodexPreviewRenderer.kt
+@@ -20,7 +20,7 @@ enum class CodexPreviewMode {
+ /**
+  * Dedicated interactive OpenGL ES 3.0 3D preview renderer for the Bestiary & Arsenal Tome.
+  * Supports full 360-degree touch orbit, all 15 Bestiary entities (including multi-part assemblies
+- * and 3 Boss Archetypes), undiscovered Shadow Silhouette mode, and Base vs Evolved weapons.
++ * and 4 Boss Archetypes), undiscovered Shadow Silhouette mode, and Base vs Evolved weapons.
+  */
+ class CodexPreviewRenderer : GLSurfaceView.Renderer {
+     @Volatile var mode: CodexPreviewMode = CodexPreviewMode.BESTIARY
+@@ -482,6 +482,12 @@ class CodexPreviewRenderer : GLSurfaceView.Renderer {
+                 applyOrbitTransform(0f, 0.18f + bobY * 0.6f, 0f, yaw + spinTime * 55f, pitch, 0.62f)
+                 drawMesh(a.bossCrownMesh, br * 0.2f, bg * 0.2f, bb * 0.2f, br * 1.55f + f, bg * 1.45f + f, bb * 1.45f + f)
+ 
++                if (arch == BossArchetype.MIRROR_WARDEN) {
++                    for(side in -1..1 step 2) {
++                        applyOrbitTransform(0f,.10f+bobY*.6f,0f,yaw+side*spinTime*55f,pitch+side*50f,5.4f)
++                        drawMesh(a.haloRingMesh,0f,0f,0f,.24f,1.1f,1.6f)
++                    }
++                }
+                 applyOrbitTransform(0f, 0.10f + bobY * 0.6f, 0f, -spinTime * 140f, pitch, 0.58f)
+                 drawMesh(a.octahedronMesh, 0.2f, 0.1f, 0.1f, br * 2.1f + f, bg * 2.0f + f, bb * 2.0f + f)
+             }
+diff --git a/app/src/main/java/com/example/game/render/ProceduralAssets.kt b/app/src/main/java/com/example/game/render/ProceduralAssets.kt
+index 4f234c2..28b7321 100644
+--- a/app/src/main/java/com/example/game/render/ProceduralAssets.kt
++++ b/app/src/main/java/com/example/game/render/ProceduralAssets.kt
+@@ -1,5 +1,6 @@
+ package com.example.game.render
+ 
++import com.example.game.engine.GameConstants
+ import android.graphics.Bitmap
+ import android.graphics.Color
+ import android.opengl.GLES30
+@@ -317,9 +318,9 @@ class ProceduralAssets {
+     val sigilTextureId: Int
+ 
+     init {
+-        arenaTopMesh = buildArenaTop(24f, 64)
+-        arenaRimMesh = buildArenaRim(24f, 64)
+-        arenaEdgeRuneMesh = buildEdgeRunes(23.5f, 24)
++        arenaTopMesh = buildArenaTop(GameConstants.ARENA_RADIUS, 72)
++        arenaRimMesh = buildArenaRim(GameConstants.ARENA_RADIUS, 72)
++        arenaEdgeRuneMesh = buildEdgeRunes(GameConstants.ARENA_RADIUS - .5f, 28)
+         pillarBodyMesh = buildCoverPillarBody(1.25f, 1.65f, 8)
+         pillarRuneMesh = buildCoverPillarRune(1.28f, 1.65f, 8)
+         daggerMesh = buildDagger()
+diff --git a/app/src/main/java/com/example/game/render/RetroGlRenderer.kt b/app/src/main/java/com/example/game/render/RetroGlRenderer.kt
+index ed58ac2..18aedf3 100644
+--- a/app/src/main/java/com/example/game/render/RetroGlRenderer.kt
++++ b/app/src/main/java/com/example/game/render/RetroGlRenderer.kt
+@@ -601,6 +601,25 @@ class RetroGlRenderer(
+         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, a.whiteTextureId)
+         drawMesh(a.arenaEdgeRuneMesh, 0.25f, 0.08f, 0.06f, edgeR, edgeG, edgeB)
+ 
++        // Subtle hidden glyph in the outer ring; no extra lights or mesh allocation.
++        if (simulation.arenaSecret.active) {
++            val secret = simulation.arenaSecret
++            Matrix.setIdentityM(modelMatrix, 0)
++            Matrix.translateM(modelMatrix, 0, secret.x, .35f + .06f*sin(tSec*2.7f), secret.z)
++            Matrix.rotateM(modelMatrix, 0, tSec*32f, 0f, 1f, 0f)
++            Matrix.scaleM(modelMatrix, 0, .35f, .35f, .35f)
++            drawMesh(a.octahedronMesh, .12f, .36f, .32f, .12f, .85f, .74f)
++        }
++
++        if (simulation.arenaEchoSecret.active) {
++            val secret=simulation.arenaEchoSecret
++            Matrix.setIdentityM(modelMatrix,0)
++            Matrix.translateM(modelMatrix,0,secret.x,.38f+.08f*sin(tSec*2.7f),secret.z)
++            Matrix.rotateM(modelMatrix,0,-tSec*40f,0f,1f,0f)
++            Matrix.scaleM(modelMatrix,0,.42f,.42f,.42f)
++            drawMesh(a.octahedronMesh,.25f,.10f,.42f,.65f,.24f,1f)
++        }
++
+         // Low obsidian cover pillars with pulsing body rune & floating crown halo
+         val pulse = 0.74f + 0.26f * sin(tSec * 2.6f)
+         for (idx in com.example.game.engine.GameConstants.ARENA_PILLARS.indices) {
+@@ -958,8 +977,8 @@ class RetroGlRenderer(
+         val flamePulse = 0.85f + 0.15f * sin(tSec * 5.2f)
+         for (i in 0 until brazierCount) {
+             val ang = (i.toFloat() / brazierCount) * 6.28318f + 0.25f
+-            val bx = cos(ang) * 21.8f
+-            val bz = sin(ang) * 21.8f
++            val bx = cos(ang) * (com.example.game.engine.GameConstants.ARENA_RADIUS - 2.2f)
++            val bz = sin(ang) * (com.example.game.engine.GameConstants.ARENA_RADIUS - 2.2f)
+             Matrix.setIdentityM(modelMatrix, 0)
+             Matrix.translateM(modelMatrix, 0, bx, 0f, bz)
+             Matrix.rotateM(modelMatrix, 0, (-ang * 57.2958f), 0f, 1f, 0f)
+@@ -1516,6 +1535,17 @@ class RetroGlRenderer(
+                 bb * (1.35f + enrageFlicker * 0.8f) + f
+             )
+ 
++            if (b.archetype == com.example.game.engine.BossArchetype.MIRROR_WARDEN) {
++                for (side in -1..1 step 2) {
++                    Matrix.setIdentityM(modelMatrix,0)
++                    Matrix.translateM(modelMatrix,0,b.pos.x,b.pos.y+.4f,b.pos.z)
++                    Matrix.rotateM(modelMatrix,0,globalTime*55f*side,0f,1f,0f)
++                    Matrix.rotateM(modelMatrix,0,side*52f,1f,0f,0f)
++                    Matrix.scaleM(modelMatrix,0,12f,12f,1f)
++                    drawMesh(a.haloRingMesh,0f,0f,0f,.26f,1.25f,1.75f)
++                }
++            }
++
+             // Blazing inner core + spinning energy ring
+             Matrix.setIdentityM(modelMatrix, 0)
+             Matrix.translateM(modelMatrix, 0, b.pos.x, b.pos.y + 0.2f, b.pos.z)
+@@ -1581,6 +1611,24 @@ class RetroGlRenderer(
+                 Matrix.scaleM(modelMatrix, 0, auraR * 0.68f, auraR * 0.68f, 1f)
+                 drawMesh(a.haloRingMesh, 0f, 0f, 0f, 1.9f * pulseP3, 0.22f * pulseP3, 1.45f * pulseP3)
+             }
++            if (b.echo.active) {
++                val e=b.echo
++                val radius=e.radius/.296f
++                val progress=(1f-e.remaining/e.warningSeconds).coerceIn(0f,1f)
++                Matrix.setIdentityM(modelMatrix,0)
++                Matrix.translateM(modelMatrix,0,e.warningX,.10f,e.warningZ)
++                Matrix.rotateM(modelMatrix,0,90f,1f,0f,0f)
++                Matrix.scaleM(modelMatrix,0,radius,radius,1f)
++                val r=if(e.stage==1).24f else 1.15f
++                val g=if(e.stage==1)1.3f else .38f
++                drawMesh(a.haloRingMesh,0f,0f,0f,r,g,1.8f)
++                val inner=radius*(.12f+.88f*progress)
++                Matrix.setIdentityM(modelMatrix,0)
++                Matrix.translateM(modelMatrix,0,e.warningX,.12f,e.warningZ)
++                Matrix.rotateM(modelMatrix,0,90f,1f,0f,0f)
++                Matrix.scaleM(modelMatrix,0,inner,inner,1f)
++                drawMesh(a.haloRingMesh,0f,0f,0f,r,g,1.8f)
++            }
+             if (!b.slamPriming) continue
+             val slamScale = b.slamRadius / 0.296f
+             val p = (1f - (b.slamTimer / 1.05f)).coerceIn(0f, 1f)
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 3f2c29a..3e11800 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+-    <string name="app_name">Kapi-Kluska Infernal Wave</string>
+-    <string name="title_main">KAPI-KLUSKA</string>
+-    <string name="title_sub">PIEKIELNA FALA</string>
++    <string name="app_name">Ember Abyss V3 Preview 2</string>
++    <string name="title_main">EMBER ABYSS</string>
++    <string name="title_sub">V3 / OTCHŁAŃ</string>
+     <string name="action_play">GRAJ</string>
+     <string name="action_resume">WZNÓW</string>
+     <string name="action_restart">OD NOWA</string>
+diff --git a/app/src/test/java/com/example/game/engine/ArenaBoundaryTest.kt b/app/src/test/java/com/example/game/engine/ArenaBoundaryTest.kt
+new file mode 100644
+index 0000000..f8a1b06
+--- /dev/null
++++ b/app/src/test/java/com/example/game/engine/ArenaBoundaryTest.kt
+@@ -0,0 +1,46 @@
++package com.example.game.engine
++
++import com.example.game.math.Vec3
++import org.junit.Assert.*
++import org.junit.Test
++
++class ArenaBoundaryTest {
++    @Test fun radialClampPreservesHeightAndTangent() {
++        val p = Vec3(40f, 9f, 0f)
++        val v = Vec3(17f, 4f, 6f)
++        assertTrue(ArenaBoundary.enforce(p, v))
++        assertEquals(ArenaBoundary.SAFE_RADIUS, p.x, .001f)
++        assertEquals(9f, p.y, .001f)
++        assertEquals(0f, v.x, .001f)
++        assertEquals(6f, v.z, .001f)
++        assertEquals(4f, v.y, .001f)
++    }
++    @Test fun recoveryFromVoidAndMalformedPosition() {
++        val p = Vec3(Float.NaN, -20f, Float.POSITIVE_INFINITY)
++        val v = Vec3(99f, -20f, 99f)
++        assertTrue(ArenaBoundary.enforce(p, v))
++        assertEquals(0f, p.x, .001f)
++        assertEquals(GameConstants.PLAYER_EYE_HEIGHT, p.y, .001f)
++        assertEquals(0f, p.z, .001f)
++        assertEquals(0f, v.lengthSq(), .001f)
++    }
++    @Test fun leavesNormalMotionAndInwardVelocityAlone() {
++        val p = Vec3(5f, 7f, 4f)
++        val v = Vec3(3f, 2f, 5f)
++        assertFalse(ArenaBoundary.enforce(p, v))
++        assertEquals(5f, p.x, .001f)
++        assertEquals(3f, v.x, .001f)
++        p.set(35f, 3f, 0f); v.set(-4f, 2f, 1f)
++        assertTrue(ArenaBoundary.enforce(p, v))
++        assertEquals(-4f, v.x, .001f)
++    }
++    @Test fun repeatedJumpDashNeverLeavesDisk() {
++        val p = Vec3(ArenaBoundary.SAFE_RADIUS-.4f, 5f, 0f)
++        val v = Vec3(38f, 8f, 22f)
++        repeat(300) {
++            p.addScaled(v,.05f)
++            ArenaBoundary.enforce(p,v)
++            assertTrue(p.x*p.x+p.z*p.z <= ArenaBoundary.SAFE_RADIUS*ArenaBoundary.SAFE_RADIUS+.01f)
++        }
++    }
++}
+diff --git a/app/src/test/java/com/example/game/engine/ArenaSecretTest.kt b/app/src/test/java/com/example/game/engine/ArenaSecretTest.kt
+new file mode 100644
+index 0000000..c088453
+--- /dev/null
++++ b/app/src/test/java/com/example/game/engine/ArenaSecretTest.kt
+@@ -0,0 +1,27 @@
++package com.example.game.engine
++
++import org.junit.Assert.*
++import org.junit.Test
++import kotlin.math.hypot
++
++class ArenaSecretTest {
++    @Test fun expandedArenaAndDeterministicSecret() {
++        assertEquals(27f, GameConstants.ARENA_RADIUS, .001f)
++        val a = ArenaSecret(); val b = ArenaSecret()
++        a.reset(1977); b.reset(1977)
++        assertEquals(a.x,b.x,.0001f); assertEquals(a.z,b.z,.0001f)
++        assertTrue(hypot(a.x,a.z) < ArenaBoundary.SAFE_RADIUS - .8f)
++        assertTrue(hypot(a.x,a.z) > 22f)
++        b.reset(1978)
++        assertTrue(hypot(a.x-b.x,a.z-b.z)>.1f)
++    }
++    @Test fun secretOnlyCollectedOnceAndNotFromHighAbove() {
++        val secret=ArenaSecret(); secret.reset(31)
++        assertFalse(secret.tryCollect(0f,2f,0f))
++        assertFalse(secret.tryCollect(secret.x,10f,secret.z))
++        assertTrue(secret.tryCollect(secret.x,2f,secret.z))
++        assertFalse(secret.active)
++        assertFalse(secret.tryCollect(secret.x,2f,secret.z))
++        secret.reset(31); assertTrue(secret.active)
++    }
++}
+diff --git a/app/src/test/java/com/example/game/engine/BossEchoTest.kt b/app/src/test/java/com/example/game/engine/BossEchoTest.kt
+new file mode 100644
+index 0000000..a5faa43
+--- /dev/null
++++ b/app/src/test/java/com/example/game/engine/BossEchoTest.kt
+@@ -0,0 +1,65 @@
++package com.example.game.engine
++import org.junit.Assert.*
++import org.junit.Test
++import kotlin.math.hypot
++import kotlin.random.Random
++
++class BossEchoTest {
++    @Test fun warningThenFirstThenSecondOnlyOnce() {
++        val echo=BossEchoSequence()
++        assertTrue(echo.start(6f,8f,1))
++        assertFalse(echo.start(0f,0f,3))
++        assertEquals(0,echo.tick(.5f))
++        assertTrue(echo.active)
++        assertEquals(1,echo.tick(.8f))
++        assertTrue(echo.active)
++        assertEquals(0,echo.tick(.4f))
++        assertEquals(2,echo.tick(.8f))
++        assertFalse(echo.active)
++        assertEquals(0,echo.tick(10f))
++    }
++    @Test fun mirroredTargetsBoundedAndDistinct() {
++        val echo=BossEchoSequence()
++        echo.start(100f,100f,3)
++        assertTrue(hypot(echo.firstX,echo.firstZ)<=GameConstants.ARENA_RADIUS-3f+.01f)
++        assertEquals(-echo.firstX,echo.secondX,.005f)
++        assertEquals(-echo.firstZ,echo.secondZ,.005f)
++        echo.reset()
++        echo.start(0f,0f,2)
++        assertTrue(hypot(echo.firstX-echo.secondX,echo.firstZ-echo.secondZ)>5f)
++        assertTrue(echo.warningSeconds>=.85f)
++        echo.reset()
++        assertFalse(echo.start(Float.NaN,0f,3))
++    }
++    @Test fun fourBossesWithoutImmediateRepeatAndPredictablePreview() {
++        val a=BossCycle(); val b=BossCycle()
++        a.reset(812); b.reset(812)
++        assertEquals(BossArchetype.EMBER_OVERLORD,a.peek())
++        var previous:BossArchetype?=null
++        repeat(5) {
++            val seen=mutableSetOf<BossArchetype>()
++            repeat(BossArchetype.entries.size) {
++                val next=a.peek()
++                assertEquals(next,b.peek())
++                assertNotEquals(previous,next)
++                assertEquals(next,a.consume())
++                assertEquals(next,b.consume())
++                seen.add(next); previous=next
++            }
++            assertEquals(4,seen.size)
++        }
++        assertEquals(BossArchetype.MIRROR_WARDEN,BossArchetype.entries.last())
++    }
++    @Test fun secretEchoAppearsAtMirrorAndOnlyOnce() {
++        val first=ArenaSecret(); val echo=ArenaSecret()
++        first.reset(812)
++        assertFalse(echo.active)
++        assertTrue(first.tryCollect(first.x,GameConstants.PLAYER_EYE_HEIGHT,first.z))
++        assertTrue(echo.revealOppositeOf(first))
++        assertEquals(-first.x,echo.x,.001f)
++        assertEquals(-first.z,echo.z,.001f)
++        assertTrue(echo.tryCollect(echo.x,GameConstants.PLAYER_EYE_HEIGHT,echo.z))
++        assertFalse(echo.revealOppositeOf(first))
++        echo.clear(); assertTrue(echo.revealOppositeOf(first))
++    }
++}
+diff --git a/app/src/test/java/com/example/game/engine/BossTacticalIntegrationTest.kt b/app/src/test/java/com/example/game/engine/BossTacticalIntegrationTest.kt
+new file mode 100644
+index 0000000..bde40b8
+--- /dev/null
++++ b/app/src/test/java/com/example/game/engine/BossTacticalIntegrationTest.kt
+@@ -0,0 +1,73 @@
++package com.example.game.engine
++
++import com.example.game.math.Vec3
++import kotlin.random.Random
++import org.junit.Assert.*
++import org.junit.Test
++
++class BossTacticalIntegrationTest {
++    private data class Pulse(val x:Float,val z:Float,val radius:Float,val damage:Float)
++    private class Host: TacticalCombatHost {
++        override val playerPos=Vec3(9f,2f,6f)
++        override val rng=Random(81)
++        override val currentWave=5
++        override val skulls1=Array(8){SkullEntity()}
++        override val skulls2=Array(8){SkullEntity()}
++        val pulses=mutableListOf<Pulse>()
++        val telegraphs=mutableListOf<Pair<Float,Float>>()
++        override fun spawnTelegraph(x:Float,z:Float,r:Float,g:Float,b:Float){telegraphs.add(x to z)}
++        override fun spawnShockwave(x:Float,z:Float,maxRadius:Float,speed:Float,r:Float,g:Float,b:Float,damage:Float,isPlayerOwned:Boolean){pulses.add(Pulse(x,z,maxRadius,damage))}
++        override fun spawnBurst(x:Float,y:Float,z:Float,count:Int,r:Float,g:Float,b:Float,speed:Float){}
++        override fun spawnFinisher(x:Float,y:Float,z:Float,r:Float,g:Float,b:Float,heavy:Boolean){}
++        override fun spawnEnemyBolt(x:Float,y:Float,z:Float,tx:Float,ty:Float,tz:Float,speed:Float,isFrost:Boolean,isBossSpiral:Boolean){}
++        override fun spawnLaserBeam(sx:Float,sy:Float,sz:Float,ex:Float,ey:Float,ez:Float,warnDuration:Float,r:Float,g:Float,b:Float){}
++        override fun dropGems(x:Float,y:Float,z:Float,count:Int){}
++        override fun maybeDropPowerUp(x:Float,y:Float,z:Float,chance:Float){}
++        override fun spawnPowerUp(x:Float,y:Float,z:Float){}
++        override fun grantHomingCharges(amount:Int){}
++        override fun spawnSkullMinion(x:Float,y:Float,z:Float,isTier2:Boolean){}
++        override fun registerHitFeedback(wx:Float,wy:Float,wz:Float,isWeak:Boolean){}
++        override fun registerDeflectFeedback(wx:Float,wy:Float,wz:Float){}
++        override fun registerKillFeedback(heavy:Boolean,hitstopSec:Float,d:DaggerEntity?){}
++        override fun addCameraShake(amount:Float){}
++        override fun showBanner(text:String,durationPulse:Float){}
++        override fun triggerEnrageAudio(){}
++        override fun playEnemyDeathAudio(x:Float,y:Float,z:Float,heavy:Boolean){}
++        override fun playGolemSlamAudio(x:Float,y:Float,z:Float){}
++        override fun playLaserChargeAudio(x:Float,y:Float,z:Float){}
++        override fun playFlankStingAudio(x:Float,y:Float,z:Float){}
++        override fun playElementalDeathAudio(x:Float,y:Float,z:Float,affix:ElementalAffix){}
++        override fun applyFrostToPlayer(){}
++        override fun onBossDefeatedReward(){}
++        override fun onPlayerKilledBy(cause:DeathCause){}
++        override fun onTacticalEnemyKilled(kind:EnemyKind,x:Float,y:Float,z:Float,affix:ElementalAffix){}
++    }
++    @Test fun realTacticalDirectorUsesBothTelegraphedPulses(){
++        val host=Host();val system=TacticalEnemySystem(host)
++        system.spawnBoss(18f,0f,0f,BossArchetype.MIRROR_WARDEN)
++        repeat(58){system.updateAll(.1f)}
++        assertTrue(system.bosses[0].echo.active)
++        assertTrue(host.pulses.isEmpty())
++        assertTrue(host.telegraphs.any{it.first==9f&&it.second==6f})
++        repeat(32){system.updateAll(.1f)}
++        assertEquals(2,host.pulses.size)
++        assertEquals(9f,host.pulses[0].x,.001f)
++        assertEquals(6f,host.pulses[0].z,.001f)
++        assertEquals(-9f,host.pulses[1].x,.001f)
++        assertEquals(-6f,host.pulses[1].z,.001f)
++        assertEquals(5.2f,host.pulses[0].radius,.001f)
++        assertEquals(18f,host.pulses[0].damage,.001f)
++        assertFalse(system.bosses[0].echo.active)
++    }
++    @Test fun pooledBossResetsItsPendingEcho(){
++        val host=Host();val system=TacticalEnemySystem(host)
++        system.spawnBoss(18f,0f,0f,BossArchetype.MIRROR_WARDEN)
++        repeat(58){system.updateAll(.1f)}
++        assertTrue(system.bosses[0].echo.active)
++        system.bosses[0].active=false
++        system.spawnBoss(18f,0f,0f,BossArchetype.EMBER_OVERLORD)
++        assertFalse(system.bosses[0].echo.active)
++        repeat(20){system.updateAll(.1f)}
++        assertTrue(host.pulses.isEmpty())
++    }
++}
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 0f5e693..8b1212f 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -12,7 +12,7 @@ pluginManagement {
+   }
+ }
+ 
+-plugins { id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0" }
++
+ 
+ dependencyResolutionManagement {
+   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
