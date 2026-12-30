@@ -179,9 +179,9 @@ namespace EmberArena
         public static int Count(FocusMode mode)=>mode==FocusMode.Scythe?7:mode==FocusMode.EmberStar?4:1;
         public static float Strength(FocusMode mode)=>mode==FocusMode.Lance?4.8f:mode==FocusMode.Scythe?1.35f:mode==FocusMode.EmberStar?1.6f:mode==FocusMode.StormOrb?3.6f:1f;
         // Nearby hostile directions, excluding forward-visible and distant actors.
-        public static int ThreatSector(float side,float forward,float distance)
+        public static int ThreatSector(float side,float forward,float distance,float range=8f)
         {
-            if(distance<=0||distance>8f||forward>=distance*.62f)return -1;
+            if(distance<=0||distance>range||forward>=distance*.62f)return -1;
             if(forward<-distance*.55f)return 2;
             return side<0?0:1;
         }
@@ -215,12 +215,32 @@ namespace EmberArena
     // Field-only save format works with Unity JsonUtility. It never contains
     // pending rewards, combat state, active relics, or a reference to a scene.
     [Serializable]
+    public sealed class ArenaRunRecord
+    {
+        public float seconds; public int wave,stage,kills,combo,bosses,tier,gems,score;
+        public bool Valid=>!float.IsNaN(seconds)&&!float.IsInfinity(seconds)&&seconds>0&&score>=0;
+    }
+    public static class RunRanking
+    {
+        public static int Score(float seconds,int wave,int kills,int combo,int bosses,int tier){
+            double time=float.IsNaN(seconds)||float.IsInfinity(seconds)?0:Math.Max(0,seconds)*18d;
+            return (int)Math.Min(int.MaxValue,time+Math.Max(0L,(long)wave-1)*140+Math.Max(0L,kills)*14+Math.Max(0L,combo)*25+Math.Max(0L,bosses)*500+Math.Max(0L,(long)tier-1)*150);
+        }
+        public static string Rank(int score)=>score>=6200?"S+":score>=3800?"S":score>=2200?"A":score>=1100?"B":score>=450?"C":"D";
+        public static int Medal(float seconds)=>seconds>=180?4:seconds>=120?3:seconds>=60?2:seconds>=30?1:0;
+        public static string MedalName(float seconds)=>new[]{"—","BRĄZ","SREBRO","ZŁOTO","PIEKIELNY"}[Medal(seconds)];
+        public static ArenaRunRecord[] Top(ArenaRunRecord[] old,ArenaRunRecord next=null){
+            var list=new System.Collections.Generic.List<ArenaRunRecord>();if(old!=null)foreach(var row in old)if(row!=null&&row.Valid)list.Add(row);if(next!=null&&next.Valid)list.Add(next);
+            list.Sort((a,b)=>{int score=b.score.CompareTo(a.score);return score!=0?score:b.seconds.CompareTo(a.seconds);});if(list.Count>5)list.RemoveRange(5,list.Count-5);return list.ToArray();
+        }
+    }
+    [Serializable]
     public sealed class EmberProfile
     {
         public const int Skills=5,MaxRank=5,MaxLevel=1+Skills*MaxRank;
         public int version=1,experience,deaths,bestCombo,totalKills,bosses;
                 public int[] ranks=new int[Skills];
-        public int credits,shopVersion,bestStage;
+        public int credits,shopVersion,bestStage;public ArenaRunRecord[] topRuns=new ArenaRunRecord[0];public void AddRecord(ArenaRunRecord record){topRuns=RunRanking.Top(topRuns,record);}
         public int[] shopRanks=new int[3];
         public const int ShopItems=3;
         public int StartingHp=>100+15*shopRanks[0];
@@ -263,7 +283,7 @@ namespace EmberArena
         }
         public void Respec(){Array.Clear(ranks,0,ranks.Length);}
         public void Repair(){
-            experience=Math.Max(0,experience);RepairShop();deaths=Math.Max(0,deaths);
+            experience=Math.Max(0,experience);RepairShop();topRuns=RunRanking.Top(topRuns);deaths=Math.Max(0,deaths);
             totalKills=Math.Max(0,totalKills);bosses=Math.Max(0,bosses);bestCombo=Math.Max(0,bestCombo);
             if(ranks==null||ranks.Length!=Skills)ranks=new int[Skills];
             foreach(int n in ranks)if(n<0||n>MaxRank){Respec();return;}
@@ -395,6 +415,16 @@ namespace EmberArena
         }
     }
 
+    // Darkness is a presentation preset; it never changes health, scoring or attack speed.
+    public static class AbyssLightRules
+    {
+        public static int Preset(int value)=>Math.Max(0,Math.Min(2,value));
+        static float Unit(float value)=>float.IsNaN(value)?0:Math.Max(0,Math.Min(1,value));
+        public static float Density(int preset,float pressure)=>Preset(preset)==0?.022f:Preset(preset)==1?.062f+Unit(pressure)*.012f:.080f+Unit(pressure)*.015f;
+        public static float Ambient(int preset)=>Preset(preset)==0?1:Preset(preset)==1?.36f:.20f;
+        public static float Lantern(int preset,float pulse,bool reduced)=>Preset(preset)==0?0:(Preset(preset)==1?.38f:.58f)+(reduced?0:Unit(pulse)*.38f);
+        public static float ThreatRange(int preset)=>Preset(preset)==0?8f:12f;
+    }
     public static class MotionRules
     {
         public const float GroundFriction=7.8f,GroundAcceleration=11.5f,AirAcceleration=14.2f,GroundSpeed=11.4f,AirWishSpeed=2.8f,JumpSpeed=9.4f,CoyoteWindow=.085f,JumpBuffer=.12f;

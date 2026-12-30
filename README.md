@@ -2,6 +2,11 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.5.1 — Prawdziwa otchłań
+
+Podczas gry domyślnie znika jasne niebo; dalekie arkady toną w czarnej mgle, a światło magicznej rękawicy wydobywa pobliską posadzkę i sylwetki. Trzy tryby ciemności (Klasyczna, Otchłań, Głębia) w opcjach, niezależne od jakości grafiki. Zagęszczanie mgły przy wzroście presji jest ograniczone, a ostrzeżenia kierunkowe w ciemności działają z 12 zamiast 8 metrów. Uniki, asysta, bariera, balans życia, etapy i Kuźnia nie zmieniają się. Menu oraz animowany prolog zachowują własne oświetlenie. Efekt świetlny ataku nadal respektuje ograniczenie ruchu.
+Z repozytorium referencyjnego FPS-unity-wersja-2- (eb45507) przeniesiono wzór punktacji, rangi D–S+, medale i pięć najlepszych prób. Sala Pamięci dostępna z Kuźni; dane profilu starszych wersji pozostają zgodne. Punktacja nie wpływa na PD ani pieczęcie.
+
 ## 1.5.0 — Strażnik Iskry
 
 - Domyślna asysta celowania na telefonie, kontrolowana przez gracza (ręczny ruch kamery ma pierwszeństwo, atak nie odbywa się automatycznie). Domyślna widoczna bariera areny oraz ratunek przed niezamierzonym upadkiem. Obie funkcje można wyłączyć w opcjach.

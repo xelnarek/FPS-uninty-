@@ -16,26 +16,30 @@ namespace EmberArena
         public int Width=>target?target.width:0;public int Height=>target?target.height:0;public int Quality {get;private set;}
         public string QualityName=>Quality==0?"NISKA":Quality==1?"ŚREDNIA":"WYSOKA";
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
-        float heat,ambientBase=1f,fogBase=.022f;
+        float heat,ambientBase=1f,fogBase=.022f; Light[] arenaLights;float[] arenaIntensities; bool nightContext; public int Darkness{get;private set;}=1;public int ActiveDarkness=>nightContext?Darkness:0; static readonly int AbyssId=Shader.PropertyToID("_Abyss");
         public void ResetEclipse(){
             heat=0;
-            RenderSettings.ambientIntensity=ambientBase;RenderSettings.fogDensity=fogBase;
-            if(sky)sky.SetFloat(EclipseId,0);
+            ApplyAtmosphere();
+        }
+        public void SetDarkness(int preset){Darkness=AbyssLightRules.Preset(preset);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.darkness",Darkness);PlayerPrefs.Save();}ApplyAtmosphere();}
+        public void SetNightContext(bool active){if(nightContext==active)return;nightContext=active;ApplyAtmosphere();}
+        void ApplyAtmosphere(bool staticLights=true){
+            int mode=ActiveDarkness;float ambient=AbyssLightRules.Ambient(mode);
+            if(staticLights){RenderSettings.ambientSkyColor=new Color(.49f,.52f,.63f)*ambient;RenderSettings.ambientEquatorColor=new Color(.30f,.32f,.40f)*ambient;RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f)*ambient;}
+            RenderSettings.ambientIntensity=ambientBase*(1f-heat*.18f);
+            RenderSettings.fogColor=mode==0?new Color(.055f,.040f,.071f):new Color(.009f,.006f,.012f);
+            RenderSettings.fogDensity=mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
+            if(sky){sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);}
+            if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){var l=arenaLights[i];float scale=mode==0?1:l.type==LightType.Directional?(mode==1?.40f:.25f):(mode==1?.24f:.12f);l.intensity=arenaIntensities[i]*scale;}
         }
         public void Eclipse(float dt,float seconds,bool boss,bool overdrive,bool reducedMotion){
-            if(!sky)return;
-            // Color grading reuses the horizon noise. No per-camera post process.
-            float target=Mathf.Min(.48f,seconds/240f)+(boss?.22f:0);
-            if(overdrive&&!reducedMotion)target+=.30f;
-            if(Mathf.Approximately(heat,target))return;
-            heat=Mathf.MoveTowards(heat,target,dt*.65f);
-            sky.SetFloat(EclipseId,heat);
-            RenderSettings.ambientIntensity=ambientBase*(1f-heat*.18f);
-            RenderSettings.fogDensity=fogBase+heat*.006f;
+            float next=Mathf.Min(.48f,seconds/240f)+(boss?.22f:0);if(overdrive&&!reducedMotion)next+=.30f;
+            float updated=Mathf.MoveTowards(heat,next,dt*.65f);if(Mathf.Abs(updated-heat)<.00001f)return;heat=updated;ApplyAtmosphere(false);
         }
+        public bool VerifySmokeDarkness(){int saved=Darkness;bool context=nightContext;SetNightContext(true);SetDarkness(0);float old=RenderSettings.fogDensity;SetDarkness(1);float mid=RenderSettings.fogDensity;SetDarkness(2);bool valid=RenderSettings.fogDensity>mid&&mid>old&&sky&&sky.GetFloat(AbyssId)>.9f;SetDarkness(saved);SetNightContext(context);return valid;}
         public void Setup(Camera camera)
         {
-            world=camera;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();
+            world=camera;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();Darkness=game.SmokeMode?1:AbyssLightRules.Preset(PlayerPrefs.GetInt("emberarena.darkness",1));var lights=GetComponentsInChildren<Light>(true);var list=new System.Collections.Generic.List<Light>();foreach(var l in lights)if(l.transform.parent==transform)list.Add(l);arenaLights=list.ToArray();arenaIntensities=new float[arenaLights.Length];for(int i=0;i<arenaLights.Length;i++)arenaIntensities[i]=arenaLights[i].intensity;
             previousShadows=QualitySettings.shadows;previousShadowDistance=QualitySettings.shadowDistance;
             previousShadowResolution=QualitySettings.shadowResolution;previousShadowCascades=QualitySettings.shadowCascades;
             previousAntiAliasing=QualitySettings.antiAliasing;previousPixelLights=QualitySettings.pixelLightCount;
@@ -77,8 +81,7 @@ namespace EmberArena
             world.allowMSAA=!adaptive&&Quality>0;
             ambientBase=Quality==0?.90f:Quality==1?1f:1.10f;
             fogBase=Quality==0?.026f:.022f;
-            RenderSettings.ambientIntensity=ambientBase;
-            RenderSettings.fogDensity=fogBase;
+            ApplyAtmosphere();
         }
         void Resize(int w,int h,bool adapt){
             int height=adapt?governor.Height(Quality,h):Quality==0?360:Quality==1?720:1080;int width=MobileDisplayRules.RenderWidth(height,w,h,adapt);screenW=w;screenH=h;
