@@ -122,7 +122,14 @@ namespace EmberArena
         public void Tick(float dt){Remaining=Math.Max(0f,Remaining-Math.Max(0f,dt));if(Remaining==0)Combo=0;}
         public void Reset(){Kills=Combo=PeakCombo=0;Remaining=0;}
     }
-    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest }
+    public static class TacticalRules
+    {
+        public const float WardRadius=4f,BlastRadius=3.2f;
+        public static float Guard(float forward,bool weak,bool open)=>!weak&&!open&&forward>.45f?.24f:1f;
+        public static float Ward(float distance,bool weak,bool boss)=>!weak&&!boss&&distance>=0&&distance<=WardRadius?.65f:1f;
+        public static int Blast(float distance)=>distance>=0&&distance<=BlastRadius?(distance<=1.5f?45:28):0;
+    }
+    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest, Shatterling, AbyssKnight }
     public enum WaveTheme{Hunt,Siege,Ritual,Swarm}
     // Per-run RNG is isolated from particles and frame timing. A seed is enough to replay the encounter choices.
     public sealed class EncounterDeck
@@ -157,7 +164,7 @@ namespace EmberArena
         public float Jitter(float extent)=>(float)(random.NextDouble()*2-1)*Math.Max(0,extent);
         public EnemyKind Pick(float seconds)
         {
-            int roll=random.Next(100);
+            int roll=random.Next(100);if(seconds>=88&&roll>=95)return EnemyKind.AbyssKnight;if(seconds>=43&&roll>=89&&roll<94)return EnemyKind.Shatterling;
             if(seconds<15)return roll<85?EnemyKind.SkullI:EnemyKind.Squid;
             if(seconds<30)return roll<65?EnemyKind.SkullI:roll<85?EnemyKind.Squid:EnemyKind.SkullII;
             if(seconds<50)return roll<36?EnemyKind.SkullI:roll<55?EnemyKind.SkullII:roll<73?EnemyKind.Squid:roll<88?EnemyKind.Wraith:EnemyKind.Spider;

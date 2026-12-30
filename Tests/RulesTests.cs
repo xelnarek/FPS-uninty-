@@ -213,6 +213,10 @@ static class RulesTests
         Check(RunRanking.Medal(29)==0&&RunRanking.Medal(30)==1&&RunRanking.Medal(60)==2&&RunRanking.Medal(120)==3&&RunRanking.Medal(180)==4,"medal ladder");
         var rankingProfile=new EmberProfile();rankingProfile.Repair();for(int i=1;i<=7;i++)rankingProfile.AddRecord(new ArenaRunRecord{seconds=i*10,stage=1,wave=2,kills=i,score=i*100});
         Check(rankingProfile.topRuns.Length==5&&rankingProfile.topRuns[0].score==700&&rankingProfile.topRuns[4].score==300,"top five sorted and bounded");rankingProfile.AddRecord(new ArenaRunRecord{seconds=float.NaN,score=9999});Check(rankingProfile.topRuns[0].score==700,"invalid records ignored");
+        Check(TacticalRules.Guard(.9f,false,false)<.3f&&TacticalRules.Guard(-.9f,false,false)==1&&TacticalRules.Guard(.9f,true,false)==1&&TacticalRules.Guard(.9f,false,true)==1,"guard body front, flank, weakspot and open guard");
+        Check(TacticalRules.Ward(3.9f,false,false)==.65f&&TacticalRules.Ward(4.1f,false,false)==1&&TacticalRules.Ward(1,true,false)==1&&TacticalRules.Ward(1,false,true)==1,"ward bounded and no boss/weak protection");
+        Check(TacticalRules.Blast(1.5f)>0&&TacticalRules.Blast(3.3f)==0,"kamikaze readable blast radius");
+        var tactical=new EncounterDeck(720);bool bomber=false,knight=false;for(int i=0;i<500;i++){var k=tactical.Pick(110);bomber|=k==EnemyKind.Shatterling;knight|=k==EnemyKind.AbyssKnight;Check(tactical.Pick(30)!=EnemyKind.Shatterling&&tactical.Pick(50)!=EnemyKind.AbyssKnight,"tactical debut gate");}Check(bomber&&knight,"tactical deck diversity");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters and focus rules PASS");
     }
 }

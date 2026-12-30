@@ -5,7 +5,7 @@ namespace EmberArena
     // long, readable invocation it attempts exactly one budgeted summon.
     public sealed class BellPriest : EnemyBase
     {
-        Transform bell,clapper,halo;
+        Transform bell,clapper,halo;LineRenderer wardRing;
         readonly Transform[] ribs=new Transform[6];
         float cycle,side;
         protected override float HP=>5;
@@ -27,11 +27,12 @@ namespace EmberArena
                 ribs[i].localScale=new Vector3(.73f,1.24f,.73f);
                 ribs[i].localRotation=Quaternion.Euler(0,-angle,0);
             }
+            var ward=new GameObject("Violet ward boundary");ward.transform.SetParent(transform,false);wardRing=ward.AddComponent<LineRenderer>();wardRing.useWorldSpace=false;wardRing.loop=true;wardRing.positionCount=48;wardRing.startWidth=wardRing.endWidth=.033f;wardRing.sharedMaterial=Assets.ProjectileViolet;wardRing.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;for(int i=0;i<48;i++){float a=i*Mathf.PI*2/48;wardRing.SetPosition(i,new Vector3(Mathf.Cos(a)*TacticalRules.WardRadius,0,Mathf.Sin(a)*TacticalRules.WardRadius));}ward.SetActive(false);
             AttachHit(Visual.gameObject,.65f);
             AttachHit(clapper.gameObject,.23f,true);
         }
         protected override void OnSpawn(){
-            cycle=0;side=Game.Random.Sign();bell.localRotation=Quaternion.identity;Visual.localRotation=Quaternion.identity;Visual.localScale=Vector3.one;
+            cycle=0;wardRing.gameObject.SetActive(false);side=Game.Random.Sign();bell.localRotation=Quaternion.identity;Visual.localRotation=Quaternion.identity;Visual.localScale=Vector3.one;
             clapper.localScale=Vector3.one*1.4f;halo.localRotation=Quaternion.Euler(82,0,0);halo.localScale=Vector3.one*.85f;
         }
         protected override void Step(float dt){
@@ -45,7 +46,7 @@ namespace EmberArena
             p+=(dir*Mathf.Clamp((distance-12)*.40f,-3.1f,2.9f)+orbit*1.35f)*dt*(tell?.12f:1);
             var flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),20.8f);
             transform.position=new Vector3(flat.x,1.75f+Mathf.Sin(Age*2.7f)*.15f+(tell?.2f:0),flat.y);
-            Face(target,dt,4);
+            Face(target,dt,4);wardRing.gameObject.SetActive(true);wardRing.transform.position=new Vector3(transform.position.x,.06f,transform.position.z);wardRing.transform.rotation=Quaternion.identity;
             bell.localRotation=Quaternion.Euler(Mathf.Sin(Age*(tell?12:2.4f))*8,0,Mathf.Sin(Age*(tell?11:3))*10);
             clapper.localPosition=new Vector3(Mathf.Sin(Age*(tell?9:3))*.11f,-.27f,.36f);
             clapper.localScale=Vector3.one*(tell?1.8f+.20f*Mathf.Sin(Age*14):1.4f);
