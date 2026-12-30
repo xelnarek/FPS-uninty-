@@ -30,6 +30,7 @@ namespace EmberArena
             if(!guidedKill||!capacitor||!HomingEnabled||(Level==3&&Charges>=149))return false;
             Charges++;return true;
         }
+        public int GrantEventCharges(int count){if(!HomingEnabled||count<=0)return 0;int granted=(int)Math.Min(count,(long)(Level==3?149:int.MaxValue)-Charges);Charges+=granted;return granted;}
         public bool SpendHoming()
         {
             if (!HomingReady) return false;
@@ -327,16 +328,16 @@ namespace EmberArena
     }
 
     // Run-local vitality: no regeneration after death, no carryover.
-    public enum ArenaEventKind{None,BloodSurge,RiftGravity,CrystalEcho}
+    public enum ArenaEventKind{None,BloodSurge,RiftGravity,CrystalEcho,GemRain,Frenzy,Overcharge}
     public enum ArenaEventPhase{Idle,Warning,Active}
     public enum ArenaEventTransition{None,Warning,Started,Ended}
     // Absolute simulation time: pausing freezes the event; a time jump cannot skip its warning.
     public sealed class ArenaEventClock
     {
         public const float FirstWarning=32f,WarningSeconds=3f,ActiveSeconds=12f;
-        readonly ArenaEventKind[] deck={ArenaEventKind.BloodSurge,ArenaEventKind.RiftGravity,ArenaEventKind.CrystalEcho};
+        readonly ArenaEventKind[] deck={ArenaEventKind.BloodSurge,ArenaEventKind.RiftGravity,ArenaEventKind.CrystalEcho,ArenaEventKind.GemRain,ArenaEventKind.Frenzy,ArenaEventKind.Overcharge};
         ArenaRandom rng;
-        int cursor;float now,deadline;
+        int cursor;float now,deadline;int rainEmitted;bool overchargeTaken;public int RainEmitted=>rainEmitted;
         ArenaEventKind last;
         public ArenaEventKind Kind{get;private set;}
         public ArenaEventPhase Phase{get;private set;}
@@ -344,10 +345,14 @@ namespace EmberArena
         public float FireRate=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.BloodSurge?1.20f:1;
         public float Gravity=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.RiftGravity?.72f:1;
         public float MagnetBonus=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.CrystalEcho?4f:0;
+        public float EnemySpeed=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Frenzy?1.15f:1;
+        public int BonusDrops(int count,bool boss)=>!boss&&EnemySpeed>1?Math.Max(1,count*2):count;
+        public bool TryGemPulse(){if(Kind!=ArenaEventKind.GemRain||Phase!=ArenaEventPhase.Active||rainEmitted>=8||now<deadline-ActiveSeconds+rainEmitted*1.5f)return false;rainEmitted++;return true;}
+        public bool TakeOvercharge(){if(Kind!=ArenaEventKind.Overcharge||Phase!=ArenaEventPhase.Active||overchargeTaken)return false;overchargeTaken=true;return true;}
         public ArenaEventClock(int seed){Reset(seed);}
         public void Reset(int seed){
-            rng=new ArenaRandom(seed);cursor=3;now=0;deadline=FirstWarning;last=Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;
-            deck[0]=ArenaEventKind.BloodSurge;deck[1]=ArenaEventKind.RiftGravity;deck[2]=ArenaEventKind.CrystalEcho;
+            rng=new ArenaRandom(seed);cursor=deck.Length;rainEmitted=0;overchargeTaken=false;now=0;deadline=FirstWarning;last=Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;
+            deck[0]=ArenaEventKind.BloodSurge;deck[1]=ArenaEventKind.RiftGravity;deck[2]=ArenaEventKind.CrystalEcho;deck[3]=ArenaEventKind.GemRain;deck[4]=ArenaEventKind.Frenzy;deck[5]=ArenaEventKind.Overcharge;
         }
         ArenaEventKind Draw(){
             if(cursor>=deck.Length){
@@ -362,7 +367,7 @@ namespace EmberArena
             now=seconds;
             if(now<deadline)return ArenaEventTransition.None;
             if(Phase==ArenaEventPhase.Idle){Kind=Draw();Phase=ArenaEventPhase.Warning;deadline=now+WarningSeconds;return ArenaEventTransition.Warning;}
-            if(Phase==ArenaEventPhase.Warning){Phase=ArenaEventPhase.Active;deadline=now+ActiveSeconds;return ArenaEventTransition.Started;}
+            if(Phase==ArenaEventPhase.Warning){Phase=ArenaEventPhase.Active;rainEmitted=0;overchargeTaken=false;deadline=now+ActiveSeconds;return ArenaEventTransition.Started;}
             Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;deadline=now+rng.Range(25f,33f);return ArenaEventTransition.Ended;
         }
     }
@@ -407,6 +412,7 @@ namespace EmberArena
             float after=Remaining/Duration;
             return Distance*(before*before-after*after);
         }
+        public void Refresh(){Recharge=Math.Max(0,Remaining);}
         public void Reset(){Remaining=Recharge=Riposte=0;rewarded=false;}
     }
 
