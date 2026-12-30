@@ -8,7 +8,7 @@ namespace EmberArena
     {
         GameLoopManager game;RetroAssets assets;Canvas canvas;CanvasScaler scaler;RectTransform safeRoot,menuRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,ambientText,paletteText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill,focusRail,focusFill,homingButton;Text homingLabel;PointerEventData smokeHomingPointer;GameObject smokeHomingTarget;Image[] reticle=new Image[4];readonly Image[] criticalMarker=new Image[4];Text criticalCaption;float hitPulse,gemPulse,criticalUntil,nextCriticalCue,deathUntil; Image deathWash;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
-        readonly System.Collections.Generic.List<RectTransform> touchButtons=new System.Collections.Generic.List<RectTransform>();readonly System.Collections.Generic.List<Vector2> touchAnchors=new System.Collections.Generic.List<Vector2>();readonly System.Collections.Generic.List<Vector2> touchSizes=new System.Collections.Generic.List<Vector2>();RectTransform moveZone,lookZone;CanvasGroup touchGroup;int lastCombo=-1,lastKills=-1,lastEdge=-1,lastMode=-1,lastAltMode=-1,lastWave=-1,lastEliteCount=-1;float threatAt;
+        readonly System.Collections.Generic.List<RectTransform> touchButtons=new System.Collections.Generic.List<RectTransform>();readonly System.Collections.Generic.List<Vector2> touchAnchors=new System.Collections.Generic.List<Vector2>();readonly System.Collections.Generic.List<Vector2> touchSizes=new System.Collections.Generic.List<Vector2>();RectTransform moveZone,lookZone;Text lookCaption;CanvasGroup touchGroup;int lastCombo=-1,lastKills=-1,lastEdge=-1,lastMode=-1,lastAltMode=-1,lastWave=-1,lastEliteCount=-1;float threatAt;
         int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1,menuBest=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
         static readonly Color Ink=new Color(.025f,.018f,.018f,.97f),Slate=new Color(.11f,.075f,.071f),
             Gold=new Color(1,.64f,.30f),Ice=new Color(.48f,.85f,.81f);
@@ -105,7 +105,12 @@ namespace EmberArena
                 visible=visible&&v.z>0&&v.x>.03f&&v.x<.97f&&v.y>.10f&&v.y<.90f;
                 if(label.gameObject.activeSelf!=visible)label.gameObject.SetActive(visible);if(!visible)continue;
                 if(RectTransformUtility.ScreenPointToLocalPointInRectangle(safeRoot,new Vector2(v.x*Screen.width,v.y*Screen.height),null,out var point)){
-                    label.rectTransform.anchoredPosition=point+Vector2.up*(game.Player.ReduceMotion?0:(1-left/.65f)*22f);
+                                        point+=Vector2.up*(game.Player.ReduceMotion?0:(1-left/.65f)*22f);
+                    // Keep the small damage number above the critical banner instead
+                    // of drawing it directly over the text or the centre reticle.
+                    if(criticalCaption&&criticalCaption.gameObject.activeSelf&&Mathf.Abs(point.x)<122&&point.y>5&&point.y<59)point.y=62;
+                    if(Mathf.Abs(point.x)<35&&Mathf.Abs(point.y)<20)point.y=24;
+                    label.rectTransform.anchoredPosition=point;
                     var tint=damageCritical[i]?new Color(1,.79f,.30f):new Color(.97f,.96f,.86f);tint.a=Mathf.Clamp01(left/.20f);label.color=tint;
                 }
             }
@@ -659,7 +664,7 @@ namespace EmberArena
         void ApplyTouchLayout(){
             var player=game.Player;int layout=player.TouchLayout;bool left=layout==1;
             moveZone.anchorMin=new Vector2(left?.53f:0,0);moveZone.anchorMax=new Vector2(left?1:.47f,.68f);
-            lookZone.anchorMin=new Vector2(left?0:.47f,0);lookZone.anchorMax=new Vector2(left?.53f:1,.68f);
+            lookZone.anchorMin=new Vector2(left?0:.47f,0);lookZone.anchorMax=new Vector2(left?.53f:1,.68f);if(lookCaption)lookCaption.rectTransform.anchoredPosition=new Vector2(left?68:-68,55);
             foreach(var trigger in touch.GetComponentsInChildren<MobileHoldTrigger>(true))trigger.Release();
             for(int i=0;i<touchButtons.Count;i++){var r=touchButtons[i];var a=touchAnchors[i];a.x=EditorialUi.TouchX(i,layout);r.anchorMin=r.anchorMax=a;r.sizeDelta=touchSizes[i]*EditorialUi.TouchScale(safeRoot.rect.width,safeRoot.rect.height,layout);r.anchoredPosition=Vector2.zero;var caption=r.GetComponentInChildren<Text>();if(caption)caption.rectTransform.sizeDelta=r.sizeDelta-new Vector2(8,6);}
             touchGroup.alpha=player.TouchOpacity;
@@ -1134,7 +1139,7 @@ namespace EmberArena
         {
             var zone=Panel(root,label,min,max,Vector2.zero,Vector2.zero,c);
             var trigger=zone.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
-            Label(zone.transform,label,15,new Color(.8f,.9f,.96f,.75f),new Vector2(0,kind==MobileHoldTrigger.Kind.Move?-112:55),new Vector2(160,28));
+            var zoneCaption=Label(zone.transform,label,15,new Color(.8f,.9f,.96f,.75f),new Vector2(0,kind==MobileHoldTrigger.Kind.Move?-112:55),new Vector2(160,28));if(kind==MobileHoldTrigger.Kind.Look){lookCaption=zoneCaption;lookCaption.rectTransform.sizeDelta=new Vector2(100,28);}
             if(kind==MobileHoldTrigger.Kind.Move){var ring=Panel(zone.transform,"Touch joystick ring",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-55),new Vector2(100,100),new Color(.65f,.92f,.9f,.8f));ring.sprite=MakeTouchCircle(false);ring.raycastTarget=false;var knob=Panel(ring.transform,"Touch joystick thumb",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(42,42),new Color(.8f,1,.95f,.95f));knob.sprite=MakeTouchCircle(true);knob.raycastTarget=false;trigger.ThumbBase=ring.rectTransform;trigger.ThumbKnob=knob.rectTransform;}
             return zone.rectTransform;
         }
