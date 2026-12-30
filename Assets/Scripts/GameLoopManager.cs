@@ -175,7 +175,10 @@ namespace EmberArena
                 yield return new WaitForSecondsRealtime(.9f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"22-prologue.png"));Prologue.Finish();
             }
             yield return new WaitForSecondsRealtime(.35f);
-            hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"02-arsenal.png"));
+            hud.OpenSmokeDetails(1);yield return new WaitForEndOfFrame();
+            if(!hud.VerifyGuide()){Debug.LogError("EMBER SMOKE FAIL: guide");Application.Quit(187);yield break;}
+            Debug.Log("EMBER GUIDE PASS: nine pages, initial mode, wrap and text bounds");
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"02-guide.png"));
             yield return new WaitForSecondsRealtime(.35f);
             hud.OpenSmokeDetails(2);if(!Renderer.VerifySmokeAspect()){Debug.LogError("EMBER SMOKE FAIL: adaptive render aspect");Application.Quit(21);yield break;}if(!hud.VerifySmokeControls()||!Player.VerifySmokePalette()||!Renderer.VerifySmokeLighting()||!Renderer.VerifySmokeDarkness()){Debug.LogError("EMBER SMOKE FAIL: control and graphics presets");Application.Quit(14);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"03-settings.png"));
             yield return new WaitForSecondsRealtime(.35f);

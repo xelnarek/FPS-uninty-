@@ -202,7 +202,7 @@ namespace EmberArena
             heroShortcut=MenuButton(menu.transform,"KLASY",new Vector2(133,-99),new Vector2(134,45),Slate,Gold,OpenHeroes);
             heroShortcut.fontSize=15;
             skillLink.fontSize=16;
-            MenuButton(menu.transform,"ARSENAŁ",new Vector2(-134,-152),new Vector2(126,43),Slate,ivory,()=>ShowDetails(1)).fontSize=15;
+            MenuButton(menu.transform,"JAK GRAĆ",new Vector2(-134,-152),new Vector2(126,43),Slate,ivory,()=>ShowDetails(1)).fontSize=15;
             MenuButton(menu.transform,"OPCJE",new Vector2(134,-152),new Vector2(126,43),Slate,ivory,()=>ShowDetails(2)).fontSize=15;
             prologueButton=MenuButton(menu.transform,"PROLOG",new Vector2(0,-152),new Vector2(126,43),Slate,Gold,()=>{if(game.Paused)OpenRunStats();else if(game.MainMenu)game.ReplayPrologue();else OpenRanking();});prologueButton.fontSize=15;
             modeSelect=MenuButton(menu.transform,"TRYB",new Vector2(-102,-199),new Vector2(197,43),Slate,Ice,()=>{if(game.SetRunOptions((game.SelectedMode+1)%3,game.SelectedDifficulty))RefreshRunOptions(true);});modeSelect.fontSize=14;
@@ -229,6 +229,7 @@ namespace EmberArena
             fpsText=MenuButton(detailCard.transform,"LICZNIK FPS",new Vector2(153,-184),new Vector2(288,34),new Color(.15f,.12f,.18f),ivory,()=>{SetFps(!fpsEnabled);RefreshSettings();});
             foreach(var text in new[]{qualityText,volumeText,sensitivityText,motionText,fovText,invertText,layoutText,opacityText,ambientText,paletteText,aimText,guardText,darknessText,fpsText})text.fontSize=15;
             sanitySetting=MenuButton(detailCard.transform,"POWIDOKI / SZEPTY",Vector2.zero,new Vector2(288,36),new Color(.15f,.12f,.18f),ivory,()=>{game.Renderer.SetSanityEffects(!game.Renderer.SanityEffects);RefreshSettings();});
+            BuildGuide();
             BuildOptions();
             AudioListener.volume=1;
             detailCard.SetActive(false);
@@ -272,12 +273,83 @@ namespace EmberArena
         void ShowDetails(int page)
         {
             menuCard.SetActive(false);detailCard.SetActive(true);
-            bool settings=page==2;detailTitle.text=settings?"USTAWIENIA":"ARSENAŁ / EWOLUCJE";
+            bool settings=page==2;
             SetPage(settings?optionPage:-1);
-            if(!settings)detailBody.text="Dobierz dary, by ewoluować odblokowaną formę:\nSZTYLETY: Skupienie II + Szybkostrzał → +20% mocy\nLANCA II: Skupienie + Sól Głębin → bliźniaczy promień\nSIERP III: Wędrowiec + Danina → 9 szerokich ostrzy\nGWIAZDA III: Pogłos + Szybkostrzał → 6 promieni\nOKO IV: Odwet + Rezonans II → wybuch 3,2 m\n\nQ / ZMIANA: formy. Salwa: krótki nacisk.\nKlejnot przy wrogu +3 PD. UNIK przed ciosem → kontra.";
-            detailBody.rectTransform.anchoredPosition=settings?new Vector2(0,-153):new Vector2(0,25);
-            detailBody.rectTransform.sizeDelta=settings?new Vector2(610,55):new Vector2(610,225);
-            RefreshSettings();
+            guideRoot.SetActive(!settings);
+            detailBody.gameObject.SetActive(settings);
+            if(settings){
+                detailTitle.text="USTAWIENIA";
+                detailBody.rectTransform.anchoredPosition=new Vector2(0,-153);
+                detailBody.rectTransform.sizeDelta=new Vector2(610,55);
+                RefreshSettings();
+            }else ShowGuide(game.Paused?game.RunMode:game.SelectedMode);
+        }
+        GameObject guideRoot;
+        Text guideTitle,guideBody,guideHint;
+        readonly Text[] guideTabs=new Text[4];
+        int guideIndex;
+        static readonly string[] guideNames={"Przetrwanie","Rytuał Strażników","Szept dnia","Trudność","Na telefonie","Na komputerze","Arsenał i ewolucje","Dzwon pod katedrą","Po śmierci"};
+        static readonly string[] guideCopy={
+            "Przeżyj 30 sekund, potem pokonaj pierwszego i drugiego bossa. Wytrzymaj do 150. sekundy, by wejść w etap bez końca.\n\nKrąż po arenie. Strzelaj do najbliższych czaszek i puszczaj spust między seriami, by przyciągać klejnoty.",
+            "Pokonaj czterech bossów, żeby dojść do piątego etapu. Każde zwycięstwo skraca przerwę przed kolejnym starciem.\n\nNajpierw zrób sobie miejsce na unik. Gdy pojawi się boss, poruszaj się w bok i zachowaj moc na jego atak.",
+            "Każdy dzień ma swój układ fal i ofert darów. Gra wybiera go według daty UTC. Zasady etapów są takie jak w Przetrwaniu.\n\nPowtórz próbę tą samą postacią na tej samej trudności. Zmień pierwszy dar i porównaj wyniki w rankingu.",
+            "Normalny — podstawowe tempo i obrażenia kontaktowe.\nGroza — wrogowie są o 8% szybsi, a kontakt boli o 25% mocniej.\nKoszmar — tempo rośnie o 17%, obrażenia przy kontakcie o 50%.",
+            "Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK, by strzelać.\n\nMOC wystrzeliwuje pociski naprowadzane. ZMIANA przełącza broń. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu.",
+            "WASD — ruch     •     Mysz — celowanie     •     Spacja — skok\nLewy przycisk — strzał     •     Prawy lub E — naprowadzanie\nF lub lewy Ctrl — unik     •     U — moc bohatera\nQ lub 1–5 — wybór broni     •     Esc — pauza",
+            "Dobieraj dary, by ulepszać odblokowane formy broni.\n\nSztylety — Skupienie II i Szybkostrzał (+20% mocy)\nLanca II — Skupienie i Sól Głębin (dwa promienie)\nSierp III — Wędrowiec i Danina (9 ostrzy)\nGwiazda III — Pogłos i Szybkostrzał (6 promieni)\nOko IV — Odwet i Rezonans II (wybuch w promieniu 3,2 m)",
+            "Po 12 sekundach wypatruj fioletowego oka. Masz 14 sekund, by w nie wbiec, a potem 10 na wybór jednej pieczęci.\n\nTarcza leczy i daje osłonę. Ostrza szukają celów przez 8 sekund. Obie drogi dają 20 PD. Możesz ominąć oko bez kary.",
+            "Po śmierci zdobyte PD rozwijają postać. Wydaj punkty na talenty, a walutę w Kuźni na ulepszenia. Dary z próby wygasają.\n\nPrzed reinstalacją otwórz Opcje → Profil → Kopiuj kod. Zapisz go poza grą. Po instalacji wybierz Wklej kod i sprawdź podgląd."
+        };
+        static readonly string[] guideTips={
+            "Na początek wybierz Przetrwanie i poziom Normalny.",
+            "Za każdy awans etapu odzyskasz do 20 PŻ.",
+            "Układ zmienia się o północy czasu UTC. Gra działa offline.",
+            "Tryb i trudność zmienisz w menu przed rozpoczęciem próby.",
+            "W Opcje → Sterowanie znajdziesz asystę i układ dla lewej ręki.",
+            "Krótki nacisk spustu pozwala oddać salwę.",
+            "Po dwóch darach możesz zamiast kolejnego wybrać pakt.",
+            "W Kuźni otwórz Kodeks i zajrzyj do Kroniki.",
+            "Opcja Poprzedni profil pozwala cofnąć ostatni import."
+        };
+        void BuildGuide(){
+            guideRoot=new GameObject("Field guide",typeof(RectTransform));
+            guideRoot.transform.SetParent(detailCard.transform,false);
+            RetroRenderer.Stretch((RectTransform)guideRoot.transform);
+            var labels=new[]{"TRYBY","STEROWANIE","ARSENAŁ","ROZWÓJ"};
+            for(int i=0;i<4;i++){
+                int tab=i;
+                guideTabs[i]=MenuButton(guideRoot.transform,labels[i],new Vector2((i-1.5f)*154,141),new Vector2(150,44),Slate,Ice,
+                    ()=>ShowGuide(tab==0?(game.Paused?game.RunMode:game.SelectedMode):tab==1?(game.Player.TouchMode?4:5):tab==2?6:8));
+                guideTabs[i].fontSize=15;
+            }
+            guideTitle=Label(guideRoot.transform,"",22,Gold,new Vector2(0,89),new Vector2(610,38));
+            guideBody=Label(guideRoot.transform,"",17,ivory,new Vector2(0,-15),new Vector2(596,166));
+            guideBody.alignment=TextAnchor.MiddleLeft;
+            guideHint=Label(guideRoot.transform,"",16,Ice,new Vector2(0,-142),new Vector2(596,64));
+            MenuButton(guideRoot.transform,"POPRZEDNIA",new Vector2(-216,-216),new Vector2(174,43),Slate,ivory,()=>ShowGuide(guideIndex-1)).fontSize=15;
+            MenuButton(guideRoot.transform,"NASTĘPNA",new Vector2(216,-216),new Vector2(174,43),Gold,Ink,()=>ShowGuide(guideIndex+1)).fontSize=15;
+            guideRoot.SetActive(false);
+        }
+        void ShowGuide(int index){
+            int n=guideNames.Length;
+            guideIndex=(index+n)%n;
+            int tab=guideIndex<4?0:guideIndex<6?1:guideIndex<8?2:3;
+            for(int i=0;i<guideTabs.Length;i++){
+                guideTabs[i].transform.parent.GetComponent<Image>().color=i==tab?Gold:Slate;
+                guideTabs[i].color=i==tab?Ink:Ice;
+            }
+            detailTitle.text="JAK GRAĆ     /     "+(guideIndex+1)+" z "+n;
+            guideTitle.text=guideNames[guideIndex];
+            guideBody.text=guideCopy[guideIndex];guideHint.text=guideTips[guideIndex];
+        }
+        public bool VerifyGuide(){
+            if(!game.SmokeMode||!guideRoot.activeInHierarchy||guideIndex!=game.SelectedMode)return false;
+            for(int i=0;i<guideNames.Length;i++){
+                ShowGuide(i);
+                if(guideBody.preferredHeight>guideBody.rectTransform.rect.height+1||guideHint.preferredHeight>guideHint.rectTransform.rect.height+1)return false;
+            }
+            ShowGuide(guideNames.Length);
+            return guideIndex==0&&VerifySmokeMenuBounds();
         }
         void BuildOptions(){
             frameCap=PlayerPrefs.GetInt("emberarena.cap",Application.isMobilePlatform?60:120);

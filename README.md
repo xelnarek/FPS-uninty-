@@ -1,5 +1,9 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.21.1 – [Jak grać](docs/JAK-GRAC.md)
+
+Poradnik dostępny w menu i pauzie opisuje wszystkie trzy tryby, trudności, sterowanie, ewolucje, rytuał i rozwój postaci.
+
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
 ## 1.20.0 – Echo postaci
