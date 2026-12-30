@@ -19,7 +19,8 @@ namespace EmberArena
         readonly string[] effectsText={"+10% szybkości","+2 m zasięgu magnesu","−12% rozrzutu","+15% tempa ataku","Zabójstwo z namierzaniem\nzwraca ładunek","Zatrzymaj jeden cios\naż do końca próby","Co 3. zabójstwo w serii\n+6 PŻ za rangę","Co 3. salwa lub czar\n+6 ostrzy","Idealny unik kasuje kule\nw promieniu 10 m","Unik w barierę kasuje\npociski w zasięgu 10 m","Trafienie w słaby punkt\nspowalnia zwykłe cele"};
         Text account,skillLink,bankLabel,records,runXp,stepState,dashButton,phaseLabel;
         Image expFill,dashFill,comboBar,arrow,crest,healthFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1;
-        GameObject trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard;Text heroName,heroDetail,heroStatus,heroAction;int heroPage;Text codexSummary,codexPageText,codexTitleButton;int codexTab,codexPage;readonly Text[] codexName=new Text[5],codexDetail=new Text[5],codexStatus=new Text[5];readonly GameObject[] codexRows=new GameObject[5];Text modeSelect,difficultySelect,rankingBody,rankingHint,statsDary,statsRun,fpsLabel,fpsText;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil;
+        GameObject trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard;Text heroName,heroDetail,heroStatus,heroAction;int heroPage;Text codexSummary,codexPageText,codexTitleButton;int codexTab,codexPage;readonly Text[] codexName=new Text[5],codexDetail=new Text[5],codexStatus=new Text[5];readonly GameObject[] codexRows=new GameObject[5];Text modeSelect,difficultySelect,rankingBody,rankingHint,statsDary,statsRun,fpsLabel,fpsText;
+        Text ultimateStatus,ultimateCaption,heroPowerDetail;Image ultimateButton;int lastPowerKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil;
         Text[][] settingsPages;
         readonly Text[] settingsTabs=new Text[3];
         Text capSetting,introSetting;
@@ -112,6 +113,8 @@ namespace EmberArena
             var stagePanel=Panel(safeRoot,"Run objective",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-221),new Vector2(204,49),new Color(.025f,.012f,.02f,.82f));
             stagePanel.sprite=plate;stagePanel.raycastTarget=false;
             stageText=Label(stagePanel.transform,"",13,Ice,Vector2.zero,new Vector2(196,45));stageText.raycastTarget=false;
+            var powerPanel=Panel(safeRoot,"Ultimate meter",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-276),new Vector2(204,45),new Color(.025f,.012f,.02f,.82f));powerPanel.raycastTarget=false;powerPanel.sprite=plate;
+            ultimateStatus=Label(powerPanel.transform,"",12,Ice,Vector2.zero,new Vector2(194,43));powerPanel.gameObject.SetActive(false);
             assistLabel=Label(safeRoot,"ASYSTA",11,Ice,new Vector2(0,-39),new Vector2(100,16));assistLabel.raycastTarget=false;assistLabel.gameObject.SetActive(false);
             progress.sprite=relicStatus.sprite=high.sprite=plate;
             dashFill=Panel(modeLabel.transform,"Odnowienie uniku",Mid,Mid,new Vector2(-85,-46),new Vector2(170,4),Ice);
@@ -136,6 +139,7 @@ namespace EmberArena
             ButtonZone(touch.transform,"ZMIANA",new Vector2(.58f,.34f),new Vector2(96,49),MobileHoldTrigger.Kind.Mode,player);
             ButtonZone(touch.transform,"UNIK",new Vector2(.838f,.478f),new Vector2(100,58),MobileHoldTrigger.Kind.Dash,player);
             ButtonZone(touch.transform,"II",new Vector2(.94f,.91f),new Vector2(76,50),MobileHoldTrigger.Kind.Pause,player);
+            ButtonZone(touch.transform,"ULT",new Vector2(.59f,.53f),new Vector2(102,58),MobileHoldTrigger.Kind.Ultimate,player);
             ApplyTouchLayout();SetTouch(player.TouchMode);
             var safeMenu=new GameObject("Safe menus",typeof(RectTransform));safeMenu.transform.SetParent(transform,false);menuRoot=safeMenu.GetComponent<RectTransform>();SetSafeRoot(menuRoot,Screen.safeArea,new Vector2Int(Screen.width,Screen.height));
             overlay=new GameObject("State screen",typeof(RectTransform),typeof(Image));
@@ -417,8 +421,9 @@ namespace EmberArena
             var panel=Panel(overlay.transform,"Kult bohaterów",Mid,Mid,Vector2.zero,new Vector2(700,458),Ink);panel.sprite=plate;heroCard=panel.gameObject;
             Label(panel.transform,"KULT BOHATERÓW",29,Gold,new Vector2(0,185),new Vector2(650,50)).fontStyle=FontStyle.Bold;
             heroName=Label(panel.transform,"",30,Ice,new Vector2(0,117),new Vector2(520,54));
-            heroDetail=Label(panel.transform,"",18,ivory,new Vector2(0,28),new Vector2(570,104));
-            heroStatus=Label(panel.transform,"",16,Gold,new Vector2(0,-58),new Vector2(620,52));
+            heroDetail=Label(panel.transform,"",16,ivory,new Vector2(0,43),new Vector2(570,84));
+            heroPowerDetail=Label(panel.transform,"",14,Ice,new Vector2(0,-18),new Vector2(600,38));
+            heroStatus=Label(panel.transform,"",16,Gold,new Vector2(0,-64),new Vector2(620,42));
             MenuButton(panel.transform,"◀",new Vector2(-285,117),new Vector2(70,50),Slate,Ice,()=>{heroPage=(heroPage+HeroRules.Count-1)%HeroRules.Count;RefreshHeroes();});
             MenuButton(panel.transform,"▶",new Vector2(285,117),new Vector2(70,50),Slate,Ice,()=>{heroPage=(heroPage+1)%HeroRules.Count;RefreshHeroes();});
             heroAction=MenuButton(panel.transform,"",new Vector2(0,-120),new Vector2(430,48),Gold,Ink,()=>{if(game.Profile.HeroUnlocked(heroPage))game.EquipHero(heroPage);else if(game.BuyHero(heroPage))game.EquipHero(heroPage);RefreshHeroes();});
@@ -438,7 +443,7 @@ namespace EmberArena
         void RefreshHeroes(){
             var p=game.Profile;bool unlocked=p.HeroUnlocked(heroPage),selected=p.selectedHero==heroPage;
             int achievement=HeroRules.RequiredAchievement(heroPage);bool earned=achievement<0||p.HasAchievement(achievement);
-            heroName.text=HeroRules.Name(heroPage).ToUpperInvariant();heroDetail.text=HeroRules.Describe(heroPage);
+            heroName.text=HeroRules.Name(heroPage).ToUpperInvariant();heroDetail.text=HeroRules.Describe(heroPage);heroPowerDetail.text=(heroPage==0?"":"ULT • "+ClassPower.Name(heroPage)+"\n")+ClassPower.Describe(heroPage);
             heroStatus.text=(heroPage+1)+" / "+HeroRules.Count+"  •  "+p.credits+" PD"+(unlocked?"":earned?"":"\nWYMAGA: "+ArenaCodex.Achievement(achievement));
             heroAction.text=selected?"WYBRANO":unlocked?"WYBIERZ":"ODBLOKUJ / "+HeroRules.Cost(heroPage)+" PD";
             heroAction.transform.parent.GetComponent<Button>().interactable=!selected&&(unlocked||earned&&p.credits>=HeroRules.Cost(heroPage));
@@ -635,7 +640,7 @@ namespace EmberArena
             btn.sprite=plate;
             var caption=Label(btn.transform,label,16,ivory,Vector2.zero,size);
             if(kind==MobileHoldTrigger.Kind.Dash){dashButton=caption;btn.color=new Color(.045f,.24f,.28f,.97f);}
-            if(kind==MobileHoldTrigger.Kind.Homing){homingButton=btn;homingLabel=caption;homingLabel.fontSize=13;}touchButtons.Add(btn.rectTransform);touchAnchors.Add(at);touchSizes.Add(size);
+            if(kind==MobileHoldTrigger.Kind.Homing){homingButton=btn;homingLabel=caption;homingLabel.fontSize=13;}if(kind==MobileHoldTrigger.Kind.Ultimate){ultimateButton=btn;ultimateCaption=caption;ultimateCaption.fontSize=13;btn.gameObject.SetActive(false);}touchButtons.Add(btn.rectTransform);touchAnchors.Add(at);touchSizes.Add(size);
         }
         Sprite MakeTouchCircle(bool filled){
             const int size=64;var tex=assets.Own(new Texture2D(size,size,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;
@@ -755,8 +760,25 @@ namespace EmberArena
             smokeHomingTarget=null;return !game.Player.TouchHoming;
         }
         public bool VerifyHomingCaption(string expected)=>game.SmokeMode&&homingLabel&&homingLabel.text==expected;
+        public bool VerifySmokeUltimatePress(){
+            if(!game.SmokeMode||!game.Ultimate.Ready||!ultimateStatus.text.Contains("GOTOWE"))return false;
+            SetTouch(true);Canvas.ForceUpdateCanvases();
+            bool routed=RoutePointer(ultimateButton.rectTransform,105,MobileHoldTrigger.Kind.Ultimate,out var data,out var target);
+            if(target)ExecuteEvents.Execute(target,data,ExecuteEvents.pointerUpHandler);
+            return routed&&!game.Ultimate.Ready;
+        }
+        void UpdateUltimate(){
+            var power=game.Ultimate;bool shown=power.Available;
+            if(ultimateStatus.transform.parent.gameObject.activeSelf!=shown)ultimateStatus.transform.parent.gameObject.SetActive(shown);
+            if(ultimateButton.gameObject.activeSelf!=shown)ultimateButton.gameObject.SetActive(shown);
+            int key=power.Hero*101+power.Charge+(game.Player.TouchMode?1000:0);if(key==lastPowerKey)return;lastPowerKey=key;
+            if(!shown)return;
+            ultimateStatus.text=(game.Player.TouchMode?"":"[U] ")+ClassPower.Name(power.Hero)+"\n"+(power.Ready?"GOTOWE":power.Charge+"%");
+            ultimateStatus.color=power.Ready?Gold:Ice;ultimateCaption.text=power.Ready?"ULT\nGOTOWE":"ULT\n"+power.Charge+"%";
+            ultimateButton.color=power.Ready?new Color(.23f,.16f,.06f,.97f):new Color(.10f,.13f,.19f,.8f);
+        }
         public void Tick(float time,float record){
-            UpdateArenaEvent();UpdateStage(time);if(assistLabel.gameObject.activeSelf!=game.Player.AssistLocked)assistLabel.gameObject.SetActive(game.Player.AssistLocked);
+            UpdateUltimate();UpdateArenaEvent();UpdateStage(time);if(assistLabel.gameObject.activeSelf!=game.Player.AssistLocked)assistLabel.gameObject.SetActive(game.Player.AssistLocked);
             var vitality=game.Vitality;
             if(lastHp!=vitality.Hp){
                 lastHp=vitality.Hp;

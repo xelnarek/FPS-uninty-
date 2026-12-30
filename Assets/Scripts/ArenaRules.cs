@@ -285,6 +285,22 @@ namespace EmberArena
         public static bool FormAllowed(FocusMode mode,int level,int hero)=>FocusRules.Unlocked(mode,level)||mode==StartForm(hero);
         public static FocusMode NextForm(FocusMode mode,int level,int hero){for(int i=1;i<=5;i++){var next=(FocusMode)(((int)mode+i)%5);if(FormAllowed(next,level,hero))return next;}return FocusMode.Daggers;}
     }
+    // Ultimate state is deliberately run-local, never part of EmberProfile.
+    public sealed class ClassPower
+    {
+        public const int Limit=100;
+        public int Hero {get;private set;}
+        public int Charge {get;private set;}
+        public bool Available=>Hero>0;
+        public bool Ready=>Available&&Charge==Limit;
+        public void Reset(int hero){Hero=hero>0&&hero<HeroRules.Count?hero:0;Charge=0;}
+        void Gain(int value){if(Available)Charge=Math.Min(Limit,Charge+value);}
+        public void Kill(bool boss)=>Gain(boss?30:6);
+        public void Gem()=>Gain(2);
+        public bool Spend(){if(!Ready)return false;Charge=0;return true;}
+        public static string Name(int hero)=>hero==1?"KROK CIENIA":hero==2?"KORONA ŻARU":hero==3?"PIECZĘĆ SĄDU":hero==4?"KRWAWE ŻNIWA":hero==5?"CHÓR DUSZ":hero==6?"TRANSMUTACJA":"";
+        public static string Describe(int hero)=>hero==1?"Unik, pęd i jednorazowa osłona.":hero==2?"Osiem ognistych kul wokół bohatera.":hero==3?"Tarcza i trzy przebijające lance.":hero==4?"Odzyskaj 35 PŻ i rzuć 9 sierpów.":hero==5?"Fala dusz, bliski wybuch, grawitacja.":hero==6?"Sześć klejnotów i grawitacja.":"Bez Ultimate; klasyczny balans.";
+    }
     // Field-only save format works with Unity JsonUtility. It never contains
     // pending rewards, combat state, active relics, or a reference to a scene.
     [Serializable]
