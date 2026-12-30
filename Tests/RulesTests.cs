@@ -6,6 +6,12 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        Check(LivingArchitectureRules.Pillars==12&&LivingArchitectureRules.VertexBudget<=4096,"living architecture bounded mesh");
+        Check(LivingArchitectureRules.InnerRadius-LivingArchitectureRules.MaxReach>ArenaRules.Radius,"architecture outside arena");
+        Check(LivingArchitectureRules.Phase(15,false,2)>0&&LivingArchitectureRules.Phase(15,true,2)==0&&LivingArchitectureRules.Phase(15,false,0)==0,"static low-quality or reduced motion");
+        Check(LivingArchitectureRules.Phase(float.NaN,false,2)==0&&LivingArchitectureRules.Phase(-1,false,2)==0,"invalid architecture time");
+        Check(LivingArchitectureRules.Intensity(100,false,false,2)<LivingArchitectureRules.Intensity(10,true,false,2)&&LivingArchitectureRules.Intensity(0,true,false,2)<=1,"bounded eldritch pulse");
+        Check(LivingArchitectureRules.Intensity(0,true,true,2)==LivingArchitectureRules.Intensity(100,false,true,2),"motion safe intensity");
         var metrics=new RunDiagnostics();
         Check(metrics.FirstEvolution<0&&metrics.FirstReady<0&&metrics.FirstCast<0&&metrics.Frames==0,"diagnostics fresh");
         metrics.Observe(0,true,false,0);metrics.Observe(10,true,true,25);metrics.Cast(12);metrics.Cast(20);
@@ -416,6 +422,6 @@ static class RulesTests
         Check(EliteRules.ContactDamage(34,EliteAffix.Blood)==43&&EliteRules.ContactDamage(int.MaxValue,EliteAffix.Blood)==int.MaxValue&&EliteRules.ContactDamage(0,EliteAffix.Blood)==0,"blood damage bounded");
         Check(EliteRules.ExtraDrops(EliteAffix.None)==0&&EliteRules.ExtraDrops(EliteAffix.Blood)==2&&EliteRules.Warning(EliteAffix.Frenzy)>EliteRules.Warning(EliteAffix.None),"elite reward and readable warning");
         Check(EliteRules.Valid(EnemyKind.VeilBoss,EliteAffix.Blood)==EliteAffix.None&&EliteRules.Valid(EnemyKind.SkullI,(EliteAffix)99)==EliteAffix.None,"invalid mutation safely downgraded");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers and run diagnostics PASS");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics and living architecture PASS");
     }
 }
