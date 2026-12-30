@@ -250,8 +250,13 @@ namespace EmberArena
             previousFog=RenderSettings.fog;previousFogMode=RenderSettings.fogMode;previousFogColor=RenderSettings.fogColor;
             previousFogDensity=RenderSettings.fogDensity;previousSkybox=RenderSettings.skybox;capturedRenderSettings=true;
             BuildCurtain();SanityEffects=game.SmokeMode||PlayerPrefs.GetInt("emberarena.sanityfx",1)!=0;BuildPhantoms();
+                        // Apply the requested mobile quality defaults once per installation/update;
+            // subsequent user choices remain respected. Keep the hardware memory guard.
+            if(adaptive&&!game.SmokeMode&&PlayerPrefs.GetInt("emberarena.mobile-quality-136",0)==0){
+                PlayerPrefs.SetInt("emberarena.render",2);PlayerPrefs.SetInt("emberarena.native",1);PlayerPrefs.SetInt("emberarena.hdr",1);PlayerPrefs.SetInt("emberarena.cap",0);PlayerPrefs.SetInt("emberarena.mobile-quality-136",1);PlayerPrefs.Save();
+            }
             HdrRequested=game.SmokeMode||PlayerPrefs.GetInt("emberarena.hdr",1)!=0;
-            NativeResolution=!game.SmokeMode&&PlayerPrefs.GetInt("emberarena.native",adaptive?0:1)!=0;
+            NativeResolution=!game.SmokeMode&&PlayerPrefs.GetInt("emberarena.native",1)!=0;
             if(!adaptive){desktopResolution=game.SmokeMode?0:DesktopRenderRules.Resolution(PlayerPrefs.GetInt("emberarena.desktopResolution",NativeResolution?1:0));NativeResolution=desktopResolution>0;}
             halfSupported=SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
             world.clearFlags=CameraClearFlags.Skybox;world.backgroundColor=new Color(.055f,.040f,.071f);world.allowHDR=false;world.nearClipPlane=.07f;world.farClipPlane=85;
@@ -264,7 +269,7 @@ namespace EmberArena
             output=image.GetComponent<RawImage>();output.raycastTarget=false;
             var gradeShader=Resources.Load<Shader>("AbyssColorGrade");
             if(gradeShader&&gradeShader.isSupported){gradeMaterial=new Material(gradeShader){name="Ember cinematic color grade"};output.material=gradeMaterial;}
-            fit=image.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fit.aspectRatio=16f/9f;SetQuality(DesktopRenderRules.QualityChoice(PlayerPrefs.GetInt("emberarena.render",adaptive?1:2),adaptive));
+            fit=image.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fit.aspectRatio=16f/9f;SetQuality(DesktopRenderRules.QualityChoice(PlayerPrefs.GetInt("emberarena.render",2),adaptive));
         }
         public void SetQuality(int value){
             int chosen=DesktopRenderRules.QualityChoice(value,adaptive);DesktopUltra=chosen==3;Quality=Mathf.Min(2,chosen);governor.Reset();
@@ -321,9 +326,13 @@ namespace EmberArena
             if(!urpCamera||!postBloom||!postTone||!postGrain)return;
             bool enabled=Quality>0;
             urpCamera.renderPostProcessing=enabled;
-            urpCamera.antialiasing=enabled&&forMobile?AntialiasingMode.FastApproximateAntialiasing:AntialiasingMode.None;
+                        // High quality uses SMAA on a bounded framebuffer; FXAA is the cheaper
+            // fallback at larger native resolutions. Neither AA mode touches overlay text.
+            bool smaa=enabled&&forMobile&&Quality==2&&target&&(long)Width*Height<=2400000;
+            urpCamera.antialiasing=enabled&&forMobile?(smaa?AntialiasingMode.SubpixelMorphologicalAntiAliasing:AntialiasingMode.FastApproximateAntialiasing):AntialiasingMode.None;
+            urpCamera.antialiasingQuality=AntialiasingQuality.Medium;
             postBloom.threshold.Override(world&&world.allowHDR?.95f:.78f);
-            postBloom.intensity.Override(!enabled?0f:forMobile?(Quality==2?.16f:.08f):(Quality==2?.30f:.14f));
+            postBloom.intensity.Override(!enabled?0f:forMobile?(Quality==2?.20f:.10f):(Quality==2?.30f:.14f));
             postBloom.scatter.Override(.68f);
             postBloom.maxIterations.Override(forMobile?2:Quality==2?4:3);
             postBloom.downscale.Override(forMobile?BloomDownscaleMode.Quarter:BloomDownscaleMode.Half);
@@ -331,7 +340,7 @@ namespace EmberArena
             postTone.mode.Override(enabled&&world&&world.allowHDR?TonemappingMode.ACES:TonemappingMode.None);
             bool reduced=game&&game.Player&&game.Player.ReduceMotion;
             postGrain.type.Override(FilmGrainLookup.Thin1);
-            postGrain.intensity.Override(!enabled||reduced?0f:forMobile?(Quality==2?.035f:0f):Quality==2?.09f:.035f);
+            postGrain.intensity.Override(!enabled||reduced?0f:forMobile?0f:Quality==2?.09f:.035f);
         }
         bool VerifyUniversalBudget(){
             if(!ArenaMaterialPipeline.IsUniversal)return runtimeUrp==null;
@@ -350,7 +359,7 @@ namespace EmberArena
         void ApplyColorGrade(bool forMobile){
             if(!gradeMaterial)return;
             float strength=Quality==0?.42f:Quality==1?.72f:1f;
-            float vignette=Quality==0?.022f:Quality==1?.040f:.058f;
+            float vignette=forMobile?.022f:Quality==0?.022f:Quality==1?.040f:.058f;
             bool urpPost=urpCamera&&urpCamera.renderPostProcessing&&postBloom;
             float bloom=!urpPost&&!forMobile&&Quality==2?.15f:0f;
             gradeMaterial.SetFloat(GradeStrengthId,strength);

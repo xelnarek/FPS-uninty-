@@ -33,6 +33,11 @@ public static class EditorialUiTests
                 for(int j=0;j<i;j++)Check(!cell.Overlap(EditorialUi.TouchCell(j,layout,s.Item1,s.Item2)),"Touch overlap "+i+"/"+j);
             }
         }
+        Check(EditorialUi.TouchWidth(0)>=92&&EditorialUi.TouchWidth(3)>=76,"Larger fire and weapon touch targets");
+        Check(EditorialUi.TouchY(0)<EditorialUi.TouchY(1)&&EditorialUi.TouchY(2)<EditorialUi.TouchY(3)&&EditorialUi.TouchY(3)<EditorialUi.TouchY(4),"Thumb action grouping");
+        Check(DamageNumberRules.Amount(10,8.75f)==1.25f&&DamageNumberRules.Amount(1,-5)==1&&DamageNumberRules.Amount(8,8)==0,"Only effective damage, cap overkill");
+        Check(DamageNumberRules.Amount(8,10)==0&&DamageNumberRules.Amount(float.NaN,0)==0&&DamageNumberRules.Amount(10,float.NaN)==0,"Reject healing and invalid values");
+        Check(DamageNumberRules.Display(.25f)=="0.3"&&DamageNumberRules.Display(2.4f)=="2"&&DamageNumberRules.Display(0)=="","Short fractional damage labels");
         foreach(bool tall in new[]{false,true}){
             float width=tall?520:800,height=tall?740:500;
             for(int i=0;i<5;i++){

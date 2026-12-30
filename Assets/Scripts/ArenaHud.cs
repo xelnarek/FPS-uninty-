@@ -71,6 +71,47 @@ namespace EmberArena
         Text heroTitle,heroBack; bool heroFromWorkshop;
 
         Sprite touchDisc;
+        const int DamageSlots=12;
+        readonly Text[] damageNumbers=new Text[DamageSlots];
+        readonly Vector3[] damagePositions=new Vector3[DamageSlots];
+        readonly float[] damageUntil=new float[DamageSlots],damageTotals=new float[DamageSlots],damageLast=new float[DamageSlots];
+        readonly int[] damageOwner=new int[DamageSlots];
+        readonly bool[] damageCritical=new bool[DamageSlots];
+        int damageCursor;
+        void SetupDamageNumbers(){
+            for(int i=0;i<DamageSlots;i++){
+                var label=damageNumbers[i]=Label(safeRoot,"",16,Color.white,Vector2.zero,new Vector2(68,25));
+                label.gameObject.name="Damage number "+i;label.fontStyle=FontStyle.Bold;
+                var outline=label.gameObject.AddComponent<Outline>();outline.effectColor=new Color(0,0,0,.95f);outline.effectDistance=new Vector2(1,-1);
+                label.gameObject.SetActive(false);
+            }
+        }
+        public void ShowDamage(int owner,Vector3 position,float amount,bool critical){
+            if(!game.Playing||!(amount>0)||float.IsInfinity(amount)||damageNumbers[0]==null)return;
+            float now=Time.unscaledTime;int slot=-1;
+            for(int i=0;i<DamageSlots;i++)if(damageUntil[i]>now&&damageOwner[i]==owner&&now-damageLast[i]<.18f&&(damagePositions[i]-position).sqrMagnitude<9){slot=i;break;}
+            if(slot<0){for(int i=0;i<DamageSlots;i++)if(damageUntil[i]<=now){slot=i;break;}}
+            if(slot<0){slot=damageCursor;damageCursor=(damageCursor+1)%DamageSlots;}
+            bool combine=damageUntil[slot]>now&&damageOwner[slot]==owner&&now-damageLast[slot]<.18f&&(damagePositions[slot]-position).sqrMagnitude<9;
+            damageTotals[slot]=(combine?damageTotals[slot]:0)+amount;damageCritical[slot]=critical||(combine&&damageCritical[slot]);
+            damageOwner[slot]=owner;damagePositions[slot]=position;damageLast[slot]=now;damageUntil[slot]=now+.65f;
+            damageNumbers[slot].text=DamageNumberRules.Display(damageTotals[slot]);
+        }
+        void UpdateDamageNumbers(){
+            if(damageNumbers[0]==null)return;float now=Time.unscaledTime;var view=game.Player.View;
+            for(int i=0;i<DamageSlots;i++){
+                var label=damageNumbers[i];float left=damageUntil[i]-now;
+                bool visible=game.Playing&&left>0&&view;Vector3 v=visible?view.WorldToViewportPoint(damagePositions[i]):Vector3.zero;
+                visible=visible&&v.z>0&&v.x>.03f&&v.x<.97f&&v.y>.10f&&v.y<.90f;
+                if(label.gameObject.activeSelf!=visible)label.gameObject.SetActive(visible);if(!visible)continue;
+                if(RectTransformUtility.ScreenPointToLocalPointInRectangle(safeRoot,new Vector2(v.x*Screen.width,v.y*Screen.height),null,out var point)){
+                    label.rectTransform.anchoredPosition=point+Vector2.up*(game.Player.ReduceMotion?0:(1-left/.65f)*22f);
+                    var tint=damageCritical[i]?new Color(1,.79f,.30f):new Color(.97f,.96f,.86f);tint.a=Mathf.Clamp01(left/.20f);label.color=tint;
+                }
+            }
+        }
+        void ClearDamageNumbers(){for(int i=0;i<DamageSlots;i++){damageUntil[i]=0;if(damageNumbers[i])damageNumbers[i].gameObject.SetActive(false);}}
+        public float SmokeDamageTotal(){float total=0;for(int i=0;i<DamageSlots;i++)if(damageUntil[i]>Time.unscaledTime)total+=damageTotals[i];return total;}
         RectTransform timerNode,bestNode,powerNode,relicNode,stageNode,ultimateNode;
 
         bool menuDeckSafeAreasVerified;
@@ -97,7 +138,7 @@ namespace EmberArena
             damageTexture.SetPixels32(vignettePixels);damageTexture.Apply(false,true);
             damageSprite=Sprite.Create(damageTexture,new Rect(0,0,96,96),Mid);
             damageVignette=Panel(safeRoot,"Damage edge",Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero,Color.clear);
-            damageVignette.sprite=damageSprite;damageVignette.raycastTarget=false;
+            damageVignette.sprite=damageSprite;damageVignette.raycastTarget=false;SetupDamageNumbers();
             fpsEnabled=!game.SmokeMode&&PlayerPrefs.GetInt("emberarena.showfps",0)!=0;fpsLabel=Label(safeRoot,"",11,Ice,new Vector2(0,0),new Vector2(248,19));fpsLabel.rectTransform.anchorMin=fpsLabel.rectTransform.anchorMax=new Vector2(.5f,0);fpsLabel.rectTransform.anchoredPosition=new Vector2(0,14);fpsLabel.raycastTarget=false;fpsLabel.gameObject.SetActive(fpsEnabled);
             var hpPanel=healthPanel=Panel(safeRoot,"Vitality",new Vector2(1,1),new Vector2(1,1),new Vector2(-113,-28),new Vector2(195,38),new Color(.025f,.012f,.02f,.9f));
             hpPanel.raycastTarget=false;hpPanel.sprite=plate;
@@ -192,7 +233,7 @@ namespace EmberArena
             ButtonZone(touch.transform,"ATAK",new Vector2(EditorialUi.TouchX(0,0),EditorialUi.TouchY(0)),new Vector2(EditorialUi.TouchWidth(0),EditorialUi.TouchHeight(0)),MobileHoldTrigger.Kind.Fire,player);
             ButtonZone(touch.transform,"MOC",new Vector2(EditorialUi.TouchX(1,0),EditorialUi.TouchY(1)),new Vector2(EditorialUi.TouchWidth(1),EditorialUi.TouchHeight(1)),MobileHoldTrigger.Kind.Homing,player);
             ButtonZone(touch.transform,"SKOK",new Vector2(EditorialUi.TouchX(2,0),EditorialUi.TouchY(2)),new Vector2(EditorialUi.TouchWidth(2),EditorialUi.TouchHeight(2)),MobileHoldTrigger.Kind.Jump,player);
-            ButtonZone(touch.transform,"ZMIANA",new Vector2(EditorialUi.TouchX(3,0),EditorialUi.TouchY(3)),new Vector2(EditorialUi.TouchWidth(3),EditorialUi.TouchHeight(3)),MobileHoldTrigger.Kind.Mode,player);
+            ButtonZone(touch.transform,"BROŃ",new Vector2(EditorialUi.TouchX(3,0),EditorialUi.TouchY(3)),new Vector2(EditorialUi.TouchWidth(3),EditorialUi.TouchHeight(3)),MobileHoldTrigger.Kind.Mode,player);
             ButtonZone(touch.transform,"UNIK",new Vector2(EditorialUi.TouchX(4,0),EditorialUi.TouchY(4)),new Vector2(EditorialUi.TouchWidth(4),EditorialUi.TouchHeight(4)),MobileHoldTrigger.Kind.Dash,player);
             ButtonZone(touch.transform,"II",new Vector2(EditorialUi.TouchX(5,0),EditorialUi.TouchY(5)),new Vector2(EditorialUi.TouchWidth(5),EditorialUi.TouchHeight(5)),MobileHoldTrigger.Kind.Pause,player);
             ButtonZone(touch.transform,"ULT",new Vector2(EditorialUi.TouchX(6,0),EditorialUi.TouchY(6)),new Vector2(EditorialUi.TouchWidth(6),EditorialUi.TouchHeight(6)),MobileHoldTrigger.Kind.Ultimate,player);
@@ -1103,17 +1144,17 @@ namespace EmberArena
             var trigger=btn.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
             // Image defaults to a rectangular touch target (threshold zero). Do not invoke the setter on the GPU-only generated disc texture.
             btn.sprite=touchDisc;
-            var caption=Label(btn.transform,label,label=="ATAK"?16:13,ivory,Vector2.zero,size-new Vector2(8,6));caption.resizeTextForBestFit=true;caption.resizeTextMinSize=10;caption.resizeTextMaxSize=label=="ATAK"?16:13;
+            var caption=Label(btn.transform,label,label=="ATAK"?20:16,ivory,Vector2.zero,size-new Vector2(8,6));caption.resizeTextForBestFit=true;caption.resizeTextMinSize=11;caption.resizeTextMaxSize=label=="ATAK"?20:16;caption.fontStyle=FontStyle.Bold;var outline=caption.gameObject.AddComponent<Outline>();outline.effectColor=new Color(0,0,0,.92f);outline.effectDistance=new Vector2(1,-1);
             caption.raycastTarget=false;
             if(kind==MobileHoldTrigger.Kind.Dash){dashButton=caption;btn.color=new Color(.24f,.73f,.70f,.97f);}
             if(kind==MobileHoldTrigger.Kind.Homing){homingButton=btn;homingLabel=caption;homingLabel.fontSize=13;}if(kind==MobileHoldTrigger.Kind.Ultimate){ultimateButton=btn;ultimateCaption=caption;ultimateCaption.fontSize=13;btn.gameObject.SetActive(false);}touchButtons.Add(btn.rectTransform);touchAnchors.Add(at);touchSizes.Add(size);
         }
         Sprite MakeActionDisc(){
-            const int n=64;var tex=assets.Own(new Texture2D(n,n,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;
+            const int n=128;var tex=assets.Own(new Texture2D(n,n,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;
             var px=new Color32[n*n];
             for(int y=0;y<n;y++)for(int x=0;x<n;x++){
-                float dx=(x-31.5f)/31.5f,dy=(y-31.5f)/31.5f,r=Mathf.Sqrt(dx*dx+dy*dy);
-                int alpha=r>.98f?0:r>.88f?210:r>.83f?110:r<.82f?54:120;
+                float dx=(x-(n-1)*.5f)/((n-1)*.5f),dy=(y-(n-1)*.5f)/((n-1)*.5f),r=Mathf.Sqrt(dx*dx+dy*dy);
+                int alpha=Mathf.RoundToInt(Mathf.Clamp01((.99f-r)*32)*(r>.85f?230:r>.80f?145:90));
                 px[y*n+x]=new Color32(255,255,255,(byte)alpha);
             }
             tex.SetPixels32(px);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,n,n),Mid,100));
@@ -1359,7 +1400,7 @@ namespace EmberArena
             if(now<nextCriticalCue)return false;
             nextCriticalCue=now+.12f;return true;
         }
-        public void ClearHitFeedback(){stageUntil=checkpointUntil=loreUntil=contractUntil=0;lastStageKey=-1;lastLore=-1;hitPulse=criticalUntil=nextCriticalCue=0;UpdateCriticalMarker(Time.unscaledTime);}
+        public void ClearHitFeedback(){ClearDamageNumbers();stageUntil=checkpointUntil=loreUntil=contractUntil=0;lastStageKey=-1;lastLore=-1;hitPulse=criticalUntil=nextCriticalCue=0;UpdateCriticalMarker(Time.unscaledTime);}
         public bool CriticalVisible=>criticalCaption&&criticalCaption.gameObject.activeSelf;
         void UpdateCriticalMarker(float now){
             float left=criticalUntil-now;bool visible=left>0;
@@ -1456,7 +1497,7 @@ namespace EmberArena
             verse.fontSize=Mathf.Max(10,Mathf.RoundToInt((card.W<240?13:14)*scale));
             edgeWarning.fontSize=warning.W<240||warning.H<34?13:15;
         }
-        void LateUpdate(){ReflowCaptions();}
+        void LateUpdate(){ReflowCaptions();UpdateDamageNumbers();}
         bool VerifyCaptionRects(){
             var card=ToCaptionBox(verseCard.rectTransform);var warning=ToCaptionBox(edgeWarning.rectTransform);
             var size=safeRoot.rect.size;
