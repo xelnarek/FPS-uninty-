@@ -40,7 +40,7 @@ namespace EmberArena
             "Ostrza wróciły do gniazda. Wołały cię po imieniu.",
             "Wrota nie miały zamka. Miały puls. Twój."};
         static readonly string[] bellKeys={"PROLOG","ZNAJDŹ OKO","WEŹ TARCZĘ","WEŹ OSTRZA","OBIE DROGI"};
-        Text capSetting,introSetting,sanitySetting,sanityText;Image sanityPanel,sanityFill;int lastSanityKey=-1;
+        Text capSetting,introSetting,sanitySetting,sanityText,hdrSetting,nativeSetting;Image sanityPanel,sanityFill;int lastSanityKey=-1;
         int optionPage,frameCap;
         Text sigilPage,redraw,heroShortcut,pactSwitch,perkSubtitle;
         readonly Text[] pactButtons=new Text[3];
@@ -352,14 +352,13 @@ namespace EmberArena
             return guideIndex==0&&VerifySmokeMenuBounds();
         }
         void BuildOptions(){
-            frameCap=PlayerPrefs.GetInt("emberarena.cap",Application.isMobilePlatform?60:120);
-            if(frameCap!=30&&frameCap!=60&&frameCap!=120)frameCap=60;
-            if(Application.isMobilePlatform)frameCap=Mathf.Min(60,frameCap);
+            frameCap=HdrQualityRules.CapChoice(PlayerPrefs.GetInt("emberarena.cap",0));
             ApplyCap();
             capSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{
-                frameCap=frameCap==30?60:frameCap==60&&!Application.isMobilePlatform?120:30;
-                ApplyCap();StoreOption("emberarena.cap",frameCap);RefreshSettings();
+                frameCap=HdrQualityRules.NextCap(frameCap);ApplyCap();StoreOption("emberarena.cap",frameCap);RefreshSettings();
             });
+            hdrSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.SetHdr(!game.Renderer.HdrRequested);RefreshSettings();});
+            nativeSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.SetNativeResolution(!game.Renderer.NativeResolution);RefreshSettings();});
             introSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Gold,()=>{
                 StoreOption(EmberPrologue.PlayKey,(EmberPrologue.PlayMode+1)%3);RefreshSettings();
             });
@@ -374,7 +373,7 @@ namespace EmberArena
                 settingsTabs[i].fontSize=15;
             }
             settingsPages=new[]{
-                new[]{qualityText,darknessText,capSetting,fpsText,motionText,paletteText,sanitySetting},
+                new[]{qualityText,darknessText,hdrSetting,nativeSetting,capSetting,fpsText,motionText,paletteText,sanitySetting},
                 new[]{sensitivityText,fovText,invertText,aimText,layoutText,opacityText,guardText},
                 new[]{volumeText,ambientText,introSetting,bellVoice},new Text[0]
             };
@@ -437,9 +436,10 @@ namespace EmberArena
             if(game.SmokeMode)return;
             PlayerPrefs.SetInt(key,value);PlayerPrefs.Save();
         }
+        static int RefreshRate()=>Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
         void ApplyCap(){
             if(game.SmokeMode)return;
-            QualitySettings.vSyncCount=0;Application.targetFrameRate=frameCap;
+            QualitySettings.vSyncCount=0;Application.targetFrameRate=HdrQualityRules.CapTarget(frameCap,Application.isMobilePlatform,RefreshRate());
         }
         void SetPage(int page){
             if(page>=0)optionPage=page;
@@ -454,22 +454,25 @@ namespace EmberArena
                     var t=settingsPages[i][j];var r=(RectTransform)t.transform.parent;
                     r.gameObject.SetActive(i==page);if(i!=page)continue;
                     bool single=j==settingsPages[i].Length-1&&j%2==0;
-                    r.anchoredPosition=new Vector2(single?0:j%2==0?-154:154,73-j/2*55);
-                    r.sizeDelta=new Vector2(single?606:298,48);
+                    r.anchoredPosition=new Vector2(single?0:j%2==0?-154:154,(page==0?78:73)-j/2*(page==0?44:55));
+                    r.sizeDelta=new Vector2(single?606:298,page==0?39:48);
                     t.fontSize=15;t.rectTransform.sizeDelta=r.sizeDelta-new Vector2(10,4);
                 }
             }
             if(page==3)detailBody.text="Kod przenosi rozwój, zakupy i rekordy. Ustawienia zostają na urządzeniu.";
-            else if(page>=0)detailBody.text=page==0?"Powidoki i szepty można wyłączyć; poczytalność pozostaje częścią gry.":page==1?
+            else if(page>=0)detailBody.text=page==0?"HDR renderowania • natywna rozdzielczość wyłącza autoskalowanie.":page==1?
                 "Przesuń palcem po wolnym polu, aby obrócić kamerę.":"Prolog można też uruchomić ręcznie z menu głównego.";
         }
         void RefreshSettings(){
             sanitySetting.text="POWIDOKI / SZEPTY  /  "+(game.Renderer.SanityEffects?"WŁ.":"WYŁ.");
-            capSetting.text="LIMIT  /  "+frameCap+" FPS";
+            capSetting.text=frameCap==0?(Application.isMobilePlatform?"FPS / MAX "+HdrQualityRules.CapTarget(0,true,RefreshRate()):"FPS / BEZ LIMITU"):"LIMIT / "+HdrQualityRules.CapTarget(frameCap,Application.isMobilePlatform,RefreshRate())+" FPS";
+            var renderer=game.Renderer;
+            hdrSetting.text="HDR / "+(renderer.HdrActive?"WŁ. FP16":!renderer.HdrRequested?"WYŁ.":!renderer.HdrSupported?"SDR / BRAK WSPARCIA":"SDR / NISKA JAKOŚĆ");
+            nativeSetting.text="ROZDZIELCZOŚĆ / "+(renderer.NativeResolution?"NATYWNA":"AUTO");
             bellVoice.text="GŁOSY KATEDRY / "+(game.Bell.VoiceOn?"WŁ.":"NAPISY");
             introSetting.text="PROLOG   /   "+new[]{"PIERWSZA GRA","ZAWSZE","TYLKO RĘCZNIE"}[EmberPrologue.PlayMode];
             fpsText.text="LICZNIK FPS / "+(fpsEnabled?"WŁ.":"WYŁ.");darknessText.text="MGŁA / "+new[]{"WYŁ.","OTCHŁAŃ","GŁĘBIA"}[game.Renderer.Darkness];qualityText.text="GRAFIKA / "+game.Renderer.QualityName+" / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text="EFEKTY / "+Mathf.RoundToInt(game.Audio.SfxVolume*100)+"%";sensitivityText.text="CZUŁOŚĆ  /  "+Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text="WSTRZĄSY  /  "+(game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE");fovText.text="POLE WIDZENIA / "+Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text="ODWRÓĆ Y / "+(game.Player.InvertY?"TAK":"NIE");layoutText.text="DOTYK / "+new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text="PRZEZROCZ. / "+Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";ambientText.text="TŁO / "+Mathf.RoundToInt(game.Audio.AmbientVolume*100)+"%";paletteText.text="SKÓRKA / "+game.Player.PaletteName+" ("+game.Player.NextPaletteHint+")";aimText.text="ASYSTA / "+new[]{"WYŁ.","LEKKA","NORMALNA","MOCNA"}[game.Player.AssistLevel];guardText.text="ZNAK BARIERY / "+(game.Player.GuardVisible?"WŁ.":"WYŁ.");}
-        void ChangeQuality(){int q=(game.Renderer.Quality+1)%3;game.Renderer.SetQuality(q);PlayerPrefs.SetInt("emberarena.render",q);PlayerPrefs.Save();RefreshSettings();}
+        void ChangeQuality(){int q=(game.Renderer.Quality+1)%3;game.Renderer.SetQuality(q);StoreOption("emberarena.render",q);RefreshSettings();}
         void ChangeSensitivity(){float next=game.Player.LookSensitivity<.9f?1:game.Player.LookSensitivity<1.1f?1.35f:.7f;game.Player.SetSensitivity(next);RefreshSettings();}
         void ChangeMotion(){game.Player.SetReduceMotion(!game.Player.ReduceMotion);RefreshSettings();}
         void ChangeVolume(){float v=game.Audio.SfxVolume-.25f;if(v<-.01f)v=1;game.Audio.SetVolumes(v,game.Audio.AmbientVolume);PlayerPrefs.SetFloat("emberarena.volume",game.Audio.SfxVolume);PlayerPrefs.Save();RefreshSettings();}
@@ -638,7 +641,7 @@ namespace EmberArena
             statsRun.text+="\nEWOLUCJA  "+Seconds(d.FirstEvolution)+"  /  ULT GOT. "+(game.RunHero==0?"—":Seconds(d.FirstReady))+"\nULT UŻYTE  "+(game.RunHero==0?"—":Seconds(d.FirstCast))+"\nPD 60/120/180 s  "+Points(d.PointsAt(0))+" / "+Points(d.PointsAt(1))+" / "+Points(d.PointsAt(2));
             if(d.Frames>=10){
                 int cap=game.DiagnosticCap>0?game.DiagnosticCap:60;
-                statsRun.text+="\nKLATKI  "+d.Frames+" / P50 "+d.P50Ms.ToString("0.0")+" ms\nP95 "+d.P95Ms.ToString("0.0")+" ms • spóźn. "+d.LatePercent(cap).ToString("0")+"% ("+cap+" FPS)";
+                statsRun.text+="\nKLATKI  "+d.Frames+" / P50 "+d.P50Ms.ToString("0.0")+" ms\nP95 "+d.P95Ms.ToString("0.0")+" ms"+(game.DiagnosticCap>0?" • spóźn. "+d.LatePercent(cap).ToString("0")+"% ("+cap+" FPS)":" • bez limitu FPS");
             }else statsRun.text+="\nKLATKI  za mało próbek";
             ReflowMenu();
         }
