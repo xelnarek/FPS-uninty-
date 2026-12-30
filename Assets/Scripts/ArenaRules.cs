@@ -84,7 +84,7 @@ namespace EmberArena
         public int Step{get;private set;}
         public void Reset(){Step=count=fastWindows=0;total=0;}
         public int Height(int quality,int screenHeight){
-            int target=quality==0?360:quality==1?720:900;
+            int target=VisualDepthRules.MobileTarget(quality);
             float factor=Step==0?1:Step==1?.85f:Step==2?.70f:.58f;
             int value=(int)Math.Round(target*factor/2)*2;
             return Math.Max(2,Math.Min(Math.Max(2,screenHeight/2*2),Math.Max(360,value)));
@@ -253,6 +253,36 @@ namespace EmberArena
         public static bool WidthMatch(int width,int height)=>height>0&&(float)width/height<16f/9f;
         public static float TouchLookScale(int safeHeight)=>720f/Math.Max(360,safeHeight);
         public static float StreakLength(float age,float speed)=>Math.Max(0,Math.Min(1.4f,age*speed*.8f));
+    }
+    // Visual-only budgets: no enemy IDs, collision, economy or combat timing changes.
+    public static class VisualDepthRules
+    {
+        public const int MobilePixels=2400000;
+        static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
+        static float Clamp(float v,float min,float max)=>Math.Max(min,Math.Min(max,Finite(v)?v:min));
+        public static int MobileTarget(int quality)=>quality<=0?360:quality==1?810:1080;
+        public static int BudgetHeight(int requested,int screenWidth,int screenHeight){
+            int h=Math.Max(2,Math.Min(requested,Math.Max(2,screenHeight/2*2))/2*2);
+            while(h>2&&(long)MobileDisplayRules.RenderWidth(h,screenWidth,screenHeight,true)*h>MobilePixels)h-=2;
+            return h;
+        }
+        public static float Key(int darkness)=>darkness<=0?1:darkness==1?.60f:.34f;
+        public static float Rim(int darkness)=>darkness<=0?1:darkness==1?.78f:.50f;
+        public static float Beacon(int darkness)=>darkness<=0?1:darkness==1?.37f:.20f;
+        public static float ShadowRadius(float bodyRadius,float altitude)
+            =>Clamp(Clamp(bodyRadius,.15f,1.7f)*(1.12f+.07f*Clamp(altitude,0,6)),.25f,2.2f);
+        public static float ShadowOpacity(int quality,float altitude)
+            =>(quality<=0?.30f:quality==1?.40f:.25f)*Clamp(1-Clamp(altitude,0,7)/8f,.14f,1);
+        public static bool ShadowInside(float x,float z,float radius,float altitude){
+            if(!Finite(x)||!Finite(z)||!Finite(radius)||!Finite(altitude)||altitude<-.1f||altitude>7||radius<.1f||radius>2.2f)return false;
+            float limit=ArenaRules.Radius-radius-.08f;return x*x+z*z<limit*limit;
+        }
+        public static float SmoothRadius(float before,float a,float b,float after,float t){
+            if(t<=0)return a;if(t>=1)return b;
+            float u=t*t,v=u*t;
+            float result=.5f*((2*a)+(-before+b)*t+(2*before-5*a+4*b-after)*u+(-before+3*a-3*b+after)*v);
+            return Clamp(result,Math.Min(a,b),Math.Max(a,b));
+        }
     }
     public static class AtmosphereRules
     {
@@ -728,7 +758,7 @@ namespace EmberArena
         public static float Density(int preset,float pressure)=>Preset(preset)==0?.022f:Preset(preset)==1?.062f+Unit(pressure)*.012f:.080f+Unit(pressure)*.015f;
         public static float FogSight(int preset,float pressure,float light)=>Preset(preset)==0?30:
             (Preset(preset)==1?17f:13f)-2*Unit(pressure)+5*Unit(light);
-        public static float Ambient(int preset)=>Preset(preset)==0?1:Preset(preset)==1?.36f:.20f;
+        public static float Ambient(int preset)=>Preset(preset)==0?1:Preset(preset)==1?.46f:.26f;
         public static float Lantern(int preset,float pulse,bool reduced)=>Preset(preset)==0?0:(Preset(preset)==1?.38f:.58f)+(reduced?0:Unit(pulse)*.38f);
         public static float ThreatRange(int preset)=>Preset(preset)==0?8f:12f;
         public static int Mood(int preset,bool bossRage,bool overdrive,bool reduced)=>Preset(preset)==0?0:reduced?1:overdrive?3:bossRage?2:1;

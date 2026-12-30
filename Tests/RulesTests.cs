@@ -292,8 +292,17 @@ static class RulesTests
         var hpShop=new RunVitality();hpShop.Reset(shop.StartingHp);Check(hpShop.Hp==145&&hpShop.Capacity==145,"run capacity");hpShop.TakeHit(34);hpShop.Heal(100);Check(hpShop.Hp==145,"heart cap");
         var earn=new RunRewards();earn.Begin();earn.Kill(false,1);earn.Kill(true,2);earn.Milestone();var newcomer=new EmberProfile();Check(earn.Bank(newcomer,20,2)&&newcomer.credits>0&&!earn.Bank(newcomer,20,2),"shop banking exactly once");
         var goals=new ArenaStages();Check(!goals.Advance(29,0)&&goals.Stage==1&&goals.Advance(30,0)&&goals.Stage==2&&!goals.Advance(69,0),"first stage");Check(goals.Advance(70,1)&&goals.Stage==3&&goals.Advance(105,2)&&goals.Stage==4&&goals.Advance(150,2)&&goals.Stage==5&&!goals.Advance(200,2),"boss stages one-time");goals.Reset();Check(goals.Stage==1,"fresh stage run");
-        var governor=new MobileRenderGovernor();Check(governor.Height(2,1080)==900&&governor.Height(2,540)==540,"mobile resolution upper bound");
-        for(int i=0;i<120;i++)governor.Sample(.03f,2);Check(governor.Step>0&&governor.Height(2,1080)<900,"slow frame downscale");governor.Reset();Check(governor.Step==0,"quality reset");
+        var governor=new MobileRenderGovernor();Check(governor.Height(2,1080)==1080&&governor.Height(1,1080)==810&&governor.Height(2,540)==540,"higher mobile resolution without oversampling");
+        for(int i=0;i<120;i++)governor.Sample(.03f,2);Check(governor.Step>0&&governor.Height(2,1080)<1080,"slow frame downscale");governor.Reset();Check(governor.Step==0,"quality reset");
+        int wide=VisualDepthRules.BudgetHeight(governor.Height(2,1440),3200,1440);
+        Check(wide<=1080&&wide<1080&&(long)MobileDisplayRules.RenderWidth(wide,3200,1440,true)*wide<=VisualDepthRules.MobilePixels,"wide mobile pixel budget");
+        Check(VisualDepthRules.BudgetHeight(1080,1920,1080)==1080&&VisualDepthRules.BudgetHeight(1080,1280,720)==720,"full HD when supported, never supersample");
+        Check(VisualDepthRules.Key(0)>VisualDepthRules.Key(1)&&VisualDepthRules.Key(1)>VisualDepthRules.Key(2)&&VisualDepthRules.Key(1)>.40f&&VisualDepthRules.Rim(1)>VisualDepthRules.Key(1),"darkness stays distinct, silhouettes recover light");
+        float contact=VisualDepthRules.ShadowRadius(.7f,.8f);
+        Check(contact>.7f&&contact<=2.2f&&VisualDepthRules.ShadowRadius(4,8)<=2.2f,"bounded shared contact shadow");
+        Check(VisualDepthRules.ShadowOpacity(1,.8f)>VisualDepthRules.ShadowOpacity(1,4)&&VisualDepthRules.ShadowOpacity(2,.8f)<VisualDepthRules.ShadowOpacity(1,.8f),"soft shadows respect altitude and real high shadows");
+        Check(VisualDepthRules.ShadowInside(0,0,contact,.8f)&&!VisualDepthRules.ShadowInside(23.9f,0,contact,.8f)&&!VisualDepthRules.ShadowInside(float.NaN,0,contact,.8f)&&!VisualDepthRules.ShadowInside(0,0,contact,9),"no shadow outside platform or invalid position");
+        Check(VisualDepthRules.SmoothRadius(.1f,.2f,.5f,.9f,0)==.2f&&VisualDepthRules.SmoothRadius(.1f,.2f,.5f,.9f,1)==.5f&&VisualDepthRules.SmoothRadius(2f,.2f,.5f,3f,.5f)>=.2f&&VisualDepthRules.SmoothRadius(2f,.2f,.5f,3f,.5f)<=.5f,"profile smoothing preserves endpoints and bounded shape");
         Check(AbyssLightRules.FogSight(0,1,0)==30&&AbyssLightRules.FogSight(1,0,0)==17&&
             AbyssLightRules.FogSight(2,1,0)==11&&AbyssLightRules.FogSight(2,1,1)==16,"mist follows pressure and weapon light");
         Check(AbyssLightRules.Preset(-1)==0&&AbyssLightRules.Preset(9)==2,"night preset range");

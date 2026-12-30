@@ -616,6 +616,29 @@ namespace EmberArena
             Restart();
             if(ExportEcho()!=null||PreviewEcho(smokeRollback,out _)){Debug.LogError("EMBER SMOKE FAIL: profile transfer mid-run");Application.Quit(186);yield break;}
             Debug.Log("EMBER TRANSFER PASS: corrupt input, preview, cancel, restore, rollback and active run guard");
+            // Fixed close-up of three distinct existing enemies, with real ground contact.
+            // No new enemy IDs or save schema changes; compare high with the low preset.
+            Renderer.SetQuality(2);Renderer.SetNightContext(true);Renderer.SetDarkness(1);
+            if(!Renderer.VerifySmokeVisualDepth()||Assets.SquidShell.vertexCount<1400||Assets.SpiderShell.vertexCount<1100||
+                Assets.OracleShell.vertexCount<1400||!Assets.ContactShadow||!Assets.ContactQuad||Assets.ContactQuad.vertexCount!=4||
+                !Assets.RelicBone.mainTexture||Assets.RelicBone.mainTexture.width<1024||!Assets.Metal.mainTexture||Assets.Metal.mainTexture.width<1024){
+                Debug.LogError("EMBER SMOKE FAIL: visual-depth budget, texture or mesh");Application.Quit(189);yield break;
+            }
+            Pool.ResetAll();Player.ResetPlayer();Player.SetAimAssist(false);
+            if(!Pool.SpawnEnemy(EnemyKind.Spider,new Vector3(-2.2f,.72f,6f))||
+               !Pool.SpawnEnemy(EnemyKind.Maw,new Vector3(0,.77f,5.6f))||
+               !Pool.SpawnEnemy(EnemyKind.Wraith,new Vector3(2.2f,2.1f,6f))){
+                Debug.LogError("EMBER SMOKE FAIL: visual fixture");Application.Quit(190);yield break;
+            }
+            var visualEnemies=FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
+            foreach(var e in visualEnemies)for(int i=0;i<30&&!e.Armed;i++)e.Tick(.05f);
+            int contacts=0;foreach(var e in visualEnemies)if(e.VerifySmokeContact())contacts++;
+            if(contacts!=3){Debug.LogError("EMBER SMOKE FAIL: ground contact "+contacts);Application.Quit(191);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"47-visual-depth-high.png"));
+            Renderer.SetQuality(0);foreach(var e in visualEnemies)if(!e.VerifySmokeContact()){Debug.LogError("EMBER SMOKE FAIL: low quality contact");Application.Quit(192);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"48-visual-depth-low.png"));
+            Renderer.SetQuality(2);Pool.ResetAll();Debug.Log("EMBER VISUAL DEPTH PASS: shared smooth meshes, 1024 textures, pixel budget, three contacts on high/low, one real shadow key");
+
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
@@ -654,7 +677,7 @@ namespace EmberArena
             ArenaScenery.Build(transform,Assets);
             // Soft global directional fill keeps silhouettes readable without flattening the night.
             var fill=new GameObject("Moonlit soft fill");fill.transform.SetParent(transform,false);fill.transform.rotation=Quaternion.Euler(48,-35,0);
-            var ambient=fill.AddComponent<Light>();ambient.type=LightType.Directional;ambient.color=new Color(1f,.78f,.60f);ambient.intensity=1.16f;ambient.shadows=LightShadows.Soft;ambient.shadowStrength=.66f;var rim=new GameObject("Cold rim light");rim.transform.SetParent(transform,false);rim.transform.rotation=Quaternion.Euler(25,145,0);var fillLight=rim.AddComponent<Light>();fillLight.type=LightType.Directional;fillLight.color=new Color(.30f,.58f,.91f);fillLight.intensity=.56f;
+            var ambient=fill.AddComponent<Light>();ambient.type=LightType.Directional;ambient.color=new Color(1f,.83f,.68f);ambient.intensity=1.24f;ambient.shadows=LightShadows.Soft;ambient.shadowStrength=.73f;ambient.shadowBias=.045f;ambient.shadowNormalBias=.25f;var rim=new GameObject("Cold rim light");rim.transform.SetParent(transform,false);rim.transform.rotation=Quaternion.Euler(25,145,0);var fillLight=rim.AddComponent<Light>();fillLight.type=LightType.Directional;fillLight.color=new Color(.36f,.64f,1f);fillLight.intensity=.78f;
             // Four atmospheric low-intensity beacons: depth cues, not obstacles.
             for(int i=0;i<4;i++){float a=i*Mathf.PI/2+.5f;var node=new GameObject("Arena beacon");node.transform.SetParent(transform,false);node.transform.localPosition=new Vector3(Mathf.Cos(a)*19,2.4f,Mathf.Sin(a)*19);RetroAssets.Glow(node.transform,i%2==0?new Color(.75f,.2f,.07f):new Color(.08f,.38f,.46f),13,1.6f);}
             // Dim runes form a safe origin marker; no hidden colliders.

@@ -6,6 +6,7 @@ namespace EmberArena
     public sealed class RetroAssets : MonoBehaviour
     {
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
+        public Material ContactShadow;public Mesh ContactQuad;
         public Material Stone, Bone, RelicBone, RelicElite, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
         public Material ProjectileEmber,ProjectileAmber,ProjectileViolet,ProjectileCyan,ProjectileGreen,ProjectileCore;
         public Mesh Diadem,ForkedCrown,Helix,ShardSpine;
@@ -23,7 +24,7 @@ namespace EmberArena
             Violet = Surface(new Color(.42f,.16f,.67f),new Color(.7f,.13f,1.8f));
             Metal = Surface(new Color(.14f,.20f,.22f), new Color(.035f,.09f,.12f));
             Ash = Surface(new Color(.31f,.29f,.30f),new Color(.13f,.08f,.1f));
-            Obsidian=Surface(new Color(.07f,.065f,.08f),new Color(.018f,.012f,.026f));
+            Obsidian=Surface(new Color(.12f,.105f,.15f),new Color(.030f,.018f,.042f));
             Verdigris=Surface(new Color(.16f,.34f,.33f),new Color(.02f,.15f,.12f));
             Texture2D boneGrain=Grain("Weathered ossuary",0);Texture2D chitinGrain=Grain("Living chitin",1);Texture2D metalGrain=Grain("Tarnished ritual metal",2);Bone.mainTexture=boneGrain;Ash.mainTexture=chitinGrain;Verdigris.mainTexture=chitinGrain;Obsidian.mainTexture=metalGrain;Metal.mainTexture=metalGrain;
             var patina=Resources.Load<Texture2D>("ElderMetal");
@@ -54,7 +55,10 @@ namespace EmberArena
             var sourced=Resources.Load<Texture2D>("ArenaStone");Stone.mainTexture=sourced?sourced:tiles;
             if(!sourced)Stone.color=new Color(.48f,.46f,.50f);
             var normal=Resources.Load<Texture2D>("ArenaStoneNormal");
-            if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.65f);}
+            if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.84f);}
+            Stone.SetFloat("_Glossiness",.23f);
+            var shadowShader=Resources.Load<Shader>("ContactShadow");
+            if(shadowShader&&shadowShader.isSupported){ContactShadow=Own(new Material(shadowShader));ContactQuad=Own(MakeContactQuad());}
             Crescent=Own(SpellMesh(false));ImpactStar=Own(SpellMesh(true));
             Dagger=Own(Crystal("Ember shard",.075f,.33f));Gem=Own(Crystal("Heart gem",.17f,.22f));
             Diadem=Own(Crown(5,.47f,.18f));
@@ -70,10 +74,16 @@ namespace EmberArena
             CentipedeShell=Own(EldritchModels.Centipede());VeilShell=Own(EldritchModels.Veil());OracleShell=Own(EldritchModels.Oracle());
             Tendril=Own(EldritchModels.Tendril());StoneRim=Own(EldritchModels.PlatformEdge(ArenaRules.Radius));
         }
+        static Mesh MakeContactQuad(){
+            var m=new Mesh{name="Shared soft ground contact"};
+            m.vertices=new[]{new Vector3(-1,0,-1),new Vector3(-1,0,1),new Vector3(1,0,1),new Vector3(1,0,-1)};
+            m.uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};
+            m.triangles=new[]{0,1,2,0,2,3};m.RecalculateBounds();return m;
+        }
         public T Own<T>(T resource) where T:UnityEngine.Object { owned.Add(resource);return resource; }
         Texture2D Grain(string name,int kind)
         {
-            const int w=128;var tex=Own(new Texture2D(w,w,TextureFormat.RGBA32,true));tex.name=name;
+            const int w=256;var tex=Own(new Texture2D(w,w,TextureFormat.RGBA32,true));tex.name=name;
             tex.wrapMode=TextureWrapMode.Repeat;tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=2;
             var px=new Color32[w*w];var rng=new System.Random(184+kind);
             for(int y=0;y<w;y++)for(int x=0;x<w;x++){

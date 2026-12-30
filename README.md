@@ -209,3 +209,8 @@ Bounded normal-enemy queue, one release per interval, active pressure caps share
 
 ### 1.8.0 – Rytuał Strażników
 Tryb i trudność wybiera się w dolnym rzędzie karty menu przed rozpoczęciem. Przetrwanie/Normalny zachowuje wcześniejszy balans; Groza +25% obrażeń wrogów/+8% tempa, Koszmar +50%/+17%. Szept dnia powtarza seed danego dnia UTC; Rytuał Strażników wprowadza naprzemienne potyczki z bossami. Sala Pamięci pokazuje TOP 5 wybranego wariantu (dla Szeptu dnia tylko aktualnej daty). Wszystkie tryby działają offline.
+
+### 1.21.0 — Głębia katedry (przygotowanie)
+- Ciepłe światło główne, mocniejszy chłodny kontur i miękkie cienie kontaktowe pod przeciwnikami; bez nowych lamp na każdym wrogu.
+- Zachowane modele i hitboxy, gładsze wspólne powierzchnie z poprawnym szwem UV, materiały metalu i czaszki importowane do 1024 px, proceduralne ziarno 256 px.
+- Android: średnia jakość do 810, wysoka do 1080 linii, limit 2,4 mln pikseli i automatyczne skalowanie. Rzeczywista rozdzielczość zależy od ekranu oraz obciążenia; pomiar FPS na fizycznym telefonie pozostaje wymagany.
