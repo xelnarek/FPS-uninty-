@@ -1,0 +1,22 @@
+{
+  "format": "RCW1",
+  "vertices": 2824,
+  "triangles": 2576,
+  "bounds_min": [
+    -1.5744589567184448,
+    -1.5499999523162842,
+    -1.5744589567184448
+  ],
+  "bounds_max": [
+    1.5744589567184448,
+    13.619999885559082,
+    1.5744589567184448
+  ],
+  "orientation_percent": 100.0,
+  "degenerate": 0,
+  "atlas_px": 512,
+  "normal_px": 256,
+  "batch_instances": 12,
+  "batch_vertices": 33888,
+  "batch_triangles": 30912
+}

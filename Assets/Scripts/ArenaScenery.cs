@@ -98,28 +98,36 @@ namespace EmberArena
                     }
                 }
             }
+            bool authoredColumns=ArenaBlenderColumns.TryBuild(t,assets);
             const int bays=12;const float radius=28.7f;
             for(int i=0;i<bays;i++){
                 float a=i*2*Mathf.PI/bays,b=(i+1)*2*Mathf.PI/bays;var p=Direction(a)*radius;var next=Direction(b)*radius;
                 var across=(next-p).normalized;var outward=Vector3.Cross(across,Vector3.up).normalized;
                 if(Vector3.Dot(outward,(p+next)*.5f)<0)outward=-outward;
                 Quaternion pillar=Quaternion.LookRotation(Direction(a),Vector3.up);
-                // Large stepped bases, octagonal shaft impression with corner ribs, flared capital, spire.
-                dark.Box(p+Vector3.down*.5f,new Vector3(3.1f,2.1f,3.2f),pillar);
-                masonry.Box(p+Vector3.up*.62f,new Vector3(2.15f,.8f,2.2f),pillar);
-                pale.Box(p+Vector3.up*1.14f,new Vector3(1.95f,.25f,2f),pillar);
-                masonry.Trapezoid(p+Vector3.up*1.25f,p+Vector3.up*7.8f,1.42f,1.42f,1.12f,1.12f,pillar);
-                for(int j=0;j<4;j++){
-                    var face=Direction(a+j*Mathf.PI*.5f);var rib=p+face*.72f;
-                    pale.Trapezoid(rib+Vector3.up*1.25f,rib+Vector3.up*7.8f,.27f,.27f,.18f,.18f,Quaternion.LookRotation(face,Vector3.up));
+                // Original procedural pillar is retained as a fallback for invalid or missing Blender resources.
+                if(!authoredColumns){
+                    dark.Box(p+Vector3.down*.5f,new Vector3(3.1f,2.1f,3.2f),pillar);
+                    masonry.Box(p+Vector3.up*.62f,new Vector3(2.15f,.8f,2.2f),pillar);
+                    pale.Box(p+Vector3.up*1.14f,new Vector3(1.95f,.25f,2f),pillar);
+                    masonry.Trapezoid(p+Vector3.up*1.25f,p+Vector3.up*7.8f,1.42f,1.42f,1.12f,1.12f,pillar);
+                    for(int j=0;j<4;j++){
+                        var face=Direction(a+j*Mathf.PI*.5f);var rib=p+face*.72f;
+                        pale.Trapezoid(rib+Vector3.up*1.25f,rib+Vector3.up*7.8f,.27f,.27f,.18f,.18f,Quaternion.LookRotation(face,Vector3.up));
+                    }
+                    for(int j=0;j<5;j++)dark.Box(p+Vector3.up*(1.9f+j*1.12f),new Vector3(1.5f,.045f,1.5f),pillar);
+                    pale.Trapezoid(p+Vector3.up*7.8f,p+Vector3.up*8.34f,1.2f,1.2f,2.1f,2.1f,pillar);
+                    masonry.Box(p+Vector3.up*8.48f,new Vector3(2.08f,.28f,2.08f),pillar);
+                    dark.Trapezoid(p+Vector3.up*8.62f,p+Vector3.up*(12.5f+(i%3)*.65f),1.6f,1.6f,.06f,.06f,pillar);
+                    var shrine=p-Direction(a)*1.0f;
+                    copper.Trapezoid(shrine+Vector3.up*3.1f,shrine+Vector3.up*3.48f,.78f,.55f,.34f,.26f,pillar);
+                    (i%2==0?copper:magenta).Trapezoid(shrine+Vector3.up*3.46f,shrine+Vector3.up*4.12f,.26f,.26f,0.015f,0.015f,pillar);
+                }else{
+                    // The Blender relief already defines the sealed eye; an existing amber/violet
+                    // material is retained as a small cardinal accent, not a new light.
+                    var jewel=p-Direction(a)*1.12f+Vector3.up*3.74f;
+                    (i%2==0?copper:magenta).Box(jewel,new Vector3(.11f,.31f,.06f),pillar);
                 }
-                for(int j=0;j<5;j++)dark.Box(p+Vector3.up*(1.9f+j*1.12f),new Vector3(1.5f,.045f,1.5f),pillar);
-                pale.Trapezoid(p+Vector3.up*7.8f,p+Vector3.up*8.34f,1.2f,1.2f,2.1f,2.1f,pillar);
-                masonry.Box(p+Vector3.up*8.48f,new Vector3(2.08f,.28f,2.08f),pillar);
-                dark.Trapezoid(p+Vector3.up*8.62f,p+Vector3.up*(12.5f+(i%3)*.65f),1.6f,1.6f,.06f,.06f,pillar);
-                var shrine=p-Direction(a)*1.0f;
-                copper.Trapezoid(shrine+Vector3.up*3.1f,shrine+Vector3.up*3.48f,.78f,.55f,.34f,.26f,pillar);
-                (i%2==0?copper:magenta).Trapezoid(shrine+Vector3.up*3.46f,shrine+Vector3.up*4.12f,.26f,.26f,0.015f,0.015f,pillar);
                 // Two voussoir curves meet at a high apex (pointed gothic arch). A thin inner trim
                 // follows the same arch without covering the negative space or the enemy silhouettes.
                 var mid=(p+next)*.5f;float half=Vector3.Distance(p,next)*.5f;
