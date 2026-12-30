@@ -33,6 +33,7 @@ namespace EmberArena
         Image blackout, progress;
         RectTransform safe;
         Text caption, chapter;
+        public bool Narrating=>narrator&&narrator.isPlaying;
         AudioSource narrator;
         AudioClip introClip;
         readonly AudioClip[] milestoneClips=new AudioClip[4];
@@ -79,7 +80,7 @@ namespace EmberArena
         // No queue or forced pause: if a voice is already speaking, leave it uninterrupted.
         public bool PlayMilestone(int stage)
         {
-            if(game==null||game.SmokeMode||!game.Playing||Active||stage<2||stage>milestoneClips.Length+1||
+            if(game==null||game.SmokeMode||game.Bell.Speaking||!game.Playing||Active||stage<2||stage>milestoneClips.Length+1||
                narrator.isPlaying||game.Audio.SfxVolume<=0||!milestoneClips[stage-2])return false;
             narrator.clip=milestoneClips[stage-2];narrator.volume=game.Audio.SfxVolume;
             narrator.Play();milestonePlaying=true;return true;

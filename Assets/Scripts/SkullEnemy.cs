@@ -28,6 +28,8 @@ namespace EmberArena
             }
             var head=Assets.MeshObject(Visual,elite?"Horned skull":"Ossuary skull",Assets.SkullShell,Assets.ImportedSkull?(elite?Assets.RelicElite:Assets.RelicBone):(elite?Assets.Ash:Assets.Bone),Vector3.zero);
                         MainRenderer=head.GetComponent<Renderer>();skullVisual=head.transform;
+            Assets.MeshObject(skullVisual,"Ossuary diadem",elite?Assets.ForkedCrown:Assets.Diadem,
+                elite?Assets.Verdigris:Assets.Metal,Vector3.zero);
             if(Assets.ImportedSkull){
                 // The imported cranium already has jaw, eyesockets, teeth and nasal cavity.
                 // Add only eldritch light and horns; no duplicate cartoon face geometry.

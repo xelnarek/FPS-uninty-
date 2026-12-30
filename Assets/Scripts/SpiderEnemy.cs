@@ -20,6 +20,9 @@ namespace EmberArena
                 var knee=new GameObject("Knee").transform;knee.SetParent(hip,false);knee.localPosition=new Vector3(side*.46f,.30f,0);shins[ix]=knee;
                 Assets.Primitive(knee,PrimitiveType.Sphere,"Joint armor",Assets.Ash,Vector3.zero,Vector3.one*.13f);
                 var shin=Assets.MeshObject(knee,"Curved distal claw",Assets.Tendril,Assets.Metal,new Vector3(side*.20f,-.22f,0));shin.transform.localScale=new Vector3(.68f,.9f,.68f);shin.transform.localRotation=Quaternion.Euler(0,0,side*27);}
+            var spines=Assets.MeshObject(Visual,"Thoracic bone comb",Assets.ForkedCrown,Assets.Bone,new Vector3(0,-.08f,-.21f));
+            spines.transform.localScale=new Vector3(1,.79f,.84f);
+            spines.transform.localRotation=Quaternion.Euler(-26,0,0);
             for(int i=-1;i<=1;i+=2)Part(PrimitiveType.Sphere,"Twin eyes",Assets.Amber,new Vector3(i*.13f,.04f,.59f),new Vector3(.11f,.11f,.09f));
             Assets.MeshObject(Visual,"Gem spinneret",Assets.Gem,Assets.Violet,new Vector3(0,.35f,-.21f));
         }

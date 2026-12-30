@@ -8,6 +8,7 @@ namespace EmberArena
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
         public Material Stone, Bone, RelicBone, RelicElite, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
         public Material ProjectileEmber,ProjectileAmber,ProjectileViolet,ProjectileCyan,ProjectileGreen,ProjectileCore;
+        public Mesh Diadem,ForkedCrown,Helix,ShardSpine;
         public Mesh Crescent,ImpactStar;
         public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, Tendril, StoneRim;
         public Font Font { get; private set; } public bool ImportedSkull{get;private set;}
@@ -56,6 +57,10 @@ namespace EmberArena
             if(normal&&Stone.HasProperty("_BumpMap")){Stone.EnableKeyword("_NORMALMAP");Stone.SetTexture("_BumpMap",normal);Stone.SetFloat("_BumpScale",.65f);}
             Crescent=Own(SpellMesh(false));ImpactStar=Own(SpellMesh(true));
             Dagger=Own(Crystal("Ember shard",.075f,.33f));Gem=Own(Crystal("Heart gem",.17f,.22f));
+            Diadem=Own(Crown(5,.47f,.18f));
+            ForkedCrown=Own(Crown(7,.5f,.4f));
+            ShardSpine=Own(Crown(9,.65f,.52f));
+            Helix=Own(Streak());
             Platform=Own(Disk(ArenaRules.Radius,96));Ring=Own(Annulus());
                         var imported=Resources.Load<Mesh>("RelicSkull");var skullColor=Resources.Load<Texture2D>("RelicSkullColor");var skullNormal=Resources.Load<Texture2D>("RelicSkullNormal");
             ImportedSkull=imported&&skullColor;SkullShell=ImportedSkull?imported:Own(EldritchModels.Skull());
@@ -96,6 +101,50 @@ namespace EmberArena
             if(mat.HasProperty("_EmissionColor")){mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",glow);}
             if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.15f);
             return mat;
+        }
+        // A single ridged strip, flared into individual backward curving chisels.
+        static Mesh Crown(int count,float radius,float length){
+            const int steps=5,faces=6;
+            var v=new Vector3[count*(steps+1)*(faces+1)];
+            var uv=new Vector2[v.Length];var tri=new int[count*steps*faces*6];int t=0;
+            for(int k=0;k<count;k++){
+                float angle=(k/(count-1f)-.5f)*2.65f;
+                var y=new Vector3(Mathf.Sin(angle),Mathf.Cos(angle),0);
+                var x=new Vector3(y.y,-y.x,0);
+                for(int j=0;j<=steps;j++){
+                    float u=j/(float)steps,w=(1-u*.97f)*.075f;
+                    var centre=y*(radius-.11f+u*length*(k%2==0?1:.64f))+Vector3.forward*(.17f-u*u*length*.84f);
+                    for(int i=0;i<=faces;i++){
+                        float a=i*2*Mathf.PI/faces;
+                        int index=(k*(steps+1)+j)*(faces+1)+i;
+                        v[index]=centre+(x*Mathf.Cos(a)+Vector3.forward*Mathf.Sin(a))*w;
+                        uv[index]=new Vector2(i/(float)faces,u);
+                        if(j==steps||i==faces)continue;
+                        int b=index+faces+1;
+                        tri[t++]=index;tri[t++]=b;tri[t++]=index+1;
+                        tri[t++]=index+1;tri[t++]=b;tri[t++]=b+1;
+                    }
+                }
+            }
+            var m=new Mesh{name="Crown of salt",vertices=v,uv=uv,triangles=tri};
+            m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();return m;
+        }
+        // Three intertwined rails taper down the flight axis. Shared by the entire pool.
+        static Mesh Streak(){
+            const int steps=9;
+            var v=new Vector3[3*(steps+1)*2];var tri=new int[steps*3*12];int n=0;
+            for(int k=0;k<3;k++)for(int j=0;j<=steps;j++){
+                float u=j/(float)steps,a=k*2.0943951f+u*4.6f;
+                var along=new Vector3(0,.33f-u*.66f,0);
+                var wing=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*(1-u);
+                int i=(k*(steps+1)+j)*2;
+                v[i]=along+wing*.028f;v[i+1]=along+wing*.106f;
+                if(j==steps)continue;
+                tri[n++]=i;tri[n++]=i+1;tri[n++]=i+2;tri[n++]=i+1;tri[n++]=i+3;tri[n++]=i+2;
+                for(int q=0;q<6;q++){tri[n]=tri[n-1-2*q];n++;}
+            }
+            var mesh=new Mesh{name="Triple helix trail",vertices=v,triangles=tri};
+            mesh.RecalculateBounds();return mesh;
         }
         static Mesh Crystal(string name,float r,float l)
         {

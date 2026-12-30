@@ -2,6 +2,15 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.19.0 – Dzwon pod katedrą
+
+Po 12 sekundach na arenie pojawia się fioletowe oko. Wbiegnij w nie w ciągu 14 sekund, a potem w ciągu 10 sekund wybierz jedną pieczęć. Możesz też ominąć wydarzenie bez kary. Kolejne wezwania dzieli 52 sekundy czasu gry.
+
+- Błękitna tarcza przywraca do 25 PŻ, koi obłęd i daje osłonę. Czerwone ostrza przez 8 sekund tropią widocznych wrogów i wystrzeliwują do sześciu par pocisków.
+- Obie drogi dają 20 PD i oczyszczają okolicę z wrogich pocisków. W Kuźni otwórz Kodeks i Kronikę. Ostatni zapis odkryjesz, gdy poznasz obie drogi, także w osobnych próbach, lub przyjmiesz trzy pieczęcie w jednej próbie.
+- Osiem polskich kwestii działa offline. Przełącznik „Głosy Katedry” pozostawia same napisy. Dotychczasowy profil zachowuje postęp.
+- Nowe detale sylwetek wrogów, spiralne pociski, rozbłyski zależne od broni i faktury wnętrza katedry zachowują dotychczasowe pola trafień.
+
 ## 1.13.0 – Elity Otchłani
 
 Od 45. sekundy wybrane czaszki, pająki i ćmy mogą mieć losową, oznaczoną mutację. Tylko jedna elita naraz przed 120. sekundą, następnie maksymalnie dwie; nie zwiększają limitu fali, nie zmieniają bossów ani przywołań. Osobny deterministyczny seed, gwarantowana mutacja najpóźniej w szóstej kwalifikującej się próbie, bez bezpośredniej powtórki. Każda pokonana elita daje dwa dodatkowe klejnoty.

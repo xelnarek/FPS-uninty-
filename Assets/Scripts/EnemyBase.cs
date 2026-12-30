@@ -34,10 +34,13 @@ namespace EmberArena
         protected float Age,Telegraph,Flash;
         public Vector3 Travel {get;private set;}
         float chill, brand, stagger;
+        FocusMode? killingForm;
         public bool WeaponHit(FocusMode mode,float power,EnemyHitbox box,Vector3 where){
             float previous=Health;
             bool detonate=brand>0&&mode!=FocusMode.EmberStar;
+            killingForm=mode;
             Hit(power*(detonate?1.45f:1),box,where);
+            killingForm=null;
             if(Active&&Health>=previous)return false;
             if(detonate){
                 brand=0;Game.Pool.Impact(where,Assets.ProjectileAmber,1.35f);
@@ -166,7 +169,7 @@ namespace EmberArena
         protected void Kill()
         {
             if(!Active)return;
-            Game.RegisterKill(BossTitle!=null,Kind);Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,BossTitle!=null?.9f:.7f,BossTitle!=null?.64f:Kind==EnemyKind.Wraith?1.27f:Kind==EnemyKind.Maw?.76f:1f);Game.Pool.DeathBurst(p,Kind,BossTitle!=null);
+            Game.RegisterKill(BossTitle!=null,Kind);Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,BossTitle!=null?.9f:.7f,BossTitle!=null?.64f:Kind==EnemyKind.Wraith?1.27f:Kind==EnemyKind.Maw?.76f:1f);Game.Pool.DeathBurst(p,Kind,BossTitle!=null,killingForm);
             int reward=Game.ArenaEvents.BonusDrops(Drops,BossTitle!=null)+EliteRules.ExtraDrops(Mutation)+(Game.Profile.ExtraGem(Game.Score.Kills)?1:0)+(Kind==EnemyKind.SkullI&&WaveBudget.BonusGem(Game.Score.Kills,Game.Rules.Level)?1:0);for(int i=0;i<reward;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
             Game.Pool.ReturnEnemy(this);
         }

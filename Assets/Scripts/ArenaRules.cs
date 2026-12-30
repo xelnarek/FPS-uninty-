@@ -402,7 +402,11 @@ namespace EmberArena
         public bool HasAchievement(int n)=>n>=0&&n<ArenaCodex.AchievementCount&&(achievementMask&(1<<n))!=0;
         public int Achievements{get{int n=0;for(int i=0;i<ArenaCodex.AchievementCount;i++)if(HasAchievement(i))n++;return n;}}
         public string Title=>HasAchievement(equippedTitle)?ArenaCodex.Achievement(equippedTitle):"Bez tytułu";
+        public int bellLore;
+        public bool KnowsVerse(int verse)=>verse==0||((uint)verse<5&&(bellLore&(1<<verse))!=0);
+        public void Remember(int lore){bellLore|=lore&30;if((bellLore&12)==12)bellLore|=16;}
         public void RepairCodex(){
+            bellLore&=30;
             if(enemyKills==null)enemyKills=new int[ArenaCodex.EnemyCount];else if(enemyKills.Length!=ArenaCodex.EnemyCount)Array.Resize(ref enemyKills,ArenaCodex.EnemyCount);
             for(int i=0;i<enemyKills.Length;i++)enemyKills[i]=Math.Max(0,enemyKills[i]);if(achievementMask<0)achievementMask=0;achievementMask&=(1<<ArenaCodex.AchievementCount)-1;if(!HasAchievement(equippedTitle))equippedTitle=-1;
         }
@@ -534,6 +538,58 @@ namespace EmberArena
         }
     }
 
+    public enum TollState { Quiet, Calling, Fork, Shelter, Swarm, Faded }
+    public sealed class BellRitual
+    {
+        public const float First=12f, Window=10f, Radius=1.65f;
+        public const int Bonus=20;
+        public TollState State {get;private set;}
+        public float Remaining {get;private set;}
+        public int Count {get;private set;}
+        public int Shots {get;private set;}
+        public int Lore {get;private set;}
+        public bool Active=>State==TollState.Calling||State==TollState.Fork;
+        public bool Visible=>State!=TollState.Quiet;
+        float next, until, nextVolley;
+        public void Reset(){
+            State=TollState.Quiet;Count=Shots=Lore=0;Remaining=until=nextVolley=0;next=First;
+        }
+        // Every activation is driven by the run clock. Pauses never consume a window.
+        public bool Advance(float time){
+            if(State==TollState.Quiet){
+                if(time<next)return false;
+                State=TollState.Calling;until=time+14;next=time+52;
+            }
+            Remaining=Math.Max(0,until-time);
+            if(time<until)return true;
+            if(State==TollState.Fork){State=TollState.Faded;Remaining=2;until=time+2;}
+            else {State=TollState.Quiet;Shots=0;}
+            return Visible;
+        }
+        public bool Touch(int seal,float time){
+            if(time>=until)return false;
+            if(State==TollState.Calling&&seal==0){
+                State=TollState.Fork;until=time+Window;Remaining=Window;Lore|=2;return true;
+            }
+            if(State!=TollState.Fork||(seal!=1&&seal!=2))return false;
+            State=seal==1?TollState.Shelter:TollState.Swarm;
+            Count++;Lore|=seal==1?4:8;
+            if((Lore&12)==12||Count>=3)Lore|=16;
+            Shots=seal==1?0:12;Remaining=seal==1?4f:8f;until=time+Remaining;nextVolley=time+.24f;
+            return true;
+        }
+        public bool Volley(float time){
+            if(State!=TollState.Swarm||time>=until||Shots<2||time<nextVolley)return false;
+            Shots-=2;nextVolley=time+.58f;return true;
+        }
+        public static bool Crossed(float x,float z,float dx,float dz){
+            float len=dx*dx+dz*dz;
+            float t=len>.0001f?Math.Max(0,Math.Min(1,-(x*dx+z*dz)/len)):0;
+            x+=dx*t;z+=dz*t;
+            return x*x+z*z<=Radius*Radius;
+        }
+    }
+
     public sealed class RunRewards
     {
         public int Kills{get;private set;}
@@ -548,6 +604,7 @@ namespace EmberArena
             Earned+=6+Math.Min(4,Math.Max(0,combo-1))+(boss?44:0);
         }
         public void Gem(bool close=false){if(!Banked)Earned+=close?5:2;} public void Milestone(){if(!Banked)Earned+=20;}
+        public void Seal(){if(!Banked)Earned+=BellRitual.Bonus;}
         public int Preview(float seconds)=>Banked?Earned:Earned+Math.Max(0,(int)seconds/10)*4;
         static int Add(int a,int b)=>(int)Math.Min(int.MaxValue,(long)a+b);
         public bool Bank(EmberProfile profile,float seconds,int peak){
@@ -747,6 +804,7 @@ namespace EmberArena
         }
         public void Hit(int actualDamage){if(actualDamage>0)Change(-Math.Min(12f,actualDamage*.18f));}
         public void Kill(bool boss){Change(boss?14f:2.5f);}
+        public void Shelter(){Change(18f);}
         public void Gem(){Change(.8f);}
         public void Advance(float dt,float danger,bool boss)
         {
