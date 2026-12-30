@@ -341,6 +341,22 @@ static class RulesTests
             ultimate.Kill(true);ultimate.Reset(hero);Check(ultimate.Charge==0,"nothing carried between runs");
         }
         Check(names.Count==6&&ClassPower.Name(99)=="","six real classes and safe invalid display");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts and ultimates PASS");
+        var eliteA=new EliteDeck(1234);var eliteB=new EliteDeck(1234);
+        Check(EliteRules.Cap(44.99f)==0&&EliteRules.Cap(45)==1&&EliteRules.Cap(119.99f)==1&&EliteRules.Cap(120)==2,"paced elite cap");
+        Check(eliteA.Pick(EnemyKind.SkullI,44,0,2)==EliteAffix.None&&eliteA.Pick(EnemyKind.SkullI,60,1,2)==EliteAffix.None,"no early or excess elite");
+        foreach(EnemyKind kind in Enum.GetValues(typeof(EnemyKind)))if(!EliteRules.Eligible(kind))Check(eliteA.Pick(kind,200,0,2)==EliteAffix.None,"boss, summons and unsuitable types never mutate");
+        int misses=0,mutations=0,eliteSeen=0;var priorElite=EliteAffix.None;
+        for(int i=0;i<120;i++){
+            var a=eliteA.Pick(EnemyKind.SkullI,60,0,0);var b=eliteB.Pick(EnemyKind.SkullI,60,0,0);
+            Check(a==b,"elite RNG isolated from denied attempts");
+            if(a==EliteAffix.None){misses++;Check(misses<=5,"pity after five misses");}
+            else {Check(a!=priorElite,"mutation cannot directly repeat");priorElite=a;eliteSeen|=1<<(int)a;mutations++;misses=0;}
+        }
+        Check(eliteSeen==14&&mutations>0&&mutations<120,"all mutations but not every enemy");
+        Check(EliteRules.Health(EliteAffix.Carapace)==1.65f&&EliteRules.Tempo(EliteAffix.Carapace)<1&&EliteRules.Health(EliteAffix.Frenzy)==1.2f&&EliteRules.Tempo(EliteAffix.Frenzy)==1.18f,"distinct health and tempo");
+        Check(EliteRules.ContactDamage(34,EliteAffix.Blood)==43&&EliteRules.ContactDamage(int.MaxValue,EliteAffix.Blood)==int.MaxValue&&EliteRules.ContactDamage(0,EliteAffix.Blood)==0,"blood damage bounded");
+        Check(EliteRules.ExtraDrops(EliteAffix.None)==0&&EliteRules.ExtraDrops(EliteAffix.Blood)==2&&EliteRules.Warning(EliteAffix.Frenzy)>EliteRules.Warning(EliteAffix.None),"elite reward and readable warning");
+        Check(EliteRules.Valid(EnemyKind.VeilBoss,EliteAffix.Blood)==EliteAffix.None&&EliteRules.Valid(EnemyKind.SkullI,(EliteAffix)99)==EliteAffix.None,"invalid mutation safely downgraded");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates and elites PASS");
     }
 }

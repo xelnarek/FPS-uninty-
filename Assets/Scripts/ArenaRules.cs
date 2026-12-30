@@ -153,6 +153,33 @@ namespace EmberArena
         public static float Warning(int count,bool enraged)=>enraged?.95f:1.55f-.12f*count;
     }
     public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest, Shatterling, AbyssKnight, Undertow, TideWarden, TideLord }
+    public enum EliteAffix { None, Carapace, Frenzy, Blood }
+    public static class EliteRules
+    {
+        public static bool Eligible(EnemyKind kind)=>kind==EnemyKind.SkullI||kind==EnemyKind.SkullII||kind==EnemyKind.Spider||kind==EnemyKind.RiftMoth;
+        public static EliteAffix Valid(EnemyKind kind,EliteAffix affix)=>Eligible(kind)&&affix>=EliteAffix.Carapace&&affix<=EliteAffix.Blood?affix:EliteAffix.None;
+        public static int Cap(float seconds)=>float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds<45?0:seconds<120?1:2;
+        public static float Chance(float seconds,int difficulty)=>.12f+(seconds>=90?.06f:0)+.05f*Math.Max(0,Math.Min(2,difficulty));
+        public static float Health(EliteAffix affix)=>affix==EliteAffix.Carapace?1.65f:affix==EliteAffix.Frenzy?1.2f:affix==EliteAffix.Blood?1.35f:1f;
+        public static float Tempo(EliteAffix affix)=>affix==EliteAffix.Carapace?.92f:affix==EliteAffix.Frenzy?1.18f:1f;
+        public static int ContactDamage(int damage,EliteAffix affix)=>damage<=0?0:affix==EliteAffix.Blood?(int)Math.Min(int.MaxValue,Math.Ceiling(damage*1.25)):damage;
+        public static int ExtraDrops(EliteAffix affix)=>affix>=EliteAffix.Carapace&&affix<=EliteAffix.Blood?2:0;
+        public static float Warning(EliteAffix affix)=>ExtraDrops(affix)>0?1.2f:.95f;
+    }
+    // Isolated seeded stream: rejected/capped spawns consume no random values.
+    public sealed class EliteDeck
+    {
+        readonly ArenaRandom random;
+        int misses;EliteAffix last;
+        public EliteDeck(int seed){random=new ArenaRandom(seed);}
+        public EliteAffix Pick(EnemyKind kind,float seconds,int active,int difficulty){
+            if(!EliteRules.Eligible(kind)||Math.Max(0,active)>=EliteRules.Cap(seconds))return EliteAffix.None;
+            if(misses<5&&random.Value>=EliteRules.Chance(seconds,difficulty)){misses++;return EliteAffix.None;}
+            misses=0;int next=random.Range(1,last==EliteAffix.None?4:3);
+            if(last!=EliteAffix.None&&next>=(int)last)next++;
+            return last=(EliteAffix)next;
+        }
+    }
     public enum WaveTheme{Hunt,Siege,Ritual,Swarm}
     // Per-run RNG is isolated from particles and frame timing. A seed is enough to replay the encounter choices.
     public sealed class EncounterDeck

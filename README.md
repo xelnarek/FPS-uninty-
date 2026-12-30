@@ -2,6 +2,14 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.13.0 – Elity Otchłani
+
+Od 45. sekundy wybrane czaszki, pająki i ćmy mogą mieć losową, oznaczoną mutację. Tylko jedna elita naraz przed 120. sekundą, następnie maksymalnie dwie; nie zwiększają limitu fali, nie zmieniają bossów ani przywołań. Osobny deterministyczny seed, gwarantowana mutacja najpóźniej w szóstej kwalifikującej się próbie, bez bezpośredniej powtórki. Każda pokonana elita daje dwa dodatkowe klejnoty.
+
+- **Pancerna:** złoty pierścień i kryształ, +65% HP, −8% tempa ruchu.
+- **Szalona:** cyjanowy pierścień i ostrze, +20% HP, +18% tempa ruchu.
+- **Krwawa:** czerwony pierścień i gwiazda, +35% HP, +25% obrażeń dotykowych.
+
 ## 1.12.0 – Moc klas
 
 Wypełnij 100%: +6 za pokonanego przeciwnika, +30 za bossa, +2 za fizyczny klejnot. U / ULT na ekranie dotykowym aktywuje moc wybranej klasy. Licznik jest zerowany przy każdej aktywacji i nowej próbie; Wędrowiec pozostaje w klasycznym balansie. Ataki i moc korzystają z istniejących pul.

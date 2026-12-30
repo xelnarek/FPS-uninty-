@@ -457,6 +457,29 @@ namespace EmberArena
                 Restart();if(Ultimate.Charge!=0||Ultimate.Ready){Debug.LogError("EMBER SMOKE FAIL: stale class power");Application.Quit(150);yield break;}
             }
             Debug.Log("EMBER ULTIMATE PASS: six real effects, physical gem charge, mobile pointer, pause and reset");
+            // Spawn real mutations through the enemy pool, verify health, rewards and recycling.
+            Restart();GameTime=125;Pool.ResetAll();
+            var eliteOrigin=Player.transform.position+Player.transform.forward*9+Vector3.up*1.25f;
+            if(!Pool.SpawnEnemy(EnemyKind.SkullI,eliteOrigin,EliteAffix.Carapace)){Debug.LogError("EMBER SMOKE FAIL: elite pool");Application.Quit(151);yield break;}
+            var armored=FindAnyObjectByType<SkullEnemy>();
+            if(!armored||armored.Mutation!=EliteAffix.Carapace||!armored.EliteMarkVisible){Debug.LogError("EMBER SMOKE FAIL: elite model");Application.Quit(152);yield break;}
+            for(int i=0;i<28&&!armored.Armed;i++)armored.Tick(.05f);
+            armored.Hit(1f,null,armored.Aim);
+            if(!armored.Active||armored.HealthFraction<=0||armored.HealthFraction>=1){Debug.LogError("EMBER SMOKE FAIL: mutated health");Application.Quit(153);yield break;}
+            int gemsBeforeElite=Pool.ActiveGems;armored.Hit(100,null,armored.Aim);
+            if(armored.Active||Pool.ActiveGems<gemsBeforeElite+2||armored.Mutation!=EliteAffix.None||armored.EliteMarkVisible){Debug.LogError("EMBER SMOKE FAIL: elite reward or recycle");Application.Quit(154);yield break;}
+            if(!Pool.SpawnEnemy(EnemyKind.SkullI,eliteOrigin)||!armored.Active||armored.Mutation!=EliteAffix.None){Debug.LogError("EMBER SMOKE FAIL: reused ordinary enemy");Application.Quit(155);yield break;}
+            Pool.ResetAll();
+            if(!Pool.SpawnEnemy(EnemyKind.SkullI,eliteOrigin-Player.transform.right*2,EliteAffix.Carapace)||!Pool.SpawnEnemy(EnemyKind.SkullII,eliteOrigin+Player.transform.right*2,EliteAffix.Frenzy)||!Pool.SpawnEnemy(EnemyKind.Spider,eliteOrigin,EliteAffix.Blood)||Pool.ActiveElites!=2){Debug.LogError("EMBER SMOKE FAIL: elite cap");Application.Quit(156);yield break;}
+            hud.Tick(GameTime,CurrentRecord);if(!hud.VerifySmokeEliteStatus(2)){Debug.LogError("EMBER SMOKE FAIL: elite HUD");Application.Quit(157);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"39-elites.png"));
+            Restart();GameTime=125;Pool.ResetAll();if(Relics.WardReady){Relics.AbsorbContact();Relics.Tick(2f);}
+            int beforeBlood=Vitality.Hp;Pool.SpawnEnemy(EnemyKind.SkullI,Player.transform.position+Vector3.up*.83f,EliteAffix.Blood);var blood=FindAnyObjectByType<SkullEnemy>();
+            if(!blood||blood.Mutation!=EliteAffix.Blood){Debug.LogError("EMBER SMOKE FAIL: blood mutation spawn");Application.Quit(158);yield break;}
+            for(int i=0;i<28&&Vitality.Hp==beforeBlood;i++)blood.Tick(.05f);
+            if(beforeBlood-Vitality.Hp!=RunOptions.ContactDamage(EliteRules.ContactDamage(34,EliteAffix.Blood),RunDifficulty)){Debug.LogError("EMBER SMOKE FAIL: actual elite contact damage "+(beforeBlood-Vitality.Hp));Application.Quit(159);yield break;}
+            Restart();if(Pool.ActiveElites!=0){Debug.LogError("EMBER SMOKE FAIL: elite reset");Application.Quit(160);yield break;}
+            Debug.Log("EMBER ELITE PASS: health, rewards, pool reuse, cap, readable marks, contact damage and reset");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.

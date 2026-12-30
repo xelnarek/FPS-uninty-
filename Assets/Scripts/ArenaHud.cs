@@ -8,7 +8,7 @@ namespace EmberArena
     {
         GameLoopManager game;RetroAssets assets;Canvas canvas;CanvasScaler scaler;RectTransform safeRoot,menuRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,ambientText,paletteText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill,focusRail,focusFill,homingButton;Text homingLabel;PointerEventData smokeHomingPointer;GameObject smokeHomingTarget;Image[] reticle=new Image[4];readonly Image[] criticalMarker=new Image[4];Text criticalCaption;float hitPulse,gemPulse,criticalUntil,nextCriticalCue,deathUntil; Image deathWash;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
-        readonly System.Collections.Generic.List<RectTransform> touchButtons=new System.Collections.Generic.List<RectTransform>();readonly System.Collections.Generic.List<Vector2> touchAnchors=new System.Collections.Generic.List<Vector2>();readonly System.Collections.Generic.List<Vector2> touchSizes=new System.Collections.Generic.List<Vector2>();RectTransform moveZone,lookZone;CanvasGroup touchGroup;int lastCombo=-1,lastKills=-1,lastEdge=-1,lastMode=-1,lastWave=-1;float threatAt;
+        readonly System.Collections.Generic.List<RectTransform> touchButtons=new System.Collections.Generic.List<RectTransform>();readonly System.Collections.Generic.List<Vector2> touchAnchors=new System.Collections.Generic.List<Vector2>();readonly System.Collections.Generic.List<Vector2> touchSizes=new System.Collections.Generic.List<Vector2>();RectTransform moveZone,lookZone;CanvasGroup touchGroup;int lastCombo=-1,lastKills=-1,lastEdge=-1,lastMode=-1,lastWave=-1,lastEliteCount=-1;float threatAt;
         int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1,menuBest=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
         static readonly Color Ink=new Color(.025f,.023f,.061f,.96f),Slate=new Color(.118f,.122f,.205f),
             Gold=new Color(1,.65f,.24f),Ice=new Color(.38f,.94f,.87f);
@@ -751,6 +751,7 @@ namespace EmberArena
             criticalCaption.color=tint;for(int i=0;i<criticalMarker.Length;i++)criticalMarker[i].color=tint;
         }
         public bool VerifySmokeEvolution(string expected)=>game.SmokeMode&&modeLabel.text==expected;
+        public bool VerifySmokeEliteStatus(int count)=>game.SmokeMode&&combatScore.text.Contains("ELITA "+count);
         public bool VerifySmokeVitality(int hp)=>game.SmokeMode&&healthText.text.Contains(hp+" / "+game.Vitality.Capacity)&&(game.Player.ReduceMotion||damageVignette.color.a>0);
         public void MarkGem(){gemPulse=.34f;}
                 public bool SmokeHomingPress(bool pressed){
@@ -800,7 +801,7 @@ namespace EmberArena
             if(time>=threatAt||time==0){threatAt=time+.12f;var pl=game.Player.transform;Vector3 v=game.Pool.Threats(pl.position,pl.forward,pl.right);threatLabel.text=(v.x>.15f?"◀ LEWA  ":"")+(v.z>.15f?"▼ TYŁ  ":"")+(v.y>.15f?"PRAWA ▶":"");}
             UpdateFlow(time);
             var score=game.Score;int edge=Mathf.CeilToInt(ArenaControlRules.EdgeDanger(game.Player.transform.position.x,game.Player.transform.position.z)*10f);
-            int wave=game.WaveNumber;if(lastCombo!=score.Combo||lastKills!=score.Kills||lastWave!=wave){lastCombo=score.Combo;lastKills=score.Kills;lastWave=wave;combatScore.text="FALA "+wave+"  •  POK. "+score.Kills+(score.Overdrive?"\nŻAR ×"+score.Combo+"   +25%":score.Combo>1?"\nSERIA ×"+score.Combo:"");
+            int wave=game.WaveNumber,eliteCount=game.Pool.ActiveElites;if(lastCombo!=score.Combo||lastKills!=score.Kills||lastWave!=wave||lastEliteCount!=eliteCount){lastCombo=score.Combo;lastKills=score.Kills;lastWave=wave;lastEliteCount=eliteCount;combatScore.text="FALA "+wave+"  •  POK. "+score.Kills+(score.Overdrive?"\nŻAR ×"+score.Combo+"   +25%":score.Combo>1?"\nSERIA ×"+score.Combo:"")+(eliteCount>0?"\nELITA "+eliteCount:"");
                 comboBar.color=score.Overdrive?Gold:Ice;
             }
             if(lastEdge!=edge){lastEdge=edge;edgeWarning.text=edge>0?(game.Player.SafeArena?"BARIERA ARENY":"UWAGA / KRAWĘDŹ ARENY"):"";edgeWarning.color=new Color(1,.34f,.12f,.35f+edge*.065f);}

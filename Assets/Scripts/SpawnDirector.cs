@@ -6,7 +6,7 @@ namespace EmberArena
     // Bounded, paced encounter director. Scheduled waves are requests, never a burst of simultaneous spawns.
     public sealed class SpawnDirector
     {
-        readonly GameLoopManager game; EncounterDeck deck; int runSeed; public int Seed=>runSeed;
+        readonly GameLoopManager game; EncounterDeck deck; EliteDeck elites; int runSeed; public int Seed=>runSeed;
         readonly struct SpawnEvent
         {
             public readonly float Time;public readonly EnemyKind Kind;public readonly float Angle;public readonly int Count;
@@ -34,7 +34,7 @@ namespace EmberArena
         public int PendingCount=>waiting.Count;
         public int WaveNumber=>game.RunMode==RunOptions.Rush?1+game.Rewards.Bosses:Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
         public SpawnDirector(GameLoopManager owner){game=owner;Reset();}
-        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);at=wave=rushDefeated=0;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=tideSeen=tideDue=false;waiting.Clear();oracle.Reset();}
+        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);elites=new EliteDeck(runSeed^0x454c4954);at=wave=rushDefeated=0;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=tideSeen=tideDue=false;waiting.Clear();oracle.Reset();}
         public void Tick(float time)
         {
             if(game.RunMode==RunOptions.Rush){
@@ -80,7 +80,8 @@ namespace EmberArena
         void Release(float time){
             if(waiting.Count>0&&game.Pool.CanReleaseNormal(time)&&WaveBudget.NormalReleaseAllowed(time,nextRelease,game.Pool.ActiveEnemies)){
                 var e=waiting.Dequeue();nextRelease=time+WaveBudget.Interval(time);
-                game.Pool.SpawnEnemy(e.Kind,Position(e.Kind,e.Angle));
+                var position=Position(e.Kind,e.Angle);
+                if(game.Pool.CanSpawnEnemy(e.Kind))game.Pool.SpawnEnemy(e.Kind,position,elites.Pick(e.Kind,time,game.Pool.ActiveElites,game.RunDifficulty));
             }
         }
         void Enqueue(EnemyKind kind,float angle,int count,float time){
