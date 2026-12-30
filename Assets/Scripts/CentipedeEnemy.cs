@@ -12,6 +12,19 @@ namespace EmberArena
         Vector3 head;
         protected override Sfx Voice=>Sfx.CentipedeLoop;
         protected override float HitRadius=>0;
+        public override int BodyVolumeCount=>Segments;
+        public override bool TryBodySphere(int index,out Vector3 center,out float radius){
+            radius=.43f;center=transform.position;
+            if(!Armed||index<0||index>=Segments||!parts[index].Alive)return false;
+            center=parts[index].transform.position;return center.y>=.04f;
+        }
+        public override Vector3 NudgeBody(Vector3 correction){
+            var moved=base.NudgeBody(correction);head+=moved;
+            for(int i=0;i<History;i++)path[i]+=moved;
+            for(int i=0;i<Segments;i++)previous[i]+=moved;
+            return moved;
+        }
+
         public override Vector3 Aim {get{for(int i=0;i<Segments;i++)if(parts[i].Alive)return parts[i].transform.position;return transform.position;}}
         protected override void Build()
         {
