@@ -541,6 +541,13 @@ static class RulesTests
             Check(ArenaDressingRules.DebrisAngle(i)>=0,"floor detail angles are deterministic");
         }
         Check(!ArenaDressingRules.FloorDetailSafe(24f,.08f)&&!ArenaDressingRules.FloorDetailSafe(21f,.31f)&&!ArenaDressingRules.FloorDetailSafe(float.NaN,.08f),"floor detail rejects unsafe or invalid placement");
+        const string manifest="<manifest xmlns:android='http://schemas.android.com/apk/res/android' package='com.xelnarek.emberabyss'><uses-permission android:name='android.permission.INTERNET'/><uses-permission android:name='android.permission.VIBRATE'/><application><activity android:name='com.unity3d.player.UnityPlayerActivity' android:exported='true'/></application></manifest>";
+        var cleaned=EmberArena.Editor.OfflineAndroidManifest.Enforce(manifest,false);
+        var policy=EmberArena.Editor.OfflineAndroidManifest.Enforce(manifest,true);
+        var mx=System.Xml.Linq.XDocument.Parse(policy);System.Xml.Linq.XNamespace an="http://schemas.android.com/apk/res/android",tools="http://schemas.android.com/tools";
+        Check(!cleaned.Contains("android.permission.INTERNET")&&cleaned.Contains("android.permission.VIBRATE"),"offline manifest removes only internet permission");
+        Check(System.Linq.Enumerable.Count(mx.Root.Elements("uses-permission"),x=>(string)x.Attribute(an+"name")=="android.permission.INTERNET"&&(string)x.Attribute(tools+"node")=="remove")==1&&mx.Root.Element("application").Element("activity")!=null,"launcher explicitly excludes lower-priority internet while preserving entry point");
+        Check(EmberArena.Editor.OfflineAndroidManifest.Enforce(policy,true)==policy,"offline launcher enforcement is idempotent");
         Console.WriteLine("Echo transfer integrity, bounds and record validation PASS");
         Console.WriteLine("Bell timings, choices, charges and chronicle PASS");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics, living architecture and cathedral dressing PASS");
