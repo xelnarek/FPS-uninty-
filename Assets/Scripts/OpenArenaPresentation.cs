@@ -26,9 +26,17 @@ namespace EmberArena
             var cliff=transform.Find("Stone platform cliff edge");if(cliff){rim=cliff.GetComponent<Renderer>();if(rim)originalRim=rim.sharedMaterial;}
             foreach(Transform node in transform)if(node.name=="Arena beacon")beacons.Add(node.gameObject);
             openStone=assets.Own(new Material(originalFloor){name="Open abyss dark slate"});
-            Color originalColor=originalFloor.color;openStone.color=new Color(originalColor.r*.72f,originalColor.g*.72f,originalColor.b*.72f,originalColor.a);openStone.SetColor("_EmissionColor",originalFloor.GetColor("_EmissionColor")*.62f);
+            // Retain the imported tiling and normal detail but remove the daylit
+            // albedo, emissive wash and specular sheen from the open platform.
+            openStone.color=new Color(.30f,.285f,.275f,1f);
+            openStone.SetColor("_EmissionColor",Color.black);
+            openStone.DisableKeyword("_EMISSION");
+            openStone.SetFloat("_Glossiness",.08f);
+            openStone.SetFloat("_Metallic",0f);
+            openStone.SetFloat("_SpecularHighlights",0f);openStone.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            openStone.SetFloat("_GlossyReflections",0f);openStone.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
             openMarks=new GameObject("Open abyss flat markings");openMarks.transform.SetParent(transform,false);
-            var dim=assets.Surface(new Color(.19f,.22f,.24f),new Color(.060f,.075f,.08f));
+            var dim=assets.Surface(new Color(.10f,.095f,.09f),new Color(.008f,.007f,.006f));
             var edge=assets.Surface(new Color(.45f,.29f,.17f),new Color(.24f,.11f,.039f));
             MakeRibbons(assets,openMarks.transform,"Dim equal-distance rings",dim,new[]{8f,15f},.035f);
             MakeRibbons(assets,openMarks.transform,"Dim physical cliff edge",dim,new[]{23.55f},.045f);
@@ -70,7 +78,8 @@ namespace EmberArena
             if(openMarks.GetComponentsInChildren<Collider>(true).Length!=0||openMarks.GetComponentsInChildren<Light>(true).Length!=0)return false;
             foreach(var filter in openMarks.GetComponentsInChildren<MeshFilter>(true))foreach(var v in filter.sharedMesh.vertices)if(v.x*v.x+v.z*v.z>=ArenaRules.Radius*ArenaRules.Radius)return false;
             foreach(var beacon in beacons)if(beacon.activeSelf==expected)return false;
-            return RenderSettings.skybox&&RenderSettings.skybox.HasProperty("_OpenArena")&&Mathf.Abs(RenderSettings.skybox.GetFloat("_OpenArena")-(expected?1:0))<.001f;
+            if(expected&&(openStone.GetColor("_EmissionColor")!=Color.black||openStone.GetFloat("_Glossiness")>.09f||openStone.color.maxColorComponent>.31f))return false;
+            return game.Renderer.VerifySmokeOpenAtmosphere(expected);
         }
     }
 }
