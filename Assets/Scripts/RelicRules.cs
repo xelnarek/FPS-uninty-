@@ -10,6 +10,14 @@ namespace EmberArena
         public static string Terms(PactKind kind)=>kind==PactKind.Blood?"+30% mocy magii\n+25% otrzymywanych obrażeń":kind==PactKind.Whisper?"+30% tempa ataku\n−35% zasięgu magnesu":kind==PactKind.Shadow?"+25% szybkości\n−20% mocy magii":"";
     }
     public enum PerkKind { Strider, Resonance, Focus, Quickfire, Capacitor, Ward, Bloodchain, Echo, Counterpulse, Breakwater, Salt, Harvest, Chorus, Anchor, Prism }
+    // Each class can invest in one existing gift to strengthen its starting form.
+    // This is run-local and does not add fields or change saved perk identifiers.
+    public static class ClassMastery
+    {
+        public static PerkKind Gift(int hero)=>hero==1?PerkKind.Strider:hero==2?PerkKind.Prism:hero==3?PerkKind.Salt:hero==4?PerkKind.Bloodchain:hero==5?PerkKind.Chorus:hero==6?PerkKind.Harvest:(PerkKind)(-1);
+        public static float DamageBonus(int hero,FocusMode form,int rank)=>hero>0&&hero<HeroRules.Count&&form==HeroRules.StartForm(hero)?.06f*Math.Max(0,Math.Min(3,rank)):0;
+        public static float PermanentBonus(int hero,FocusMode form,int rank)=>hero>=0&&hero<HeroRules.Count&&form==HeroRules.StartForm(hero)?.04f*Math.Max(0,Math.Min(3,rank)):0;
+    }
     public sealed class BossDebutQueue
     {
         public bool Pending {get;private set;}
@@ -94,10 +102,10 @@ namespace EmberArena
         public int EvolutionMask{get{int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(Evolved((FocusMode)i))mask|=1<<i;return mask;}}
         public int EvolutionUnlocks(PerkKind pick){if(!CanChoose(pick)||!IsOffered(pick))return 0;int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(!Evolved((FocusMode)i)&&Recipe((FocusMode)i,pick))mask|=1<<i;return mask;}
         // Each independent two-gift build works in either acquisition order.
-        static readonly PerkKind[] SynergyA={PerkKind.Harvest,PerkKind.Chorus,PerkKind.Anchor,PerkKind.Prism};
-        static readonly PerkKind[] SynergyB={PerkKind.Bloodchain,PerkKind.Echo,PerkKind.Resonance,PerkKind.Focus};
-        static readonly string[] SynergyNames={"KRWAWY POMRUK","CHÓR OTCHŁANI","GRAWITACYJNY WĘZEŁ","PRYZMAT ŻARU"};
-        public const int SynergyCount=4;
+        static readonly PerkKind[] SynergyA={PerkKind.Harvest,PerkKind.Chorus,PerkKind.Anchor,PerkKind.Prism,PerkKind.Quickfire,PerkKind.Strider,PerkKind.Capacitor};
+        static readonly PerkKind[] SynergyB={PerkKind.Bloodchain,PerkKind.Echo,PerkKind.Resonance,PerkKind.Focus,PerkKind.Focus,PerkKind.Breakwater,PerkKind.Counterpulse};
+        static readonly string[] SynergyNames={"KRWAWY POMRUK","CHÓR OTCHŁANI","GRAWITACYJNY WĘZEŁ","PRYZMAT ŻARU","SERCE OGNIA","PĘD PRZYPŁYWU","PRZECIĄŻENIE"};
+        public const int SynergyCount=7;
         bool RecipeSynergy(int i,PerkKind pick)=>i>=0&&i<SynergyCount&&WithPick(SynergyA[i],pick)>0&&WithPick(SynergyB[i],pick)>0;
         public bool HasSynergy(int i)=>RecipeSynergy(i,(PerkKind)(-1));
         public int SynergyMask{get{int mask=0;for(int i=0;i<SynergyCount;i++)if(HasSynergy(i))mask|=1<<i;return mask;}}
@@ -106,10 +114,10 @@ namespace EmberArena
         public PactKind Pact {get;private set;}
         public bool PactsAvailable=>ChoicePending&&Picks>=2&&Pact==PactKind.None;
         public bool ChoosePact(PactKind kind){if(!PactsAvailable||kind<PactKind.Blood||kind>PactKind.Shadow)return false;Pact=kind;Picks++;ChoicePending=false;return true;}
-        public float MagicScale=>(Pact==PactKind.Blood?1.3f:Pact==PactKind.Shadow?.8f:1f)*(1+.08f*Rank(PerkKind.Prism)+(HasSynergy(3)?.12f:0));
+        public float MagicScale=>(Pact==PactKind.Blood?1.3f:Pact==PactKind.Shadow?.8f:1f)*(1+.08f*Rank(PerkKind.Prism)+(HasSynergy(3)?.12f:0))*(HasSynergy(6)?1.10f:1f);
         public float MagnetScale=>Pact==PactKind.Whisper?.65f:1f;
         public int IncomingDamage(int damage)=>damage<=0?0:Pact==PactKind.Blood?(int)Math.Min(int.MaxValue,Math.Ceiling(damage*1.25)):damage;
-        public float FireRate=>(1+.15f*Rank(PerkKind.Quickfire)+.10f*Rank(PerkKind.Chorus))*(Pact==PactKind.Whisper?1.3f:1f);
+        public float FireRate=>(1+.15f*Rank(PerkKind.Quickfire)+.10f*Rank(PerkKind.Chorus))*(Pact==PactKind.Whisper?1.3f:1f)*(HasSynergy(4)?1.12f:1f);
         public bool WardReady=>Rank(PerkKind.Ward)>0;
         public bool Refunds=>Rank(PerkKind.Capacitor)>0;
         public bool CanChoose(PerkKind kind)
@@ -130,7 +138,7 @@ namespace EmberArena
         public bool ChoicePending {get;private set;}
         public int Rank(PerkKind kind)=>(uint)kind<ranks.Length?ranks[(int)kind]:0;
         public float Remaining(RelicKind kind)=>(uint)kind<remaining.Length?remaining[(int)kind]:0f;
-        public float SpeedMultiplier=>(1f+.10f*Rank(PerkKind.Strider)+(Remaining(RelicKind.Haste)>0?.25f:0))*(Pact==PactKind.Shadow?1.25f:1f);
+        public float SpeedMultiplier=>(1f+.10f*Rank(PerkKind.Strider)+(Remaining(RelicKind.Haste)>0?.25f:0))*(Pact==PactKind.Shadow?1.25f:1f)*(HasSynergy(5)?1.08f:1f);
         public float MagnetRadius=>(10f+2f*Rank(PerkKind.Resonance)+1.5f*Rank(PerkKind.Anchor)+(HasSynergy(2)?2.5f:0)+(Remaining(RelicKind.Gravity)>0?5f:0))*MagnetScale;
         public float MagnetAcceleration=>1f+.16f*Rank(PerkKind.Resonance)+(Remaining(RelicKind.Gravity)>0?.5f:0);
         public float AccuracyMultiplier=>Math.Max(.64f,1f-.12f*Rank(PerkKind.Focus));

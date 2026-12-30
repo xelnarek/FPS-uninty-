@@ -55,7 +55,7 @@ namespace EmberArena.Editor
             if(!File.Exists(ScenePath)) { Directory.CreateDirectory("Assets/Scenes");var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);EditorSceneManager.SaveScene(scene,ScenePath); }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.productName="Ember Abyss";PlayerSettings.companyName="Xelnarek";
-            PlayerSettings.bundleVersion="1.32.0";
+            PlayerSettings.bundleVersion="1.33.0";
             PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
@@ -75,6 +75,14 @@ namespace EmberArena.Editor
                 }
             }
             Directory.CreateDirectory("Assets/Resources");
+            // Recorded speech is kept as build source outside Assets; Unity assigns
+            // import metadata locally and the player loads it by resource name.
+            for(int i=6;i<12;i++){
+                string source="SourceAudio/Lore/EmberLore"+i+".ogg",target="Assets/Resources/EmberLore"+i+".ogg";
+                if(!File.Exists(source))throw new BuildFailedException("Missing offline narration: "+source);
+                File.Copy(source,target,true);
+                AssetDatabase.ImportAsset(target,ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUpdate);
+            }
             foreach(string path in new[]{"Assets/Resources/RelicSkullColor.jpg","Assets/Resources/RelicSkullNormal.jpg","Assets/Resources/ElderMetal.jpg","Assets/Resources/ElderMetalNormal.jpg"}){
                 var tex=AssetImporter.GetAtPath(path) as TextureImporter;if(!tex)continue;
                 var type=path.Contains("Normal")?TextureImporterType.NormalMap:TextureImporterType.Default;
@@ -140,7 +148,7 @@ namespace EmberArena.Editor
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
-            PlayerSettings.Android.bundleVersionCode=50;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
+            PlayerSettings.Android.bundleVersionCode=51;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
             EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,"Builds/Android/EmberAbyss.apk");
         }

@@ -133,7 +133,7 @@ namespace EmberArena
     // Separate narrative randomness: drawing a whisper never changes a wave, gift or daily seed.
     public sealed class LoreClock
     {
-        public const int Count=6,All=63;
+        public const int Count=12,All=(1<<Count)-1;
         public static bool CanInterrupt(bool lorePlaying,int cue)=>lorePlaying&&cue>=0&&cue<7;
         readonly int[] candidates=new int[Count];ArenaRandom rng;float next;int heard,last;
         public LoreClock(int seed){Reset(seed);}
@@ -258,23 +258,33 @@ namespace EmberArena
             }
             return lastTheme=themes[themeAt++];
         }
-        // Every third slot follows the general deck. The others form a matchup
-        // with a readable tactical identity, not an all-one-type wave.
+        // Most slots use the shared deck; one in three reinforces the wave's
+        // identity without crowding out the other eligible enemies.
         public EnemyKind PickForWave(float seconds,WaveTheme theme,int slot){
-            if(seconds<139||slot%3==2)return Pick(seconds);
-            bool lead=slot%3==0;
+            if(seconds<139||slot%3!=0)return Pick(seconds);
+            bool lead=slot%6==0;
             switch(theme){
                 case WaveTheme.Hunt:return lead?EnemyKind.RiftMoth:EnemyKind.SkullII;
                 case WaveTheme.Siege:return lead?EnemyKind.Maw:EnemyKind.Wraith;
-                case WaveTheme.Ritual:return lead?EnemyKind.BellPriest:slot%6==4?EnemyKind.EchoStalker:EnemyKind.Squid;
-                default:return lead?EnemyKind.Spider:slot%6==4?EnemyKind.Shatterling:EnemyKind.SkullI;
+                case WaveTheme.Ritual:return lead?EnemyKind.BellPriest:EnemyKind.EchoStalker;
+                default:return lead?EnemyKind.Spider:EnemyKind.Shatterling;
             }
         }
+        static readonly EnemyKind[] LateCommon={EnemyKind.SkullI,EnemyKind.SkullII,EnemyKind.Squid,EnemyKind.Wraith,EnemyKind.Spider,EnemyKind.Maw,EnemyKind.Centipede,EnemyKind.RiftMoth,EnemyKind.BellPriest};
         public EncounterDeck(int seed){random=new Random(seed);}
         public float Jitter(float extent)=>(float)(random.NextDouble()*2-1)*Math.Max(0,extent);
         public EnemyKind Pick(float seconds)
         {
-            int roll=random.Next(100);if(seconds>=139&&roll>=34&&roll<38)return EnemyKind.TideWarden;if(seconds>=76&&roll>=45&&roll<50)return EnemyKind.EchoStalker;if(seconds>=35&&roll<5)return EnemyKind.Undertow;if(seconds>=88&&roll>=95)return EnemyKind.AbyssKnight;if(seconds>=43&&roll>=89&&roll<94)return EnemyKind.Shatterling;
+            if(seconds>=76){
+                int special=random.Next(100);
+                if(seconds>=139&&special<4)return EnemyKind.TideWarden;
+                if(special>=4&&special<10)return EnemyKind.EchoStalker;
+                if(special>=10&&special<15)return EnemyKind.Undertow;
+                if(seconds>=88&&special>=15&&special<20)return EnemyKind.AbyssKnight;
+                if(special>=20&&special<25)return EnemyKind.Shatterling;
+                return LateCommon[random.Next(LateCommon.Length)];
+            }
+            int roll=random.Next(100);if(seconds>=35&&roll<5)return EnemyKind.Undertow;if(seconds>=43&&roll>=89&&roll<94)return EnemyKind.Shatterling;
             if(seconds<15)return roll<85?EnemyKind.SkullI:EnemyKind.Squid;
             if(seconds<30)return roll<65?EnemyKind.SkullI:roll<85?EnemyKind.Squid:EnemyKind.SkullII;
             if(seconds<50)return roll<36?EnemyKind.SkullI:roll<55?EnemyKind.SkullII:roll<73?EnemyKind.Squid:roll<88?EnemyKind.Wraith:EnemyKind.Spider;
@@ -302,6 +312,21 @@ namespace EmberArena
             if(forward<-distance*.55f)return 2;
             return side<0?0:1;
         }
+    }
+    // Alternative attacks consume the same charges as guided daggers.
+    public static class FocusAlternate
+    {
+        public static int Count(FocusMode mode)=>mode==FocusMode.Lance?2:mode==FocusMode.Scythe?5:mode==FocusMode.EmberStar?3:mode==FocusMode.StormOrb?1:0;
+        public static float Cooldown(FocusMode mode)=>mode==FocusMode.Lance?.48f:mode==FocusMode.Scythe?.62f:mode==FocusMode.EmberStar?.42f:mode==FocusMode.StormOrb?.95f:0f;
+        public static float Strength(FocusMode mode)=>mode==FocusMode.Lance?3.2f:mode==FocusMode.Scythe?1.15f:mode==FocusMode.EmberStar?1.25f:mode==FocusMode.StormOrb?4.2f:0f;
+        public static bool Guided(FocusMode mode)=>mode==FocusMode.EmberStar||mode==FocusMode.StormOrb;
+        public static string Name(FocusMode mode)=>mode==FocusMode.Lance?"PODWÓJNA LANCA":mode==FocusMode.Scythe?"WACHLARZ SIERPÓW":mode==FocusMode.EmberStar?"TROPIĄCE GWIAZDY":mode==FocusMode.StormOrb?"TROPIĄCA KULA":"NAPROWADZANIE";
+    }
+    public static class EnemyTacticsRules
+    {
+        public static bool WraithFeint(float aimDot,float distance,float age,float nextReaction)
+            =>!float.IsNaN(aimDot)&&!float.IsNaN(distance)&&!float.IsNaN(age)&&!float.IsNaN(nextReaction)&&
+              aimDot>.94f&&distance>=5f&&distance<=18f&&age>=nextReaction;
     }
     public static class MobileDisplayRules
     {
@@ -600,6 +625,7 @@ namespace EmberArena
             all.AddRange(RunRanking.Top(Records(record.mode,record.difficulty,record.day,record.hero),record));variantRuns=all.ToArray();
         }
         public int selectedHero,heroMask=3;
+        public int[] heroMastery=new int[HeroRules.Count];
         public bool HeroUnlocked(int hero)=>hero>=0&&hero<HeroRules.Count&&(hero<2||(heroMask&(1<<hero))!=0);
         public bool BuyHero(int hero){
             RepairShop();
@@ -608,7 +634,14 @@ namespace EmberArena
             credits-=HeroRules.Cost(hero);heroMask|=1<<hero;return true;
         }
         public bool EquipHero(int hero){if(!HeroUnlocked(hero))return false;selectedHero=hero;return true;}
-        public void RepairHeroes(){heroMask=(Math.Max(0,heroMask)&((1<<HeroRules.Count)-1))|3;if(!HeroUnlocked(selectedHero))selectedHero=0;}
+        public int HeroMasteryRank(int hero)=>hero>=0&&hero<HeroRules.Count&&heroMastery!=null&&hero<heroMastery.Length?Math.Max(0,Math.Min(3,heroMastery[hero])):0;
+        public int HeroMasteryCost(int hero)=>!HeroUnlocked(hero)||HeroMasteryRank(hero)>=3?-1:90*(HeroMasteryRank(hero)+1);
+        public bool BuyHeroMastery(int hero){RepairHeroes();RepairShop();int cost=HeroMasteryCost(hero);if(cost<0||credits<cost)return false;credits-=cost;heroMastery[hero]++;return true;}
+        public void RepairHeroes(){
+            heroMask=(Math.Max(0,heroMask)&((1<<HeroRules.Count)-1))|3;if(!HeroUnlocked(selectedHero))selectedHero=0;
+            if(heroMastery==null||heroMastery.Length!=HeroRules.Count){var previous=heroMastery;heroMastery=new int[HeroRules.Count];if(previous!=null)Array.Copy(previous,heroMastery,Math.Min(previous.Length,heroMastery.Length));}
+            for(int i=0;i<heroMastery.Length;i++)heroMastery[i]=Math.Max(0,Math.Min(3,heroMastery[i]));
+        }
         public int[] enemyKills=new int[ArenaCodex.EnemyCount];public int achievementMask,equippedTitle=-1;
         public int KillsOf(EnemyKind kind)=>enemyKills!=null&&(uint)kind<enemyKills.Length?Math.Max(0,enemyKills[(int)kind]):0;
         public int Discovered{get{int n=0;if(enemyKills!=null)for(int i=0;i<Math.Min(enemyKills.Length,ArenaCodex.EnemyCount);i++)if(enemyKills[i]>0)n++;return n;}}
@@ -805,6 +838,28 @@ namespace EmberArena
         }
     }
 
+    // Three optional, distinct contracts per run. Progress begins when a
+    // contract appears, so starting bonuses or earlier kills cannot complete it.
+    public sealed class RunContracts
+    {
+        readonly int[] deck={0,1,2};int baseline;
+        public int Completed{get;private set;}
+        public bool Finished=>Completed>=deck.Length;
+        public int Kind=>Finished?-1:deck[Completed];
+        public int Target=>Kind==0?10+Completed*4:Kind==1?12+Completed*4:Kind==2?2:0;
+        static int Value(int kind,int kills,int gems,int evades)=>kind==0?kills:kind==1?gems:evades;
+        public void Reset(int seed,int kills,int gems,int evades){
+            deck[0]=0;deck[1]=1;deck[2]=2;var random=new ArenaRandom(seed);
+            for(int i=deck.Length-1;i>0;i--){int j=random.Range(0,i+1),t=deck[i];deck[i]=deck[j];deck[j]=t;}
+            Completed=0;baseline=Value(Kind,kills,gems,evades);
+        }
+        public int Progress(int kills,int gems,int evades)=>Finished?0:Math.Max(0,Math.Min(Target,Value(Kind,kills,gems,evades)-baseline));
+        public int Advance(int kills,int gems,int evades){
+            if(Finished||kills<0||gems<0||evades<0||Progress(kills,gems,evades)<Target)return 0;
+            Completed++;int reward=18+12*(Completed-1);if(!Finished)baseline=Value(Kind,kills,gems,evades);return reward;
+        }
+        public string Description(int kills,int gems,int evades)=>Finished?"WYZWANIA 3/3":(Kind==0?"POKONAJ ":Kind==1?"ZBIERZ ":"UNIKI ")+Progress(kills,gems,evades)+"/"+Target;
+    }
     public sealed class RunRewards
     {
         public int Kills{get;private set;}
@@ -835,16 +890,16 @@ namespace EmberArena
     }
 
     // Run-local vitality: no regeneration after death, no carryover.
-    public enum ArenaEventKind{None,BloodSurge,RiftGravity,CrystalEcho,GemRain,Frenzy,Overcharge,Quiet,Debt}
+    public enum ArenaEventKind{None,BloodSurge,RiftGravity,CrystalEcho,GemRain,Frenzy,Overcharge,Quiet,Debt,EmberHunt}
     public enum ArenaEventPhase{Idle,Warning,Active}
     public enum ArenaEventTransition{None,Warning,Started,Ended}
     // Absolute simulation time: pausing freezes the event; a time jump cannot skip its warning.
     public sealed class ArenaEventClock
     {
         public const float FirstWarning=32f,WarningSeconds=3f,ActiveSeconds=12f;
-        readonly ArenaEventKind[] deck={ArenaEventKind.BloodSurge,ArenaEventKind.RiftGravity,ArenaEventKind.CrystalEcho,ArenaEventKind.GemRain,ArenaEventKind.Frenzy,ArenaEventKind.Overcharge,ArenaEventKind.Quiet,ArenaEventKind.Debt};
+        readonly ArenaEventKind[] deck={ArenaEventKind.BloodSurge,ArenaEventKind.RiftGravity,ArenaEventKind.CrystalEcho,ArenaEventKind.GemRain,ArenaEventKind.Frenzy,ArenaEventKind.Overcharge,ArenaEventKind.Quiet,ArenaEventKind.Debt,ArenaEventKind.EmberHunt};
         ArenaRandom rng;
-        int cursor;float now,deadline;int rainEmitted;bool overchargeTaken;public int RainEmitted=>rainEmitted;
+        int cursor;float now,deadline;int rainEmitted,huntKills;bool overchargeTaken;public int RainEmitted=>rainEmitted;
         ArenaEventKind last;
         public ArenaEventKind Kind{get;private set;}
         public ArenaEventPhase Phase{get;private set;}
@@ -852,16 +907,17 @@ namespace EmberArena
         public float FireRate=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.BloodSurge?1.20f:1;
         public float Gravity=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.RiftGravity?.72f:1;
         public float MagnetBonus=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.CrystalEcho?4f:0;
-                public float EnemySpeed=>Phase==ArenaEventPhase.Active?(Kind==ArenaEventKind.Frenzy?1.15f:Kind==ArenaEventKind.Quiet?.8f:1):1;
+        public float EnemySpeed=>Phase==ArenaEventPhase.Active?(Kind==ArenaEventKind.Frenzy?1.15f:Kind==ArenaEventKind.EmberHunt?1.08f:Kind==ArenaEventKind.Quiet?.8f:1):1;
         public float MagicScale=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Debt?1.25f:1;
         public int IncomingDamage(int damage)=>damage<=0?0:Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Debt?(int)Math.Min(int.MaxValue,Math.Ceiling(damage*1.15)):damage;
-        public int BonusDrops(int count,bool boss)=>!boss&&EnemySpeed>1?Math.Max(1,count*2):count;
+        public int BonusDrops(int count,bool boss)=>!boss&&Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Frenzy?Math.Max(1,count*2):count;
+        public bool HuntKill(bool boss){if(boss||Phase!=ArenaEventPhase.Active||Kind!=ArenaEventKind.EmberHunt)return false;huntKills++;return huntKills%3==0;}
         public bool TryGemPulse(){if(Kind!=ArenaEventKind.GemRain||Phase!=ArenaEventPhase.Active||rainEmitted>=8||now<deadline-ActiveSeconds+rainEmitted*1.5f)return false;rainEmitted++;return true;}
         public bool TakeOvercharge(){if(Kind!=ArenaEventKind.Overcharge||Phase!=ArenaEventPhase.Active||overchargeTaken)return false;overchargeTaken=true;return true;}
         public ArenaEventClock(int seed){Reset(seed);}
         public void Reset(int seed){
-            rng=new ArenaRandom(seed);cursor=deck.Length;rainEmitted=0;overchargeTaken=false;now=0;deadline=FirstWarning;last=Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;
-            deck[0]=ArenaEventKind.BloodSurge;deck[1]=ArenaEventKind.RiftGravity;deck[2]=ArenaEventKind.CrystalEcho;deck[3]=ArenaEventKind.GemRain;deck[4]=ArenaEventKind.Frenzy;deck[5]=ArenaEventKind.Overcharge;deck[6]=ArenaEventKind.Quiet;deck[7]=ArenaEventKind.Debt;
+            rng=new ArenaRandom(seed);cursor=deck.Length;rainEmitted=huntKills=0;overchargeTaken=false;now=0;deadline=FirstWarning;last=Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;
+            deck[0]=ArenaEventKind.BloodSurge;deck[1]=ArenaEventKind.RiftGravity;deck[2]=ArenaEventKind.CrystalEcho;deck[3]=ArenaEventKind.GemRain;deck[4]=ArenaEventKind.Frenzy;deck[5]=ArenaEventKind.Overcharge;deck[6]=ArenaEventKind.Quiet;deck[7]=ArenaEventKind.Debt;deck[8]=ArenaEventKind.EmberHunt;
         }
         ArenaEventKind Draw(){
             if(cursor>=deck.Length){
@@ -876,7 +932,7 @@ namespace EmberArena
             now=seconds;
             if(now<deadline)return ArenaEventTransition.None;
             if(Phase==ArenaEventPhase.Idle){Kind=Draw();Phase=ArenaEventPhase.Warning;deadline=now+WarningSeconds;return ArenaEventTransition.Warning;}
-            if(Phase==ArenaEventPhase.Warning){Phase=ArenaEventPhase.Active;rainEmitted=0;overchargeTaken=false;deadline=now+ActiveSeconds;return ArenaEventTransition.Started;}
+            if(Phase==ArenaEventPhase.Warning){Phase=ArenaEventPhase.Active;rainEmitted=huntKills=0;overchargeTaken=false;deadline=now+ActiveSeconds;return ArenaEventTransition.Started;}
             Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;deadline=now+rng.Range(25f,33f);return ArenaEventTransition.Ended;
         }
     }

@@ -8,3 +8,7 @@
 
 - Knell1.ogg – Knell8.ogg to autorskie polskie kwestie do gry. Synteza w AI Voice Generator, trzy barwy głosu, obróbka i eksport do Vorbis, mono 24 kHz. Gra odtwarza je z lokalnych zasobów Unity.
 - Geometria pieczęci, detale przeciwników, wzory katedry, pociski oraz shader Knell powstają z kodu projektu.
+
+## Szepty Otchłani – 1.33.0
+
+- `SourceAudio/Lore/EmberLore6.ogg`–`EmberLore11.ogg`: sześć nowych polskich kwestii napisanych dla Ember Abyss, synteza AI Voice Generator (`deep`), eksport Vorbis mono 24 kHz. Unity importuje lokalne źródła do Resources podczas kompilacji; gra działa bez połączenia z usługą. Brak kopiowanych nagrań lub głosów konkretnych osób.

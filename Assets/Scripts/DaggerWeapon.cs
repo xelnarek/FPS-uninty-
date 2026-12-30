@@ -12,7 +12,7 @@ namespace EmberArena
         readonly Transform[] forms=new Transform[5],spinners=new Transform[5];
         readonly Transform[] talons=new Transform[3];
         GameObject castRing;Renderer castRenderer;float castPulse;
-        float holdTime,carry,quiet,modeCooldown,recoil;
+        float holdTime,carry,quiet,modeCooldown,alternateCooldown,recoil;
         bool previous,spraying,lastEvolved;
         int lastLevel;
         Vector3 handRest;
@@ -141,7 +141,7 @@ namespace EmberArena
                    Vector3.Dot(face.localPosition-basePlate.localPosition,basePlate.localRotation*Vector3.back)>.026f&&
                    (!handMaterial.HasProperty("_EmissionColor")||handMaterial.GetColor("_EmissionColor").maxColorComponent<=1.05f);
         }
-        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=recoil=castPulse=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();}
+        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=alternateCooldown=recoil=castPulse=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();}
         void ApplyLevel()
         {
             lastLevel=game.Rules.Level;lastEvolved=Evolved;
@@ -160,6 +160,7 @@ namespace EmberArena
             quiet=Mathf.Max(0,quiet-dt);
             bool homingActive=homing&&game.Rules.HomingReady;Firing=fire||homingActive;recoil=Mathf.MoveTowards(recoil,0,dt*6.5f);
             modeCooldown=Mathf.Max(0,modeCooldown-dt*game.FireRate);
+            alternateCooldown=Mathf.Max(0,alternateCooldown-dt);
             if(Mode!=FocusMode.Daggers){
                 if(fire){quiet=.18f;if(modeCooldown<=0){CastFocus();modeCooldown=FocusRules.Interval(Mode);}}
                 previous=false;spraying=false;holdTime=carry=0;
@@ -173,7 +174,15 @@ namespace EmberArena
             if(Mode==FocusMode.Daggers&&!fire&&previous&&!spraying){Burst();quiet=.25f;}
             if(homingActive)
             {
-                game.HomingAccumulator+=dt*10f*game.FireRate;while(game.HomingAccumulator>=1f){game.HomingAccumulator-=1f;if(!game.Rules.SpendHoming())break;quiet=.2f;Shoot(true,false,0);Pulse();game.Audio.Play(Sfx.HomingShot,player.transform.position,.5f,1f,true);}
+                if(Mode==FocusMode.Daggers){
+                    game.HomingAccumulator+=dt*10f*game.FireRate;while(game.HomingAccumulator>=1f){game.HomingAccumulator-=1f;if(!game.Rules.SpendHoming())break;quiet=.2f;Shoot(true,false,0);Pulse();game.Audio.Play(Sfx.HomingShot,player.transform.position,.5f,1f,true);}
+                }else{
+                    game.HomingAccumulator=0;
+                    int count=FocusAlternate.Count(Mode);
+                    if(alternateCooldown<=0&&count>0&&game.Pool.CanSpawnDaggers(count)&&game.Rules.SpendHoming()){
+                        CastAlternate(count);alternateCooldown=FocusAlternate.Cooldown(Mode);quiet=.2f;
+                    }
+                }
             }
             else game.HomingAccumulator=0;
             previous=Mode==FocusMode.Daggers&&fire;
@@ -203,6 +212,19 @@ namespace EmberArena
             castRenderer.sharedMaterial=game.Score.Overdrive?a.ProjectileAmber:
                 Mode==FocusMode.Lance||Mode==FocusMode.Daggers&&lastLevel==4?a.ProjectileCyan:
                 Mode==FocusMode.Scythe?a.ProjectileGreen:Mode==FocusMode.EmberStar?a.ProjectileAmber:Mode==FocusMode.StormOrb?a.ProjectileViolet:lastLevel==3?a.ProjectileViolet:lastLevel==2?a.ProjectileAmber:a.ProjectileEmber;
+        }
+        void CastAlternate(int count){
+            Transform eye=player.View.transform;bool evolved=Evolved;
+            float fan=Mode==FocusMode.Lance?3f:Mode==FocusMode.Scythe?42f:Mode==FocusMode.EmberStar?12f:0f;
+            for(int i=0;i<count;i++){
+                float angle=count==1?0f:Mathf.Lerp(-fan,fan,i/(float)(count-1));
+                Vector3 dir=Quaternion.AngleAxis(angle,eye.up)*eye.forward;
+                game.Pool.SpawnDagger(eye.position+dir*.65f,dir,FocusAlternate.Guided(Mode),FocusAlternate.Strength(Mode),i==0,Mode,evolved);
+            }
+            recoil=Mathf.Max(recoil,.8f);Pulse();
+            game.Audio.Play(Sfx.HomingShot,player.transform.position,.6f,Mode==FocusMode.StormOrb?.7f:1.05f,true);
+            game.Pool.Sparks(eye.position+eye.forward*1.1f,player.ReduceMotion?2:5);
+            player.Kick(Mode==FocusMode.StormOrb?1.1f:.55f);
         }
         void EchoVolley(){
             int count=game.Relics.ExtraKnives();
