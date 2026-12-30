@@ -1,0 +1,90 @@
+[
+  {
+    "material": "WetBasalt",
+    "albedo_size": 2048,
+    "detail_size": 1024,
+    "normal_min_length": 0.993597,
+    "normal_max_length": 1.00627,
+    "normal_min_z": 0.584314,
+    "normal_std": 0.127691,
+    "roughness_range": [
+      0.14,
+      0.95
+    ],
+    "metallic_range": [
+      0.018,
+      0.018
+    ],
+    "occlusion_range": [
+      0.38,
+      0.98
+    ],
+    "seam": {
+      "albedo": {
+        "edge_mean_delta": 0.6691,
+        "interior_mean_delta": 0.6056,
+        "p99_line_delta": 1.3899,
+        "ratio": 1.1049,
+        "p99_ratio": 0.4814
+      },
+      "normal": {
+        "edge_mean_delta": 3.9674,
+        "interior_mean_delta": 3.6862,
+        "p99_line_delta": 8.8003,
+        "ratio": 1.0763,
+        "p99_ratio": 0.4508
+      },
+      "packed": {
+        "edge_mean_delta": 1.4868,
+        "interior_mean_delta": 1.1757,
+        "p99_line_delta": 3.4767,
+        "ratio": 1.2646,
+        "p99_ratio": 0.4276
+      }
+    }
+  },
+  {
+    "material": "PatinatedBronze",
+    "albedo_size": 2048,
+    "detail_size": 1024,
+    "normal_min_length": 0.99502,
+    "normal_max_length": 1.004924,
+    "normal_min_z": 0.913725,
+    "normal_std": 0.045391,
+    "roughness_range": [
+      0.22,
+      0.86
+    ],
+    "metallic_range": [
+      0.2,
+      0.9
+    ],
+    "occlusion_range": [
+      0.57,
+      0.98
+    ],
+    "seam": {
+      "albedo": {
+        "edge_mean_delta": 0.3229,
+        "interior_mean_delta": 0.3733,
+        "p99_line_delta": 0.8996,
+        "ratio": 0.865,
+        "p99_ratio": 0.359
+      },
+      "normal": {
+        "edge_mean_delta": 1.6331,
+        "interior_mean_delta": 1.6417,
+        "p99_line_delta": 2.2593,
+        "ratio": 0.9948,
+        "p99_ratio": 0.7228
+      },
+      "packed": {
+        "edge_mean_delta": 1.0115,
+        "interior_mean_delta": 1.0002,
+        "p99_line_delta": 2.0116,
+        "ratio": 1.0112,
+        "p99_ratio": 0.5028
+      }
+    }
+  }
+]
