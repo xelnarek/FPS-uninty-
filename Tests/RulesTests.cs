@@ -453,6 +453,21 @@ static class RulesTests
         toll.Reset();Check(!toll.Active&&toll.Shots==0&&toll.Count==0&&toll.Lore==0,"restart clears reward");
         for(int i=0;i<3;i++){float mark=12+52*i;toll.Advance(mark);toll.Touch(0,mark);toll.Touch(2,mark+1);toll.Advance(mark+9);}
         Check(toll.Shots==0&&(toll.Lore&16)!=0,"unspent charges expire and three identical paths open epilogue");
+        string transferJson="{\"story\":\"Krąg głębi\",\"xp\":18342}";
+        string transferCode=EchoTransfer.Pack(transferJson);
+        Check(EchoTransfer.TryUnpack(" "+transferCode+"\n",out string portable)&&portable==transferJson,"profile Unicode round trip");
+        Check(!EchoTransfer.TryUnpack(transferCode.Substring(0,transferCode.Length-4),out _)&&
+            !EchoTransfer.TryUnpack(transferCode.Replace("EMBER1.","EMBER2."),out _)&&
+            !EchoTransfer.TryUnpack(transferCode.Substring(0,32)+"###",out _),"damaged, wrong-version and non-base64 profiles refused");
+        Check(EchoTransfer.Pack(new string('x',EchoTransfer.Limit+1))==null&&!EchoTransfer.TryUnpack(new string('z',3*EchoTransfer.Limit),out _),"bounded profile memory");
+        var snapshot=new EchoArchive{format=1,profile=new EmberProfile{experience=3200,selectedHero=1,credits=110}};
+        snapshot.profile.Repair();
+        Check(snapshot.Valid(),"valid portable profile");
+        snapshot.best=float.PositiveInfinity;Check(!snapshot.Valid(),"bad record rejected");
+        snapshot.best=80;snapshot.profile.ranks[0]=-1;Check(!snapshot.Valid(),"corrupt skill rejected");
+        snapshot.profile.ranks[0]=0;snapshot.profile.topRuns=new[]{new ArenaRunRecord{seconds=5,hero=HeroRules.Count}};
+        Check(!snapshot.Valid(),"invalid hero on ranked record");
+        Console.WriteLine("Echo transfer integrity, bounds and record validation PASS");
         Console.WriteLine("Bell timings, choices, charges and chronicle PASS");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics and living architecture PASS");
     }

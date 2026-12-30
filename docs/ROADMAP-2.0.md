@@ -28,3 +28,5 @@ Prawdziwy pomiar FPS na fizycznym Androidzie, budżety baterii/pamięci i puli, 
 - 1.18.0 (w przygotowaniu): żywa katedra, rozgałęzione naczynia na 12 filarach i łukach, jeden mesh i shader. Płynny oddech i światło bez nowych lamp; zatrzymane animacje w niskiej jakości i z ograniczeniem ruchu. Weryfikacja rzeczywista po 1.17.0.
 
 - 1.19.1 (w przygotowaniu): dynamiczne rozmieszczenie napisów Dzwonu i ostrzeżenia krawędzi w obszarze bez przycisków; testy czterech układów dotykowych i obszaru z wcięciami. Kontrolki nie zmieniają położenia.
+
+- 1.20.0 – Echo postaci. Przenośna kopia profilu, podgląd importu i lokalne cofnięcie. Osobny test odrzucania uszkodzonych danych oraz test natywnego interfejsu. Do weryfikacji pozostaje schowek na fizycznym telefonie i stały podpis przyszłych wydań Androida.
