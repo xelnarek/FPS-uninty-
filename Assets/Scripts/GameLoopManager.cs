@@ -759,6 +759,28 @@ namespace EmberArena
             Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}
             Debug.Log("EMBER OPEN ARENA PASS: four cardinal target views, same physical floor and guard, reversible cathedral presentation");Pool.ResetAll();
 
+            if(!Player.Weapon.VerifySmokeFocusLayers()){Debug.LogError("EMBER SMOKE FAIL: focus layer separation");Application.Quit(228);yield break;}
+            Debug.Log("EMBER FOCUS LAYERS PASS: visible inlay separated from medallion plane");
+            // Native Echo Stalker contract: imported art, finite pool, a visible
+            // stationary tell, one pooled bolt and cancellation on despawn.
+            Player.ResetPlayer();Player.View.transform.localRotation=Quaternion.identity;Physics.SyncTransforms();
+            for(int i=0;i<4;i++)if(!Pool.SpawnEnemy(EnemyKind.EchoStalker,new Vector3(i-1.5f,1.5f,9f))){Debug.LogError("EMBER SMOKE FAIL: Echo pool capacity");Application.Quit(221);yield break;}
+            if(Pool.CanSpawnEnemy(EnemyKind.EchoStalker)||Pool.ActiveEnemies!=4){Debug.LogError("EMBER SMOKE FAIL: Echo pool exceeds four");Application.Quit(222);yield break;}
+            Pool.ResetAll();Pool.SpawnEnemy(EnemyKind.EchoStalker,new Vector3(0,1.5f,9f));var echo=FindAnyObjectByType<EchoStalker>();
+            var authored=echo?echo.transform.Find("Body/Echo stalker authored shell"):null;
+            if(!authored||authored.GetComponentsInChildren<MeshFilter>(true).Length<3){Debug.LogError("EMBER SMOKE FAIL: Echo authored mesh not imported");Application.Quit(223);yield break;}
+            for(int i=0;i<200&&!echo.WindingUp;i++)echo.Tick(.04f);
+            if(!echo.WindingUp||Pool.ActiveRiftBolts!=0){Debug.LogError("EMBER SMOKE FAIL: Echo tell missing or early bolt");Application.Quit(224);yield break;}
+            var echoTell=echo.transform.position;for(int i=0;i<8;i++)echo.Tick(.02f);
+            var echoDrift=echo.transform.position-echoTell;echoDrift.y=0;
+            if(!echo.WindingUp||echoDrift.sqrMagnitude>.0001f||Pool.ActiveRiftBolts!=0){Debug.LogError("EMBER SMOKE FAIL: Echo stationary tell");Application.Quit(225);yield break;}
+            hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"75-echo-stalker-tell.png"));
+            for(int i=0;i<100&&echo.WindingUp;i++)echo.Tick(.04f);
+            if(Pool.ActiveRiftBolts!=1){Debug.LogError("EMBER SMOKE FAIL: Echo pooled bolt");Application.Quit(226);yield break;}
+            CaptureFrame(Path.Combine(directory,"76-echo-stalker-cast.png"));Pool.ReturnEnemy(echo);
+            if(Pool.ActiveRiftBolts!=0||Pool.ActiveEnemies!=0||!Pool.CanSpawnEnemy(EnemyKind.EchoStalker)){Debug.LogError("EMBER SMOKE FAIL: Echo pooled return");Application.Quit(227);yield break;}
+            Debug.Log("EMBER ECHO PASS: actual imported mesh, four pooled stalkers, stationary tell, one bolt, cancellation and reuse");
+
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.

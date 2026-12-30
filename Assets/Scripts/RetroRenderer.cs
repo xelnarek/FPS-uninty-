@@ -1,6 +1,9 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using ShadowQuality=UnityEngine.ShadowQuality;
+using ShadowResolution=UnityEngine.ShadowResolution;
 
 namespace EmberArena
 {
@@ -8,6 +11,7 @@ namespace EmberArena
     public sealed class RetroRenderer : MonoBehaviour
     {
         readonly MobileRenderGovernor governor=new MobileRenderGovernor();GameLoopManager game;RenderTexture target;Material sky;Camera world;GameObject canvasObject;RawImage output;AspectRatioFitter fit;int screenW,screenH;bool adaptive;
+        UniversalRenderPipelineAsset runtimeUrp; RenderPipelineAsset previousQualityPipeline; UniversalAdditionalCameraData urpCamera; bool previousUrpShadows;
         ShadowQuality previousShadows;ShadowResolution previousShadowResolution;AnisotropicFiltering previousAnisotropic;
         AmbientMode previousAmbientMode;FogMode previousFogMode;Material previousSkybox;
         Color previousAmbientSky,previousAmbientEquator,previousAmbientGround,previousFogColor;
@@ -240,12 +244,13 @@ namespace EmberArena
         }
         void ApplyQuality()
         {
+            // Both pipelines respect desktop/mobile budgets; URP has its own camera and asset settings.
             // Built-in forward renderer: high preset enables bounded cascaded
             // shadows on desktop and a short hard-shadow budget on mobile.
             QualitySettings.shadows=Quality==0?ShadowQuality.Disable:
                 adaptive?(Quality==2?ShadowQuality.HardOnly:ShadowQuality.Disable):
                 Quality==1?ShadowQuality.HardOnly:ShadowQuality.All;
-            QualitySettings.shadowDistance=adaptive?(Quality==2?18f:0f):Quality==0?0f:Quality==1?22f:38f;
+            QualitySettings.shadowDistance=VisualDepthRules.ShadowDistance(Quality,adaptive);
             QualitySettings.shadowResolution=Quality==0?ShadowResolution.Low:
                 adaptive?(Quality==2?ShadowResolution.Medium:ShadowResolution.Low):Quality==1?ShadowResolution.Medium:ShadowResolution.High;
             QualitySettings.shadowCascades=Quality==2&&!adaptive?2:1;
@@ -253,11 +258,35 @@ namespace EmberArena
             QualitySettings.pixelLightCount=adaptive?(Quality==0?1:Quality==1?2:4):(Quality==0?4:Quality==1?8:16);
             QualitySettings.anisotropicFiltering=Quality==0?AnisotropicFiltering.Disable:
                 Quality==1?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;
+            ApplyUniversalQuality();
             world.allowMSAA=!adaptive&&Quality>0;
             ambientBase=Quality==0?.90f:Quality==1?1f:1.10f;
             fogBase=Quality==0?.026f:.022f;
             ApplyColorGrade(adaptive);
             ApplyAtmosphere();
+        }
+        // Clone once so settings never modify the saved project asset or another scene.
+        void ApplyUniversalQuality(){
+            if(!runtimeUrp){
+                if(!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset source))return;
+                previousQualityPipeline=QualitySettings.renderPipeline;
+                runtimeUrp=Instantiate(source);runtimeUrp.name="Ember runtime graphics budget";runtimeUrp.hideFlags=HideFlags.DontSave;
+                urpCamera=world.GetUniversalAdditionalCameraData();previousUrpShadows=urpCamera.renderShadows;
+                QualitySettings.renderPipeline=runtimeUrp;
+            }
+            runtimeUrp.shadowDistance=VisualDepthRules.ShadowDistance(Quality,adaptive);
+            runtimeUrp.maxAdditionalLightsCount=VisualDepthRules.UrpLightBudget(Quality,adaptive);
+            runtimeUrp.mainLightShadowmapResolution=Quality>=2&&!adaptive?2048:1024;
+            urpCamera.renderShadows=runtimeUrp.shadowDistance>0;
+            foreach(var light in arenaLights)if(light&&light.shadows!=LightShadows.None)light.shadows=Quality>=2&&!adaptive?LightShadows.Soft:LightShadows.Hard;
+        }
+        bool VerifyUniversalBudget(){
+            if(!ArenaMaterialPipeline.IsUniversal)return runtimeUrp==null;
+            return runtimeUrp&&urpCamera&&QualitySettings.renderPipeline==runtimeUrp&&
+                Mathf.Approximately(runtimeUrp.shadowDistance,VisualDepthRules.ShadowDistance(Quality,adaptive))&&
+                runtimeUrp.maxAdditionalLightsCount==VisualDepthRules.UrpLightBudget(Quality,adaptive)&&
+                urpCamera.renderShadows==(runtimeUrp.shadowDistance>0)&&
+                runtimeUrp.mainLightShadowmapResolution==(Quality>=2&&!adaptive?2048:1024);
         }
         RenderTexture MakeTarget(int width,int height,int depth,RenderTextureFormat format,int samples){
             var desc=new RenderTextureDescriptor(width,height,format,depth){msaaSamples=samples,useMipMap=false,autoGenerateMips=false};
@@ -289,7 +318,7 @@ namespace EmberArena
 #endif
                 width=MobileDisplayRules.RenderWidth(height,w,h,adapt);
             }
-            int depth=Quality>=2?24:16;
+            int depth=VisualDepthRules.DepthBits(Quality,ArenaMaterialPipeline.IsUniversal,adapt);
             var format=HdrQualityRules.UseHdr(HdrRequested,Quality,HdrSupported)?RenderTextureFormat.ARGBHalf:RenderTextureFormat.ARGB32;
             int samples=HdrQualityRules.Samples(Quality,adapt,width,height);
             var desc=new RenderTextureDescriptor(width,height,format,depth){msaaSamples=samples,useMipMap=false,autoGenerateMips=false};
@@ -357,9 +386,10 @@ namespace EmberArena
         {
             int before=Quality;
             SetQuality(0);
-            bool pass=QualitySettings.shadows==ShadowQuality.Disable&&QualitySettings.pixelLightCount>0;
+            bool pass=QualitySettings.shadows==ShadowQuality.Disable&&QualitySettings.pixelLightCount>0&&VerifyUniversalBudget();
+            SetQuality(1);pass&=VerifyUniversalBudget();
             SetQuality(2);
-            pass&=QualitySettings.shadowDistance>0&&QualitySettings.pixelLightCount>=4;
+            pass&=QualitySettings.shadowDistance>0&&QualitySettings.pixelLightCount>=4&&VerifyUniversalBudget();
             pass&=QualitySettings.shadows==(adaptive?ShadowQuality.HardOnly:ShadowQuality.All);
             SetQuality(before);
             return pass;
@@ -385,6 +415,11 @@ namespace EmberArena
             if(world)world.targetTexture=null;
             if(target){target.Release();Destroy(target);}
             if(canvasObject)Destroy(canvasObject);
+            if(runtimeUrp){
+                if(urpCamera)urpCamera.renderShadows=previousUrpShadows;
+                if(QualitySettings.renderPipeline==runtimeUrp)QualitySettings.renderPipeline=previousQualityPipeline;
+                Destroy(runtimeUrp);
+            }
             if(capturedQuality){
                 QualitySettings.shadows=previousShadows;QualitySettings.shadowDistance=previousShadowDistance;
                 QualitySettings.shadowResolution=previousShadowResolution;QualitySettings.shadowCascades=previousShadowCascades;

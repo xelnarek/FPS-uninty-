@@ -339,6 +339,10 @@ static class RulesTests
         Check(wide<=1080&&wide<1080&&(long)MobileDisplayRules.RenderWidth(wide,3200,1440,true)*wide<=VisualDepthRules.MobilePixels,"wide mobile pixel budget");
         Check(VisualDepthRules.BudgetHeight(1080,1920,1080)==1080&&VisualDepthRules.BudgetHeight(1080,1280,720)==720,"full HD when supported, never supersample");
         Check(VisualDepthRules.Key(0)>VisualDepthRules.Key(1)&&VisualDepthRules.Key(1)>VisualDepthRules.Key(2)&&VisualDepthRules.Key(1)>.40f&&VisualDepthRules.Rim(1)>VisualDepthRules.Key(1),"darkness stays distinct, silhouettes recover light");
+        Check(VisualDepthRules.ShadowDistance(0,false)==0&&VisualDepthRules.ShadowDistance(1,false)==22&&VisualDepthRules.ShadowDistance(2,false)==38,"desktop renderer shadow budget");
+        Check(VisualDepthRules.ShadowDistance(0,true)==0&&VisualDepthRules.ShadowDistance(1,true)==0&&VisualDepthRules.ShadowDistance(2,true)==18,"mobile renderer shadow budget");
+        Check(VisualDepthRules.UrpLightBudget(0,true)==1&&VisualDepthRules.UrpLightBudget(1,true)==2&&VisualDepthRules.UrpLightBudget(2,true)==4&&VisualDepthRules.UrpLightBudget(2,false)==4,"URP light budget never exceeds four");
+        Check(VisualDepthRules.DepthBits(0,true,true)==16&&VisualDepthRules.DepthBits(1,true,true)==24&&VisualDepthRules.DepthBits(1,false,true)==16&&VisualDepthRules.DepthBits(2,false,false)==24,"URP medium depth precision, preserve built-in and mobile low");
         float contact=VisualDepthRules.ShadowRadius(.7f,.8f);
         Check(contact>.7f&&contact<=2.2f&&VisualDepthRules.ShadowRadius(4,8)<=2.2f,"bounded shared contact shadow");
         Check(VisualDepthRules.ShadowOpacity(1,.8f)>VisualDepthRules.ShadowOpacity(1,4)&&VisualDepthRules.ShadowOpacity(2,.8f)<VisualDepthRules.ShadowOpacity(1,.8f),"soft shadows respect altitude and real high shadows");
@@ -372,6 +376,8 @@ static class RulesTests
         Check(legacyProfile.enemyKills.Length==19&&legacyProfile.enemyKills[17]==7&&legacyProfile.enemyKills[18]==0,"18-enemy saves preserve counts when adding the stalker");
         var oldArchive=new EchoArchive{format=1,profile=new EmberProfile{enemyKills=new int[18]}};oldArchive.profile.RepairShop();oldArchive.profile.RepairHeroes();
         Check(oldArchive.Valid(),"old 18-enemy export remains importable");
+        for(int i=0;i<18;i++){oldArchive.profile.enemyKills=new int[i];Check(!oldArchive.Valid(),"truncated portable enemy counts rejected: "+i);}
+        oldArchive.profile.enemyKills=new int[ArenaCodex.EnemyCount];Check(oldArchive.Valid(),"current complete enemy count accepted");
         oldArchive.profile.enemyKills=new int[20];Check(!oldArchive.Valid(),"future unknown enemy counts cannot be silently discarded");
         var codexRun=new RunRewards();codexRun.Begin();codexRun.Kill(false,1,EnemyKind.SkullI);codexRun.Kill(true,2,EnemyKind.VeilBoss);Check(oldCodex.KillsOf(EnemyKind.SkullI)==0,"unbanked species progress stays run local");Check(codexRun.Bank(oldCodex,60,15)&&oldCodex.KillsOf(EnemyKind.SkullI)==1&&oldCodex.KillsOf(EnemyKind.VeilBoss)==1,"typed kills bank exactly once");
         int beforeCredits=oldCodex.credits, unlocked=oldCodex.UnlockAchievements(60,3,3,3);Check(unlocked>=5&&oldCodex.credits>beforeCredits&&oldCodex.HasAchievement(0)&&oldCodex.HasAchievement(2)&&oldCodex.HasAchievement(3),"achievement thresholds and rewards");int savedCredits=oldCodex.credits;Check(oldCodex.UnlockAchievements(60,3,3,3)==0&&oldCodex.credits==savedCredits&&!codexRun.Bank(oldCodex,60,15)&&oldCodex.KillsOf(EnemyKind.SkullI)==1,"no duplicate achievement awards or kills");Check(oldCodex.EquipTitle(0)&&!oldCodex.EquipTitle(11)&&oldCodex.equippedTitle==0,"only earned title can equip");
@@ -535,6 +541,13 @@ static class RulesTests
             Check(ArenaDressingRules.DebrisAngle(i)>=0,"floor detail angles are deterministic");
         }
         Check(!ArenaDressingRules.FloorDetailSafe(24f,.08f)&&!ArenaDressingRules.FloorDetailSafe(21f,.31f)&&!ArenaDressingRules.FloorDetailSafe(float.NaN,.08f),"floor detail rejects unsafe or invalid placement");
+        const string manifest="<manifest xmlns:android='http://schemas.android.com/apk/res/android' package='com.xelnarek.emberabyss'><uses-permission android:name='android.permission.INTERNET'/><uses-permission android:name='android.permission.VIBRATE'/><application><activity android:name='com.unity3d.player.UnityPlayerActivity' android:exported='true'/></application></manifest>";
+        var cleaned=EmberArena.Editor.OfflineAndroidManifest.Enforce(manifest,false);
+        var policy=EmberArena.Editor.OfflineAndroidManifest.Enforce(manifest,true);
+        var mx=System.Xml.Linq.XDocument.Parse(policy);System.Xml.Linq.XNamespace an="http://schemas.android.com/apk/res/android",tools="http://schemas.android.com/tools";
+        Check(!cleaned.Contains("android.permission.INTERNET")&&cleaned.Contains("android.permission.VIBRATE"),"offline manifest removes only internet permission");
+        Check(System.Linq.Enumerable.Count(mx.Root.Elements("uses-permission"),x=>(string)x.Attribute(an+"name")=="android.permission.INTERNET"&&(string)x.Attribute(tools+"node")=="remove")==1&&mx.Root.Element("application").Element("activity")!=null,"launcher explicitly excludes lower-priority internet while preserving entry point");
+        Check(EmberArena.Editor.OfflineAndroidManifest.Enforce(policy,true)==policy,"offline launcher enforcement is idempotent");
         Console.WriteLine("Echo transfer integrity, bounds and record validation PASS");
         Console.WriteLine("Bell timings, choices, charges and chronicle PASS");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics, living architecture and cathedral dressing PASS");

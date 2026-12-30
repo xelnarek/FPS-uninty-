@@ -5,6 +5,9 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
+#if UNITY_ANDROID
+using UnityEditor.Android;
+#endif
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -21,6 +24,24 @@ namespace EmberArena.Editor
             t.maxTextureSize=assetPath.StartsWith("Assets/Resources/ArenaStone")?512:1024;t.textureCompression=TextureImporterCompression.Compressed;
         }
     }
+#if UNITY_ANDROID
+    // Unity supplies the unityLibrary module directory. The launcher manifest
+    // has highest merge priority and explicitly drops only INTERNET from any dependency.
+    public sealed class ArenaOfflineAndroidBuild : IPostGenerateGradleAndroidProject
+    {
+        public int callbackOrder=>int.MaxValue;
+        public void OnPostGenerateGradleAndroidProject(string path){
+            var dir=new DirectoryInfo(Path.GetFullPath(path));var library=dir.FullName;var parent=dir.Parent;
+            if(!string.Equals(dir.Name,"unityLibrary",StringComparison.Ordinal)||parent==null)throw new BuildFailedException("Unexpected Android Gradle project path");
+            var libManifest=Path.Combine(library,"src","main","AndroidManifest.xml");
+            var appManifest=Path.Combine(parent.FullName,"launcher","src","main","AndroidManifest.xml");
+            if(!File.Exists(libManifest)||!File.Exists(appManifest))throw new BuildFailedException("Missing generated Android manifest");
+            File.WriteAllText(libManifest,OfflineAndroidManifest.Enforce(File.ReadAllText(libManifest),false));
+            File.WriteAllText(appManifest,OfflineAndroidManifest.Enforce(File.ReadAllText(appManifest),true));
+            Debug.Log("EMBER OFFLINE MANIFEST: INTERNET removed from generated library and forbidden in launcher merge");
+        }
+    }
+#endif
     public static class ArenaBuild
     {
         const string ScenePath="Assets/Scenes/Arena.unity";
@@ -30,7 +51,7 @@ namespace EmberArena.Editor
             if(!File.Exists(ScenePath)) { Directory.CreateDirectory("Assets/Scenes");var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);EditorSceneManager.SaveScene(scene,ScenePath); }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.productName="Ember Abyss";PlayerSettings.companyName="Xelnarek";
-            PlayerSettings.bundleVersion="1.27.1";
+            PlayerSettings.bundleVersion="1.28.0";
             PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
@@ -103,7 +124,7 @@ namespace EmberArena.Editor
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
-            PlayerSettings.Android.bundleVersionCode=45;PlayerSettings.Android.useCustomKeystore=false;
+            PlayerSettings.Android.bundleVersionCode=46;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
             EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,"Builds/Android/EmberAbyss.apk");
         }
