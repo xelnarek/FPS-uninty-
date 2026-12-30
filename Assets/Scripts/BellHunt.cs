@@ -38,7 +38,7 @@ namespace EmberArena
             Quad(p+side,back,tip,tip,Shadow,Ink);
             Quad(back,p-side,tip,tip,Ink,Edge);
         }
-        public Mesh Make(RetroAssets assets,int seal){
+        public Mesh Make(RetroAssets assets,int seal,float strength=1){
             if(seal<0){
                 Arc(64,.1f,.88f,Color.clear,Shadow);
                 Arc(64,.88f,.92f,Edge,Ink);Arc(64,.92f,1.08f,Shadow,Color.clear);
@@ -70,6 +70,7 @@ namespace EmberArena
                 }
             }
             var m=assets.Own(new Mesh{name="Bronze intaglio "+seal});
+            if(strength<1)for(int i=0;i<colors.Count;i++)colors[i]*=strength;
             m.SetVertices(vertices);m.SetColors(colors);m.SetTriangles(indices,0);m.RecalculateBounds();
             m.UploadMeshData(true);return m;
         }
@@ -87,8 +88,14 @@ namespace EmberArena
         public bool VoiceOn {get;private set;}
         public int CurrentLine {get;private set;}=-1;
         public bool HasArt {get;private set;}
+        public bool AuthoredAltars {get;private set;}
         public bool HasVoices=>System.Array.TrueForAll(lines,c=>c&&c.length>1);
         public bool Speaking=>CurrentLine>=0;
+        public bool VerifyAltarArt(){
+            if(!AuthoredAltars)return false;
+            for(int i=0;i<3;i++)if(!BlenderRitualArt.Verify(crests[i],i)||!circles[i]||roots[i].GetComponentsInChildren<Collider>(true).Length!=0||roots[i].GetComponentsInChildren<Light>(true).Length!=0)return false;
+            return true;
+        }
         public Vector3 Position(int seal)=>roots[seal].position;
         public bool Showing(int seal)=>roots[seal].gameObject.activeSelf;
         float speakUntil,firstLine;
@@ -101,15 +108,19 @@ namespace EmberArena
             for(int i=0;i<lines.Length;i++)lines[i]=Resources.Load<AudioClip>("Knell"+(i+1));
             var a=owner.Assets;var shader=Resources.Load<Shader>("Knell");
             HasArt=shader&&shader.isSupported;
-            var ground=new BellGlyph().Make(a,-1);
+            AuthoredAltars=BlenderRitualArt.TryMakeSet(a,true,out var authoredMeshes,out var authoredMaterials);
+            var ground=new BellGlyph().Make(a,-1,AuthoredAltars ? .61f : 1f);
             for(int i=0;i<3;i++){
                 Color c=i==0?new Color(.84f,.32f,1):i==1?new Color(.08f,.88f,1):new Color(1,.28f,.045f);
                 var ink=HasArt?a.Own(new Material(shader){color=c}):i==0?a.ProjectileViolet:i==1?a.ProjectileCyan:a.ProjectileEmber;
                 roots[i]=new GameObject("Bell seal "+i).transform;roots[i].SetParent(owner.transform,false);
                 circles[i]=a.MeshObject(roots[i],"Engraving",ground,ink,Vector3.up*.044f).transform;
                 circles[i].localScale=Vector3.one*(BellRitual.Radius/.92f);
-                crests[i]=a.MeshObject(roots[i],"Votive seal",new BellGlyph().Make(a,i),ink,Vector3.up*1.45f).transform;
-                crests[i].localScale=Vector3.one*.77f;
+                if(AuthoredAltars)crests[i]=BlenderRitualArt.MakeVisual(a,roots[i],authoredMeshes[i],authoredMaterials[i]);
+                else{
+                    crests[i]=a.MeshObject(roots[i],"Votive seal",new BellGlyph().Make(a,i),ink,Vector3.up*1.45f).transform;
+                    crests[i].localScale=Vector3.one*.77f;
+                }
                 roots[i].gameObject.SetActive(false);
             }
             Reset();
@@ -140,7 +151,9 @@ namespace EmberArena
             if(VoiceOn&&clip&&!game.SmokeMode&&voice.volume>0){voice.clip=clip;voice.Play();}
         }
         void Place(int seal,Vector3 p){
-            p.y=0;roots[seal].position=Vector3.ClampMagnitude(p,20.8f);roots[seal].gameObject.SetActive(true);
+            p.y=0;roots[seal].position=Vector3.ClampMagnitude(p,20.8f);
+            if(AuthoredAltars){var towards=game.Player.transform.position-Position(seal);towards.y=0;if(towards.sqrMagnitude>.0001f)crests[seal].rotation=Quaternion.LookRotation(-towards);}
+            roots[seal].gameObject.SetActive(true);
         }
         void Present(Vector3 pos){
             var flat=new Vector3(pos.x,0,pos.z);
@@ -194,9 +207,11 @@ namespace EmberArena
                 for(int i=0;i<3;i++){
                     if(!Showing(i))continue;
                     circles[i].localRotation=Quaternion.Euler(90,t*(i==1?21:-21),0);
-                    var to=game.Player.View.transform.position-Position(i);to.y=0;
-                    if(to.sqrMagnitude>.0001f)crests[i].rotation=Quaternion.LookRotation(-to);
-                    crests[i].localPosition=Vector3.up*(1.38f+.11f*Mathf.Sin(t*2.6f));
+                    if(!AuthoredAltars){
+                        var to=game.Player.View.transform.position-Position(i);to.y=0;
+                        if(to.sqrMagnitude>.0001f)crests[i].rotation=Quaternion.LookRotation(-to);
+                        crests[i].localPosition=Vector3.up*(1.38f+.11f*Mathf.Sin(t*2.6f));
+                    }
                 }
             }
             if(Rules.Shots>0)game.Pool.HuntPair(game.Player.View.transform.position,game.Player.transform.right,Rules,time);
