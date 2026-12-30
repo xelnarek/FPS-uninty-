@@ -1,0 +1,7 @@
+# Ember Abyss Windows Installer (draft)
+
+Built from the exact tested Windows portable player, never from source-only or a partial build. Keep the ZIP as an alternative. Inno Setup 6.5.3 is pinned by official release and exact SHA-256; no external runtime downloads by the installed game. The installer uses a stable AppId, per-user LocalAppData install directory, and optional desktop shortcut. It deliberately does not own Unity profile registry keys, data directories, or user-generated files. No forced elevation or network permissions.
+
+Build in isolated Windows runner using verified portable archive; compare every payload file after installation, run the actual smoke test and verify full 73 captures/markers for 1.27.0, install a prior version then override with verified latest in the same directory, verify synthetic profile marker retention, uninstall and verify that player files disappear while the profile and unrelated files remain. This is a staged experiment; no new game executable or APK version. Installer itself is unsigned until a valid Authenticode signing certificate is available; no claim of unsigned binary bypassing Windows SmartScreen.
+
+References: [ISCC](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm), [AppId](https://jrsoftware.org/inno-setup/documentation/topic_setup_appid.htm), [Unity PlayerPrefs](https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/playerprefs).
