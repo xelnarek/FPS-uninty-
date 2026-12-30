@@ -3,6 +3,7 @@ using EmberArena;
 static class RulesTests
 {
     static void Check(bool success, string label) { if (!success) throw new Exception(label); }
+    static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
         var p = new ArenaRules();
@@ -244,6 +245,17 @@ static class RulesTests
         var mood=typeof(AbyssLightRules).GetMethod("Mood");
         Check(mood!=null,"cosmic mood rule");
         Check((int)mood.Invoke(null,new object[]{0,true,true,false})==0&&(int)mood.Invoke(null,new object[]{1,true,false,false})==2&&(int)mood.Invoke(null,new object[]{2,false,true,false})==3&&(int)mood.Invoke(null,new object[]{2,true,true,true})==1,"darkness mood priority and accessibility");
+        var heroes = new EmberProfile(); heroes.Repair();
+        Check(heroes.selectedHero==0&&heroDefault(heroes), "legacy save retains wanderer defaults");
+        Check(HeroRules.Count==7&&HeroRules.StartForm(2)==FocusMode.StormOrb&&HeroRules.StartForm(3)==FocusMode.Lance&&HeroRules.StartForm(4)==FocusMode.Scythe,"six V3 class mappings plus legacy");
+        Check(HeroRules.Speed(1)>1&&HeroRules.Hp(4)>25&&HeroRules.Critical(3)>1&&HeroRules.Splash(2)>1,"distinct hero bonuses");
+        Check(!heroes.BuyHero(2)&&!heroes.EquipHero(2),"locked class stays locked");
+        heroes.credits=500;heroes.achievementMask=1;Check(heroes.BuyHero(2)&&heroes.EquipHero(2)&&heroes.credits==455&&!heroes.BuyHero(2),"earned unlock, spend once, equip");
+        Check(HeroRules.FormAllowed(FocusMode.StormOrb,1,2)&&!HeroRules.FormAllowed(FocusMode.StormOrb,1,0),"class starter bypass only own form gate");
+        var oldHeroRecord=new ArenaRunRecord{seconds=30,score=100};heroes.AddRecord(oldHeroRecord);
+        heroes.AddRecord(new ArenaRunRecord{seconds=40,score=900,hero=2});
+        Check(heroes.Records(0,0).Length==1&&heroes.Records(0,0)[0].score==100&&heroes.Records(0,0,0,2)[0].score==900,"class ranking isolation");
+        Check(HeroRules.SoulPulse(5,5)&&!HeroRules.SoulPulse(5,4)&&HeroRules.GemCount(6)==2&&HeroRules.GemCount(0)==1,"necromancer and alchemist unique mechanics");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters and focus rules PASS");
     }
 }
