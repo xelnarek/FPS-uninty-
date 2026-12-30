@@ -224,6 +224,26 @@ static class RulesTests
         var codexRun=new RunRewards();codexRun.Begin();codexRun.Kill(false,1,EnemyKind.SkullI);codexRun.Kill(true,2,EnemyKind.VeilBoss);Check(oldCodex.KillsOf(EnemyKind.SkullI)==0,"unbanked species progress stays run local");Check(codexRun.Bank(oldCodex,60,15)&&oldCodex.KillsOf(EnemyKind.SkullI)==1&&oldCodex.KillsOf(EnemyKind.VeilBoss)==1,"typed kills bank exactly once");
         int beforeCredits=oldCodex.credits, unlocked=oldCodex.UnlockAchievements(60,3,3,3);Check(unlocked>=5&&oldCodex.credits>beforeCredits&&oldCodex.HasAchievement(0)&&oldCodex.HasAchievement(2)&&oldCodex.HasAchievement(3),"achievement thresholds and rewards");int savedCredits=oldCodex.credits;Check(oldCodex.UnlockAchievements(60,3,3,3)==0&&oldCodex.credits==savedCredits&&!codexRun.Bank(oldCodex,60,15)&&oldCodex.KillsOf(EnemyKind.SkullI)==1,"no duplicate achievement awards or kills");Check(oldCodex.EquipTitle(0)&&!oldCodex.EquipTitle(11)&&oldCodex.equippedTitle==0,"only earned title can equip");
         var codexDodge=new RiftStep();codexDodge.Begin();codexDodge.Evade();codexDodge.Evade();Check(codexDodge.PerfectEvades==1,"one perfect dodge count per dash");codexDodge.Reset();Check(codexDodge.PerfectEvades==0,"perfect dodge resets between runs");
+        var modeType=typeof(ArenaRules).Assembly.GetType("EmberArena.RunOptions");
+        Check(modeType!=null,"run options exists for separate modes and difficulty");
+        if(modeType!=null){
+            var scale=modeType.GetMethod("ContactDamage");
+            Check((int)scale.Invoke(null,new object[]{34,0})==34&&(int)scale.Invoke(null,new object[]{34,1})>34&&(int)scale.Invoke(null,new object[]{34,2})>(int)scale.Invoke(null,new object[]{34,1}),"difficulty increases incoming damage without changing normal mode");
+            var daily=modeType.GetMethod("DailySeed");
+            Check((int)daily.Invoke(null,new object[]{20261230})==(int)daily.Invoke(null,new object[]{20261230})&&(int)daily.Invoke(null,new object[]{20261230})!=(int)daily.Invoke(null,new object[]{20261231}),"daily seed stable and changes by date");
+            var boss=modeType.GetMethod("RushBoss");
+            Check((EnemyKind)boss.Invoke(null,new object[]{0})==EnemyKind.VeilBoss&&(EnemyKind)boss.Invoke(null,new object[]{1})==EnemyKind.OracleBoss&&(EnemyKind)boss.Invoke(null,new object[]{2})==EnemyKind.VeilBoss,"rush alternates bosses");
+        }
+        var variantProfile=new EmberProfile();variantProfile.Repair();
+        variantProfile.AddRecord(new ArenaRunRecord{seconds=30,score=100,mode=0,difficulty=0});
+        for(int mode=0;mode<3;mode++)for(int difficulty=0;difficulty<3;difficulty++){if(mode==0&&difficulty==0)continue;for(int j=0;j<7;j++)variantProfile.AddRecord(new ArenaRunRecord{seconds=30+j,score=200+j,mode=mode,difficulty=difficulty,day=20261230});Check(variantProfile.Records(mode,difficulty,20261230).Length==5,"bounded variant ranking");}
+        Check(variantProfile.topRuns.Length==1&&variantProfile.topRuns[0].score==100&&variantProfile.variantRuns.Length==40,"classic preserved, eight independent top fives");
+        variantProfile.AddRecord(new ArenaRunRecord{seconds=35,score=150,mode=2,difficulty=1,day=20261231});
+        Check(variantProfile.Records(2,1,20261230).Length==0&&variantProfile.Records(2,1,20261231).Length==1,"daily records don't cross dates");
+        var rushStages=new ArenaStages();Check(!rushStages.Advance(100,0,1)&&rushStages.Advance(5,1,1)&&rushStages.Stage==2&&rushStages.Advance(10,2,1)&&rushStages.Advance(15,3,1)&&rushStages.Advance(20,4,1)&&rushStages.Stage==5&&!rushStages.Advance(100,5,1),"boss rush stages require boss defeats, not timer");
+        var mood=typeof(AbyssLightRules).GetMethod("Mood");
+        Check(mood!=null,"cosmic mood rule");
+        Check((int)mood.Invoke(null,new object[]{0,true,true,false})==0&&(int)mood.Invoke(null,new object[]{1,true,false,false})==2&&(int)mood.Invoke(null,new object[]{2,false,true,false})==3&&(int)mood.Invoke(null,new object[]{2,true,true,true})==1,"darkness mood priority and accessibility");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters and focus rules PASS");
     }
 }

@@ -86,8 +86,8 @@ namespace EmberArena
     public sealed class ArenaStages
     {
         public int Stage{get;private set;}=1;
-        public bool Advance(float time,int bosses){
-            bool complete=Stage==1?time>=30:Stage==2?bosses>=1:Stage==3?bosses>=2:Stage==4?time>=150:false;
+        public bool Advance(float time,int bosses,int mode=0){
+            bool complete=mode==RunOptions.Rush?Stage<5&&bosses>=Stage:Stage==1?time>=30:Stage==2?bosses>=1:Stage==3?bosses>=2:Stage==4?time>=150:false;
             if(complete)Stage++;
             return complete;
         }
@@ -220,12 +220,27 @@ namespace EmberArena
         public static bool NormalReleaseAllowed(float time,float next,int active)=>time>=next&&active<Cap(time);
         public static bool BonusGem(int kills,int power)=>kills>0&&kills%4==0&&power<3;
     }
+    // Run identity is immutable once play starts. Normal Survival preserves the original balance.
+    public static class RunOptions
+    {
+        public const int Survival=0,Rush=1,Daily=2;
+        public static int Clamp(int value)=>Math.Max(0,Math.Min(2,value));
+        public static string ModeName(int mode)=>new[]{"Przetrwanie","Rytuał Strażników","Szept dnia"}[Clamp(mode)];
+        public static string DifficultyName(int difficulty)=>new[]{"Normalny","Groza","Koszmar"}[Clamp(difficulty)];
+        public static int ContactDamage(int damage,int difficulty)=>damage<=0?0:(int)Math.Min(int.MaxValue,Math.Round(damage*(difficulty==2?1.50: difficulty==1?1.25:1),MidpointRounding.AwayFromZero));
+        public static float EnemyTempo(int difficulty)=>difficulty==2?1.17f:difficulty==1?1.08f:1f;
+        public static float BossDelay(int defeated)=>Math.Max(3,8-Math.Max(0,defeated));
+        public static EnemyKind RushBoss(int defeated)=>defeated%2==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss;
+        public static int DailySeed(int day)=>unchecked(day*1664525+1013904223);
+        public static int Day(DateTime utc)=>utc.Year*10000+utc.Month*100+utc.Day;
+        public static string Description(int mode,int difficulty)=> (mode==Rush?"Powtarzający się rytuał: Strażnik i Wyrocznia.":mode==Daily?"Codzienny układ fal i darów (UTC).":"Klasyczna próba, pięć etapów i niekończące się fale.")+"\n"+(difficulty==2?"Obrażenia +50%, tempo +17%.":difficulty==1?"Obrażenia +25%, tempo +8%.":"Oryginalny balans walki.");
+    }
     // Field-only save format works with Unity JsonUtility. It never contains
     // pending rewards, combat state, active relics, or a reference to a scene.
     [Serializable]
     public sealed class ArenaRunRecord
     {
-        public float seconds; public int wave,stage,kills,combo,bosses,tier,gems,score;
+        public float seconds; public int wave,stage,kills,combo,bosses,tier,gems,score,mode,difficulty,day;
         public bool Valid=>!float.IsNaN(seconds)&&!float.IsInfinity(seconds)&&seconds>0&&score>=0;
     }
     public static class RunRanking
@@ -266,7 +281,17 @@ namespace EmberArena
         public const int Skills=5,MaxRank=5,MaxLevel=1+Skills*MaxRank;
         public int version=1,experience,deaths,bestCombo,totalKills,bosses;
                 public int[] ranks=new int[Skills];
-        public int credits,shopVersion,bestStage;public ArenaRunRecord[] topRuns=new ArenaRunRecord[0];public void AddRecord(ArenaRunRecord record){topRuns=RunRanking.Top(topRuns,record);}
+        public int credits,shopVersion,bestStage;public ArenaRunRecord[] topRuns=new ArenaRunRecord[0];public ArenaRunRecord[] variantRuns=new ArenaRunRecord[0];
+        public ArenaRunRecord[] Records(int mode,int difficulty,int day=0){
+            if(mode==0&&difficulty==0)return RunRanking.Top(topRuns);
+            return RunRanking.Top(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.mode==mode&&r.difficulty==difficulty&&(mode!=RunOptions.Daily||r.day==day)));
+        }
+        public void AddRecord(ArenaRunRecord record){
+            if(record==null||!record.Valid||record.mode!=RunOptions.Clamp(record.mode)||record.difficulty!=RunOptions.Clamp(record.difficulty))return;
+            if(record.mode==0&&record.difficulty==0){topRuns=RunRanking.Top(topRuns,record);return;}
+            var all=new System.Collections.Generic.List<ArenaRunRecord>(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.Valid&&!(r.mode==record.mode&&r.difficulty==record.difficulty)));
+            all.AddRange(RunRanking.Top(Records(record.mode,record.difficulty,record.day),record));variantRuns=all.ToArray();
+        }
         public int[] enemyKills=new int[ArenaCodex.EnemyCount];public int achievementMask,equippedTitle=-1;
         public int KillsOf(EnemyKind kind)=>enemyKills!=null&&(uint)kind<enemyKills.Length?Math.Max(0,enemyKills[(int)kind]):0;
         public int Discovered{get{int n=0;if(enemyKills!=null)for(int i=0;i<Math.Min(enemyKills.Length,ArenaCodex.EnemyCount);i++)if(enemyKills[i]>0)n++;return n;}}
@@ -324,7 +349,7 @@ namespace EmberArena
         }
         public void Respec(){Array.Clear(ranks,0,ranks.Length);}
         public void Repair(){
-            experience=Math.Max(0,experience);RepairShop();RepairCodex();topRuns=RunRanking.Top(topRuns);deaths=Math.Max(0,deaths);
+            experience=Math.Max(0,experience);RepairShop();RepairCodex();topRuns=RunRanking.Top(topRuns);if(variantRuns==null)variantRuns=new ArenaRunRecord[0];deaths=Math.Max(0,deaths);
             totalKills=Math.Max(0,totalKills);bosses=Math.Max(0,bosses);bestCombo=Math.Max(0,bestCombo);
             if(ranks==null||ranks.Length!=Skills)ranks=new int[Skills];
             foreach(int n in ranks)if(n<0||n>MaxRank){Respec();return;}
@@ -470,6 +495,7 @@ namespace EmberArena
         public static float Ambient(int preset)=>Preset(preset)==0?1:Preset(preset)==1?.36f:.20f;
         public static float Lantern(int preset,float pulse,bool reduced)=>Preset(preset)==0?0:(Preset(preset)==1?.38f:.58f)+(reduced?0:Unit(pulse)*.38f);
         public static float ThreatRange(int preset)=>Preset(preset)==0?8f:12f;
+        public static int Mood(int preset,bool bossRage,bool overdrive,bool reduced)=>Preset(preset)==0?0:reduced?1:overdrive?3:bossRage?2:1;
     }
     public static class MotionRules
     {

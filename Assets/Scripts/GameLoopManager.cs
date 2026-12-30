@@ -16,6 +16,11 @@ namespace EmberArena
         public readonly ArenaEventClock ArenaEvents=new ArenaEventClock(0);
         public float FireRate=>Relics.FireRate*ArenaEvents.FireRate;
         public bool AtRest=>MainMenu||state==State.Dead;
+        public int SelectedMode{get;private set;} public int SelectedDifficulty{get;private set;}
+        public int RunMode{get;private set;} public int RunDifficulty{get;private set;} public int RunDay{get;private set;}
+        public int SelectedDay=>RunOptions.Day(DateTime.UtcNow);
+        public bool SetRunOptions(int mode,int difficulty){if(!AtRest)return false;SelectedMode=RunOptions.Clamp(mode);SelectedDifficulty=RunOptions.Clamp(difficulty);return true;}
+        public float CurrentRecord{get{if(RunMode==0&&RunDifficulty==0)return best;float value=0;if(Profile.variantRuns!=null)foreach(var row in Profile.variantRuns)if(row!=null&&row.Valid&&row.mode==RunMode&&row.difficulty==RunDifficulty&&(RunMode!=RunOptions.Daily||row.day==RunDay))value=Math.Max(value,row.seconds);return value;}}
         void LoadProfile(){
             string raw=PlayerPrefs.GetString(ProfileKey,"");
             if(raw.Length==0)return;
@@ -271,10 +276,10 @@ namespace EmberArena
             Restart();if(!Playing||Vitality.Hp!=100||Vitality.Flash!=0){Debug.LogError("EMBER SMOKE FAIL: fresh vitality");Application.Quit(55);yield break;}
             // Exercise the real HUD against the event clock without extending the smoke by 3 minutes.
             if(ArenaEvents.Phase!=ArenaEventPhase.Idle||ArenaEvents.Advance(32)!=ArenaEventTransition.Warning){Debug.LogError("EMBER SMOKE FAIL: event warning");Application.Quit(72);yield break;}
-            hud.SetTouch(true);hud.Tick(GameTime,best);if(!hud.VerifySmokeArenaEvent()){Debug.LogError("EMBER SMOKE FAIL: event warning HUD");Application.Quit(73);yield break;}
+            hud.SetTouch(true);hud.Tick(GameTime,CurrentRecord);if(!hud.VerifySmokeArenaEvent()){Debug.LogError("EMBER SMOKE FAIL: event warning HUD");Application.Quit(73);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"18-event-warning.png"));
             if(ArenaEvents.Advance(35)!=ArenaEventTransition.Started){Debug.LogError("EMBER SMOKE FAIL: event start");Application.Quit(74);yield break;}
-            hud.Tick(GameTime,best);if(!hud.VerifySmokeArenaEvent()){Debug.LogError("EMBER SMOKE FAIL: active event HUD");Application.Quit(75);yield break;}
+            hud.Tick(GameTime,CurrentRecord);if(!hud.VerifySmokeArenaEvent()){Debug.LogError("EMBER SMOKE FAIL: active event HUD");Application.Quit(75);yield break;}
 
             for(int i=0;i<6;i++){
                 float activeAt=35+i*55;
@@ -284,7 +289,7 @@ namespace EmberArena
                 if(i==0){yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"19-event-active.png"));}
                 if(!wired||ArenaEvents.Advance(activeAt+12)!=ArenaEventTransition.Ended||FireRate!=Relics.FireRate||ArenaEvents.Gravity!=1||ArenaEvents.MagnetBonus!=0){Debug.LogError("EMBER SMOKE FAIL: event bonus expiry wired="+wired+" kind="+ArenaEvents.Kind+" index="+i);Application.Quit(77);yield break;}
             }
-            ArenaEvents.Reset(Random.Seed^0x426C6F6F);hud.SetTouch(false);hud.Tick(GameTime,best);
+            ArenaEvents.Reset(Random.Seed^0x426C6F6F);hud.SetTouch(false);hud.Tick(GameTime,CurrentRecord);
             Debug.Log("EMBER EVENTS PASS: warning, actual HUD, all six bonus paths and expiration");
             if(!hud.VerifySmokeFps()){Debug.LogError("EMBER SMOKE FAIL: actual FPS HUD");Application.Quit(95);yield break;}yield return new WaitForSecondsRealtime(.55f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"28-fps.png"));Pause();if(!hud.VerifySmokeStats()){Debug.LogError("EMBER SMOKE FAIL: pause stats");Application.Quit(96);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"29-pause-stats.png"));BeginOrRestart();
             // Test real movement against the runic boundary, then acquire and track a living enemy with the mobile defaults.
@@ -304,6 +309,19 @@ namespace EmberArena
             int currency=Profile.credits,cost=Profile.ShopCost(0);
             if(!BuyShop(0)||Profile.credits!=currency-cost){Debug.LogError("EMBER SMOKE FAIL: workshop purchase");Application.Quit(84);yield break;}
             Restart();if(Vitality.Hp!=115||Vitality.Capacity!=115){Debug.LogError("EMBER SMOKE FAIL: upgrade applied to next run");Application.Quit(85);yield break;}
+            Die("QA");int normalRecords=Profile.topRuns.Length;hud.ScreenState("","",true);
+            if(!hud.VerifySmokeRunOptions()){Debug.LogError("EMBER SMOKE FAIL: run selector");Application.Quit(105);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"32-ritual-select.png"));
+            Restart();if(RunMode!=RunOptions.Rush||RunDifficulty!=1||SetRunOptions(0,0)){Debug.LogError("EMBER SMOKE FAIL: immutable run identity");Application.Quit(106);yield break;}
+            // Advance the actual encounter director on the normal entry path.
+            director.Tick(4.1f);if(!Pool.ActiveBoss||Pool.ActiveBoss.Kind!=EnemyKind.VeilBoss){Debug.LogError("EMBER SMOKE FAIL: ritual first boss");Application.Quit(107);yield break;}
+            EnemyContact(Player.transform.position,34);if(Vitality.Hp!=72){Debug.LogError("EMBER SMOKE FAIL: Groza damage "+Vitality.Hp);Application.Quit(108);yield break;}
+            RegisterKill(true,EnemyKind.VeilBoss);Pool.ResetAll();director.Tick(5);director.Tick(13);if(!Pool.ActiveBoss||Pool.ActiveBoss.Kind!=EnemyKind.OracleBoss){Debug.LogError("EMBER SMOKE FAIL: ritual second boss");Application.Quit(109);yield break;}
+            GameTime=13;hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"33-ritual-arena.png"));
+            if(state==State.PerkChoice)SelectPerk(Relics.OfferedAt(0));Die("QA");if(Profile.topRuns.Length!=normalRecords||Profile.Records(1,1).Length!=1){Debug.LogError("EMBER SMOKE FAIL: isolated ranking state="+state+" normal="+Profile.topRuns.Length+"/"+normalRecords+" variants="+Profile.Records(1,1).Length);Application.Quit(110);yield break;}
+            var modesRoundTrip=JsonUtility.FromJson<EmberProfile>(JsonUtility.ToJson(Profile));if(modesRoundTrip.Records(1,1).Length!=1){Debug.LogError("EMBER SMOKE FAIL: mode save");Application.Quit(111);yield break;}
+            SetRunOptions(RunOptions.Daily,2);Restart();int seed=Random.Seed;Die("QA");Restart();if(seed!=Random.Seed||RunDifficulty!=2){Debug.LogError("EMBER SMOKE FAIL: daily seed");Application.Quit(112);yield break;}
+            Debug.Log("EMBER MODES PASS: UI selector, actual two-boss rotation, damage scales, immutable mode, separated ranking and JSON, daily seed");
             Debug.Log("EMBER MOBILE PASS: safe edge, automatic target acquisition, shop enforced and persistent heart applied");
             Debug.Log("EMBER vitality PASS: dash, health 100/66/11/51/0, iframe, boss recovery, full restart, void");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
@@ -381,7 +399,7 @@ namespace EmberArena
         }
         void ResetRun()
         {
-            Time.timeScale=1;AudioListener.pause=false;if(Prologue)Prologue.StopMilestone();Random.Reseed(NewRunSeed());PerkRandom.Reseed(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Stages.Reset();Vitality.Reset(Profile.StartingHp);for(int i=0;i<Profile.StartingGems;i++)Rules.Collect();if(Profile.StartingWard)Relics.GrantStartWard();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,best);Physics.SyncTransforms();
+            Time.timeScale=1;AudioListener.pause=false;if(Prologue)Prologue.StopMilestone();RunMode=SelectedMode;RunDifficulty=SelectedDifficulty;RunDay=RunOptions.Day(DateTime.UtcNow);Random.Reseed(RunMode==RunOptions.Daily?RunOptions.DailySeed(RunDay):NewRunSeed());PerkRandom.Reseed(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.Reset();Dash.Reset();Rewards.Begin();Stages.Reset();Vitality.Reset(Profile.StartingHp);for(int i=0;i<Profile.StartingGems;i++)Rules.Collect();if(Profile.StartingWard)Relics.GrantStartWard();Score.Reset();Renderer.ResetEclipse();Powerups.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();director.Reset();hud.ClearHitFeedback();hud.Tick(0,CurrentRecord);Physics.SyncTransforms();
         }
         void Update()
         {
@@ -408,7 +426,7 @@ namespace EmberArena
             float dt=ArenaRules.ClampFrame(Time.deltaTime);GameTime+=dt;Score.Tick(dt);
             var eventChange=ArenaEvents.Advance(GameTime);if(eventChange==ArenaEventTransition.Warning)Audio.Play(Sfx.SpawnBass,Player.transform.position,.4f,.78f,true);else if(eventChange==ArenaEventTransition.Started)Audio.Play(Sfx.GemChime,Player.transform.position,.72f,.62f,true);
             ApplyArenaEventEffects();
-            if(Stages.Advance(GameTime,Rewards.Bosses)){Rewards.Milestone();Vitality.Heal(20);Audio.Play(Sfx.LevelUpChord,Player.transform.position,.8f,.86f,true);hud.MarkStage();Prologue.PlayMilestone(Stages.Stage);}
+            if(Stages.Advance(GameTime,Rewards.Bosses,RunMode)){Rewards.Milestone();Vitality.Heal(20);Audio.Play(Sfx.LevelUpChord,Player.transform.position,.8f,.86f,true);hud.MarkStage();if(RunMode!=RunOptions.Rush)Prologue.PlayMilestone(Stages.Stage);}
             if(Relics.WaveOffer(WaveNumber,PerkRandom)){OpenPerks();return;}
             Player.Tick(dt);if(!Playing)return;
             Relics.Tick(dt);Vitality.Tick(dt);Powerups.Tick(dt);director.Tick(GameTime);Pool.Tick(dt);
@@ -420,7 +438,7 @@ namespace EmberArena
                 Audio.UpdateAtmosphere(dt,Mathf.Clamp01(.2f+GameTime/180+danger*.35f),danger);
                 Renderer.Eclipse(dt,GameTime,Pool.ActiveBoss!=null,Score.Overdrive,Player.ReduceMotion);
             }
-            hud.Tick(GameTime,best);
+            hud.Tick(GameTime,CurrentRecord);
         }
         void EventGem(int slot){
             float a=(slot*137.5f+Mathf.Abs(Random.Seed%360))*Mathf.Deg2Rad;float radius=7+slot%3*2;var center=Player.transform.position;var point=Vector2.ClampMagnitude(new Vector2(center.x+Mathf.Cos(a)*radius,center.z+Mathf.Sin(a)*radius),19.5f);Pool.SpawnGem(new Vector3(point.x,.8f,point.y));
@@ -465,7 +483,7 @@ namespace EmberArena
             bool fresh=Relics.Remaining(RelicKind.Veil)>0||Relics.WardReady;
             if(Vitality.Grace>0)return;
             if(!Relics.AbsorbContact()){
-                if(!Vitality.TakeHit(damage))return;
+                if(!Vitality.TakeHit(RunOptions.ContactDamage(damage,RunDifficulty)))return;
                 if(Vitality.Hp<=0){Die("DOTYK CIEMNOŚCI");return;}
                 Audio.Play(Sfx.EnemyHit,Player.transform.position,.7f,.7f,true);
                 Player.Kick(Player.ReduceMotion?0:1.6f);return;
@@ -485,9 +503,9 @@ namespace EmberArena
             state=State.Dead;Vitality.End();Time.timeScale=0;slowLeft=0;
             AudioListener.pause=false;Pool.StopEnemyAudio();Audio.ResetAudio();Audio.Play(Sfx.PlayerDeath,Player.transform.position,.8f,1,true);
             int earnedAchievements=0;
-            if(Rewards.Bank(Profile,GameTime,Score.PeakCombo)){Profile.bestStage=Math.Max(Profile.bestStage,Stages.Stage);Profile.AddRecord(new ArenaRunRecord{seconds=GameTime,wave=WaveNumber,stage=Stages.Stage,kills=Score.Kills,combo=Score.PeakCombo,bosses=Rewards.Bosses,tier=Rules.Level,gems=Rules.Gems,score=RankedScore});earnedAchievements=Profile.UnlockAchievements(GameTime,Stages.Stage,Relics.Picks,Dash.PerfectEvades);SaveProfile();}
-            if(!SmokeMode&&GameTime>best){best=GameTime;PlayerPrefs.SetFloat(BestKey,best);PlayerPrefs.Save();}
-            hud.Tick(GameTime,best);
+            if(Rewards.Bank(Profile,GameTime,Score.PeakCombo)){if(RunMode==0&&RunDifficulty==0)Profile.bestStage=Math.Max(Profile.bestStage,Stages.Stage);Profile.AddRecord(new ArenaRunRecord{seconds=GameTime,wave=WaveNumber,stage=Stages.Stage,kills=Score.Kills,combo=Score.PeakCombo,bosses=Rewards.Bosses,tier=Rules.Level,gems=Rules.Gems,score=RankedScore,mode=RunMode,difficulty=RunDifficulty,day=RunDay});earnedAchievements=Profile.UnlockAchievements(GameTime,Stages.Stage,Relics.Picks,Dash.PerfectEvades);SaveProfile();}
+            if(!SmokeMode&&RunMode==0&&RunDifficulty==0&&GameTime>best){best=GameTime;PlayerPrefs.SetFloat(BestKey,best);PlayerPrefs.Save();}
+            hud.Tick(GameTime,CurrentRecord);
             string gain=Rewards.LevelsGained>0?"   •   AWANS +"+Rewards.LevelsGained:"";if(earnedAchievements>0)gain+="  •  ODZN. +"+earnedAchievements;
             hud.ScreenState(why+"   /   +"+Rewards.Earned+" PD  •  +"+Rewards.CreditsEarned+" pieczęci"+gain+"\nRANGA "+RunRanking.Rank(RankedScore)+" / "+RankedScore+" PKT  •  "+RunRanking.MedalName(GameTime)+"  •  ETAP "+Math.Min(Stages.Stage,5)+"/5  •  Pokonani "+Score.Kills+"    •    Seria ×"+Score.PeakCombo+"    •    Klejnoty "+Rules.Gems,"JESZCZE RAZ",true);
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;

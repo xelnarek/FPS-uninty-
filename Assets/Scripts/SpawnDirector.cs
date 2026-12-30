@@ -29,14 +29,23 @@ namespace EmberArena
             new SpawnEvent(105,EnemyKind.OracleBoss,70),new SpawnEvent(113,EnemyKind.Spider,210,2),new SpawnEvent(119,EnemyKind.Squid,15),
             new SpawnEvent(125,EnemyKind.Centipede,340,1),new SpawnEvent(132,EnemyKind.SkullII,120,7)};
         readonly Queue<Pending> waiting=new Queue<Pending>(28);
-        int at,wave;float next,nextRelease,nextReinforcement;bool pendingVeil;readonly BossDebutQueue oracle=new BossDebutQueue();
+        int at,wave,rushDefeated;float next,nextRelease,nextReinforcement,rushNext;bool pendingVeil;readonly BossDebutQueue oracle=new BossDebutQueue();
         public bool PendingOracle=>oracle.Pending;
         public int PendingCount=>waiting.Count;
-        public int WaveNumber=>Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
+        public int WaveNumber=>game.RunMode==RunOptions.Rush?1+game.Rewards.Bosses:Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
         public SpawnDirector(GameLoopManager owner){game=owner;Reset();}
-        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);at=wave=0;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=false;waiting.Clear();oracle.Reset();}
+        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);at=wave=rushDefeated=0;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=false;waiting.Clear();oracle.Reset();}
         public void Tick(float time)
         {
+            if(game.RunMode==RunOptions.Rush){
+                int defeated=game.Rewards.Bosses;
+                if(defeated!=rushDefeated){rushDefeated=defeated;rushNext=time+RunOptions.BossDelay(defeated);}
+                if(!game.Pool.ActiveBoss&&time>=rushNext){SpawnBoss(RunOptions.RushBoss(defeated),70+defeated*137.5f);rushNext=time+3;}
+                if(game.Pool.ActiveBoss&&time>=nextReinforcement&&game.Pool.ActiveEnemies<4&&waiting.Count==0){
+                    nextReinforcement=time+6;Enqueue(deck.Pick(35+defeated*20),time*83,1,time);
+                }
+                Release(time);return;
+            }
             while(at<Events.Length&&time>=Events[at].Time){
                 var e=Events[at++];
                 if(e.Kind==EnemyKind.VeilBoss){if(game.Pool.ActiveBoss){if(game.Pool.ActiveBoss.Kind!=EnemyKind.VeilBoss)pendingVeil=true;}else SpawnBoss(e.Kind,e.Angle);continue;}
@@ -61,6 +70,9 @@ namespace EmberArena
                 for(int i=0;i<count;i++)Enqueue(deck.PickForWave(time,theme,i),angle+i*137.5f+deck.Jitter(45),1,time);
                 if(wave%5==0&&!game.Pool.ActiveBoss)SpawnBoss(wave%10==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss,angle+200);
             }
+            Release(time);
+        }
+        void Release(float time){
             if(waiting.Count>0&&game.Pool.CanReleaseNormal(time)&&WaveBudget.NormalReleaseAllowed(time,nextRelease,game.Pool.ActiveEnemies)){
                 var e=waiting.Dequeue();nextRelease=time+WaveBudget.Interval(time);
                 game.Pool.SpawnEnemy(e.Kind,Position(e.Kind,e.Angle));

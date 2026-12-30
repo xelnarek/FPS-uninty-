@@ -144,6 +144,29 @@ namespace EmberArena
                 // A second, much more distant broken buttress gives the backdrop parallax.
                 var far=Direction(a+.14f)*37f;dark.Trapezoid(far-Vector3.up*4,far+Vector3.up*(9f+(i%4)*2),2.6f,2.4f,.42f,.42f,pillar);
             }
+            // Cyclopean eyes and bent monoliths outside the playable circle.
+            // Static geometry, no added lights, colliders, or renderers.
+            for(int i=0;i<6;i++){
+                float a=(i+.28f)*Mathf.PI/3;Vector3 n=Direction(a),u=Vector3.Cross(Vector3.up,n);
+                Vector3 p=n*33.5f+Vector3.up*5.5f;
+                Quaternion face=Quaternion.LookRotation(n,Vector3.up);
+                for(int side=-1;side<=1;side+=2){
+                    Vector3 foot=n*34.8f+u*(side*3.9f)-Vector3.up*2;
+                    Vector3 shoulder=p+u*(side*3.1f)+Vector3.up*2.7f;
+                    Vector3 tip=p+u*(side*.65f)+Vector3.up*7.5f;
+                    dark.Beam(foot,shoulder,1.15f,1.55f,n);
+                    dark.Beam(shoulder,tip,.78f,1.15f,n);
+                    filigree.Beam(foot-u*side*.44f,shoulder-u*side*.44f,.13f,.19f,n);
+                }
+                // A narrow almond-shaped sigil floats above the stone, framed in obsidian.
+                for(int j=0;j<20;j++){
+                    float a0=j*Mathf.PI/10,a1=(j+1)*Mathf.PI/10;
+                    Vector3 A(float w)=>p+u*(Mathf.Cos(w)*2.1f)+Vector3.up*(Mathf.Sin(w)*.88f);
+                    dark.Beam(A(a0),A(a1),.31f,.39f,n);
+                    magenta.Beam(A(a0)-n*.23f,A(a1)-n*.23f,.075f,.10f,n);
+                }
+                copper.Box(p-n*.30f,new Vector3(.20f,1.40f,.13f),face);
+            }
             // Flat copper and obsidian bands: scale cues while strafing, never raised obstacles.
             dark.Ribbon(21.54f,.60f,.016f,96);filigree.Ribbon(21.27f,.055f,.023f,96);filigree.Ribbon(21.80f,.055f,.023f,96);
             dark.Ribbon(15.7f,.36f,.016f,96);filigree.Ribbon(15.70f,.045f,.023f,96);

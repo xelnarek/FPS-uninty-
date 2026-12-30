@@ -78,7 +78,7 @@ namespace EmberArena
             tintActive=animateTint;
             if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/.95f);warning.transform.localScale=new Vector3(radius,1,radius);return;}
             Vector3 from=transform.position;
-            Step(BossTitle==null?dt*Game.ArenaEvents.EnemySpeed:dt);
+            Step((BossTitle==null?dt*Game.ArenaEvents.EnemySpeed:dt)*RunOptions.EnemyTempo(Game.RunDifficulty));
             if(WindingUp){
                 if(!warning.activeSelf)warning.SetActive(true);
                 var p=transform.position;

@@ -31,3 +31,17 @@ Rekomendowana kolejność: najpierw bestiariusz/osiągnięcia i personalizacja w
 ## Nowy commit V3 111bc9dc808b32bf27883f7d4d23d9527c4246db
 
 W kodzie 12 zmienionych plików: klasy bohaterów, ładowanie reliktów i wyposażenia, platformy skoku, adaptacyjny dźwięk, ulepszone VFX, HUD. Nie zmieniano muzyki w tym wydaniu. Klasy i platformy skoku wymagają osobnego zbilansowania i testów; nie są jeszcze wdrożone.
+
+## 1.8.0 – Rytuał Strażników
+Trzy tryby (Przetrwanie, Rytuał Strażników, Szept dnia), trzy poziomy trudności, odrębne lokalne TOP 5; dzienny seed UTC, bez porównywania różnych dni. Rytuał ma przemienne wejścia bossów, osobne cele etapów. Warianty nie nadpisują klasycznego rekordu. Dodano statyczne, cyklopowe monolity i sygile ponad mroczną areną (bez dodatkowych kolizji lub świateł). Dalsze: klasy, ewolucje, synergie, CRT opcjonalne.
+
+
+V3 najnowszy commit 3b5083fa22523b944b2b3b9a838fabbb8e807370: dalszy director, proceduralne siatki, oświetlenie, pity power-upów. Osobny kandydat do audytu; nie przeniesiono surowego obcego kodu.
+
+
+## Audyt pełnego V3, 3b5083f (78 plików)
+Pobrano kompletny checkout referencyjny. Kod Kotlin/GL/Compose nie jest bezpośrednio zgodny z Unity C#.
+- 6 klas: Łowca Cieni, Piromanta, Inkwizytor, Żniwiarz, Nekromanta, Alchemik. 12 węzłów reliktów i cztery gałęzie; zestawy klas i reliktów, odblokowania, rezonanse. Priorytet: unikalne, testowalne efekty dostosowane do naszych 5 form.
+- 1.8.0: trzy tryby oraz poziomy trudności, odrębne wyniki, dzienny seed; własna rytualna architektura i trzy niskokontrastowe nastroje mgły (indygo, czerwień furii bossa, cyjan serii), bez utraty klasycznej opcji i statyczny kolor w trybie ograniczonego ruchu.
+- V3: ulepszone losowe formacje i pity drop power-upów, limit serii identycznych afiksów, znaki żywiołów, modele z profilowanymi siatkami. Nasz EncounterDeck i 4 motywy już są; kolejne sensowne różnice to pity oraz afiksy.
+- Kolejne odrębne paczki: klasy, relikty / zapisy zestawów, ewolucje czarów, klątwy, affix i bossowie, skoki i platformy, HUD i szczegółowy raport porażki, style i mobilne opcje. Każdy etap oddzielnie zweryfikować. Nie kopiować muzyki ani aplikacji binarnej.
