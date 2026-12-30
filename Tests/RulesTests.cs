@@ -549,10 +549,10 @@ static class RulesTests
         }
         pact.StartRun(0);Check(pact.MagnetRadius==10&&pact.SpeedMultiplier==1&&pact.FireRate==1&&pact.Picks==0,"all costs reset");
         var ultimate=new ClassPower();
-        ultimate.Reset(0);ultimate.Kill(true);ultimate.Gem();Check(!ultimate.Ready&&ultimate.Charge==0&&!ultimate.Spend(),"legacy remains unchanged");
+        ultimate.Reset(0);ultimate.Kill(true);ultimate.Gem();Check(ultimate.Available&&!ultimate.Ready&&ultimate.Charge==32&&!ultimate.Spend(),"wanderer charges a defensive sanity skill");
         ultimate.Reset(-5);ultimate.Kill(true);Check(ultimate.Hero==0&&ultimate.Charge==0,"invalid class power");
         var names=new System.Collections.Generic.HashSet<string>();
-        for(int hero=1;hero<HeroRules.Count;hero++){
+        for(int hero=0;hero<HeroRules.Count;hero++){
             ultimate.Reset(hero);Check(names.Add(ClassPower.Name(hero))&&ClassPower.Name(hero).Length>0&&ultimate.Hero==hero&&!ultimate.Ready&&!ultimate.Spend(),"distinct class power and empty meter");
             ultimate.Gem();Check(ultimate.Charge==2,"one charge per physical gem");
             for(int i=0;i<11;i++)ultimate.Kill(false);
@@ -561,7 +561,9 @@ static class RulesTests
             Check(ultimate.Spend()&&!ultimate.Ready&&!ultimate.Spend()&&ultimate.Charge==0,"one activation consumes all charge");
             ultimate.Kill(true);ultimate.Reset(hero);Check(ultimate.Charge==0,"nothing carried between runs");
         }
-        Check(names.Count==6&&ClassPower.Name(99)=="","six real classes and safe invalid display");
+        Check(names.Count==7&&ClassPower.Name(99)=="","seven distinct powers and safe invalid display");
+        var labels=new System.Collections.Generic.HashSet<string>();for(int hero=0;hero<HeroRules.Count;hero++){ultimate.Reset(hero);ultimate.RecordFeedback(10,12);Check(ultimate.FeedbackActive(10)&&!ultimate.FeedbackActive(12.3f)&&labels.Add(ultimate.CueText())&&ClassPower.VisualMarks(hero)>0&&ClassPower.VisualMarks(hero)<=8&&ClassPower.VisualRadius(hero)<=3.2f,"distinct bounded class cue");ultimate.Reset(hero);Check(!ultimate.FeedbackActive(0),"no stale cue after restart");}
+        var wandererMind=new SanityClock();for(int i=0;i<4;i++)wandererMind.Hit(100);float beforeMind=wandererMind.Value;wandererMind.Shelter();wandererMind.Shelter();Check(wandererMind.Value==Math.Min(100,beforeMind+36),"wanderer restores real sanity");
         var eliteA=new EliteDeck(1234);var eliteB=new EliteDeck(1234);
         Check(EliteRules.Cap(44.99f)==0&&EliteRules.Cap(45)==1&&EliteRules.Cap(119.99f)==1&&EliteRules.Cap(120)==2,"paced elite cap");
         Check(eliteA.Pick(EnemyKind.SkullI,44,0,2)==EliteAffix.None&&eliteA.Pick(EnemyKind.SkullI,60,1,2)==EliteAffix.None,"no early or excess elite");

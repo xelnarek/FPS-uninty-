@@ -836,7 +836,7 @@ namespace EmberArena
             var p=game.Profile;bool unlocked=p.HeroUnlocked(heroPage),selected=p.selectedHero==heroPage;
             int achievement=HeroRules.RequiredAchievement(heroPage);bool earned=achievement<0||p.HasAchievement(achievement);
             heroName.text=HeroRules.Name(heroPage).ToUpperInvariant();heroDetail.text="BROŃ STARTOWA  •  "+EditorialUi.Form(heroPage).ToUpperInvariant();
-            heroEmblem.sprite=heroSigils[heroPage];heroEmblem.color=heroColors[heroPage];heroPowerDetail.text=(heroPage==0?"KLASYCZNY  /  BEZ ULTIMATE":"ULTIMATE  /  "+ClassPower.Name(heroPage))+"\n"+ClassPower.Describe(heroPage);
+            heroEmblem.sprite=heroSigils[heroPage];heroEmblem.color=heroColors[heroPage];heroPowerDetail.text=("ULTIMATE  /  "+ClassPower.Name(heroPage))+"\n"+ClassPower.Describe(heroPage);
             heroPassive.text="PASYWNE: "+EditorialUi.Passive(heroPage);
             var classGift=ClassMastery.Gift(heroPage);if((int)classGift>=0)heroPassive.text+="\nDAR KLASY: "+perks[(int)classGift]+" • +6% BRONI / RANGA";
             for(int i=0;i<heroStats.Length;i++){heroStats[i].text=EditorialUi.Stat(heroPage,i);heroStats[i].color=heroStats[i].text.StartsWith("+")?Ice:ivory;}
@@ -871,7 +871,7 @@ namespace EmberArena
             a.AppendLine().AppendLine("RELIKTY CZASOWE");bool active=false;string[] names={"Zasłona","Przyspieszenie","Grawitacja"};for(int i=0;i<3;i++){float left=r.Remaining((RelicKind)i);if(left>0){active=true;a.Append(names[i]).Append(" / ").Append(Mathf.CeilToInt(left)).AppendLine(" s");}}if(!active)a.AppendLine("Brak aktywnych reliktów.");
             statsDary.text=a.ToString();statsRun.text="CZAS  "+game.GameTime.ToString("0.0")+" s\nETAP  "+game.Stages.Stage+"/5 / FALA "+game.WaveNumber+"\nRANGA  "+RunRanking.Rank(game.RankedScore)+" / "+game.RankedScore+" PKT\nPŻ  "+game.Vitality.Hp+" / "+game.Vitality.Capacity+"\nPOKONANI  "+game.Score.Kills+" / BOSSY "+game.Rewards.Bosses+"\nKLEJNOTY  "+game.Rules.Gems+" / MOC "+game.Rules.Level+"\nNAJLEPSZA SERIA  ×"+game.Score.PeakCombo+"\nDARY WYBRANE  "+r.Picks+"\nPD DO ZAPISU  "+game.Rewards.Preview(game.GameTime)+(r.Pact==PactKind.None?"":"\n"+PactRules.Name(r.Pact)+"\n"+PactRules.Terms(r.Pact));
             var d=game.Diagnostics;
-            statsRun.text+="\nEWOLUCJA  "+Seconds(d.FirstEvolution)+"  /  ULT GOT. "+(game.RunHero==0?"—":Seconds(d.FirstReady))+"\nULT UŻYTE  "+(game.RunHero==0?"—":Seconds(d.FirstCast))+"\nPD 60/120/180 s  "+Points(d.PointsAt(0))+" / "+Points(d.PointsAt(1))+" / "+Points(d.PointsAt(2));
+            statsRun.text+="\nEWOLUCJA  "+Seconds(d.FirstEvolution)+"  /  ULT GOT. "+Seconds(d.FirstReady)+"\nULT UŻYTE  "+Seconds(d.FirstCast)+"\nPD 60/120/180 s  "+Points(d.PointsAt(0))+" / "+Points(d.PointsAt(1))+" / "+Points(d.PointsAt(2));
             if(d.Frames>=10){
                 int cap=game.DiagnosticCap>0?game.DiagnosticCap:60;
                 statsRun.text+="\nKLATKI  "+d.Frames+" / P50 "+d.P50Ms.ToString("0.0")+" ms\nP95 "+d.P95Ms.ToString("0.0")+" ms"+(game.DiagnosticCap>0?" • spóźn. "+d.LatePercent(cap).ToString("0")+"% ("+cap+" FPS)":" • bez limitu FPS");
@@ -1390,12 +1390,13 @@ namespace EmberArena
             var power=game.Ultimate;bool shown=power.Available;
             if(ultimateStatus.transform.parent.gameObject.activeSelf!=shown)ultimateStatus.transform.parent.gameObject.SetActive(shown);
             if(ultimateButton.gameObject.activeSelf!=shown)ultimateButton.gameObject.SetActive(shown);
-            int key=power.Hero*101+power.Charge+(game.Player.TouchMode?1000:0);if(key==lastPowerKey)return;lastPowerKey=key;
+            bool cue=power.FeedbackActive(game.GameTime);int key=power.Hero*101+power.Charge+(game.Player.TouchMode?1000:0)+(cue?2000:0)+(power.Hero==0&&game.Sanity.Value>=99.99f?4000:0);if(key==lastPowerKey)return;lastPowerKey=key;
             if(!shown)return;
-            ultimateStatus.text=(game.Player.TouchMode?"":"[U] ")+ClassPower.Name(power.Hero)+"\n"+(power.Ready?"GOTOWE":power.Charge+"%");
-            ultimateStatus.color=power.Ready?Gold:Ice;ultimateCaption.text=power.Ready?"ULT\nGOTOWE":"ULT\n"+power.Charge+"%";
+            ultimateStatus.text=(game.Player.TouchMode?"":"[U] ")+ClassPower.Name(power.Hero)+"\n"+(cue?power.CueText():power.Ready?(power.Hero==0&&game.Sanity.Value>=99.99f?"PEŁNA POCZYTALNOŚĆ":"GOTOWE"):power.Charge+"%");
+            ultimateStatus.color=cue?heroColors[power.Hero]:power.Ready?Gold:Ice;ultimateCaption.text=cue?"ULT\nAKTYWNE":power.Ready?"ULT\nGOTOWE":"ULT\n"+power.Charge+"%";
             ultimateButton.color=power.Ready?new Color(.94f,.66f,.28f,.97f):new Color(.37f,.43f,.52f,.8f);
         }
+        public bool VerifySmokeClassCue()=>game.SmokeMode&&ultimateStatus.text.Contains(game.Ultimate.CueText())&&ultimateStatus.transform.parent.gameObject.activeSelf;
         void UpdateSanityHud(){
             var sanity=game.Sanity;int points=Mathf.FloorToInt(sanity.Value),key=points+101*sanity.Stage;
             if(key==lastSanityKey)return;lastSanityKey=key;

@@ -256,6 +256,7 @@ namespace EmberArena
         readonly Flash[] flashes=new Flash[18];
         public int DeathBurstCount{get;private set;}
         int flashIndex;
+        GameObject skillSigil;Transform skillRing;readonly Transform[] skillMarks=new Transform[8];float skillLeft;int skillHero;
         Light impactLight;
         float impactLightLeft,impactLightStart;
         public void Impact(Vector3 where,Material tint,float size){
@@ -278,7 +279,36 @@ namespace EmberArena
                 impactLight.enabled=true;
             }
         }
+        Material SkillTint(int hero)=>hero==0?assets.ProjectileCore:hero==1?assets.ProjectileViolet:hero==2?assets.ProjectileEmber:hero==3?assets.ProjectileCyan:hero==4?assets.ProjectileGreen:hero==5?assets.ProjectileViolet:assets.ProjectileAmber;
+        public void ClassSigil(Vector3 pos,int hero){
+            if(!skillSigil)return;
+            int count=ClassPower.VisualMarks(hero);if(count==0)return;
+            skillHero=hero;skillLeft=1.35f;skillSigil.transform.position=new Vector3(pos.x,.16f,pos.z);
+            skillSigil.transform.rotation=Quaternion.identity;skillSigil.transform.localScale=Vector3.one;
+            Material tint=SkillTint(hero);
+            skillRing.GetComponent<Renderer>().sharedMaterial=tint;
+            float radius=ClassPower.VisualRadius(hero);
+            skillRing.localScale=Vector3.one*radius;
+            for(int i=0;i<skillMarks.Length;i++){
+                var m=skillMarks[i];m.gameObject.SetActive(i<count);if(i>=count)continue;
+                float angle=i*360f/count+(hero%2==0?0:30);
+                m.localPosition=Quaternion.Euler(0,angle,0)*Vector3.forward*radius*.82f;
+                m.localRotation=Quaternion.Euler(-90,angle,0);m.localScale=Vector3.one*.25f;
+                m.GetComponent<Renderer>().sharedMaterial=tint;
+            }
+            skillSigil.SetActive(true);
+        }
+        public bool VerifySmokeClassSigil(int hero){
+            if(!game.SmokeMode||!skillSigil||!skillSigil.activeSelf||skillHero!=hero)return false;
+            int count=0;foreach(var m in skillMarks)if(m.gameObject.activeSelf)count++;
+            return count==ClassPower.VisualMarks(hero)&&skillSigil.GetComponentsInChildren<Collider>(true).Length==0&&skillSigil.GetComponentsInChildren<Light>(true).Length==0;
+        }
         void AnimateImpacts(float dt){
+            if(skillSigil&&skillSigil.activeSelf){
+                skillLeft-=dt;
+                if(skillLeft<=0)skillSigil.SetActive(false);
+                else if(!game.Player.ReduceMotion){float t=1-skillLeft/1.35f;skillSigil.transform.localScale=Vector3.one*(1+t*.18f);}
+            }
             if(impactLight&&impactLight.enabled){
                 impactLightLeft-=dt;
                 if(impactLightLeft<=0||game.Player.ReduceMotion||game.Renderer.Quality<2)impactLight.enabled=false;
@@ -356,6 +386,11 @@ namespace EmberArena
         public void Setup(GameLoopManager owner,RetroAssets a){game=owner;assets=a;}
         public void PrewarmAll()
         {
+            skillSigil=New("Class skill sigil");
+            skillRing=assets.MeshObject(skillSigil.transform,"Ritual seal",assets.Ring,assets.ProjectileAmber,Vector3.zero).transform;
+            skillRing.localRotation=Quaternion.Euler(-90,0,0);
+            for(int i=0;i<skillMarks.Length;i++)skillMarks[i]=assets.MeshObject(skillSigil.transform,"Class rune "+i,assets.ImpactStar,assets.ProjectileAmber,Vector3.zero).transform;
+            skillSigil.SetActive(false);
             impactLight=RetroAssets.Glow(New("Combat impact light").transform,Color.white,3f,0f);
             impactLight.enabled=false;
             for(int i=0;i<flashes.Length;i++){
@@ -606,6 +641,6 @@ namespace EmberArena
             for(int i=sparks.Count-1;i>=0;i--)sparks[i].Tick(dt);
         }
         public void StopEnemyAudio(){for(int i=0;i<enemies.Count;i++)enemies[i].StopLoop();}
-        public void ResetAll(){DeathBurstCount=0;flashIndex=0;if(impactLight)impactLight.enabled=false;impactLightLeft=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
+        public void ResetAll(){if(skillSigil)skillSigil.SetActive(false);skillLeft=0;DeathBurstCount=0;flashIndex=0;if(impactLight)impactLight.enabled=false;impactLightLeft=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
     }
 }

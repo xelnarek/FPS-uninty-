@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.35.0 — Znaki siedmiu klas
+
+- Wędrowiec zyskuje defensywną Latarnię Spokoju, przywracającą do 36 punktów poczytalności; nie zużywa mocy przy pełnej poczytalności.
+- Każda z siedmiu klas otrzymuje czytelny komunikat realnego działania zdolności oraz krótką, odrębną pieczęć na arenie. Pieczęcie są współdzielone, nie mają kolizji ani dodatkowych świateł; ustawienie ograniczenia ruchu wyłącza ich animację.
+- Dotychczasowe mechaniki sześciu Ultimate oraz zapis mistrzostwa i postępów zostają zachowane.
+
 ## 1.34.0 — Zwiadowca Mi-Go (w przygotowaniu)
 
 - Nowy przeciwnik inspirowany mitologią Cthulhu: Mi-Go zwiastuje szarżę, wystrzeliwuje przechwytywalny pocisk i ma widoczny słaby punkt. Może pojawiać się jako elita.
