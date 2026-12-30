@@ -153,7 +153,7 @@ namespace EmberArena
             spinners[art].localScale=Vector3.one*(1+action*.06f*motion);
             if(art==0)for(int i=0;i<talons.Length;i++)talons[i].localRotation=Quaternion.Euler(-action*24*motion,0,(i-1)*(12+action*24*motion));
             float flash=player.ReduceMotion?0:Mathf.Clamp01(castPulse/.16f);
-            handLight.intensity=1.35f+lastLevel*.34f+flash*flash*1.6f;
+            int darkness=game.Renderer.ActiveDarkness;handLight.intensity=1.35f+lastLevel*.34f+flash*flash*1.6f+AbyssLightRules.Lantern(darkness,flash,player.ReduceMotion);handLight.range=5+lastLevel+(darkness>0?4f:0);handLight.renderMode=darkness>0?LightRenderMode.ForcePixel:LightRenderMode.Auto;
             castPulse=Mathf.Max(0,castPulse-dt);if(castRing.activeSelf!=(castPulse>0))castRing.SetActive(castPulse>0);if(castRing.activeSelf){float outwards=1-castPulse/.16f;float size=.09f+outwards*.19f;castRing.transform.localScale=new Vector3(size,.16f,Mode==FocusMode.Lance?size*.72f:size);castRing.transform.localPosition=new Vector3(0,.085f,.25f+outwards*.22f);}
             if(castRing.activeSelf){
                 float t=castPulse/.16f;

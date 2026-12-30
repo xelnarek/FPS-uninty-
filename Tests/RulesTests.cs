@@ -202,6 +202,17 @@ static class RulesTests
         var goals=new ArenaStages();Check(!goals.Advance(29,0)&&goals.Stage==1&&goals.Advance(30,0)&&goals.Stage==2&&!goals.Advance(69,0),"first stage");Check(goals.Advance(70,1)&&goals.Stage==3&&goals.Advance(105,2)&&goals.Stage==4&&goals.Advance(150,2)&&goals.Stage==5&&!goals.Advance(200,2),"boss stages one-time");goals.Reset();Check(goals.Stage==1,"fresh stage run");
         var governor=new MobileRenderGovernor();Check(governor.Height(2,1080)==900&&governor.Height(2,540)==540,"mobile resolution upper bound");
         for(int i=0;i<120;i++)governor.Sample(.03f,2);Check(governor.Step>0&&governor.Height(2,1080)<900,"slow frame downscale");governor.Reset();Check(governor.Step==0,"quality reset");
+        Check(AbyssLightRules.Preset(-1)==0&&AbyssLightRules.Preset(9)==2,"night preset range");
+        Check(AbyssLightRules.Density(0,0)<AbyssLightRules.Density(1,0)&&AbyssLightRules.Density(1,0)<AbyssLightRules.Density(2,0),"three distinct darkness modes");
+        Check(AbyssLightRules.Density(1,1)>AbyssLightRules.Density(1,0)&&AbyssLightRules.Density(2,1)<=.095f,"bounded pressure darkness");
+        Check(AbyssLightRules.Lantern(1,0,false)<AbyssLightRules.Lantern(1,1,false)&&AbyssLightRules.Lantern(1,1,true)==AbyssLightRules.Lantern(1,0,true),"attack glow and motion accessibility");
+        Check(AbyssLightRules.ThreatRange(0)==8&&AbyssLightRules.ThreatRange(2)==12&&FocusRules.ThreatSector(-5,-8,10,AbyssLightRules.ThreatRange(2))==2&&FocusRules.ThreatSector(-5,-8,10)==-1,"night alerts extend beyond classic range");
+        Check(AbyssLightRules.Lantern(0,1,false)==0&&AbyssLightRules.Ambient(2)<AbyssLightRules.Ambient(1),"original mode and depth contrast");
+        Check(RunRanking.Score(30,2,10,3,1,2)==1545,"reference score formula");
+        Check(RunRanking.Rank(449)=="D"&&RunRanking.Rank(450)=="C"&&RunRanking.Rank(1100)=="B"&&RunRanking.Rank(2200)=="A"&&RunRanking.Rank(3800)=="S"&&RunRanking.Rank(6200)=="S+","rank ladder");
+        Check(RunRanking.Medal(29)==0&&RunRanking.Medal(30)==1&&RunRanking.Medal(60)==2&&RunRanking.Medal(120)==3&&RunRanking.Medal(180)==4,"medal ladder");
+        var rankingProfile=new EmberProfile();rankingProfile.Repair();for(int i=1;i<=7;i++)rankingProfile.AddRecord(new ArenaRunRecord{seconds=i*10,stage=1,wave=2,kills=i,score=i*100});
+        Check(rankingProfile.topRuns.Length==5&&rankingProfile.topRuns[0].score==700&&rankingProfile.topRuns[4].score==300,"top five sorted and bounded");rankingProfile.AddRecord(new ArenaRunRecord{seconds=float.NaN,score=9999});Check(rankingProfile.topRuns[0].score==700,"invalid records ignored");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters and focus rules PASS");
     }
 }

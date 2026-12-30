@@ -344,11 +344,11 @@ namespace EmberArena
         }
         public EnemyBase NearestEnemy(Vector3 p){EnemyBase best=null;float d=float.PositiveInfinity;for(int i=0;i<enemies.Count;i++){var e=enemies[i];if(!e.Armed)continue;float n=(e.Aim-p).sqrMagnitude;if(n<d){best=e;d=n;}}return best;}
         public Vector3 Threats(Vector3 position,Vector3 forward,Vector3 right){
-            Vector3 result=Vector3.zero;
+            Vector3 result=Vector3.zero;float range=AbyssLightRules.ThreatRange(game.Renderer.ActiveDarkness);
             for(int i=0;i<enemies.Count;i++){var e=enemies[i];if(!e.Armed||e.Kind==EnemyKind.SpiderEgg)continue;
-                Vector3 gap=e.Aim-position;gap.y=0;float sq=gap.sqrMagnitude;if(sq>64||sq<.0001f)continue;
-                float dist=Mathf.Sqrt(sq);int sector=FocusRules.ThreatSector(Vector3.Dot(gap,right),Vector3.Dot(gap,forward),dist);
-                if(sector>=0)result[sector]=Mathf.Max(result[sector],(8-dist)/8f);
+                Vector3 gap=e.Aim-position;gap.y=0;float sq=gap.sqrMagnitude;if(sq>range*range||sq<.0001f)continue;
+                float dist=Mathf.Sqrt(sq);int sector=FocusRules.ThreatSector(Vector3.Dot(gap,right),Vector3.Dot(gap,forward),dist,range);
+                if(sector>=0)result[sector]=Mathf.Max(result[sector],(range-dist)/range);
             }return result;
         }
         public GemPickup NearestGem(Vector3 p){GemPickup best=null;float d=float.PositiveInfinity;for(int i=0;i<gems.Count;i++){var e=gems[i];float n=(e.transform.position-p).sqrMagnitude;if(n<d){best=e;d=n;}}return best;}
