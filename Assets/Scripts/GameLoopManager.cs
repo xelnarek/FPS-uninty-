@@ -638,6 +638,10 @@ namespace EmberArena
             Renderer.SetQuality(0);foreach(var e in visualEnemies)if(!e.VerifySmokeContact()){Debug.LogError("EMBER SMOKE FAIL: low quality contact");Application.Quit(192);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"48-visual-depth-low.png"));
             Renderer.SetQuality(2);Pool.ResetAll();Debug.Log("EMBER VISUAL DEPTH PASS: shared smooth meshes, 1024 textures, pixel budget, three contacts on high/low, one real shadow key");
+            if(!Pool.VerifySmokeSolidBodies()){Debug.LogError("EMBER SMOKE FAIL: solid player and enemy bodies");Application.Quit(193);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"49-solid-bodies.png"));
+            if(!Pool.VerifySmokeProjectileCollision()){Debug.LogError("EMBER SMOKE FAIL: opposing projectile interception");Application.Quit(194);yield break;}
+            Debug.Log("EMBER COLLISION BODIES PASS: swept hero capsule, separate coincident enemies, opposing projectile hit with no duplicate reward");
 
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }

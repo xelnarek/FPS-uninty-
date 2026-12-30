@@ -255,6 +255,61 @@ namespace EmberArena
         public static float StreakLength(float age,float speed)=>Math.Max(0,Math.Min(1.4f,age*speed*.8f));
     }
     // Visual-only budgets: no enemy IDs, collision, economy or combat timing changes.
+    // Continuous sphere and upright hero capsule contacts for the game's bounded
+    // custom motion. Hitboxes, intentional spell penetration and damage rules stay separate.
+    public static class BodyCollisionRules
+    {
+        public const float HeroRadius=.34f,HeroHeight=1.75f;
+        public static bool SweepSphere(float x,float y,float z,float dx,float dy,float dz,float radius,out float t)
+        {
+            t=0;float c=x*x+y*y+z*z-radius*radius,a=dx*dx+dy*dy+dz*dz,b=x*dx+y*dy+z*dz;
+            if(float.IsNaN(c)||float.IsNaN(a)||float.IsNaN(b)||float.IsInfinity(c)||float.IsInfinity(a)||radius<=0||a<.00000001f)return false;
+            if(c<=0)return b<0; // let a pre-existing overlap separate without trapping the actor
+            if(b>=0)return false;float disc=b*b-a*c;if(disc<0)return false;
+            float time=(-b-(float)Math.Sqrt(disc))/a;if(time<0||time>1)return false;
+            t=time;return true;
+        }
+        public static bool ProjectileHit(float x,float y,float z,float dx,float dy,float dz,float radius,out float t){
+            t=0;if(radius<=0)return false;
+            if(x*x+y*y+z*z<=radius*radius)return true;
+            return SweepSphere(x,y,z,dx,dy,dz,radius,out t);
+        }
+        public static bool PlayerOverlap(float x,float y,float z,float ex,float ey,float ez,float bodyRadius){
+            float gy=ey-Math.Max(y+HeroRadius,Math.Min(y+HeroHeight-HeroRadius,ey)),gx=ex-x,gz=ez-z,sum=HeroRadius+bodyRadius;
+            return gx*gx+gy*gy+gz*gz<=sum*sum;
+        }
+        public static bool SweepPlayer(float x,float y,float z,float dx,float dy,float dz,float ex,float ey,float ez,float bodyRadius,
+            out float t,out float nx,out float ny,out float nz)
+        {
+            float best=2,bx=0,by=0,bz=0,sum=bodyRadius+HeroRadius;
+            void Consider(float when,float gx,float gy,float gz){
+                if(when>=best)return;
+                float length=(float)Math.Sqrt(gx*gx+gy*gy+gz*gz);
+                if(length<.00001f){gx=-dx;gy=-dy;gz=-dz;length=(float)Math.Sqrt(gx*gx+gy*gy+gz*gz);}
+                if(length<.00001f)return;best=when;bx=gx/length;by=gy/length;bz=gz/length;
+            }
+            float sideX=x-ex,sideZ=z-ez;
+            if(SweepSphere(sideX,0,sideZ,dx,0,dz,sum,out float side)){
+                float baseY=y+dy*side;
+                if(ey>=baseY+HeroRadius&&ey<=baseY+HeroHeight-HeroRadius)Consider(side,sideX+dx*side,0,sideZ+dz*side);
+            }
+            for(int end=0;end<2;end++){
+                float gapY=y+(end==0?HeroRadius:HeroHeight-HeroRadius)-ey;
+                if(SweepSphere(sideX,gapY,sideZ,dx,dy,dz,sum,out float hit))Consider(hit,sideX+dx*hit,gapY+dy*hit,sideZ+dz*hit);
+            }
+            t=best;nx=bx;ny=by;nz=bz;return best<=1;
+        }
+        // Resolve sphere overlap horizontally, respecting actual vertical separation.
+        // Equal centres use a deterministic choice rather than gameplay RNG.
+        public static bool Push(float ax,float ay,float az,float bx,float by,float bz,float combined,float fallback,out float dx,out float dz){
+            dx=dz=0;float y=by-ay,limit=combined*combined-y*y;if(limit<=0||float.IsNaN(limit))return false;
+            float x=ax-bx,z=az-bz,d=x*x+z*z;if(float.IsNaN(d)||d>=limit)return false;
+            float r=(float)Math.Sqrt(limit);
+            if(d<.00000001f){dx=fallback<0?-r:r;return true;}
+            float distance=(float)Math.Sqrt(d),gain=(r-distance)/distance;dx=x*gain;dz=z*gain;return true;
+        }
+    }
+
     public static class VisualDepthRules
     {
         public const int MobilePixels=2400000;
