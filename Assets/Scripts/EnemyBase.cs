@@ -55,7 +55,7 @@ namespace EmberArena
             }
             return true;
         }
-        protected float Health;
+        protected float Health;static int nextDamageOwner;int damageOwner;
         public EnemyKind Kind {get;private set;}
         public EliteAffix Mutation{get;private set;}
         public bool EliteMarkVisible=>eliteMark&&eliteMark.activeInHierarchy;
@@ -146,7 +146,7 @@ namespace EmberArena
             Travel=Vector3.zero;brand=chill=stagger=0;Active=true;Enraged=false;gameObject.SetActive(true);Age=0;deflectAt=0;Telegraph=EliteRules.Warning(Mutation);Flash=0;Health=HP*EliteRules.Health(Mutation);
             if(eliteMark){eliteMark.SetActive(Mutation!=EliteAffix.None);if(Mutation!=EliteAffix.None){Material ink=Mutation==EliteAffix.Carapace?Assets.ProjectileAmber:Mutation==EliteAffix.Frenzy?Assets.ProjectileCyan:Assets.ProjectileEmber;eliteRing.sharedMaterial=eliteGlyph.sharedMaterial=ink;eliteGlyphMesh.sharedMesh=Mutation==EliteAffix.Carapace?Assets.EliteArmorGlyph:Mutation==EliteAffix.Frenzy?Assets.EliteFrenzyGlyph:Assets.EliteBloodGlyph;eliteMark.transform.localRotation=Quaternion.identity;}}
             if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.volume=.25f*Game.Audio.SfxVolume;Loop.Play();}
-            OnSpawn();Face(new Vector3(Game.Player.transform.position.x,p.y,Game.Player.transform.position.z),1);warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
+            damageOwner=unchecked(++nextDamageOwner);OnSpawn();Face(new Vector3(Game.Player.transform.position.x,p.y,Game.Player.transform.position.z),1);warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
         }
         public void Tick(float dt)
         {
@@ -186,7 +186,7 @@ namespace EmberArena
             return RiftRules.Intersects(gap.x,gap.y,gap.z,delta.x,delta.y,delta.z,radius);
         }
         protected virtual bool Damage(float amount,EnemyHitbox box){
-            Health-=amount;if(Health<=0){Kill();return true;}
+            float before=Health;Health-=amount;float removed=DamageNumberRules.Amount(before,Health);if(removed>0)Game.ShowEnemyDamage(damageOwner,(box?box.transform.position:transform.position)+Vector3.up*.55f,removed,box&&box.isWeakPoint);if(Health<=0){Kill();return true;}
             if(BossTitle!=null&&AtmosphereRules.Enrage(HealthFraction,Enraged)){Enraged=true;Flash=.45f;Game.Audio.Play(Sfx.Enrage,transform.position,.85f,1,true);Game.Pool.Sparks(transform.position+Vector3.up*.45f,18);}
             return false;
         }

@@ -62,8 +62,8 @@ namespace EmberArena
         public static Cell SettingRow(int row,bool tall)=>tall?R(0,133-row*52,466,44):R(109,120-row*45,510,40);
         public static Cell SettingTab(int page,bool tall)=>tall?R(-120+(page%2)*240,312-(page/2)*45,226,39):R(-287,118-page*53,174,44);
         public static Cell HeroRow(int hero,bool tall)=>tall?R(-121+hero%2*242,329-hero/2*48,230,42):R(-274,126-hero*47,200,42);
-        static readonly float[] Tx={.92f,.92f,.80f,.80f,.80f,.95f,.92f},Ty={.13f,.31f,.12f,.27f,.42f,.94f,.47f};
-        static readonly float[] Tw={84,68,62,64,64,58,68},Th={84,68,62,58,60,48,66};
+        static readonly float[] Tx={.92f,.92f,.79f,.79f,.79f,.95f,.92f},Ty={.11f,.30f,.12f,.30f,.48f,.94f,.47f};
+        static readonly float[] Tw={94,74,68,78,70,58,74},Th={88,74,68,70,70,48,74};
         public static float TouchX(int i,int layout)=>i==5?Tx[i]:ArenaControlRules.TouchX(Tx[i],layout);
         public static float TouchY(int i)=>Ty[i];
         public static float TouchWidth(int i)=>Tw[i];
@@ -75,5 +75,18 @@ namespace EmberArena
             return new Cell((TouchX(i,layout)-.5f)*w,(TouchY(i)-.5f)*h,Tw[i]*scale,Th[i]*scale);
         }
         public static string[] StatLabels={"ŻYWOTNOŚĆ","PRĘDKOŚĆ","SŁABY PUNKT","OBSZAROWE"};
+    }
+    // Effective HP removed; never show incoming damage, healing or blocked hits.
+    public static class DamageNumberRules
+    {
+        public static float Amount(float before,float after){
+            if(float.IsNaN(before)||float.IsNaN(after)||float.IsInfinity(before)||float.IsInfinity(after))return 0;
+            return Math.Max(0,Math.Max(0,before)-Math.Max(0,after));
+        }
+        public static string Display(float amount){
+            if(!(amount>0)||float.IsInfinity(amount))return "";
+            if(amount<1)return Math.Max(.1,Math.Round(amount,1,MidpointRounding.AwayFromZero)).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture);
+            return Math.Round(amount,MidpointRounding.AwayFromZero).ToString("0",System.Globalization.CultureInfo.InvariantCulture);
+        }
     }
 }

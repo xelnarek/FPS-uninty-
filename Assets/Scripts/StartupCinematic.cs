@@ -13,7 +13,7 @@ namespace EmberArena
         readonly StartupFramePack[] packs=new StartupFramePack[StartupFramePack.PackCount];
         Texture2D texture;
         AudioClip clip;
-        float elapsed;
+        float elapsed,startedAt;
         int displayed=-1;
         AudioSource sound;
         RawImage picture;
@@ -24,7 +24,7 @@ namespace EmberArena
         public void Setup(GameLoopManager owner,GameObject hudObject){game=owner;hud=hudObject;}
         public bool Begin()
         {
-            if(!game.MainMenu||!gate.Begin())return false;
+            if(!game.MainMenu||!gate.Begin())return false;oldHud=hud.activeSelf;startedAt=Time.realtimeSinceStartup;try{
             clip=Resources.Load<AudioClip>("EmberStartupSound");
             for(int i=0;i<packs.Length;i++){
                 assets[i]=Resources.Load<TextAsset>("EmberStartupFrames"+i);
@@ -57,7 +57,7 @@ namespace EmberArena
             elapsed=0;displayed=-1;
             if(!ShowFrame(0)){Finish();return false;}
             sound.clip=clip;if(clip)sound.Play();
-            return Active;
+            return Active;}catch(System.Exception ex){Debug.LogWarning("EMBER startup skipped: "+ex.Message);Finish();return false;}
         }
         static void Stretch(RectTransform r,Vector2 a,Vector2 b){r.anchorMin=a;r.anchorMax=b;r.offsetMin=r.offsetMax=Vector2.zero;}
         static Image Panel(Transform parent,string name,Vector2 a,Vector2 b,Color color){
@@ -76,7 +76,7 @@ namespace EmberArena
         }
         public void Tick(float dt){
             if(!Active)return;
-            if(Input.GetKeyDown(KeyCode.Escape)){Finish();return;}
+            if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.Space)||Time.realtimeSinceStartup-startedAt>=12f){Finish();return;}
             if(suspended)return;
             Layout();
             elapsed+=Mathf.Max(0,dt);
@@ -101,10 +101,10 @@ namespace EmberArena
         }
         public void Finish(){if(gate.Finish())Close();}
         void Close(){
-            if(!screen)return;
+            if(hud)hud.SetActive(oldHud);if(!screen){ReleaseMedia();return;}
             if(sound){sound.Stop();sound.clip=null;}
             screen.SetActive(false);Destroy(screen);screen=null;picture=null;sound=null;
-            ReleaseMedia();hud.SetActive(oldHud);
+            ReleaseMedia();Debug.Log("EMBER startup finished; menu restored");
         }
         void OnDestroy(){if(screen){if(sound){sound.Stop();sound.clip=null;}Destroy(screen);}ReleaseMedia();}
     }

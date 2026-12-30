@@ -196,18 +196,18 @@ namespace EmberArena
                 art==1?Quaternion.Euler(0,0,time*95*motion):Quaternion.identity;
             spinners[art].localScale=Vector3.one*(1+action*.06f*motion);
             if(art==0)for(int i=0;i<talons.Length;i++)talons[i].localRotation=Quaternion.Euler(-action*24*motion,0,(i-1)*(12+action*24*motion));
-            float flash=player.ReduceMotion?0:Mathf.Clamp01(castPulse/.16f);
+            float flash=player.ReduceMotion?0:Mathf.Clamp01(castPulse/.19f);
             int darkness=game.Renderer.ActiveDarkness;handLight.intensity=.95f+lastLevel*.27f+flash*flash*1.25f+AbyssLightRules.Lantern(darkness,flash,player.ReduceMotion);handLight.range=5+lastLevel+(darkness>0?4f:0);handLight.renderMode=darkness>0?LightRenderMode.ForcePixel:LightRenderMode.Auto;
-            castPulse=Mathf.Max(0,castPulse-dt);if(castRing.activeSelf!=(castPulse>0))castRing.SetActive(castPulse>0);if(castRing.activeSelf){float outwards=1-castPulse/.16f;float size=.09f+outwards*.19f;castRing.transform.localScale=new Vector3(size,.16f,Mode==FocusMode.Lance?size*.72f:size);castRing.transform.localPosition=new Vector3(0,.085f,.25f+outwards*.22f);}
+            castPulse=Mathf.Max(0,castPulse-dt);if(castRing.activeSelf!=(castPulse>0))castRing.SetActive(castPulse>0);if(castRing.activeSelf){float outwards=1-castPulse/.19f;float size=.10f+outwards*.22f;castRing.transform.localScale=new Vector3(size,.16f,Mode==FocusMode.Lance?size*.72f:size);castRing.transform.localPosition=new Vector3(0,.085f,.25f+outwards*.22f);}
             if(castRing.activeSelf){
-                float t=castPulse/.16f;
-                flare.localScale=Vector3.one*t*(player.ReduceMotion?.35f:.85f);
+                float t=castPulse/.19f;
+                flare.localScale=Vector3.one*t*(player.ReduceMotion?.35f:1.04f);
                 flare.localRotation=Quaternion.Euler(90,t*56,0);
             }
             player.Hand.localPosition=Vector3.Lerp(player.Hand.localPosition,handRest+new Vector3(0,recoil*.032f*motion,-recoil*.105f*motion),Mathf.Min(1,dt*18));player.PoseHand(dt,Firing,recoil);
         }
         void Pulse(){
-            castPulse=.16f;
+            castPulse=.19f;
             var a=game.Assets;
             castRenderer.sharedMaterial=game.Score.Overdrive?a.ProjectileAmber:
                 Mode==FocusMode.Lance||Mode==FocusMode.Daggers&&lastLevel==4?a.ProjectileCyan:

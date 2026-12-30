@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.36.0 - Mobilna walka i poprawka intro
+
+- Prolog nie uruchamia się ponownie w trybie ZAWSZE; start gry jest bezpośredni. Film startowy ma niezależny limit czasu i awaryjne pominięcie.
+- Android: domyślnie wysoka jakość, natywna rozdzielczość, HDR w razie wsparcia i maksymalne odświeżanie ekranu. Ustawienia nadal można zmienić.
+- Większe, kontrastowe przyciski i czytelniejsze etykiety, prawdziwe obrażenia nad przeciwnikami (pula 12, łączenie szybkich trafień), wyrazistsza magia bez nowych świateł.
+- SMAA w wysokiej jakości do 2,4 mln pikseli, FXAA przy większej rozdzielczości; mniej ziarna i winiety na telefonie.
 ## 1.35.0 — Znaki siedmiu klas
 
 - Wędrowiec zyskuje defensywną Latarnię Spokoju, przywracającą do 36 punktów poczytalności; nie zużywa mocy przy pełnej poczytalności.

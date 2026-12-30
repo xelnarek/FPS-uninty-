@@ -146,7 +146,7 @@ namespace EmberArena
             Pool.PrewarmAll();initialized=true;Showcase.SetVisible(true);Showcase.Tick(0);Player.Hand.gameObject.SetActive(false);hud.Tick(0,best);Debug.Log("EMBER READY: arena + pools + HUD");
             var arguments=System.Environment.GetCommandLineArgs();int flag=Array.IndexOf(arguments,"-arena-smoke");
             if(flag>=0&&flag+1<arguments.Length){SmokeMode=true;Application.runInBackground=true;StartCoroutine(Smoke(arguments[flag+1]));}
-            else startup.Begin();
+            else if(Array.IndexOf(arguments,"-skip-startup")<0)startup.Begin();
         }
         // Gameplay clamps each frame to 50 ms. Slow software GPUs can take several
         // real seconds to advance a one-second spawn or cooldown.
@@ -167,9 +167,9 @@ namespace EmberArena
             while(startup.Active&&!startup.FrameReady&&Time.realtimeSinceStartup<introWatch)yield return null;
             if(!startup.FrameReady||!MainMenu||hud.gameObject.activeSelf||GameTime!=0){Debug.LogError("EMBER SMOKE FAIL: startup film playback");Application.Quit(88);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"00-startup.png"));
-            startup.Finish();startup.Finish();
+            float endWatch=Time.realtimeSinceStartup+13;while(startup.Active&&Time.realtimeSinceStartup<endWatch)yield return null;if(startup.Active){Debug.LogError("EMBER SMOKE FAIL: startup natural completion");Application.Quit(88);yield break;}startup.Finish();
             if(startup.Active||startup.Begin()||!hud.gameObject.activeSelf||!MainMenu){Debug.LogError("EMBER SMOKE FAIL: startup menu restore");Application.Quit(88);yield break;}
-            Debug.Log("EMBER STARTUP PASS: local film frame, skip, restored menu, one launch");
+            Debug.Log("EMBER STARTUP PASS: local film frame, natural completion, restored menu, one launch");
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"01-menu.png"));
             if(!Prologue.VerifySmoke()){Debug.LogError("EMBER SMOKE FAIL: prologue restore and recorded narration");Application.Quit(86);yield break;}Debug.Log("EMBER PROLOGUE PASS: shot transitions, subtitles, skip-once, restored camera, recorded voice");
             if(Prologue.TryPlay(null,true)){
@@ -185,7 +185,7 @@ namespace EmberArena
             yield return new WaitForSecondsRealtime(.35f);
             if(!Renderer.VerifySmokeDesktopGraphics()){Debug.LogError("EMBER SMOKE FAIL: desktop supersampling or Ultra");Application.Quit(234);yield break;}
             if(!Application.isMobilePlatform){int previousChoice=Renderer.QualityChoice,previousMode=Renderer.DesktopResolutionMode;Renderer.SetQuality(3);Renderer.SetDesktopResolution(4);hud.OpenSmokeDetails(2);if(!hud.VerifySmokeDesktopOptions()){Debug.LogError("EMBER SMOKE FAIL: desktop options");Application.Quit(235);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"79-desktop-ultra-settings.png"));Renderer.SetDesktopResolution(previousMode);Renderer.SetQuality(previousChoice);Debug.Log("EMBER DESKTOP ULTRA PASS: 4K target, ultrawide ratio, 4K shadows, 8 lights, menu and mobile guard");}
-            Renderer.SetQuality(2);if(!Renderer.VerifyArt()||!Assets.ImportedSkull||Assets.SkullShell.vertexCount<10000||Assets.IrisRim.vertexCount!=256){Debug.LogError("EMBER SMOKE FAIL: art shader and mesh fidelity");Application.Quit(28);yield break;}Player.TouchActivated();if(!Player.AimAssist||!Player.SafeArena){Debug.LogError("EMBER SMOKE FAIL: mobile defaults");Application.Quit(80);yield break;}Player.SetAimAssist(false);BeginOrRestart();yield return new WaitForEndOfFrame();if(!hud.VerifySmokePointers()){Debug.LogError("EMBER SMOKE FAIL: actual pointer routing");Application.Quit(22);yield break;}CaptureFrame(Path.Combine(directory,"07-mobile-controls.png"));hud.SetTouch(false);
+            Renderer.SetQuality(2);if(!Renderer.VerifyArt()||!Assets.ImportedSkull||Assets.SkullShell.vertexCount<10000||Assets.IrisRim.vertexCount!=256){Debug.LogError("EMBER SMOKE FAIL: art shader and mesh fidelity");Application.Quit(28);yield break;}Player.TouchActivated();if(!Player.AimAssist||!Player.SafeArena){Debug.LogError("EMBER SMOKE FAIL: mobile defaults");Application.Quit(80);yield break;}Player.SetAimAssist(false);if(!Prologue.TryPlay(StartRunAfterIntro,true)){Debug.LogError("EMBER SMOKE FAIL: start prologue callback setup");Application.Quit(250);yield break;}Prologue.Finish();if(!Playing||Prologue.Active){Debug.LogError("EMBER SMOKE FAIL: prologue replay loop");Application.Quit(251);yield break;}Debug.Log("EMBER PROLOGUE START PASS: completion enters gameplay without replay");yield return new WaitForEndOfFrame();if(!hud.VerifySmokePointers()){Debug.LogError("EMBER SMOKE FAIL: actual pointer routing");Application.Quit(22);yield break;}CaptureFrame(Path.Combine(directory,"07-mobile-controls.png"));hud.SetTouch(false);
             yield return new WaitForSecondsRealtime(.2f);var origin=Player.transform.position;Player.TouchMove=new Vector2(0,1);
             yield return PlayFor(.4f);Player.TouchMove=Vector2.zero;
             if((Player.transform.position-origin).sqrMagnitude<.1f){Debug.LogError("EMBER SMOKE FAIL: movement");Application.Quit(1);yield break;}
@@ -200,11 +200,11 @@ namespace EmberArena
             EnemyHitbox weakSpot=null,armoredSpot=null;
             foreach(var hitbox in criticalSquid.GetComponentsInChildren<EnemyHitbox>()){if(hitbox.isWeakPoint)weakSpot=hitbox;else armoredSpot=hitbox;}
             if(!weakSpot||!armoredSpot){Debug.LogError("EMBER SMOKE FAIL: critical hitboxes unavailable");Application.Quit(45);yield break;}
-            int critCount=Audio.CriticalHitCueCount;float full=criticalSquid.HealthFraction;
+            int critCount=Audio.CriticalHitCueCount;float full=criticalSquid.HealthFraction;float beforeNumbers=hud.SmokeDamageTotal();
             criticalSquid.Hit(.1f,armoredSpot,armoredSpot.transform.position);
-            if(hud.CriticalVisible||Audio.CriticalHitCueCount!=critCount||criticalSquid.HealthFraction!=full){Debug.LogError("EMBER SMOKE FAIL: armor falsely confirmed");Application.Quit(46);yield break;}
+            if(hud.CriticalVisible||Audio.CriticalHitCueCount!=critCount||criticalSquid.HealthFraction!=full||hud.SmokeDamageTotal()!=beforeNumbers){Debug.LogError("EMBER SMOKE FAIL: armor falsely confirmed");Application.Quit(46);yield break;}
             criticalSquid.Hit(.1f,weakSpot,weakSpot.transform.position);criticalSquid.Hit(.1f,weakSpot,weakSpot.transform.position);
-            if(!hud.CriticalVisible||Audio.CriticalHitCueCount!=critCount+1||Mathf.Abs(criticalSquid.HealthFraction-(full-.04f))>.001f){Debug.LogError("EMBER SMOKE FAIL: critical confirmation or cooldown");Application.Quit(47);yield break;}
+            if(!hud.CriticalVisible||Audio.CriticalHitCueCount!=critCount+1||Mathf.Abs(criticalSquid.HealthFraction-(full-.04f))>.001f||hud.SmokeDamageTotal()<=beforeNumbers){Debug.LogError("EMBER SMOKE FAIL: critical confirmation or cooldown");Application.Quit(47);yield break;}
             for(int i=0;i<34;i++)Audio.Play(Sfx.SprayShot,Player.transform.position,.1f,1,true);
             if(!Audio.CriticalHitPlaying){Debug.LogError("EMBER SMOKE FAIL: critical cue evicted by gunfire");Application.Quit(49);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"12-critical-hit.png"));
@@ -887,7 +887,13 @@ namespace EmberArena
         public void BeginOrRestart()
         {
             if(!initialized||Prologue.Active||startup.Active)return;
-            if(MainMenu&&Prologue.TryPlay(BeginOrRestart))return;
+            // Do not re-enter the intro selector from the completion callback.
+            // In "always" mode that recursively replayed the same prologue forever.
+            if(MainMenu&&Prologue.TryPlay(StartRunAfterIntro))return;
+            StartRunAfterIntro();
+        }
+        void StartRunAfterIntro(){
+            if(!initialized||Prologue.Active||startup.Active)return;
             if(state==State.Dead||state==State.Ready){ResetRun();}
             state=State.Playing;Player.EnsureArenaPosition();Showcase.SetVisible(false);Player.Hand.gameObject.SetActive(true);Time.timeScale=1;AudioListener.pause=false;
             if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}else{Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
@@ -1071,7 +1077,7 @@ namespace EmberArena
             if(Score.Combo==RunScore.OverdriveThreshold)
                 Audio.Play(Sfx.LevelUpChord,Player.transform.position,.48f,1.3f,true);
         }
-        public bool HitFeedback(bool weak=false)=>hud.MarkHit(weak);
+        public bool HitFeedback(bool weak=false)=>hud.MarkHit(weak);public void ShowEnemyDamage(int owner,Vector3 position,float amount,bool critical){if(hud)hud.ShowDamage(owner,position,amount,critical);}
         public void EnemyContact(Vector3 position,int damage=34)
         {
             if(!Playing)return;
