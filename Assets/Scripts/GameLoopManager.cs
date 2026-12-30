@@ -513,6 +513,7 @@ namespace EmberArena
                 bool effect=hero==0?Mathf.Abs(Sanity.Value-Mathf.Min(100,sanityBefore+36))<.01f:hero==1?Dash.Recharge<=RiftStep.Duration&&Relics.Remaining(RelicKind.Haste)>0&&Relics.Remaining(RelicKind.Veil)>0:hero==2?Pool.ActiveDaggers==8:hero==3?Relics.WardReady&&Pool.ActiveDaggers==3:hero==4?Vitality.Hp==ultimateHpBefore+35&&Pool.ActiveDaggers==9:hero==5?Relics.Remaining(RelicKind.Gravity)>0:Pool.ActiveGems==6&&Relics.Remaining(RelicKind.Gravity)>0;
                 if(!effect||Ultimate.Charge!=0||TryUltimate()||Diagnostics.FirstCast<0||!Ultimate.FeedbackActive(GameTime)||!Pool.VerifySmokeClassSigil(hero)){Debug.LogError("EMBER SMOKE FAIL: actual class effect or double spend "+hero);Application.Quit(149);yield break;}
                 hud.Tick(GameTime,CurrentRecord);if(!hud.VerifySmokeClassCue()){Debug.LogError("EMBER SMOKE FAIL: class effect HUD "+hero);Application.Quit(249);yield break;}
+                Player.View.transform.localRotation=Quaternion.Euler(15,0,0);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"82-class-skill-"+hero+".png"));
                 Restart();if(Ultimate.FeedbackActive(GameTime)||Ultimate.Charge!=0||Ultimate.Ready||Diagnostics.FirstReady>=0||Diagnostics.FirstCast>=0||Diagnostics.Frames!=0){Debug.LogError("EMBER SMOKE FAIL: stale class power");Application.Quit(150);yield break;}
             }
             Debug.Log("EMBER ULTIMATE PASS: seven real effects and visual cues, physical gem charge, mobile pointer, pause and reset");
