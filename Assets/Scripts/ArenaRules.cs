@@ -728,4 +728,13 @@ namespace EmberArena
         public static float Motion(float seconds,bool reduced)=>reduced?0f:Math.Max(0,Valid(seconds,0));
     }
 
+    // Shared HUD slot metrics: measured from the top of the safe area.
+    public static class SanityHudLayout
+    {
+        public const int SanityHeight=34, ScoreHeight=54;
+        public static int HealthY(bool touch)=>touch?101:28;
+        public static int SanityY(bool touch)=>touch?139:66;
+        public static int ScoreY(bool touch)=>touch?185:112;
+    }
+
 }
