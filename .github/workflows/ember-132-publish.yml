@@ -1,0 +1,35 @@
+name: Ember Abyss 1.32 verified preview release
+on:
+  push:
+    branches: [ci/ember-132-publish]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and verify tested artifacts
+        run: |
+          curl -fsSL 'https://sdmntprnortheu.oaiusercontent.com/files/00000000-365c-91f4-a4a1-6b6470cd2698/raw?se=2026-12-30T22%3A22%3A40Z&sp=r&sv=2026-06-06&sr=b&scid=a2fdbf62-b48e-4c5c-bdb6-fd650e19f75d&skoid=8981e47a-681f-4a6a-b86c-73d6347614b7&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-30T17%3A02%3A23Z&ske=2026-12-31T17%3A02%3A23Z&sks=b&skv=2026-06-06&sig=ACemyIgbwvcbVcQioziTGFUGE0V6RdFAZjiQTbg1RGM%3D' -o android.zip
+          curl -fsSL 'https://sdmntprnortheu.oaiusercontent.com/files/00000000-5b08-91f4-b873-c2710cbe92ad/raw?se=2026-12-30T22%3A22%3A41Z&sp=r&sv=2026-06-06&sr=b&scid=a2fdbf62-b48e-4c5c-bdb6-fd650e19f75d&skoid=8981e47a-681f-4a6a-b86c-73d6347614b7&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-30T07%3A35%3A19Z&ske=2026-12-31T07%3A35%3A19Z&sks=b&skv=2026-06-06&sig=1IKBOOeCvKFCCWIDNhuD0ZWPn3B7GEoGLvPmEmKbMnw%3D' -o windows.zip
+          unzip -p android.zip EmberAbyss.apk > EmberAbyss-1.32.0-test.apk
+          unzip -p windows.zip EmberAbyss-Windows-portable.zip > EmberAbyss-1.32.0-Windows.zip
+          echo '51290e3451713f45fae5702cadbff5fba73bc138a6cda03827fb15af8d3a95ad  EmberAbyss-1.32.0-test.apk' | sha256sum -c -
+          echo '3371633d425b043a69d1a45abf92cf5396693042300ae6c243fcf8a80a86abf4  EmberAbyss-1.32.0-Windows.zip' | sha256sum -c -
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Wersja testowa grafiki, zbudowana z drzewa zgodnego z main 094e424de8774c107f53543d0f53950cc1d1016f.
+          
+          Zaćmienie, poświata URP, ACES, FXAA i światło trafień, z osobnymi ustawieniami na Androida i Windowsa. Kompilacje Unity i test uruchomienia Windows zakończone sukcesem. Pakiet Androida przeszedł kontrolę podpisu, integralności i manifestu offline. Nie przetestowano gry na fizycznym telefonie ani nie zmierzono FPS telefonu.
+          
+          APK ma nowy podpis debug i może nie zaktualizować wcześniejszej instalacji. Nie odinstalowuj starej gry, bo możesz utracić zapis. Przed zmianami wyeksportuj profil, jeśli Twoja wersja ma tę opcję. ZIP Windows należy w całości rozpakować.
+          
+          SHA-256 APK: 51290e3451713f45fae5702cadbff5fba73bc138a6cda03827fb15af8d3a95ad
+          SHA-256 Windows: 3371633d425b043a69d1a45abf92cf5396693042300ae6c243fcf8a80a86abf4
+          
+          Testy: https://github.com/xelnarek/Lobo-gam-/actions/runs/52848878939
+          NOTES
+          gh release create v1.32.0 EmberAbyss-1.32.0-test.apk EmberAbyss-1.32.0-Windows.zip --repo xelnarek/FPS-uninty- --target 094e424de8774c107f53543d0f53950cc1d1016f --title 'Ember Abyss 1.32.0 — wersja testowa' --notes-file notes.md --prerelease
