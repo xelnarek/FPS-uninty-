@@ -110,6 +110,44 @@ namespace EmberArena
         }
         public void Reset(){Stage=1;}
     }
+    // Finite run-local seals. No extra life, mid-run save or profile field; each seal pays once.
+    public sealed class RunCheckpoints
+    {
+        static readonly int[] Times={15,45,90,120,180,240},Kills={4,12,24,36,55,80},Bosses={0,0,1,1,2,3};
+        static readonly int[] Rewards={18,24,30,36,45,60},Heals={8,10,12,14,16,20};
+        public const int Count=6;
+        public int Completed{get;private set;}
+        public bool Final=>Completed>=Count;
+        public int Reward=>Completed>0?Rewards[Completed-1]:0;
+        public int Healing=>Completed>0?Heals[Completed-1]:0;
+        public int TimeLeft(float t)=>Final?0:Math.Max(0,Times[Completed]-(int)Math.Max(0,t));
+        public int KillsLeft(int kills)=>Final?0:Math.Max(0,Kills[Completed]-Math.Max(0,kills));
+        public int BossesLeft(int bosses,int mode)=>Final?0:Math.Max(0,(mode==RunOptions.Rush?Completed+1:Bosses[Completed])-Math.Max(0,bosses));
+        public bool Advance(float time,int kills,int bosses,int mode){
+            if(Final||float.IsNaN(time)||float.IsInfinity(time)||time<0)return false;
+            if(BossesLeft(bosses,mode)>0||mode!=RunOptions.Rush&&(time<Times[Completed]||KillsLeft(kills)>0))return false;
+            Completed++;return true;
+        }
+        public void Reset(){Completed=0;}
+    }
+    // Separate narrative randomness: drawing a whisper never changes a wave, gift or daily seed.
+    public sealed class LoreClock
+    {
+        public const int Count=6,All=63;
+        readonly int[] candidates=new int[Count];ArenaRandom rng;float next;int heard,last;
+        public LoreClock(int seed){Reset(seed);}
+        public void Reset(int seed){rng=new ArenaRandom(seed);next=22;heard=0;last=-1;}
+        public int Next(float time,bool allowed,int known){
+            if(!allowed||float.IsNaN(time)||float.IsInfinity(time)||time<next)return -1;
+            if(heard==All)heard=0;
+            int mask=(~heard)&All,unseen=mask&~known;
+            if(unseen!=0)mask=unseen;
+            if(last>=0&&(mask&~(1<<last))!=0)mask&=~(1<<last);
+            int n=0;for(int i=0;i<Count;i++)if((mask&(1<<i))!=0)candidates[n++]=i;
+            if(n==0)return -1;
+            last=candidates[rng.Range(0,n)];heard|=1<<last;next=time+rng.Range(38f,51f);return last;
+        }
+    }
     // A presentation choice only: the floor, enemy spawn rules and rankings stay identical.
     public static class OpenArenaRules
     {
@@ -154,6 +192,20 @@ namespace EmberArena
         public static float Ward(float distance,bool weak,bool boss)=>!weak&&!boss&&distance>=0&&distance<=WardRadius?.65f:1f;
         public static int Blast(float distance)=>distance>=0&&distance<=BlastRadius?(distance<=1.5f?45:28):0;
     }
+    // Same enemy IDs and pools: stronger silhouettes and distinct, predictable phase changes.
+    public static class BossEncounterRules
+    {
+        public static float Health(EnemyKind kind)=>kind==EnemyKind.VeilBoss?42:kind==EnemyKind.OracleBoss?58:kind==EnemyKind.TideLord?108:kind==EnemyKind.TideWarden?26:kind==EnemyKind.Undertow?6:1;
+        public static float Scale(EnemyKind kind)=>kind==EnemyKind.VeilBoss?1.38f:kind==EnemyKind.OracleBoss?1.58f:kind==EnemyKind.TideLord?2.36f:kind==EnemyKind.TideWarden?1.80f:1.01f;
+        // 0 exposed recovery, 1 visible wind-up, 2 committed charge. Rage is sampled at cycle start.
+        public static int VeilPhase(float time,bool enraged)=>time<.75f?1:time<1.65f?2:enraged&&time>=2.75f&&time<3.45f?1:enraged&&time>=3.45f&&time<4.25f?2:0;
+        public const float OracleFirstBolt=2.2f,OracleSecondBolt=5.4f,OracleCycle=6.5f,OracleTell=.65f;
+        public static bool OracleBolt(float before,float after,bool enraged)=>before<OracleFirstBolt&&after>=OracleFirstBolt||enraged&&before<OracleSecondBolt&&after>=OracleSecondBolt;
+        public static bool OracleWarning(float time,bool enraged)=>time>=OracleFirstBolt-OracleTell&&time<OracleFirstBolt||enraged&&time>=OracleSecondBolt-OracleTell&&time<OracleSecondBolt;
+        public static float SealRadius(int rings)=>rings>=3?2.6f:rings==2?2.35f:2.15f;
+        public static float SealSpacing(int rings)=>rings>=3?4.7f:rings==2?4.3f:4f;
+        public static int SealDamage(int rings)=>rings>=3?48:rings==2?35:28;
+    }
     public static class TideRules {
         public static int Rings(EnemyKind kind)=>kind==EnemyKind.TideLord?3:kind==EnemyKind.TideWarden?2:1;
         public static bool InSeal(float x,float z,float radius)=>x*x+z*z<radius*radius;
@@ -163,7 +215,7 @@ namespace EmberArena
     public enum EliteAffix { None, Carapace, Frenzy, Blood }
     public static class EliteRules
     {
-        public static bool Eligible(EnemyKind kind)=>kind==EnemyKind.SkullI||kind==EnemyKind.SkullII||kind==EnemyKind.Spider||kind==EnemyKind.RiftMoth;
+        public static bool Eligible(EnemyKind kind)=>kind==EnemyKind.SkullI||kind==EnemyKind.SkullII||kind==EnemyKind.Spider||kind==EnemyKind.RiftMoth||kind==EnemyKind.Maw||kind==EnemyKind.AbyssKnight;
         public static EliteAffix Valid(EnemyKind kind,EliteAffix affix)=>Eligible(kind)&&affix>=EliteAffix.Carapace&&affix<=EliteAffix.Blood?affix:EliteAffix.None;
         public static int Cap(float seconds)=>float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds<45?0:seconds<120?1:2;
         public static float Chance(float seconds,int difficulty)=>.12f+(seconds>=90?.06f:0)+.05f*Math.Max(0,Math.Min(2,difficulty));
@@ -213,15 +265,15 @@ namespace EmberArena
             switch(theme){
                 case WaveTheme.Hunt:return lead?EnemyKind.RiftMoth:EnemyKind.SkullII;
                 case WaveTheme.Siege:return lead?EnemyKind.Maw:EnemyKind.Wraith;
-                case WaveTheme.Ritual:return lead?EnemyKind.BellPriest:EnemyKind.Squid;
-                default:return lead?EnemyKind.Spider:EnemyKind.SkullI;
+                case WaveTheme.Ritual:return lead?EnemyKind.BellPriest:slot%6==4?EnemyKind.EchoStalker:EnemyKind.Squid;
+                default:return lead?EnemyKind.Spider:slot%6==4?EnemyKind.Shatterling:EnemyKind.SkullI;
             }
         }
         public EncounterDeck(int seed){random=new Random(seed);}
         public float Jitter(float extent)=>(float)(random.NextDouble()*2-1)*Math.Max(0,extent);
         public EnemyKind Pick(float seconds)
         {
-            int roll=random.Next(100);if(seconds>=76&&roll>=45&&roll<50)return EnemyKind.EchoStalker;if(seconds>=35&&roll<5)return EnemyKind.Undertow;if(seconds>=88&&roll>=95)return EnemyKind.AbyssKnight;if(seconds>=43&&roll>=89&&roll<94)return EnemyKind.Shatterling;
+            int roll=random.Next(100);if(seconds>=139&&roll>=34&&roll<38)return EnemyKind.TideWarden;if(seconds>=76&&roll>=45&&roll<50)return EnemyKind.EchoStalker;if(seconds>=35&&roll<5)return EnemyKind.Undertow;if(seconds>=88&&roll>=95)return EnemyKind.AbyssKnight;if(seconds>=43&&roll>=89&&roll<94)return EnemyKind.Shatterling;
             if(seconds<15)return roll<85?EnemyKind.SkullI:EnemyKind.Squid;
             if(seconds<30)return roll<65?EnemyKind.SkullI:roll<85?EnemyKind.Squid:EnemyKind.SkullII;
             if(seconds<50)return roll<36?EnemyKind.SkullI:roll<55?EnemyKind.SkullII:roll<73?EnemyKind.Squid:roll<88?EnemyKind.Wraith:EnemyKind.Spider;
@@ -496,7 +548,7 @@ namespace EmberArena
     {
         public const int EnemyCount=19,AchievementCount=12;
         static readonly string[] enemyNames={"Ośmiornica","Czaszka I","Czaszka II","Stonoga","Pająk","Jajo pająka","Pajączek","Strażnik Zasłony","Wyrocznia Głębin","Widmo","Paszcza","Ćma otchłani","Kapłan dzwonu","Pękacz","Rycerz Otchłani","Topielec","Dzwonnik przypływu","Lewiatan bez dna","Latarnik Echa"};
-        static readonly string[] tactics={"Celuj w kryształ; przerwij przyzywanie.","Utrzymuj ruch; groźne w grupach.","Zmień kierunek po zapowiedzi szarży.","Trafiaj w widoczne segmenty.","Uskocz podczas przygotowania skoku.","Zniszcz przed wykluciem małych.","Nie pozwól otoczyć się rojowi.","Uskok w bok; trafiaj w odsłonięte oko.","Poczekaj na otwarcie oka; unikaj pocisków.","Niszcz z dystansu, unikaj magicznych pocisków.","Atakuj rdzeń, gdy otwiera osłonę.","Omiń kierunek rzutu po zapowiedzi.","Najpierw kapłan; fioletowy krąg chroni innych.","Opuść czerwony krąg albo zniszcz rdzeń przed wybuchem.","Obejdź gardę; celuj w rdzeń na plecach.","Zejdź z turkusowej pieczęci, zanim się zamknie.","Strzał w oko przerywa rytuał. Uważaj na drugi krąg.","Przebij oko w trakcie inkantacji lub opuść trzy kręgi.","Oko rozbłyska przed strzałem. Zestrzel pocisk lub zejdź z jego toru."};
+        static readonly string[] tactics={"Celuj w kryształ; przerwij przyzywanie.","Utrzymuj ruch; groźne w grupach.","Zmień kierunek po zapowiedzi szarży.","Trafiaj w widoczne segmenty.","Uskocz podczas przygotowania skoku.","Zniszcz przed wykluciem małych.","Nie pozwól otoczyć się rojowi.","Uskok w bok; w furii dwie szarże. Trafiaj w oko.","Poczekaj na otwarcie oka; w furii dwa ostrzeżenia i pociski.","Niszcz z dystansu, unikaj magicznych pocisków.","Atakuj rdzeń, gdy otwiera osłonę.","Omiń kierunek rzutu po zapowiedzi.","Najpierw kapłan; fioletowy krąg chroni innych.","Opuść czerwony krąg albo zniszcz rdzeń przed wybuchem.","Obejdź gardę; celuj w rdzeń na plecach.","Zejdź z turkusowej pieczęci, zanim się zamknie.","Miniboss: strzał w oko przerywa rytuał. Opuść dwa szerokie kręgi.","Olbrzym: traf w oko podczas inkantacji lub opuść trzy szerokie kręgi.","Oko rozbłyska przed strzałem. Zestrzel pocisk lub zejdź z jego toru."};
         static readonly string[] achNames={"Pierwszy Zryw","Żniwiarz","Łamacz Koron","Płomienna Seria","Iskra","Podtrzymany Ogień","Złoty Żar","Nieugaszony","Wybraniec Darów","Wędrowiec Czasu","Kronikarz","Strażnik Iskry"};
         static readonly string[] objectives={"Pokonaj 25 przeciwników łącznie.","Pokonaj 200 przeciwników łącznie.","Pokonaj pierwszego bossa.","Osiągnij serię 15.","Przetrwaj 30 sekund.","Przetrwaj 60 sekund.","Przetrwaj 120 sekund.","Przetrwaj 180 sekund.","Wybierz 3 dary w jednej próbie.","Wykonaj 3 idealne uniki w jednej próbie.","Pokonaj wszystkie 19 typów.","Osiągnij piąty etap."};
         static readonly int[] rewards={10,24,16,18,8,12,22,32,14,16,35,28};
@@ -543,11 +595,13 @@ namespace EmberArena
         public bool HasAchievement(int n)=>n>=0&&n<ArenaCodex.AchievementCount&&(achievementMask&(1<<n))!=0;
         public int Achievements{get{int n=0;for(int i=0;i<ArenaCodex.AchievementCount;i++)if(HasAchievement(i))n++;return n;}}
         public string Title=>HasAchievement(equippedTitle)?ArenaCodex.Achievement(equippedTitle):"Bez tytułu";
-        public int bellLore;
+        public int bellLore,abyssLore;
+        public bool KnowsLore(int i)=>(uint)i<LoreClock.Count&&(abyssLore&(1<<i))!=0;
+        public bool RememberLore(int i){if((uint)i>=LoreClock.Count||KnowsLore(i))return false;abyssLore|=1<<i;return true;}
         public bool KnowsVerse(int verse)=>verse==0||((uint)verse<5&&(bellLore&(1<<verse))!=0);
         public void Remember(int lore){bellLore|=lore&30;if((bellLore&12)==12)bellLore|=16;}
         public void RepairCodex(){
-            bellLore&=30;
+            bellLore&=30;abyssLore&=LoreClock.All;
             if(enemyKills==null)enemyKills=new int[ArenaCodex.EnemyCount];else if(enemyKills.Length!=ArenaCodex.EnemyCount)Array.Resize(ref enemyKills,ArenaCodex.EnemyCount);
             for(int i=0;i<enemyKills.Length;i++)enemyKills[i]=Math.Max(0,enemyKills[i]);if(achievementMask<0)achievementMask=0;achievementMask&=(1<<ArenaCodex.AchievementCount)-1;if(!HasAchievement(equippedTitle))equippedTitle=-1;
         }
@@ -744,7 +798,7 @@ namespace EmberArena
             Kills++;if(boss)Bosses++;if(type.HasValue&&(uint)type.Value<byKind.Length&&byKind[(int)type.Value]<int.MaxValue)byKind[(int)type.Value]++;
             Earned+=6+Math.Min(4,Math.Max(0,combo-1))+(boss?44:0);
         }
-        public void Gem(bool close=false){if(!Banked)Earned+=close?5:2;} public void Milestone(){if(!Banked)Earned+=20;}
+        public void Gem(bool close=false){if(!Banked)Earned+=close?5:2;} public void Milestone(){if(!Banked)Earned+=20;} public void Checkpoint(int amount){if(!Banked)Earned=Add(Earned,Math.Max(0,Math.Min(60,amount)));}
         public void Seal(){if(!Banked)Earned+=BellRitual.Bonus;}
         public int Preview(float seconds)=>Banked?Earned:Earned+Math.Max(0,(int)seconds/10)*4;
         static int Add(int a,int b)=>(int)Math.Min(int.MaxValue,(long)a+b);
@@ -761,14 +815,14 @@ namespace EmberArena
     }
 
     // Run-local vitality: no regeneration after death, no carryover.
-    public enum ArenaEventKind{None,BloodSurge,RiftGravity,CrystalEcho,GemRain,Frenzy,Overcharge}
+    public enum ArenaEventKind{None,BloodSurge,RiftGravity,CrystalEcho,GemRain,Frenzy,Overcharge,Quiet,Debt}
     public enum ArenaEventPhase{Idle,Warning,Active}
     public enum ArenaEventTransition{None,Warning,Started,Ended}
     // Absolute simulation time: pausing freezes the event; a time jump cannot skip its warning.
     public sealed class ArenaEventClock
     {
         public const float FirstWarning=32f,WarningSeconds=3f,ActiveSeconds=12f;
-        readonly ArenaEventKind[] deck={ArenaEventKind.BloodSurge,ArenaEventKind.RiftGravity,ArenaEventKind.CrystalEcho,ArenaEventKind.GemRain,ArenaEventKind.Frenzy,ArenaEventKind.Overcharge};
+        readonly ArenaEventKind[] deck={ArenaEventKind.BloodSurge,ArenaEventKind.RiftGravity,ArenaEventKind.CrystalEcho,ArenaEventKind.GemRain,ArenaEventKind.Frenzy,ArenaEventKind.Overcharge,ArenaEventKind.Quiet,ArenaEventKind.Debt};
         ArenaRandom rng;
         int cursor;float now,deadline;int rainEmitted;bool overchargeTaken;public int RainEmitted=>rainEmitted;
         ArenaEventKind last;
@@ -778,14 +832,16 @@ namespace EmberArena
         public float FireRate=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.BloodSurge?1.20f:1;
         public float Gravity=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.RiftGravity?.72f:1;
         public float MagnetBonus=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.CrystalEcho?4f:0;
-        public float EnemySpeed=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Frenzy?1.15f:1;
+                public float EnemySpeed=>Phase==ArenaEventPhase.Active?(Kind==ArenaEventKind.Frenzy?1.15f:Kind==ArenaEventKind.Quiet?.8f:1):1;
+        public float MagicScale=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Debt?1.25f:1;
+        public int IncomingDamage(int damage)=>damage<=0?0:Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Debt?(int)Math.Min(int.MaxValue,Math.Ceiling(damage*1.15)):damage;
         public int BonusDrops(int count,bool boss)=>!boss&&EnemySpeed>1?Math.Max(1,count*2):count;
         public bool TryGemPulse(){if(Kind!=ArenaEventKind.GemRain||Phase!=ArenaEventPhase.Active||rainEmitted>=8||now<deadline-ActiveSeconds+rainEmitted*1.5f)return false;rainEmitted++;return true;}
         public bool TakeOvercharge(){if(Kind!=ArenaEventKind.Overcharge||Phase!=ArenaEventPhase.Active||overchargeTaken)return false;overchargeTaken=true;return true;}
         public ArenaEventClock(int seed){Reset(seed);}
         public void Reset(int seed){
             rng=new ArenaRandom(seed);cursor=deck.Length;rainEmitted=0;overchargeTaken=false;now=0;deadline=FirstWarning;last=Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;
-            deck[0]=ArenaEventKind.BloodSurge;deck[1]=ArenaEventKind.RiftGravity;deck[2]=ArenaEventKind.CrystalEcho;deck[3]=ArenaEventKind.GemRain;deck[4]=ArenaEventKind.Frenzy;deck[5]=ArenaEventKind.Overcharge;
+            deck[0]=ArenaEventKind.BloodSurge;deck[1]=ArenaEventKind.RiftGravity;deck[2]=ArenaEventKind.CrystalEcho;deck[3]=ArenaEventKind.GemRain;deck[4]=ArenaEventKind.Frenzy;deck[5]=ArenaEventKind.Overcharge;deck[6]=ArenaEventKind.Quiet;deck[7]=ArenaEventKind.Debt;
         }
         ArenaEventKind Draw(){
             if(cursor>=deck.Length){
