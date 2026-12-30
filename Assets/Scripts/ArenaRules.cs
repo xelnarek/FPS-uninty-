@@ -965,6 +965,17 @@ namespace EmberArena
         public static float Key(int preset)=>Preset(preset)==0?.86f:Preset(preset)==1?.21f:.12f;
         public static float Rim(int preset)=>Preset(preset)==0?.92f:Preset(preset)==1?.44f:.30f;
         public static float ShadowGrade(int preset)=>Preset(preset)==0?1f:Preset(preset)==1?.80f:.62f;
+        public static float BasaltSmoothness(int quality,bool mobile)=>quality<2?.08f:mobile?.14f:.22f;
+    }
+    // One recycled, unshadowed light for large impacts. Ordinary rapid hits do
+    // not repeatedly illuminate the scene and reduced motion disables flashes.
+    public static class ImpactLightRules
+    {
+        public const float Duration=.16f;
+        public static bool Enabled(int quality,bool reducedMotion,float size)
+            =>quality>=2&&!reducedMotion&&!float.IsNaN(size)&&!float.IsInfinity(size)&&size>=.8f;
+        public static float Range(float size)=>float.IsNaN(size)||float.IsInfinity(size)?0f:Math.Max(2.5f,Math.Min(6f,size*3f));
+        public static float Intensity(bool mobile)=>mobile?.65f:1.15f;
     }
     public static class MotionRules
     {

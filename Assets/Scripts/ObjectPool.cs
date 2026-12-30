@@ -256,6 +256,8 @@ namespace EmberArena
         readonly Flash[] flashes=new Flash[18];
         public int DeathBurstCount{get;private set;}
         int flashIndex;
+        Light impactLight;
+        float impactLightLeft,impactLightStart;
         public void Impact(Vector3 where,Material tint,float size){
             var fx=flashes[flashIndex++%flashes.Length];
             fx.remaining=.19f;fx.size=size*(game.Player.ReduceMotion?.58f:1f);
@@ -265,8 +267,23 @@ namespace EmberArena
             fx.star.localScale=Vector3.one*fx.size;
             fx.ring.localScale=Vector3.one*(fx.size*.12f);
             fx.root.gameObject.SetActive(true);
+            if(impactLight&&ImpactLightRules.Enabled(game.Renderer.Quality,game.Player.ReduceMotion,size)){
+                var color=tint&&tint.HasProperty("_BaseColor")?tint.GetColor("_BaseColor"):tint&&tint.HasProperty("_Color")?tint.GetColor("_Color"):Color.white;
+                impactLight.transform.position=where;
+                impactLight.color=color;
+                impactLight.range=ImpactLightRules.Range(size);
+                impactLightStart=ImpactLightRules.Intensity(Application.isMobilePlatform);
+                impactLight.intensity=impactLightStart;
+                impactLightLeft=ImpactLightRules.Duration;
+                impactLight.enabled=true;
+            }
         }
         void AnimateImpacts(float dt){
+            if(impactLight&&impactLight.enabled){
+                impactLightLeft-=dt;
+                if(impactLightLeft<=0||game.Player.ReduceMotion||game.Renderer.Quality<2)impactLight.enabled=false;
+                else impactLight.intensity=impactLightStart*Mathf.Clamp01(impactLightLeft/ImpactLightRules.Duration);
+            }
             foreach(var fx in flashes){
                 if(fx.remaining<=0)continue;
                 fx.remaining-=dt;
@@ -274,8 +291,21 @@ namespace EmberArena
                 float t=fx.remaining/.19f;
                 fx.ring.localScale=Vector3.one*(fx.size*(.12f+.64f*(1-t*t)));
                 fx.star.localScale=Vector3.one*(fx.size*t*t);
-                fx.star.localRotation=Quaternion.Euler(0,0,25*t);
+                fx.star.localRotation=game.Player.ReduceMotion?Quaternion.identity:Quaternion.Euler(0,0,25*t);
             }
+        }
+        public bool VerifySmokeImpactLight(){
+            if(!game.SmokeMode||!impactLight)return false;
+            int quality=game.Renderer.QualityChoice;bool reduced=game.Player.ReduceMotion;
+            game.Renderer.SetQuality(2);game.Player.SetReduceMotion(false);
+            var position=game.Player.View.transform.position+game.Player.View.transform.forward*3;
+            Impact(position,assets.ProjectileCyan,1.1f);
+            bool pass=impactLight.enabled&&impactLight.range>=2.5f&&impactLight.range<=6f&&impactLight.color.b>.8f&&impactLight.shadows==UnityEngine.LightShadows.None;
+            float start=impactLight.intensity;AnimateImpacts(.08f);pass&=impactLight.enabled&&impactLight.intensity<start;
+            AnimateImpacts(.2f);pass&=!impactLight.enabled;
+            game.Player.SetReduceMotion(true);Impact(position,assets.ProjectileAmber,1.1f);pass&=!impactLight.enabled;
+            game.Player.SetReduceMotion(false);game.Renderer.SetQuality(0);Impact(position,assets.ProjectileAmber,1.1f);pass&=!impactLight.enabled;
+            game.Player.SetReduceMotion(reduced);game.Renderer.SetQuality(quality);return pass;
         }
         readonly RiftBolt[] bolts=new RiftBolt[4];
         float nextBolt;
@@ -326,6 +356,8 @@ namespace EmberArena
         public void Setup(GameLoopManager owner,RetroAssets a){game=owner;assets=a;}
         public void PrewarmAll()
         {
+            impactLight=RetroAssets.Glow(New("Combat impact light").transform,Color.white,3f,0f);
+            impactLight.enabled=false;
             for(int i=0;i<flashes.Length;i++){
                 var fx=flashes[i]=new Flash{root=New("Powidok zaklęcia").transform};
                 fx.star=assets.MeshObject(fx.root,"Odpryski",assets.ImpactStar,assets.ProjectileCore,Vector3.zero).transform;
@@ -573,6 +605,6 @@ namespace EmberArena
             for(int i=sparks.Count-1;i>=0;i--)sparks[i].Tick(dt);
         }
         public void StopEnemyAudio(){for(int i=0;i<enemies.Count;i++)enemies[i].StopLoop();}
-        public void ResetAll(){DeathBurstCount=0;flashIndex=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
+        public void ResetAll(){DeathBurstCount=0;flashIndex=0;if(impactLight)impactLight.enabled=false;impactLightLeft=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
     }
 }

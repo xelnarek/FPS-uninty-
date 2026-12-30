@@ -10,6 +10,7 @@ using UnityEditor.Android;
 #endif
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace EmberArena.Editor
 {
@@ -54,7 +55,7 @@ namespace EmberArena.Editor
             if(!File.Exists(ScenePath)) { Directory.CreateDirectory("Assets/Scenes");var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);EditorSceneManager.SaveScene(scene,ScenePath); }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.productName="Ember Abyss";PlayerSettings.companyName="Xelnarek";
-            PlayerSettings.bundleVersion="1.31.0";
+            PlayerSettings.bundleVersion="1.32.0";
             PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
@@ -106,6 +107,16 @@ namespace EmberArena.Editor
             basalt.mainTexture=albedo;basalt.SetTexture("_BumpMap",normal);basalt.SetFloat("_BumpScale",.65f);basalt.EnableKeyword("_NORMALMAP");
             ArenaMaterialPipeline.ApplyPackedSurface(basalt,packed,.42f,.7f);
             EditorUtility.SetDirty(basalt);
+            // Keep the post-processing variants in player builds even though the
+            // active volume is configured at runtime for each quality preset.
+            var postPath="Assets/Resources/EmberPostAnchor.asset";
+            var post=AssetDatabase.LoadAssetAtPath<VolumeProfile>(postPath);
+            if(!post){post=ScriptableObject.CreateInstance<VolumeProfile>();AssetDatabase.CreateAsset(post,postPath);}
+            if(!post.TryGet<Bloom>(out var bloom)){bloom=post.Add<Bloom>(true);AssetDatabase.AddObjectToAsset(bloom,post);}
+            if(!post.TryGet<Tonemapping>(out var tone)){tone=post.Add<Tonemapping>(true);AssetDatabase.AddObjectToAsset(tone,post);}
+            if(!post.TryGet<FilmGrain>(out var grain)){grain=post.Add<FilmGrain>(true);AssetDatabase.AddObjectToAsset(grain,post);}
+            bloom.intensity.Override(.3f);tone.mode.Override(TonemappingMode.ACES);grain.intensity.Override(.08f);
+            EditorUtility.SetDirty(bloom);EditorUtility.SetDirty(tone);EditorUtility.SetDirty(grain);EditorUtility.SetDirty(post);
             AssetDatabase.SaveAssets();
         }
         static void Build(BuildTarget target,string path)
@@ -129,7 +140,7 @@ namespace EmberArena.Editor
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
-            PlayerSettings.Android.bundleVersionCode=49;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
+            PlayerSettings.Android.bundleVersionCode=50;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
             EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,"Builds/Android/EmberAbyss.apk");
         }

@@ -29,15 +29,14 @@ namespace EmberArena
             var basalt=Resources.Load<Material>("OpenBasaltAnchor");
             HasBasaltPbr=ArenaMaterialPipeline.MatchesLit(basalt)&&basalt.mainTexture&&basalt.GetTexture("_BumpMap")&&basalt.GetTexture("_MetallicGlossMap");
             openStone=assets.Own(new Material(HasBasaltPbr?basalt:originalFloor){name="Open abyss dark slate"});
-            // Retain the imported tiling and normal detail but remove the daylit
-            // albedo, emissive wash and specular sheen from the open platform.
+            // Keep the dark authored basalt while letting nearby combat lights
+            // pick out its normal-map relief on the higher quality presets.
             openStone.color=HasBasaltPbr?new Color(.86f,.86f,.86f,1f):new Color(.30f,.285f,.275f,1f);
             openStone.SetColor("_EmissionColor",Color.black);
             openStone.DisableKeyword("_EMISSION");
-            ArenaMaterialPipeline.SetSmoothness(openStone,.08f);
             openStone.SetFloat("_Metallic",0f);
-            openStone.SetFloat("_SpecularHighlights",0f);openStone.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             ArenaMaterialPipeline.DisableEnvironmentReflections(openStone);
+            SetSurfaceQuality(game.Renderer.Quality,Application.isMobilePlatform);
             openMarks=new GameObject("Open abyss flat markings");openMarks.transform.SetParent(transform,false);
             var dim=assets.Surface(new Color(.10f,.095f,.09f),new Color(.008f,.007f,.006f));
             var edge=assets.Surface(new Color(.45f,.29f,.17f),new Color(.24f,.11f,.039f));
@@ -67,6 +66,13 @@ namespace EmberArena
             var piece=assets.MeshObject(parent,name,mesh,material,Vector3.zero);var renderer=piece.GetComponent<Renderer>();renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
         }
         public void SetMode(int mode){Mode=OpenArenaRules.Mode(mode);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.arenaStyle",Mode);PlayerPrefs.Save();}Refresh();}
+        public void SetSurfaceQuality(int quality,bool mobile){
+            if(!openStone)return;
+            bool specular=quality>=2;
+            ArenaMaterialPipeline.SetSmoothness(openStone,OpenAtmosphereRules.BasaltSmoothness(quality,mobile));
+            if(openStone.HasProperty("_SpecularHighlights"))openStone.SetFloat("_SpecularHighlights",specular?1f:0f);
+            if(specular)openStone.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");else openStone.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+        }
         public void Refresh(){
             bool desired=OpenArenaRules.OpenDuringRun(Mode,game.MainMenu,game.Prologue&&game.Prologue.Active);
             if(applied&&OpenActive==desired)return;applied=true;OpenActive=desired;
@@ -81,7 +87,7 @@ namespace EmberArena
             if(openMarks.GetComponentsInChildren<Collider>(true).Length!=0||openMarks.GetComponentsInChildren<Light>(true).Length!=0)return false;
             foreach(var filter in openMarks.GetComponentsInChildren<MeshFilter>(true))foreach(var v in filter.sharedMesh.vertices)if(v.x*v.x+v.z*v.z>=ArenaRules.Radius*ArenaRules.Radius)return false;
             foreach(var beacon in beacons)if(beacon.activeSelf==expected)return false;
-            if(expected&&(openStone.GetColor("_EmissionColor")!=Color.black||ArenaMaterialPipeline.GetSmoothness(openStone)>.09f||openStone.color.maxColorComponent>(HasBasaltPbr?.87f:.31f)))return false;
+            if(expected&&(openStone.GetColor("_EmissionColor")!=Color.black||Mathf.Abs(ArenaMaterialPipeline.GetSmoothness(openStone)-OpenAtmosphereRules.BasaltSmoothness(game.Renderer.Quality,Application.isMobilePlatform))>.01f||openStone.color.maxColorComponent>(HasBasaltPbr?.87f:.31f)))return false;
             return game.Renderer.VerifySmokeOpenAtmosphere(expected);
         }
     }
