@@ -659,6 +659,29 @@ namespace EmberArena
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"49-solid-bodies.png"));
             if(!Pool.VerifySmokeProjectileCollision()){Debug.LogError("EMBER SMOKE FAIL: opposing projectile interception");Application.Quit(195);yield break;}
             Debug.Log("EMBER COLLISION BODIES PASS: swept hero capsule, separate coincident enemies, opposing projectile hit with no duplicate reward");
+            // Actual authored Blender assets, not a declaration based only on source files.
+            if(!Assets.VerifyBlenderArt()||!ArenaBlenderColumns.Verify(transform)){Debug.LogError("EMBER SMOKE FAIL: Blender authored mesh or texture failed to load");Application.Quit(198);yield break;}
+            Pool.ResetAll();Player.ResetPlayer();Player.SetAimAssist(false);Renderer.SetQuality(2);Renderer.SetDarkness(0);
+            Player.View.transform.localRotation=Quaternion.Euler(-10,0,0);
+            yield return new WaitForEndOfFrame();Player.View.transform.localRotation=Quaternion.Euler(-10,0,0);CaptureFrame(Path.Combine(directory,"54-blender-cathedral.png"));
+            // Show complete, armed enemies in a controlled QA lineup; only the
+            // test's positioning overrides motion, never the runtime behavior.
+            Pool.ResetAll();Player.ResetPlayer();GameTime=125;
+            if(!Pool.SpawnEnemy(EnemyKind.Squid,new Vector3(-2.65f,2.1f,6.7f))||!Pool.SpawnEnemy(EnemyKind.Spider,new Vector3(0,.72f,5.6f),EliteAffix.Carapace)||!Pool.SpawnEnemy(EnemyKind.OracleBoss,new Vector3(2.65f,2.1f,6.7f))){Debug.LogError("EMBER SMOKE FAIL: Blender enemy lineup spawn");Application.Quit(199);yield break;}
+            var authoredEnemies=FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
+            foreach(var e in authoredEnemies)for(int i=0;i<32&&!e.Armed;i++)e.Tick(.05f);
+            if(authoredEnemies.Length!=3||Array.Exists(authoredEnemies,e=>!e.Armed)){Debug.LogError("EMBER SMOKE FAIL: Blender enemy lineup arming");Application.Quit(200);yield break;}
+            foreach(var e in authoredEnemies){Vector3 p=e.Kind==EnemyKind.Squid?new Vector3(-2.65f,2.1f,6.7f):e.Kind==EnemyKind.Spider?new Vector3(0,.72f,5.6f):new Vector3(2.65f,2.1f,6.7f);e.transform.position=p;e.transform.rotation=Quaternion.LookRotation(new Vector3(-p.x,0,-p.z));}
+            hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"55-blender-enemies.png"));
+            Pool.ResetAll();GameTime=125;
+            if(!Pool.SpawnEnemy(EnemyKind.Spider,new Vector3(-1.7f,.72f,5.5f),EliteAffix.Frenzy)||!Pool.SpawnEnemy(EnemyKind.SkullI,new Vector3(1.7f,1.3f,5.5f),EliteAffix.Blood)){Debug.LogError("EMBER SMOKE FAIL: elite art fixture");Application.Quit(201);yield break;}
+            var eliteArt=FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
+            foreach(var e in eliteArt)for(int i=0;i<32&&!e.Armed;i++)e.Tick(.05f);
+            if(eliteArt.Length!=2||Array.Exists(eliteArt,e=>!e.Armed||e.Mutation==EliteAffix.None)){Debug.LogError("EMBER SMOKE FAIL: live elite art");Application.Quit(202);yield break;}
+            foreach(var e in eliteArt){Vector3 p=e.Kind==EnemyKind.Spider?new Vector3(-1.7f,.72f,5.5f):new Vector3(1.7f,1.3f,5.5f);e.transform.position=p;e.transform.rotation=Quaternion.LookRotation(new Vector3(-p.x,0,-p.z));}
+            hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"56-blender-elites.png"));
+            Debug.Log("EMBER BLENDER ART PASS: three authored enemy shells and glyph meshes, imported texture atlases, 12 batched cathedral columns, actual armed enemy lineup");
+            Pool.ResetAll();
 
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }

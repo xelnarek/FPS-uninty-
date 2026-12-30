@@ -10,6 +10,9 @@ namespace EmberArena
         public Material Stone, Bone, RelicBone, RelicElite, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
         public Material ProjectileEmber,ProjectileAmber,ProjectileViolet,ProjectileCyan,ProjectileGreen,ProjectileCore;
         public Mesh Diadem,ForkedCrown,Helix,ShardSpine;
+        public Mesh EliteArmorGlyph,EliteFrenzyGlyph,EliteBloodGlyph;
+        public Material SquidPlating,SpiderPlating,OraclePlating;
+        public bool ImportedBlenderShells{get;private set;}
         public Mesh Crescent,ImpactStar;
         public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, Tendril, StoneRim;
         public Font Font { get; private set; } public bool ImportedSkull{get;private set;}
@@ -70,9 +73,38 @@ namespace EmberArena
             ImportedSkull=imported&&skullColor;SkullShell=ImportedSkull?imported:Own(EldritchModels.Skull());
             RelicBone=Surface(new Color(.96f,.86f,.72f),new Color(.045f,.027f,.014f));RelicElite=Surface(new Color(.60f,.68f,.78f),new Color(.07f,.035f,.09f));
             if(ImportedSkull){foreach(var mat in new[]{RelicBone,RelicElite}){mat.mainTexture=skullColor;mat.SetFloat("_Glossiness",.17f);if(skullNormal&&mat.HasProperty("_BumpMap")){mat.SetTexture("_BumpMap",skullNormal);mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.8f);}}}
-            SquidShell=Own(EldritchModels.Squid());SpiderShell=Own(EldritchModels.Spider());
-            CentipedeShell=Own(EldritchModels.Centipede());VeilShell=Own(EldritchModels.Veil());OracleShell=Own(EldritchModels.Oracle());
+            var squid=BlenderEnemyArt.Load("Squid",2500,new Vector3(.675f,.8f,.60f));
+            var spider=BlenderEnemyArt.Load("Spider",2500,new Vector3(.54f,.35f,.455f));
+            var oracle=BlenderEnemyArt.Load("Oracle",2500,new Vector3(.95f,.95f,.80f));
+            var squidColor=BlenderEnemyArt.Plating("Squid");var spiderColor=BlenderEnemyArt.Plating("Spider");var oracleColor=BlenderEnemyArt.Plating("Oracle");
+            ImportedBlenderShells=squid&&spider&&oracle&&squidColor&&spiderColor&&oracleColor;
+            SquidShell=Own(squid?squid:EldritchModels.Squid());SpiderShell=Own(spider?spider:EldritchModels.Spider());
+            CentipedeShell=Own(EldritchModels.Centipede());VeilShell=Own(EldritchModels.Veil());OracleShell=Own(oracle?oracle:EldritchModels.Oracle());
+            SquidPlating=squid&&squidColor?Plating("Squid",squidColor,new Color(.022f,.075f,.058f),.24f,.43f):Verdigris;
+            SpiderPlating=spider&&spiderColor?Plating("Spider",spiderColor,new Color(.09f,.033f,.021f),.14f,.39f):Ash;
+            OraclePlating=oracle&&oracleColor?Plating("Oracle",oracleColor,new Color(.030f,.021f,.076f),.38f,.46f):Obsidian;
+            var armor=BlenderEnemyArt.Load("EliteArmor",700,new Vector3(.33f,.34f,.12f));
+            var frenzy=BlenderEnemyArt.Load("EliteFrenzy",700,new Vector3(.33f,.34f,.12f));
+            var blood=BlenderEnemyArt.Load("EliteBlood",700,new Vector3(.33f,.34f,.12f));
+            EliteArmorGlyph=armor?Own(armor):Gem;EliteFrenzyGlyph=frenzy?Own(frenzy):Dagger;EliteBloodGlyph=blood?Own(blood):ImpactStar;
             Tendril=Own(EldritchModels.Tendril());StoneRim=Own(EldritchModels.PlatformEdge(ArenaRules.Radius));
+        }
+        Material Plating(string resource,Texture2D atlas,Color glow,float metallic,float gloss){
+            var mat=Surface(new Color(1f,1f,1f),glow);mat.mainTexture=atlas;
+            if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",metallic);
+            if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",gloss);
+            var normal=Resources.Load<Texture2D>("BlenderEnemies/"+resource+"Normal");
+            if(normal&&mat.HasProperty("_BumpMap")){
+                mat.SetTexture("_BumpMap",normal);mat.EnableKeyword("_NORMALMAP");
+                mat.SetFloat("_BumpScale",.72f);
+            }
+            return mat;
+        }
+        public bool VerifyBlenderArt(){
+            return ImportedBlenderShells&&SquidShell.vertexCount>=1400&&SpiderShell.vertexCount>=1100&&OracleShell.vertexCount>=1400&&
+                SquidShell.vertexCount<=2500&&SpiderShell.vertexCount<=2500&&OracleShell.vertexCount<=2500&&
+                SquidPlating.mainTexture.width==512&&SpiderPlating.mainTexture.width==512&&OraclePlating.mainTexture.width==512&&
+                EliteArmorGlyph!=Gem&&EliteFrenzyGlyph!=Dagger&&EliteBloodGlyph!=ImpactStar;
         }
         static Mesh MakeContactQuad(){
             var m=new Mesh{name="Shared soft ground contact"};

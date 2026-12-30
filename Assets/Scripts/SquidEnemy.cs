@@ -12,7 +12,7 @@ namespace EmberArena
         public override Vector3 Aim=>crystal?crystal.position:transform.position;
         protected override void Build()
         {
-            var shell=Assets.MeshObject(Visual,"Ringed ancient mantle",Assets.SquidShell,Assets.Verdigris,Vector3.zero);MainRenderer=shell.GetComponent<Renderer>();mantle=shell.transform;AttachHit(Visual.gameObject,.65f);
+            var shell=Assets.MeshObject(Visual,"Ringed ancient mantle",Assets.SquidShell,Assets.SquidPlating,Vector3.zero);MainRenderer=shell.GetComponent<Renderer>();mantle=shell.transform;AttachHit(Visual.gameObject,.65f);
             for(int i=0;i<6;i++){float a=i*Mathf.PI/3;var limb=Assets.MeshObject(Visual,"Tapered tentacle",Assets.Tendril,Assets.Ash,new Vector3(Mathf.Cos(a)*.38f,-.89f,Mathf.Sin(a)*.38f));limb.transform.localRotation=Quaternion.Euler(20,0,i*35);tentacles[i]=limb.transform;
                 var rib=Assets.MeshObject(Visual,"Mantle ridge",Assets.Dagger,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.52f,.25f,Mathf.Sin(a)*.52f));rib.transform.localScale=new Vector3(1.6f,1.9f,1.6f);}
                         for(int j=0;j<3;j++){var collar=Assets.MeshObject(Visual,"Organic gill folds",Assets.IrisRim,Assets.Metal,new Vector3(0,-.55f+j*.13f,0));collar.transform.localScale=new Vector3(.43f+j*.08f,.50f,.37f+j*.068f);}

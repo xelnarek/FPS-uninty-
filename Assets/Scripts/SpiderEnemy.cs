@@ -13,7 +13,7 @@ namespace EmberArena
         protected override float HitRadius=>Small?.42f:.8f;
         protected override void Build()
         {
-            var body=Assets.MeshObject(Visual,"Ribbed spider abdomen",Assets.SpiderShell,Assets.Ash,Vector3.zero);MainRenderer=body.GetComponent<Renderer>();AttachHit(Visual.gameObject,.60f);
+            var body=Assets.MeshObject(Visual,"Ribbed spider abdomen",Assets.SpiderShell,Assets.SpiderPlating,Vector3.zero);MainRenderer=body.GetComponent<Renderer>();AttachHit(Visual.gameObject,.60f);
             Part(PrimitiveType.Sphere,"Red head",Assets.Ember,new Vector3(0,-.02f,.44f),Vector3.one*.32f);
             for(int side=-1;side<=1;side+=2)for(int i=0;i<4;i++){var hip=new GameObject("Hip").transform;hip.SetParent(Visual,false);hip.localPosition=new Vector3(side*.37f,-.03f,(i-1.5f)*.19f);int ix=(side==1?4:0)+i;legs[ix]=hip;
                 var thigh=Assets.Primitive(hip,PrimitiveType.Capsule,"Chitin upper leg",Assets.Verdigris,new Vector3(side*.23f,.16f,0),new Vector3(.09f,.28f,.09f));thigh.transform.localRotation=Quaternion.Euler(0,0,-side*55);

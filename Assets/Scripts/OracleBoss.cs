@@ -14,7 +14,7 @@ namespace EmberArena
         public override Vector3 Aim=>eye?eye.position:transform.position;
         protected override void Build()
         {
-            var body=Assets.MeshObject(Visual,"Oracle rough starseed",Assets.OracleShell,Assets.Obsidian,Vector3.zero);MainRenderer=body.GetComponent<Renderer>();
+            var body=Assets.MeshObject(Visual,"Oracle rough starseed",Assets.OracleShell,Assets.OraclePlating,Vector3.zero);MainRenderer=body.GetComponent<Renderer>();
             AttachHit(Visual.gameObject,.88f);
             Part(PrimitiveType.Sphere,"Oracle iris socket",Assets.Verdigris,new Vector3(0,.15f,.67f),new Vector3(.94f,.99f,.29f));
             var gem=Assets.MeshObject(Visual,"Oracle amber iris",Assets.Gem,Assets.Amber,new Vector3(0,.15f,.88f));gem.transform.localScale=Vector3.one*2.7f;eye=gem.transform;

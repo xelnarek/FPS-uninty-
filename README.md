@@ -1,5 +1,13 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.25.0 — Katedra z Blendera, pancerze i nowe menu
+
+- Trzy oryginalne rzeźbione pancerze Squid/Spider/Oracle, osobne tekstury 512 px i normal mapy 256 px, trzy odrębne geometryczne znaki mutacji, bez zmian hitboxów i ID.
+- Dwanaście autorskich bazaltowo-brązowych kolumn w jednej siatce statycznej, atlas 512 px i normal mapa 256 px, bez dodatkowych colliderów ani lamp.
+- Nowa obsydianowo-miedziana kompozycja menu z responsywnym dokowaniem, czytelniejszymi przyciskami i kontrolą safe area.
+- Natywna weryfikacja obejmuje rzeczywiste kadry kompletnych przeciwników i architektury oraz 153 kontrole zasad układu.
+
+
 ## 1.24.0 — HDR renderowania i ustawienia jakości
 
 - W średniej i wysokiej jakości bufor FP16 zachowuje jasne światła i jest kompresowany łagodną krzywą tonalną na ekran SDR; niski preset i nieobsługiwane GPU pozostają SDR. To wewnętrzny HDR renderowania, nie sprzętowy HDR ekranu, którego Built-in Render Pipeline nie obsługuje.
