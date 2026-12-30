@@ -324,12 +324,26 @@ namespace EmberArena
             var modesRoundTrip=JsonUtility.FromJson<EmberProfile>(JsonUtility.ToJson(Profile));if(modesRoundTrip.Records(1,1).Length!=1){Debug.LogError("EMBER SMOKE FAIL: mode save");Application.Quit(111);yield break;}
             SetRunOptions(RunOptions.Daily,2);Restart();int seed=Random.Seed;Die("QA");Restart();if(seed!=Random.Seed||RunDifficulty!=2){Debug.LogError("EMBER SMOKE FAIL: daily seed");Application.Quit(112);yield break;}
             Debug.Log("EMBER MODES PASS: UI selector, actual two-boss rotation, damage scales, immutable mode, separated ranking and JSON, daily seed");
-            Die("QA");SetRunOptions(0,0);if(!EquipHero(1)){Debug.LogError("EMBER SMOKE FAIL: class equip");Application.Quit(113);yield break;}
+            Die("QA");SetRunOptions(0,0);if(!hud.VerifySmokeHeroPanel(1,false)){Debug.LogError("EMBER SMOKE FAIL: class equip");Application.Quit(113);yield break;}
             Restart();if(RunHero!=1||HeroRules.Speed(RunHero)!=1.12f||EquipHero(0)){Debug.LogError("EMBER SMOKE FAIL: class identity");Application.Quit(114);yield break;}
             Player.SetSafeArena(false);Player.Body.enabled=false;Player.transform.position=new Vector3(40,-8,0);Player.Body.enabled=true;
             if(!Player.EnsureArenaPosition()||!Player.SafeArena||Player.GuardVisible||Player.transform.position.y<0||Player.transform.position.magnitude>23){Debug.LogError("EMBER SMOKE FAIL: hidden boundary recovery");Application.Quit(115);yield break;}
             Player.SetSafeArena(true);GameTime=14;Die("QA");if(Profile.Records(0,0,0,1).Length!=1){Debug.LogError("EMBER SMOKE FAIL: hero ranking");Application.Quit(116);yield break;}
-            Debug.Log("EMBER V3 HERO PASS: class selection, immutable run, guard hidden recovery, isolated record");
+            // Run the real class picker and the gameplay entry point for every V3 class.
+            // Smoke mode intentionally mutates only the in-memory profile.
+            Profile.credits=1000;Profile.achievementMask=(1<<ArenaCodex.AchievementCount)-1;
+            for(int hero=2;hero<HeroRules.Count;hero++){
+                int prior=Profile.credits;
+                if(!hud.VerifySmokeHeroPanel(hero,true)||Profile.credits!=prior-HeroRules.Cost(hero)){Debug.LogError("EMBER SMOKE FAIL: hero purchase and menu "+hero);Application.Quit(117);yield break;}
+                yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"34-hero-"+hero+".png"));
+                Restart();if(RunHero!=hero||Player.Weapon.Mode!=HeroRules.StartForm(hero)||Vitality.Capacity!=Profile.StartingHp+HeroRules.Hp(hero)||Relics.WardReady!=(Profile.StartingWard||HeroRules.Ward(hero))){Debug.LogError("EMBER SMOKE FAIL: hero starter "+hero);Application.Quit(118);yield break;}
+                if(hero==4){EnemyContact(Player.transform.position,34);int beforeHeal=Vitality.Hp;RegisterKill();if(Vitality.Hp!=beforeHeal+2){Debug.LogError("EMBER SMOKE FAIL: reaper heal");Application.Quit(119);yield break;}}
+                if(hero==6){int beforeGem=Rules.Gems;CollectGem(Player.transform.position);if(Rules.Gems!=beforeGem+2){Debug.LogError("EMBER SMOKE FAIL: alchemist gem");Application.Quit(120);yield break;}if(state==State.PerkChoice)SelectPerk(Relics.OfferedAt(0));}
+                GameTime=15;Die("QA");if(Profile.Records(0,0,0,hero).Length!=1){Debug.LogError("EMBER SMOKE FAIL: hero ranking "+hero);Application.Quit(121);yield break;}
+            }
+            var restoredHero=JsonUtility.FromJson<EmberProfile>(JsonUtility.ToJson(Profile));restoredHero.Repair();
+            if(restoredHero.selectedHero!=6||!restoredHero.HeroUnlocked(2)||!restoredHero.HeroUnlocked(6)||restoredHero.Records(0,0,0,6).Length!=1){Debug.LogError("EMBER SMOKE FAIL: class JSON save");Application.Quit(122);yield break;}
+            Debug.Log("EMBER V3 HERO PASS: all six class panels, purchase, starter form/HP/ward, reaper heal, alchemist gem, immutable run, guard hidden recovery, isolated record and JSON");
             Debug.Log("EMBER MOBILE PASS: safe edge, automatic target acquisition, shop enforced and persistent heart applied");
             Debug.Log("EMBER vitality PASS: dash, health 100/66/11/51/0, iframe, boss recovery, full restart, void");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);

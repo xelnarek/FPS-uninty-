@@ -335,7 +335,16 @@ namespace EmberArena
             MenuButton(panel.transform,"WRÓĆ DO KUŹNI",new Vector2(0,-189),new Vector2(300,43),Slate,Ice,OpenWorkshop);
             heroCard.SetActive(false);
         }
-        void OpenHeroes(){if(!game.AtRest)return;heroPage=game.Profile.selectedHero;shopCard.SetActive(false);heroCard.SetActive(true);RefreshHeroes();ReflowMenu();}
+        void OpenHeroes(){if(!game.AtRest)return;heroPage=game.Profile.selectedHero;menuCard.SetActive(false);shopCard.SetActive(false);heroCard.SetActive(true);RefreshHeroes();ReflowMenu();}
+        public bool VerifySmokeHeroPanel(int hero,bool buy){
+            if(!game.SmokeMode||!game.AtRest||hero<0||hero>=HeroRules.Count)return false;
+            OpenHeroes();heroPage=hero;RefreshHeroes();
+            bool wasUnlocked=game.Profile.HeroUnlocked(hero);int credits=game.Profile.credits;
+            var button=heroAction.transform.parent.GetComponent<Button>();
+            if(!button.interactable||!heroCard.activeSelf||!VerifySmokeMenuBounds()||!heroName.text.Contains(HeroRules.Name(hero).ToUpperInvariant()))return false;
+            button.onClick.Invoke();
+            return game.Profile.selectedHero==hero&&game.Profile.HeroUnlocked(hero)&&game.Profile.credits==credits-(!wasUnlocked&&buy?HeroRules.Cost(hero):0)&&heroAction.text=="WYBRANO"&&!button.interactable;
+        }
         void RefreshHeroes(){
             var p=game.Profile;bool unlocked=p.HeroUnlocked(heroPage),selected=p.selectedHero==heroPage;
             int achievement=HeroRules.RequiredAchievement(heroPage);bool earned=achievement<0||p.HasAchievement(achievement);
