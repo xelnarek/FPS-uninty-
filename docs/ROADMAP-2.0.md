@@ -1,0 +1,19 @@
+# Ember Abyss – kierunek 2.0 (Android / Unity)
+
+Stan bazowy: Unity 1.10.2, Main `d095e9918e5b1c18ab9bb5faf195c06dcdf7b1f3`. Natomiast V3 Kotlin i LOBO Adventure 3D są odrębnymi projektami. Nie importujemy do tej gry ich kodu bez przemyślanej adaptacji. Podpis APK Unity ma pozostać zgodny z wydaniami 1.9.0 i 1.10.1 (com.xelnarek.emberabyss); nie publikujemy klucza ani nie wymuszamy odinstalowania.
+
+## Etap 1 – grywalność
+- 1.11.0: pięć rzeczywistych, aktywowanych w próbie ewolucji istniejących form na podstawie kombinacji darów, przewodnik w arsenale, wskazanie domknięcia kombinacji, unikatowe zachowanie pocisków i testy resetu/puli. Trzy dobrowolne pakty z jawnymi kosztami w tej samej próbie. Dalsza praca: dodatkowe klątwy, aktywne zdolności sześciu klas i Ultimate, mutacje elit, balans PD / trudności. Nie traktować tego etapu jako ukończonego bez testów rzeczywistej rozgrywki i APK.
+- Już istnieją: 6 klas + Wędrowiec, 11 darów, trzy sygnety, 4 formy specjalne, podstawowe kombinacje piętna i zmiany formy, sklep PD, poziomy, bestiariusz, wydarzenia i tryby. Nie dublować.
+
+## Etap 2 – klimat
+Poczytalność (czytelne rozróżnienie halucynacji od obrażeń, możliwość ograniczenia efektów), bóstwa obserwujące z zewnątrz, żywa architektura, wielofazowi bossowie, sekrety i historia. Istnieje już mgła 3D i rytuał Lewiatana; nowe mechaniki nie zastępują działających.
+
+## Etap 3 – areny
+Katedra Otchłani (ołtarze), Zatopione Miasto (przypływy), Biblioteka Szaleństwa (zmienna geometria), Serce Lewiatana (pulsujące pułapki), Czarny Kosmos (grawitacja). Wspólny bezpieczny obrys, odzyskanie po spadnięciu, sprawdzenie spawnów i ścieżek dla każdej areny.
+
+## Etap 4 – oprawa
+Więcej rozpoznawalnych sylwetek i zachowań, animowane dłonie, ograniczona budżetowo dynamika świetlna, efekty pokonania zależne od formy, wejścia bossów, interaktywne menu 3D. Zachować czytelność, tryb ograniczonego ruchu i dostępność na ekranie dotykowym.
+
+## Etap 5 – technologia (ciągła)
+Prawdziwy pomiar FPS na fizycznym Androidzie, budżety baterii/pamięci i puli, rozkład sterowania, kompatybilny podpis APK, kopie/zapisy postaci i test migracji. Automatyczny licznik FPS nie jest dowodem testu fizycznego urządzenia.

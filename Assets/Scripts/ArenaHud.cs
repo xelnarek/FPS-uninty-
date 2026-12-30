@@ -12,7 +12,7 @@ namespace EmberArena
         int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1,menuBest=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
         static readonly Color Ink=new Color(.025f,.023f,.061f,.96f),Slate=new Color(.118f,.122f,.205f),
             Gold=new Color(1,.65f,.24f),Ice=new Color(.38f,.94f,.87f);
-        readonly Text[] perkNames=new Text[RelicRules.Count],perkEffects=new Text[RelicRules.Count],training=new Text[EmberProfile.Skills];
+        readonly Text[] perkNames=new Text[RelicRules.Count],perkEffects=new Text[RelicRules.Count],perkEvolution=new Text[RelicRules.Count],training=new Text[EmberProfile.Skills];
         readonly Button[] perkChoices=new Button[RelicRules.Count],trainingButtons=new Button[EmberProfile.Skills];
         readonly string[] talents={"ŻAR","LEKKI KROK","PRZYCIĄGANIE","REFLEKS","ŻNIWA"};
         readonly string[] perks={"WĘDROWIEC","REZONANS","SKUPIENIE","SZYBKOSTRZAŁ","KONDENSATOR","TARCZA OTCHŁANI","DANINA","POGŁOS","ODWET","FALOCHRON","SÓL GŁĘBIN"};
@@ -24,11 +24,13 @@ namespace EmberArena
         readonly Text[] settingsTabs=new Text[3];
         Text capSetting,introSetting;
         int optionPage,frameCap;
-        Text sigilPage,redraw,heroShortcut;
+        Text sigilPage,redraw,heroShortcut,pactSwitch,perkSubtitle;
+        readonly Text[] pactButtons=new Text[3];
+        public bool PactMode{get;private set;}
         bool sigils;
         float riskUntil;
         readonly string[] runeNames={"PROROK","ISKROWNIK","KRWAWNIK"};
-        readonly string[] runeHints={"Dwa przelosowania darów zamiast jednego.","Po klejnocie masz 1,65 s na salwę z 4 dodatkowymi ostrzami.","Klejnot pod presją przywraca 4 PŻ."};
+        readonly string[] runeHints={"Dwa przelosowania darów zamiast jednego.","Po klejnocie: 1,65 s na salwę z +4 ostrzami.","Klejnot pod presją przywraca 4 PŻ."};
         public void RiskPickup(){riskUntil=game.GameTime+.8f;}
         bool confirmRefund;
         Text refund;
@@ -193,9 +195,16 @@ namespace EmberArena
             detailCard.SetActive(false);
             perkCard=Panel(overlay.transform,"Perk deck",Mid,Mid,Vector2.zero,new Vector2(792,400),Ink).gameObject;
             perkTitle=Label(perkCard.transform,"WYBIERZ DAR",29,ivory,new Vector2(0,155),new Vector2(740,45));perkTitle.fontStyle=FontStyle.Bold;
-            Label(perkCard.transform,"Losowany zestaw w każdej próbie. Wybór działa do śmierci.",15,Ice,new Vector2(0,120),new Vector2(740,30));
+            perkSubtitle=Label(perkCard.transform,"Dobieraj dary parami. Ewolucje działają do końca próby.",15,Ice,new Vector2(0,120),new Vector2(740,30));
             redraw=MenuButton(perkCard.transform,"",new Vector2(0,-137),new Vector2(400,55),Slate,Ice,game.Redraw);
             redraw.fontSize=16;
+            pactSwitch=MenuButton(perkCard.transform,"PAKTY",new Vector2(215,-137),new Vector2(240,55),new Color(.23f,.075f,.12f),Gold,TogglePacts);pactSwitch.fontSize=16;
+            for(int i=0;i<pactButtons.Length;i++){
+                var kind=(PactKind)(i+1);
+                pactButtons[i]=MenuButton(perkCard.transform,(i+1)+"  "+PactRules.Name(kind)+"\n\n"+PactRules.Terms(kind),new Vector2((i-1)*250,-18),new Vector2(239,126),new Color(.23f,.075f,.12f),ivory,()=>game.SelectPact(kind));
+                pactButtons[i].fontSize=15;pactButtons[i].transform.parent.gameObject.SetActive(false);
+            }
+            pactSwitch.transform.parent.gameObject.SetActive(false);
             for(int i=0;i<perks.Length;i++){
                 int k=i;Color hue=i%3==0?Gold:i%3==1?Ice:new Color(.8f,.64f,1);
                 var tile=Panel(perkCard.transform,perks[i],Mid,Mid,new Vector2((i%3-1)*250,i<3?36:-99),new Vector2(239,126),Slate);
@@ -207,6 +216,8 @@ namespace EmberArena
                 perkNames[i]=Label(tile.transform,"",15,hue,new Vector2(0,-1),new Vector2(230,25));
                 perkNames[i].fontStyle=FontStyle.Bold;
                 perkEffects[i]=Label(tile.transform,effectsText[i],14,ivory,new Vector2(0,-33),new Vector2(225,45));
+                perkEvolution[i]=Label(tile.transform,"",10,Gold,new Vector2(72,35),new Vector2(92,43));
+                perkEvolution[i].fontStyle=FontStyle.Bold;perkEvolution[i].raycastTarget=false;
             }
             perkCard.SetActive(false);safeRoot.gameObject.SetActive(false);UpdateMenuLayout();
         }
@@ -222,9 +233,9 @@ namespace EmberArena
         void ShowDetails(int page)
         {
             menuCard.SetActive(false);detailCard.SetActive(true);
-            bool settings=page==2;detailTitle.text=settings?"USTAWIENIA":"ARSENAŁ / PIĘĆ FORM";
+            bool settings=page==2;detailTitle.text=settings?"USTAWIENIA":"ARSENAŁ / EWOLUCJE";
             SetPage(settings?optionPage:-1);
-            if(!settings)detailBody.text="1   SZTYLETY      Krótki nacisk to salwa. Przytrzymaj, aby siać ogień.\n2   LANCA      Przebija mrok od poziomu II.\n3   SIERP      Przecina wrogie kule od poziomu III.\n4   GWIAZDA      Cztery promienie od poziomu III.\n5   OKO BURZY      Eksplozja obszarowa od poziomu IV.\n\nPuść spust obok wroga. Klejnot do 5 m od niego daje +3 PD.\nF lub UNIK tuż przed ciosem wzmacnia kontrę o 50%.\nQ lub ZMIANA przełącza dostępne formy.";
+            if(!settings)detailBody.text="Dobierz dary, by ewoluować odblokowaną formę:\nSZTYLETY: Skupienie II + Szybkostrzał → +20% mocy\nLANCA II: Skupienie + Sól Głębin → bliźniaczy promień\nSIERP III: Wędrowiec + Danina → 9 szerokich ostrzy\nGWIAZDA III: Pogłos + Szybkostrzał → 6 promieni\nOKO IV: Odwet + Rezonans II → wybuch 3,2 m\n\nQ / ZMIANA: formy. Salwa: krótki nacisk.\nKlejnot przy wrogu +3 PD. UNIK przed ciosem → kontra.";
             detailBody.rectTransform.anchoredPosition=settings?new Vector2(0,-153):new Vector2(0,25);
             detailBody.rectTransform.sizeDelta=settings?new Vector2(610,55):new Vector2(610,225);
             RefreshSettings();
@@ -447,7 +458,7 @@ namespace EmberArena
             for(int i=0;i<perks.Length;i++){int rank=r.Rank((PerkKind)i);if(rank>0)a.Append(perks[i]).Append(" ×").Append(rank).AppendLine();}
             if(a.Length==0)a.AppendLine("Brak aktywnych darów.");
             a.AppendLine().AppendLine("RELIKTY CZASOWE");bool active=false;string[] names={"Zasłona","Przyspieszenie","Grawitacja"};for(int i=0;i<3;i++){float left=r.Remaining((RelicKind)i);if(left>0){active=true;a.Append(names[i]).Append(" / ").Append(Mathf.CeilToInt(left)).AppendLine(" s");}}if(!active)a.AppendLine("Brak aktywnych reliktów.");
-            statsDary.text=a.ToString();statsRun.text="CZAS  "+game.GameTime.ToString("0.0")+" s\nETAP  "+game.Stages.Stage+"/5 / FALA "+game.WaveNumber+"\nRANGA  "+RunRanking.Rank(game.RankedScore)+" / "+game.RankedScore+" PKT\nPŻ  "+game.Vitality.Hp+" / "+game.Vitality.Capacity+"\nPOKONANI  "+game.Score.Kills+" / BOSSY "+game.Rewards.Bosses+"\nKLEJNOTY  "+game.Rules.Gems+" / MOC "+game.Rules.Level+"\nNAJLEPSZA SERIA  ×"+game.Score.PeakCombo+"\nDARY WYBRANE  "+r.Picks+"\nPD DO ZAPISU  "+game.Rewards.Preview(game.GameTime);ReflowMenu();
+            statsDary.text=a.ToString();statsRun.text="CZAS  "+game.GameTime.ToString("0.0")+" s\nETAP  "+game.Stages.Stage+"/5 / FALA "+game.WaveNumber+"\nRANGA  "+RunRanking.Rank(game.RankedScore)+" / "+game.RankedScore+" PKT\nPŻ  "+game.Vitality.Hp+" / "+game.Vitality.Capacity+"\nPOKONANI  "+game.Score.Kills+" / BOSSY "+game.Rewards.Bosses+"\nKLEJNOTY  "+game.Rules.Gems+" / MOC "+game.Rules.Level+"\nNAJLEPSZA SERIA  ×"+game.Score.PeakCombo+"\nDARY WYBRANE  "+r.Picks+"\nPD DO ZAPISU  "+game.Rewards.Preview(game.GameTime)+(r.Pact==PactKind.None?"":"\n"+PactRules.Name(r.Pact)+"\n"+PactRules.Terms(r.Pact));ReflowMenu();
         }
         public bool VerifySmokeStats(){if(!game.SmokeMode)return false;OpenRunStats();return statsCard.activeSelf&&statsRun.text.Contains("RANGA")&&statsDary.text.Contains("RELIKTY")&&VerifySmokeMenuBounds();}
         void BuildCodex(){
@@ -734,6 +745,7 @@ namespace EmberArena
             float alpha=Mathf.Clamp01(left/.11f);var tint=new Color(1,.86f,.36f,alpha);
             criticalCaption.color=tint;for(int i=0;i<criticalMarker.Length;i++)criticalMarker[i].color=tint;
         }
+        public bool VerifySmokeEvolution(string expected)=>game.SmokeMode&&modeLabel.text==expected;
         public bool VerifySmokeVitality(int hp)=>game.SmokeMode&&healthText.text.Contains(hp+" / "+game.Vitality.Capacity)&&(game.Player.ReduceMotion||damageVignette.color.a>0);
         public void MarkGem(){gemPulse=.34f;}
                 public bool SmokeHomingPress(bool pressed){
@@ -762,7 +774,7 @@ namespace EmberArena
             for(int i=0;i<4;i++){reticle[i].rectTransform.anchoredPosition=i==0?new Vector2(-gap,0):i==1?new Vector2(gap,0):i==2?new Vector2(0,-gap):new Vector2(0,gap);reticle[i].color=hitPulse>0?new Color(1,.48f,.12f):modeTint;}
             gemFeedback.color=new Color(.2f,1,.65f,gemPulse/.34f);
             Number(clock,Mathf.FloorToInt(time*1000),ref shown);Number(best,Mathf.FloorToInt(record*1000),ref shownBest);int value=Mathf.FloorToInt(record*1000);if(menuBest!=value){menuBest=value;if(game.RunMode==0&&game.RunDifficulty==0&&game.RunHero==0&&game.SelectedMode==0&&game.SelectedDifficulty==0&&game.Profile.selectedHero==0)recordLabel.text="REKORD PŻ  "+record.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" s   /   KLASYK "+game.ClassicBest.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" s";}
-            int currentMode=(int)game.Player.Weapon.Mode;if(currentMode!=lastMode){lastMode=currentMode;modeLabel.text=game.Player.Weapon.ModeName;}
+            int currentMode=(int)game.Player.Weapon.Mode+(game.Player.Weapon.Evolved?EvolutionRules.Forms:0);if(currentMode!=lastMode){lastMode=currentMode;modeLabel.text=game.Player.Weapon.ModeName;modeLabel.color=game.Player.Weapon.Evolved?Gold:new Color(.95f,.77f,.46f);}
             if(time>=threatAt||time==0){threatAt=time+.12f;var pl=game.Player.transform;Vector3 v=game.Pool.Threats(pl.position,pl.forward,pl.right);threatLabel.text=(v.x>.15f?"◀ LEWA  ":"")+(v.z>.15f?"▼ TYŁ  ":"")+(v.y>.15f?"PRAWA ▶":"");}
             UpdateFlow(time);
             var score=game.Score;int edge=Mathf.CeilToInt(ArenaControlRules.EdgeDanger(game.Player.transform.position.x,game.Player.transform.position.z)*10f);
@@ -770,8 +782,8 @@ namespace EmberArena
                 comboBar.color=score.Overdrive?Gold:Ice;
             }
             if(lastEdge!=edge){lastEdge=edge;edgeWarning.text=edge>0?(game.Player.SafeArena?"BARIERA ARENY":"UWAGA / KRAWĘDŹ ARENY"):"";edgeWarning.color=new Color(1,.34f,.12f,.35f+edge*.065f);}
-            var effects=game.Relics;int veil=Mathf.CeilToInt(effects.Remaining(RelicKind.Veil)),haste=Mathf.CeilToInt(effects.Remaining(RelicKind.Haste)),gravity=Mathf.CeilToInt(effects.Remaining(RelicKind.Gravity));int status=veil+32*haste+1024*gravity+32768*effects.Picks+(effects.WardReady?16384:0);
-            if(lastRelic!=status){lastRelic=status;relicText.text="PERKI  "+effects.Picks+(effects.WardReady?"  /  TARCZA":"  /  RELIKTY")+"\n"+(veil>0?"OSŁONA "+veil+"s  ":"")+(haste>0?"PĘD "+haste+"s  ":"")+(gravity>0?"MAGNES "+gravity+"s":"");}
+            var effects=game.Relics;int veil=Mathf.CeilToInt(effects.Remaining(RelicKind.Veil)),haste=Mathf.CeilToInt(effects.Remaining(RelicKind.Haste)),gravity=Mathf.CeilToInt(effects.Remaining(RelicKind.Gravity));int status=veil+32*haste+1024*gravity+32768*effects.Picks+(effects.WardReady?16384:0)+((int)effects.Pact<<24);
+            if(lastRelic!=status){lastRelic=status;relicText.text="PERKI  "+effects.Picks+(effects.Pact!=PactKind.None?"  /  "+PactRules.ShortName(effects.Pact):effects.WardReady?"  /  TARCZA":"  /  RELIKTY")+"\n"+(veil>0?"OSŁONA "+veil+"s  ":"")+(haste>0?"PĘD "+haste+"s  ":"")+(gravity>0?"MAGNES "+gravity+"s":"");}
             var boss=game.Pool.ActiveBoss;int hp=boss?Mathf.CeilToInt(boss.HealthFraction*100):-1;
             string phase=boss?boss.PhaseLabel:"";
             if(phase!=previousPhase){phaseLabel.text=phase;previousPhase=phase;}
@@ -842,7 +854,32 @@ namespace EmberArena
             }
         }
         void OnDestroy(){if(damageSprite)Destroy(damageSprite);if(damageTexture)Destroy(damageTexture);}
+        public void TogglePacts(){
+            if(PactMode){ShowPerks();return;}
+            if(!game.Relics.PactsAvailable||!perkCard.activeSelf)return;
+            PactMode=true;perkTitle.text="ZAWIERASZ PAKT?";perkSubtitle.text="Jeden pakt na próbę. Premia i cena działają do końca.";
+            for(int i=0;i<perkChoices.Length;i++)perkChoices[i].gameObject.SetActive(false);
+            foreach(var button in pactButtons)button.transform.parent.gameObject.SetActive(true);
+            redraw.transform.parent.gameObject.SetActive(false);pactSwitch.transform.parent.gameObject.SetActive(true);
+            ((RectTransform)pactSwitch.transform.parent).anchoredPosition=new Vector2(0,-137);
+            pactSwitch.text="WRÓĆ DO DARÓW";
+        }
+        public bool VerifySmokePactPanel(){
+            if(!game.SmokeMode||!pactSwitch.transform.parent.gameObject.activeSelf||!game.Relics.PactsAvailable)return false;
+            pactSwitch.transform.parent.GetComponent<Button>().onClick.Invoke();if(!PactMode||!pactButtons[0].transform.parent.gameObject.activeSelf)return false;
+            pactSwitch.transform.parent.GetComponent<Button>().onClick.Invoke();if(PactMode||!game.Relics.PactsAvailable)return false;
+            pactSwitch.transform.parent.GetComponent<Button>().onClick.Invoke();
+            return PactMode&&pactButtons[1].transform.parent.gameObject.activeSelf&&pactButtons[2].transform.parent.gameObject.activeSelf&&VerifySmokeMenuBounds();
+        }
+        public bool VerifySmokePactSelect(){if(!game.SmokeMode||!PactMode)return false;pactButtons[0].transform.parent.GetComponent<Button>().onClick.Invoke();return !PactMode&&game.Relics.Pact==PactKind.Blood;}
+        public bool VerifySmokePactStatus()=>game.SmokeMode&&relicText.text.Contains("KREW");
         public void ShowPerks(){
+            PactMode=false;perkSubtitle.text="Dobieraj dary parami. Ewolucje działają do końca próby.";
+            foreach(var button in pactButtons)button.transform.parent.gameObject.SetActive(false);
+            bool available=game.Relics.PactsAvailable;pactSwitch.transform.parent.gameObject.SetActive(available);
+            ((RectTransform)pactSwitch.transform.parent).anchoredPosition=new Vector2(215,-137);
+            pactSwitch.text=(game.Player.TouchMode?"":"[P] ")+"PAKTY";
+            redraw.transform.parent.gameObject.SetActive(true);((RectTransform)redraw.transform.parent).anchoredPosition=new Vector2(available?-125:0,-137);
             redraw.text=game.Relics.CanReroll?(game.Player.TouchMode?"":"[TAB]   ")+"ZMIEŃ DARY   /   "+game.Relics.Rerolls:"BRAK PRZELOSOWAŃ";
             redraw.transform.parent.GetComponent<Button>().interactable=game.Relics.CanReroll;
             int total=game.Relics.OfferedCount;perkTitle.text=total==1?"WYBIERZ DAR":"WYBIERZ 1 Z "+total+" DARÓW";
@@ -857,17 +894,20 @@ namespace EmberArena
                 button.interactable=game.Relics.CanChoose(kind);
                 perkNames[i].text=(slot+1)+"   "+perks[i]+(rank==0?"":"  ×"+rank);
                 perkEffects[i].text=i==4&&!game.Rules.HomingEnabled?"Zwrot ładunku za zabójstwo\nod III poziomu mocy":effectsText[i];
+                int mask=game.Relics.EvolutionUnlocks(kind),count=0;string shortName="";
+                for(int form=0;form<EvolutionRules.Forms;form++)if((mask&(1<<form))!=0){count++;shortName=EvolutionRules.ShortName((FocusMode)form);}
+                perkEvolution[i].text=count==0?"":count==1?"EWOLUCJA\n"+shortName:"EWOLUCJE\n×"+count;
                 rect.localScale=Vector3.one;
             }
             safeRoot.gameObject.SetActive(false);overlay.SetActive(true);menuCard.SetActive(false);
-            trainingCard.SetActive(false);shopCard.SetActive(false);detailCard.SetActive(false);perkCard.SetActive(true);
+            trainingCard.SetActive(false);shopCard.SetActive(false);detailCard.SetActive(false);perkCard.SetActive(true);ReflowMenu();
         }
         public void ScreenState(string text,string action,bool display)
         {
             bool death=display&&game.AtRest&&!game.MainMenu;
             deathWash.gameObject.SetActive(death&&!game.Player.ReduceMotion);
             if(deathWash.gameObject.activeSelf){deathUntil=Time.unscaledTime+.55f;deathWash.color=new Color(.35f,.012f,.06f,.38f);}
-            safeRoot.gameObject.SetActive(!display);overlay.SetActive(display);UpdateMenuLayout();if(display){RefreshAccount();trainingCard.SetActive(false);shopCard.SetActive(false);rankingCard.SetActive(false);statsCard.SetActive(false);codexCard.SetActive(false);heroCard.SetActive(false);menuCard.SetActive(true);detailCard.SetActive(false);perkCard.SetActive(false);reason.text=text;actionLabel.text=action;if(game.MainMenu&&(game.SelectedMode!=0||game.SelectedDifficulty!=0))RefreshRunOptions(true);}
+            if(!display)PactMode=false;safeRoot.gameObject.SetActive(!display);overlay.SetActive(display);UpdateMenuLayout();if(display){RefreshAccount();trainingCard.SetActive(false);shopCard.SetActive(false);rankingCard.SetActive(false);statsCard.SetActive(false);codexCard.SetActive(false);heroCard.SetActive(false);menuCard.SetActive(true);detailCard.SetActive(false);perkCard.SetActive(false);reason.text=text;actionLabel.text=action;if(game.MainMenu&&(game.SelectedMode!=0||game.SelectedDifficulty!=0))RefreshRunOptions(true);}
         }
     }
 }
