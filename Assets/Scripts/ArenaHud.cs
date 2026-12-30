@@ -29,7 +29,7 @@ namespace EmberArena
         Image verseCard;
         readonly Text[] sealMarkers=new Text[3];
         int previousVerse=-1;
-        Vector2 captionArea;int captionLayout=-2;bool captionsFit;
+        Vector2 captionArea,captionThumbPosition;RectTransform captionThumb;int captionLayout=-2;bool captionsFit;
         static readonly string[] bellDialogue={"Słyszysz dzwon? Nie liczy godzin. Liczy tych, którzy jeszcze oddychają.","A jednak bije dwa razy. Przecież nikogo tu ze mną nie ma.","Pod katedrą śpi morze. Zostawiono mi klucz. Tobie zostawiono wybór.","Weź moją tarczę. Tylko nie patrz, czyja twarz jest po drugiej stronie.","Wypuściłeś moje dzieci. Dawno już nie polowały w świetle.","To nie jest echo. Pod kamieniem ktoś oddycha razem ze mną.","Tak długo dzwoniłem, aż wreszcie nauczyłeś się otwierać drzwi.","Nie ma żadnych drzwi. To ja jestem przejściem."};
         static readonly string[] bellSpeakers={"DZWONNIK","STRAŻNIK ISKRY","DZWONNIK","DZWONNIK","MATKA GŁĘBI","STRAŻNIK ISKRY","DZWONNIK","STRAŻNIK ISKRY"};
         static readonly string[] bellTitles={"I    /   Puste wieże","II   /   Głosy w krypcie","III  /   Srebrna tarcza","IV  /   Sześć par skrzydeł","V   /   Przejście"};
@@ -165,6 +165,7 @@ namespace EmberArena
             }
             touch=new GameObject("Touch controls",typeof(RectTransform),typeof(CanvasGroup));touchGroup=touch.GetComponent<CanvasGroup>();touch.transform.SetParent(safeRoot,false);RetroRenderer.Stretch(touch.GetComponent<RectTransform>());
             moveZone=DragZone(touch.transform,"RUCH",new Vector2(0,0),new Vector2(.47f,.68f),MobileHoldTrigger.Kind.Move,player,new Color(.3f,.6f,.7f,.012f));
+            captionThumb=moveZone.GetComponent<MobileHoldTrigger>().ThumbBase;
             lookZone=DragZone(touch.transform,"KAMERA",new Vector2(.47f,0),new Vector2(1,.68f),MobileHoldTrigger.Kind.Look,player,new Color(.3f,.6f,.7f,.008f));
             ButtonZone(touch.transform,"ATAK",new Vector2(.91f,.24f),new Vector2(108,96),MobileHoldTrigger.Kind.Fire,player);
             ButtonZone(touch.transform,"MOC",new Vector2(.78f,.15f),new Vector2(110,66),MobileHoldTrigger.Kind.Homing,player);
@@ -955,6 +956,7 @@ namespace EmberArena
             if(touch.activeSelf){
                 // Include even the currently locked Ultimate. Reserve actual button corners
                 // and visible joystick/camera artwork, not the transparent drag surfaces.
+                foreach(var box in CaptionLayout.TouchArtwork(w,h,game.Player.TouchLayout))list.Add(box);
                 foreach(var button in touchButtons)list.Add(ToCaptionBox(button));
                 foreach(Transform child in moveZone)if(child is RectTransform r)list.Add(ToCaptionBox(r));
                 foreach(Transform child in lookZone)if(child is RectTransform r)list.Add(ToCaptionBox(r));
@@ -970,8 +972,9 @@ namespace EmberArena
             if(!verseCard||!edgeWarning||!touch||!safeRoot)return;
             var size=safeRoot.rect.size;if(size.x<1||size.y<1)return;
             int layout=touch.activeSelf?game.Player.TouchLayout:-1;
-            if(!force&&size==captionArea&&layout==captionLayout)return;
-            captionArea=size;captionLayout=layout;
+            Vector2 thumbPosition=captionThumb?captionThumb.anchoredPosition:Vector2.zero;
+            if(!force&&size==captionArea&&layout==captionLayout&&thumbPosition==captionThumbPosition)return;
+            captionArea=size;captionLayout=layout;captionThumbPosition=thumbPosition;
             var blockers=CaptionObstacles();
             captionsFit=CaptionLayout.TryPlace(size.x,size.y,blockers,out var card,out var warning);
             if(!captionsFit)return;
@@ -991,6 +994,15 @@ namespace EmberArena
             foreach(var reserved in CaptionObstacles())if(card.Overlaps(reserved,4)||warning.Overlaps(reserved,4))return false;
             return verse.preferredHeight<=verse.rectTransform.rect.height+1&&verseName.preferredHeight<=verseName.rectTransform.rect.height+1&&
                 edgeWarning.preferredHeight<=edgeWarning.rectTransform.rect.height+1&&!verseCard.raycastTarget&&!verse.raycastTarget;
+        }
+        // A QA frame changes Canvas render mode and its resolved transforms. Reflow
+        // and assert on the actual compositor layout, not merely the pre-capture HUD.
+        public bool VerifyCaptureCaptionLayout(){
+            if(!game.SmokeMode||!game.Playing||!verseCard.gameObject.activeInHierarchy)return true;
+            ReflowCaptions(true);Canvas.ForceUpdateCanvases();
+            bool valid=VerifyCaptionRects();
+            if(!valid)Debug.LogError("EMBER CAPTION CAPTURE: "+safeRoot.rect.size+" card="+HudRect(verseCard.rectTransform)+" edge="+HudRect(edgeWarning.rectTransform));
+            return valid;
         }
         public bool VerifySmokeCaptionLayout(){
             if(!game.SmokeMode||!verseCard.gameObject.activeSelf||!EventSystem.current)return false;
@@ -1016,7 +1028,8 @@ namespace EmberArena
                 game.Bell.SetVoice(oldVoice);game.Player.SetTouchLayout(oldLayout);ApplyTouchLayout();SetTouch(oldTouch);ultimateButton.gameObject.SetActive(oldUlt);
                 verseName.text=oldName;verse.text=oldLine;edgeWarning.text=oldWarning;SetSafeRoot(safeRoot,safe,screen);Canvas.ForceUpdateCanvases();ReflowCaptions(true);
             }
-            return valid;
+            Canvas.ForceUpdateCanvases();
+            return valid&&VerifyCaptionRects();
         }
         bool VerifySanityLayout(){
             var sanity=HudRect(sanityPanel.rectTransform);var health=HudRect(healthPanel.rectTransform);

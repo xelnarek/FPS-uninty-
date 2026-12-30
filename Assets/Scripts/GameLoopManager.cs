@@ -636,6 +636,8 @@ namespace EmberArena
                 }
                 Canvas.ForceUpdateCanvases();hud.ReflowMenu();Canvas.ForceUpdateCanvases();
                 if(!hud.VerifySmokeMenuBounds()){Debug.LogError("EMBER SMOKE FAIL: menu outside safe area");Application.Quit(43);return;}
+                if(!hud.VerifyCaptureCaptionLayout()){Debug.LogError("EMBER SMOKE FAIL: captions overlap in compositor");Application.Quit(187);return;}
+                if(path.EndsWith("44-bell-fork.png",StringComparison.Ordinal))Debug.Log("EMBER CAPTION COMPOSITOR PASS: actual composed frame layout");
                 uiCamera.Render();RenderTexture.active=rt;
                 var frame=new Texture2D(1280,720,TextureFormat.RGB24,false);frame.ReadPixels(new Rect(0,0,1280,720),0,0);frame.Apply();
                 File.WriteAllBytes(path,frame.EncodeToPNG());Destroy(frame);
@@ -643,7 +645,7 @@ namespace EmberArena
                 RenderTexture.active=previous;
                 for(int i=0;i<canvases.Length;i++){var c=canvases[i];c.renderMode=priorMode[i];c.worldCamera=priorCamera[i];c.planeDistance=priorDistance[i];}
                 foreach(var e in layerMap)e.Key.layer=e.Value;
-                uiCamera.targetTexture=null;rt.Release();Destroy(rt);Destroy(cameraObject);Canvas.ForceUpdateCanvases();hud.ReflowMenu();
+                uiCamera.targetTexture=null;rt.Release();Destroy(rt);Destroy(cameraObject);Canvas.ForceUpdateCanvases();hud.ReflowMenu();if(!hud.VerifyCaptureCaptionLayout()){Debug.LogError("EMBER SMOKE FAIL: caption geometry after compositor restore");Application.Quit(188);}
             }
         }
         void BuildArena()

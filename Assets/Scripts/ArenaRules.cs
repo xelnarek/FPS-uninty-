@@ -868,6 +868,17 @@ namespace EmberArena
         const float Gap=6, Margin=8;
         static readonly float[] CardWidths={326,300,280,260,240,220,200};
         static readonly float[] WarningWidths={280,260,240,220,200};
+        // The labels and resting ring have fixed anchors even if canvas transforms
+        // are temporarily unresolved or reparented to the QA compositor camera.
+        public static CaptionBox[] TouchArtwork(float w,float h,int layout)
+        {
+            bool left=ArenaControlRules.Layout(layout)==1;
+            float moveX=w*(left?.765f:.235f),lookX=w*(left?.265f:.735f),y=h*.34f;
+            return new[]{new CaptionBox(moveX-80,y-126,160,28),
+                new CaptionBox(moveX-50,y-105,100,100),
+                new CaptionBox(lookX-80,y+41,160,28)};
+        }
+
         static bool Find(float w,float h,float width,float height,float targetY,System.Collections.Generic.IList<CaptionBox> blocked,out CaptionBox result)
         {
             result=default;if(w<width+2*Margin||h<height+2*Margin)return false;

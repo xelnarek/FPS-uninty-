@@ -30,3 +30,5 @@ Prawdziwy pomiar FPS na fizycznym Androidzie, budżety baterii/pamięci i puli, 
 - 1.19.1 (w przygotowaniu): dynamiczne rozmieszczenie napisów Dzwonu i ostrzeżenia krawędzi w obszarze bez przycisków; testy czterech układów dotykowych i obszaru z wcięciami. Kontrolki nie zmieniają położenia.
 
 - 1.20.0 – Echo postaci. Przenośna kopia profilu, podgląd importu i lokalne cofnięcie. Osobny test odrzucania uszkodzonych danych oraz test natywnego interfejsu. Do weryfikacji pozostaje schowek na fizycznym telefonie i stały podpis przyszłych wydań Androida.
+
+- 1.20.1 (w przygotowaniu): test i reflow napisów także w końcowym compositorze QA; jawna rezerwa koła joysticka, napisów RUCH/KAMERA oraz dynamiczne odświeżanie przy przesuwaniu gałki. Bez zmian mechaniki i profilu.
