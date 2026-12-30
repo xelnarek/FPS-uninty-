@@ -2,6 +2,16 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.20.0 – Echo postaci
+
+**Przed zmianą telefonu lub reinstalacją** otwórz Ustawienia → Profil w menu głównym lub po śmierci. Wybierz **Kopiuj kod**, wklej go do swoich notatek i sprawdź, czy zaczyna się od `EMBER1.`. Sam schowek może zostać wyczyszczony przez system.
+
+Na drugim urządzeniu skopiuj cały kod. Ustawienia → Profil → **Wklej kod** pokażą obecny i przywracany poziom oraz PD. **Anuluj** zostawia bieżący stan, a **Zastąp profil** wczytuje kopię. **Poprzedni profil** przywraca stan sprzed ostatniego importu po kolejnym potwierdzeniu. Ta lokalna kopia znika przy odinstalowaniu aplikacji.
+
+Kod obejmuje rozwój, bohaterów, zakupy, rekordy, osiągnięcia i Kronikę. Sterowanie i grafika zostają na urządzeniu. Grę w toku trzeba wcześniej zakończyć. Gra odczytuje schowek dopiero po naciśnięciu przycisku wklejania. Kod nie jest szyfrowany. Suma kontrolna służy wykrywaniu uszkodzeń przy kopiowaniu.
+
+Wersje 1.19.x i starsze nie oferują eksportu. Nowy APK podpisany innym kluczem nie zaktualizuje tamtej instalacji w miejscu. Nie usuwaj jej, jeżeli zależy Ci na dotychczasowym zapisie.
+
 ## 1.19.0 – Dzwon pod katedrą
 
 Po 12 sekundach na arenie pojawia się fioletowe oko. Wbiegnij w nie w ciągu 14 sekund, a potem w ciągu 10 sekund wybierz jedną pieczęć. Możesz też ominąć wydarzenie bez kary. Kolejne wezwania dzieli 52 sekundy czasu gry.

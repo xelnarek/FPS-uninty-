@@ -40,6 +40,39 @@ namespace EmberArena
             if(SmokeMode)return;
             PlayerPrefs.SetString(ProfileKey,JsonUtility.ToJson(Profile));PlayerPrefs.Save();
         }
+        const string RollbackKey="emberarena.echo.rollback.v1";
+        string smokeRollback;
+        public string PreviousEcho=>SmokeMode?smokeRollback:PlayerPrefs.GetString(RollbackKey,"");
+        public string ExportEcho(){
+            if(!AtRest)return null;
+            var archive=new EchoArchive{format=1,profile=Profile,best=best,classic=classicBest};
+            return archive.Valid()?EchoTransfer.Pack(JsonUtility.ToJson(archive)):null;
+        }
+        public bool PreviewEcho(string code,out EchoArchive archive){
+            archive=null;
+            if(!AtRest||!EchoTransfer.TryUnpack(code,out var json))return false;
+            try{
+                var candidate=JsonUtility.FromJson<EchoArchive>(json);
+                if(candidate==null||!candidate.Valid())return false;
+                candidate.profile.Repair();
+                archive=candidate;return true;
+            }catch(ArgumentException){return false;}
+        }
+        public bool RestoreEcho(EchoArchive candidate){
+            if(!AtRest||candidate==null||!candidate.Valid())return false;
+            string rollback=ExportEcho();
+            if(string.IsNullOrEmpty(rollback))return false;
+            // Keep the exact previous snapshot, including the separately saved time records.
+            if(SmokeMode)smokeRollback=rollback;
+            else{
+                PlayerPrefs.SetString(RollbackKey,rollback);
+                PlayerPrefs.SetString(ProfileKey,JsonUtility.ToJson(candidate.profile));
+                PlayerPrefs.SetFloat(BestKey,candidate.best);
+                PlayerPrefs.SetFloat(ClassicBestKey,candidate.classic);
+                PlayerPrefs.Save();
+            }
+            Profile=candidate.profile;best=candidate.best;classicBest=candidate.classic;return true;
+        }
         public bool SpendEcho(int index){
             if(!AtRest||!Profile.Spend(index))return false;
             SaveProfile();return true;
@@ -577,6 +610,12 @@ namespace EmberArena
             }
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"45-chronicle.png"));
             Debug.Log("EMBER BELL PASS: shader, voices, both paths, protection, homing pair, chronicle");
+            if(!hud.VerifyEchoPreview()){Debug.LogError("EMBER SMOKE FAIL: profile preview or cancel");Application.Quit(184);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"46-echo-transfer.png"));
+            if(!hud.VerifyEchoRestore()){Debug.LogError("EMBER SMOKE FAIL: profile import or rollback");Application.Quit(185);yield break;}
+            Restart();
+            if(ExportEcho()!=null||PreviewEcho(smokeRollback,out _)){Debug.LogError("EMBER SMOKE FAIL: profile transfer mid-run");Application.Quit(186);yield break;}
+            Debug.Log("EMBER TRANSFER PASS: corrupt input, preview, cancel, restore, rollback and active run guard");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.

@@ -22,7 +22,9 @@ namespace EmberArena
         GameObject trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard;Text heroName,heroDetail,heroStatus,heroAction;int heroPage;Text codexSummary,codexPageText,codexTitleButton;int codexTab,codexPage;readonly Text[] codexName=new Text[5],codexDetail=new Text[5],codexStatus=new Text[5];readonly GameObject[] codexRows=new GameObject[5];Text modeSelect,difficultySelect,rankingBody,rankingHint,statsDary,statsRun,fpsLabel,fpsText;
         Text ultimateStatus,ultimateCaption,heroPowerDetail;Image ultimateButton;int lastPowerKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil;
         Text[][] settingsPages;
-        readonly Text[] settingsTabs=new Text[3];
+        readonly Text[] settingsTabs=new Text[4];
+        Text echoSummary,echoStatus,echoCopy,echoPaste,echoUndo,echoConfirm,echoCancel;
+        EchoArchive pendingEcho;
         Text bellVoice,verse,verseName;
         Image verseCard;
         readonly Text[] sealMarkers=new Text[3];
@@ -291,17 +293,72 @@ namespace EmberArena
             bellVoice=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{
                 game.Bell.SetVoice(!game.Bell.VoiceOn);RefreshSettings();
             });
-            string[] names={"OBRAZ","STEROWANIE","DŹWIĘK I INTRO"};
+            BuildTransfer();
+            string[] names={"OBRAZ","STEROWANIE","DŹWIĘK I INTRO","PROFIL"};
             for(int i=0;i<names.Length;i++){
                 int tab=i;
-                settingsTabs[i]=MenuButton(detailCard.transform,names[i],new Vector2((i-1)*205,139),new Vector2(198,46),Slate,Ice,()=>SetPage(tab));
-                settingsTabs[i].fontSize=16;
+                settingsTabs[i]=MenuButton(detailCard.transform,names[i],new Vector2((i-1.5f)*154,139),new Vector2(150,46),Slate,Ice,()=>SetPage(tab));
+                settingsTabs[i].fontSize=15;
             }
             settingsPages=new[]{
                 new[]{qualityText,darknessText,capSetting,fpsText,motionText,paletteText,sanitySetting},
                 new[]{sensitivityText,fovText,invertText,aimText,layoutText,opacityText,guardText},
-                new[]{volumeText,ambientText,introSetting,bellVoice}
+                new[]{volumeText,ambientText,introSetting,bellVoice},new Text[0]
             };
+        }
+        void BuildTransfer(){
+            var parent=detailCard.transform;
+            echoSummary=Label(parent,"",19,Gold,new Vector2(0,79),new Vector2(600,44));
+            echoStatus=Label(parent,"",17,ivory,new Vector2(0,22),new Vector2(600,64));
+            echoCopy=MenuButton(parent,"KOPIUJ KOD",new Vector2(-154,-42),new Vector2(298,46),Gold,Ink,CopyEcho);
+            echoPaste=MenuButton(parent,"WKLEJ KOD",new Vector2(154,-42),new Vector2(298,46),Slate,Ice,()=>PasteEcho(false));
+            echoUndo=MenuButton(parent,"POPRZEDNI PROFIL",new Vector2(0,-97),new Vector2(300,42),Slate,Ice,()=>PasteEcho(true));
+            echoCancel=MenuButton(parent,"ANULUJ",new Vector2(154,-75),new Vector2(298,48),Slate,ivory,()=>TransferPage(true));
+            echoConfirm=MenuButton(parent,"ZASTĄP PROFIL",new Vector2(-154,-75),new Vector2(298,48),new Color(.49f,.12f,.09f),ivory,ConfirmEcho);
+            TransferPage(false);
+        }
+        void TransferPage(bool show){
+            pendingEcho=null;
+            echoStatus.gameObject.SetActive(show);echoSummary.gameObject.SetActive(show);
+            echoConfirm.transform.parent.gameObject.SetActive(false);echoCancel.transform.parent.gameObject.SetActive(false);
+            bool enabled=show&&game.AtRest;
+            echoPaste.transform.parent.gameObject.SetActive(enabled);echoCopy.transform.parent.gameObject.SetActive(enabled);
+            echoUndo.transform.parent.gameObject.SetActive(enabled&&!string.IsNullOrEmpty(game.PreviousEcho));
+            if(!show)return;
+            var p=game.Profile;
+            echoSummary.text="POZIOM "+p.Level+"    /    "+p.experience+" PD    /    ZGONY "+p.deaths;
+            echoStatus.text=enabled?"Skopiuj kod i zapisz go poza grą przed odinstalowaniem.\nNa drugim urządzeniu skopiuj ten sam kod i wybierz WKLEJ KOD.":"Zakończ próbę, aby przenieść swój profil.";
+        }
+        void CopyEcho(){
+            string code=game.ExportEcho();
+            if(string.IsNullOrEmpty(code)){echoStatus.text="Nie udało się utworzyć kopii. Profil pozostał bez zmian.";return;}
+            GUIUtility.systemCopyBuffer=code;
+            echoStatus.text="Kod w schowku. Wklej go do swoich notatek.\nSchowek może zostać automatycznie wyczyszczony.";
+        }
+        void PasteEcho(bool undo){
+            if(!game.AtRest)return;
+            ShowEchoPreview(undo?game.PreviousEcho:GUIUtility.systemCopyBuffer);
+        }
+        bool ShowEchoPreview(string code){
+            if(!game.PreviewEcho(code,out var candidate)){
+                echoStatus.text="Nie rozpoznano kodu. Skopiuj go w całości, od EMBER1.\nProfil pozostał bez zmian.";return false;
+            }
+            pendingEcho=candidate;
+            echoCopy.transform.parent.gameObject.SetActive(false);echoPaste.transform.parent.gameObject.SetActive(false);
+            echoUndo.transform.parent.gameObject.SetActive(false);
+            echoConfirm.transform.parent.gameObject.SetActive(true);echoCancel.transform.parent.gameObject.SetActive(true);
+            var p=candidate.profile;
+            echoSummary.text="POZIOM "+game.Profile.Level+"  →  "+p.Level+"      /      "+game.Profile.experience+"  →  "+p.experience+" PD";
+            echoStatus.text="Wczytać profil postaci „"+HeroRules.Name(p.selectedHero)+"”?   Pokonani  "+p.totalKills+
+                "\nZastąpisz obecny postęp. Ostatnią zmianę możesz cofnąć.";
+            return true;
+        }
+        void ConfirmEcho(){
+            if(pendingEcho==null)return;
+            bool ok=game.RestoreEcho(pendingEcho);
+            TransferPage(true);
+            if(ok)RefreshAccount();
+            echoStatus.text=ok?"Profil przywrócony. Opcja POPRZEDNI PROFIL przywróci stary zapis.":"Przywrócenie nie powiodło się. Profil pozostał bez zmian.";
         }
         void StoreOption(string key,int value){
             if(game.SmokeMode)return;
@@ -313,6 +370,8 @@ namespace EmberArena
         }
         void SetPage(int page){
             if(page>=0)optionPage=page;
+            pendingEcho=null;
+            TransferPage(page==3);
             for(int i=0;i<settingsPages.Length;i++){
                 var title=settingsTabs[i];
                 title.transform.parent.gameObject.SetActive(page>=0);
@@ -327,7 +386,8 @@ namespace EmberArena
                     t.fontSize=15;t.rectTransform.sizeDelta=r.sizeDelta-new Vector2(10,4);
                 }
             }
-            if(page>=0)detailBody.text=page==0?"Powidoki i szepty można wyłączyć; poczytalność pozostaje częścią gry.":page==1?
+            if(page==3)detailBody.text="Kod przenosi rozwój, zakupy i rekordy. Ustawienia zostają na urządzeniu.";
+            else if(page>=0)detailBody.text=page==0?"Powidoki i szepty można wyłączyć; poczytalność pozostaje częścią gry.":page==1?
                 "Przesuń palcem po wolnym polu, aby obrócić kamerę.":"Prolog można też uruchomić ręcznie z menu głównego.";
         }
         void RefreshSettings(){
@@ -576,6 +636,30 @@ namespace EmberArena
         public bool VerifySmokeRanking(){if(!game.SmokeMode)return false;OpenRanking();return rankingCard.activeSelf&&game.Profile.topRuns.Length>0&&rankingBody.text.Contains(game.Profile.topRuns[0].score+" PKT");}
         void OpenWorkshop(){if(!game.AtRest)return;heroCard.SetActive(false);codexCard.SetActive(false);rankingCard.SetActive(false);menuCard.SetActive(false);trainingCard.SetActive(false);shopCard.SetActive(true);RefreshWorkshop();}
         public void OpenSmokeSigils(){if(game.SmokeMode){sigils=true;OpenWorkshop();}}
+        public bool VerifyEchoPreview(){
+            if(!game.SmokeMode||!game.AtRest)return false;
+            codexCard.SetActive(false);ShowDetails(2);SetPage(3);ReflowMenu();
+            var prior=game.Profile;
+            string original=game.ExportEcho();
+            if(original==null||ShowEchoPreview(original+"!")||!game.PreviewEcho(original,out var incoming))return false;
+            incoming.profile.experience+=500;incoming.profile.credits+=75;
+            string code=EchoTransfer.Pack(JsonUtility.ToJson(incoming));
+            if(!ShowEchoPreview(code)||game.Profile!=prior||!echoConfirm.transform.parent.gameObject.activeInHierarchy)return false;
+            echoCancel.transform.parent.GetComponent<Button>().onClick.Invoke();
+            return game.Profile==prior&&pendingEcho==null&&ShowEchoPreview(code)&&VerifySmokeMenuBounds();
+        }
+        public bool VerifyEchoRestore(){
+            if(!game.SmokeMode||pendingEcho==null)return false;
+            var prior=game.Profile;
+            echoConfirm.transform.parent.GetComponent<Button>().onClick.Invoke();
+            if(game.Profile.experience!=prior.experience+500||game.Profile.credits!=prior.credits+75||
+                !echoUndo.transform.parent.gameObject.activeInHierarchy||!game.Profile.KnowsVerse(4))return false;
+            echoUndo.transform.parent.GetComponent<Button>().onClick.Invoke();
+            echoConfirm.transform.parent.GetComponent<Button>().onClick.Invoke();
+            return game.Profile.experience==prior.experience&&game.Profile.credits==prior.credits&&
+                game.Profile.selectedHero==prior.selectedHero&&game.Profile.variantRuns.Length==prior.variantRuns.Length&&
+                game.Profile.bellLore==prior.bellLore&&game.Profile.achievementMask==prior.achievementMask;
+        }
         public bool VerifyBellCodex(){
             if(!game.SmokeMode||!game.AtRest)return false;
             OpenCodex();codexTab=2;codexPage=0;RefreshCodex();
