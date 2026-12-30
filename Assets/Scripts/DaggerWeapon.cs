@@ -98,7 +98,10 @@ namespace EmberArena
             Part(a,forms[2],"Reaper spindle",a.Gem,brass,new Vector3(0,.025f,.055f),new Vector3(.26f,.42f,.26f),new Vector3(45,0,0));
             t=spinners[3];
             Part(a,t,"Hammered star medallion",a.ImpactStar,brass,new Vector3(0,.005f,.06f),Vector3.one*.089f,new Vector3(-28,0,0));
-            Part(a,t,"Ember star inlay",a.ImpactStar,handMaterial,new Vector3(0,.012f,.056f),Vector3.one*.063f,new Vector3(-28,0,23));
+            // Offset along the actual medallion normal: the former gap was
+            // only 0.000245 m, effectively coplanar under the URP depth test.
+            var starFace=Quaternion.Euler(-28,0,0)*Vector3.back;
+            Part(a,t,"Ember star inlay",a.ImpactStar,handMaterial,new Vector3(0,.005f,.06f)+starFace*.012f,Vector3.one*.063f,new Vector3(-28,0,23));
             for(int i=0;i<4;i++){var r=Quaternion.Euler(0,0,90*i);
                 Part(a,t,"Solar filament",a.Dagger,a.Metal,new Vector3(0,.005f,.05f)+r*Vector3.up*.075f,new Vector3(.12f,.22f,.12f),new Vector3(0,0,90*i));
             }
@@ -107,6 +110,11 @@ namespace EmberArena
             Part(a,t,"Bronze gyroscope cage",a.IrisRim,brass,new Vector3(0,.039f,.055f),new Vector3(.105f,.068f,.105f),new Vector3(52,0,37));
             Part(a,t,"Obsidian gyroscope cage",a.IrisRim,a.Metal,new Vector3(0,.039f,.055f),new Vector3(.116f,.075f,.116f),new Vector3(-40,0,-50));
             Part(a,t,"Ion filament",a.IrisRim,handMaterial,new Vector3(0,.039f,.055f),new Vector3(.086f,.021f,.086f),new Vector3(90,0,0));
+        }
+        public bool VerifySmokeFocusLayers(){
+            if(!game.SmokeMode||!spinners[3])return false;
+            var basePlate=spinners[3].Find("Hammered star medallion");var face=spinners[3].Find("Ember star inlay");
+            return basePlate&&face&&Vector3.Dot(face.localPosition-basePlate.localPosition,basePlate.localRotation*Vector3.back)>.009f;
         }
         public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=recoil=castPulse=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();}
         void ApplyLevel()

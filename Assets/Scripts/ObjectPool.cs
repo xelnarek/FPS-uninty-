@@ -279,6 +279,7 @@ namespace EmberArena
         }
         readonly RiftBolt[] bolts=new RiftBolt[4];
         float nextBolt;
+        public int ActiveRiftBolts{get{int n=0;foreach(var b in bolts)if(b!=null&&b.Active)n++;return n;}}
         public bool CastBolt(EnemyBase source){
             var target=game.Player.transform.position;
             var gap=target-source.transform.position;gap.y=0;

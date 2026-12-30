@@ -350,6 +350,9 @@ namespace EmberArena
         static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         static float Clamp(float v,float min,float max)=>Math.Max(min,Math.Min(max,Finite(v)?v:min));
         public static int MobileTarget(int quality)=>quality<=0?360:quality==1?810:1080;
+        public static float ShadowDistance(int quality,bool mobile)=>quality<=0?0:mobile?(quality>=2?18:0):quality==1?22:38;
+        public static int UrpLightBudget(int quality,bool mobile)=>quality<=0?(mobile?1:2):quality==1?(mobile?2:4):4;
+        public static int DepthBits(int quality,bool universal,bool mobile)=>quality>=2||(universal&&quality==1)?24:16;
         public static int BudgetHeight(int requested,int screenWidth,int screenHeight){
             int h=Math.Max(2,Math.Min(requested,Math.Max(2,screenHeight/2*2))/2*2);
             while(h>2&&(long)MobileDisplayRules.RenderWidth(h,screenWidth,screenHeight,true)*h>MobilePixels)h-=2;
