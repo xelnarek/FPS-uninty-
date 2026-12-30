@@ -713,6 +713,21 @@ namespace EmberArena
         public bool TakePulse(){bool result=pulse;pulse=false;return result;}
     }
 
+    // Visual progression of the beings beyond the arena; no combat or RNG dependencies.
+    public static class WatcherRules
+    {
+        public const int Count=2;
+        public const float Radius=46f, MaxReach=17f;
+        public static float Angle(int index)=>index<=0?-12f:148f;
+        static float Valid(float x,float fallback)=>float.IsNaN(x)||float.IsInfinity(x)?fallback:x;
+        public static float Arousal(float seconds,float sanity,bool boss)
+        {
+            seconds=Math.Max(0,Valid(seconds,0));sanity=Math.Max(0,Math.Min(100,Valid(sanity,100)));
+            return Math.Min(1f,.32f+Math.Min(.37f,seconds/240f)+(100f-sanity)*.0022f+(boss?.14f:0f));
+        }
+        public static float Motion(float seconds,bool reduced)=>reduced?0f:Math.Max(0,Valid(seconds,0));
+    }
+
     // Shared HUD slot metrics: measured from the top of the safe area.
     public static class SanityHudLayout
     {

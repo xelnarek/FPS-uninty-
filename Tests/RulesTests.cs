@@ -6,6 +6,12 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        Check(WatcherRules.Count==2&&WatcherRules.Radius-WatcherRules.MaxReach>ArenaRules.Radius,"watchers beyond safe arena");
+        Check(WatcherRules.Angle(0)!=WatcherRules.Angle(1)&&WatcherRules.Angle(-1)==WatcherRules.Angle(0)&&WatcherRules.Angle(9)==WatcherRules.Angle(1),"watchers valid anchors");
+        Check(WatcherRules.Arousal(0,100,false)>.2f&&WatcherRules.Arousal(90,100,false)>WatcherRules.Arousal(0,100,false),"watcher wakes gradually");
+        Check(WatcherRules.Arousal(90,20,true)>WatcherRules.Arousal(90,100,false)&&WatcherRules.Arousal(1000,0,true)<=1f,"eldritch attention capped");
+        Check(WatcherRules.Arousal(float.NaN,float.NaN,false)==WatcherRules.Arousal(0,100,false),"invalid visual signal");
+        Check(WatcherRules.Motion(90,true)==0f&&WatcherRules.Motion(90,false)==90f,"reduced motion is static");
         foreach(bool touchLayout in new[]{false,true}){
             float healthBottom=SanityHudLayout.HealthY(touchLayout)+19;
             float sanityTop=SanityHudLayout.SanityY(touchLayout)-SanityHudLayout.SanityHeight*.5f;
@@ -396,6 +402,6 @@ static class RulesTests
         Check(EliteRules.ContactDamage(34,EliteAffix.Blood)==43&&EliteRules.ContactDamage(int.MaxValue,EliteAffix.Blood)==int.MaxValue&&EliteRules.ContactDamage(0,EliteAffix.Blood)==0,"blood damage bounded");
         Check(EliteRules.ExtraDrops(EliteAffix.None)==0&&EliteRules.ExtraDrops(EliteAffix.Blood)==2&&EliteRules.Warning(EliteAffix.Frenzy)>EliteRules.Warning(EliteAffix.None),"elite reward and readable warning");
         Check(EliteRules.Valid(EnemyKind.VeilBoss,EliteAffix.Blood)==EliteAffix.None&&EliteRules.Valid(EnemyKind.SkullI,(EliteAffix)99)==EliteAffix.None,"invalid mutation safely downgraded");
-        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites and sanity PASS");
+        Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity and watchers PASS");
     }
 }
