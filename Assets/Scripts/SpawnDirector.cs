@@ -21,10 +21,10 @@ namespace EmberArena
             new SpawnEvent(1.5f,EnemyKind.SkullI,85),new SpawnEvent(3.2f,EnemyKind.Squid,25),new SpawnEvent(7,EnemyKind.SkullI,180,2),
             new SpawnEvent(15,EnemyKind.SkullI,105,4),new SpawnEvent(22,EnemyKind.Squid,205),
             new SpawnEvent(28,EnemyKind.SkullII,290,2),new SpawnEvent(35,EnemyKind.SkullI,150,5),
-            new SpawnEvent(40,EnemyKind.Spider,335),new SpawnEvent(46,EnemyKind.Wraith,80),
+            new SpawnEvent(40,EnemyKind.Spider,335),new SpawnEvent(43,EnemyKind.Shatterling,265),new SpawnEvent(46,EnemyKind.Wraith,80),
             new SpawnEvent(52,EnemyKind.Centipede,240),new SpawnEvent(59,EnemyKind.RiftMoth,30,4),
             new SpawnEvent(66,EnemyKind.SkullI,190,6),new SpawnEvent(70,EnemyKind.VeilBoss,325),new SpawnEvent(76,EnemyKind.BellPriest,10,1),
-            new SpawnEvent(82,EnemyKind.Maw,270),new SpawnEvent(90,EnemyKind.Centipede,160),
+            new SpawnEvent(82,EnemyKind.Maw,270),new SpawnEvent(88,EnemyKind.AbyssKnight,155),new SpawnEvent(90,EnemyKind.Centipede,160),
             new SpawnEvent(97,EnemyKind.SkullII,310,5),new SpawnEvent(103,EnemyKind.SkullI,60,7),
             new SpawnEvent(105,EnemyKind.OracleBoss,70),new SpawnEvent(113,EnemyKind.Spider,210,2),new SpawnEvent(119,EnemyKind.Squid,15),
             new SpawnEvent(125,EnemyKind.Centipede,340,1),new SpawnEvent(132,EnemyKind.SkullII,120,7)};
@@ -77,7 +77,7 @@ namespace EmberArena
         Vector3 Position(EnemyKind kind,float angle)
         {
             float radius=kind==EnemyKind.Squid?21.5f:kind==EnemyKind.VeilBoss||kind==EnemyKind.OracleBoss?17f:kind==EnemyKind.Centipede?19f:kind==EnemyKind.Wraith||kind==EnemyKind.BellPriest?19.5f:22.3f;
-            float y=kind==EnemyKind.Spider?.55f:kind==EnemyKind.Maw?.8f:kind==EnemyKind.RiftMoth?2.9f:kind==EnemyKind.BellPriest?1.8f:kind==EnemyKind.Wraith?2.9f:kind==EnemyKind.Squid?2.3f:kind==EnemyKind.Centipede?-.4f:1.55f;
+            float y=kind==EnemyKind.Shatterling?.85f:kind==EnemyKind.AbyssKnight?1.25f:kind==EnemyKind.Spider?.55f:kind==EnemyKind.Maw?.8f:kind==EnemyKind.RiftMoth?2.9f:kind==EnemyKind.BellPriest?1.8f:kind==EnemyKind.Wraith?2.9f:kind==EnemyKind.Squid?2.3f:kind==EnemyKind.Centipede?-.4f:1.55f;
             Vector3 p=Vector3.zero;for(int attempt=0;attempt<6;attempt++){float a=(angle+deck.Jitter(3)+attempt*65)*Mathf.Deg2Rad;p=new Vector3(Mathf.Cos(a)*radius,y,Mathf.Sin(a)*radius);Vector3 diff=p-game.Player.transform.position;diff.y=0;if(diff.sqrMagnitude>=144)break;}return p;
         }
     }

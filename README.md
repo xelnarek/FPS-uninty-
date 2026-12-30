@@ -2,6 +2,9 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.6.0 — Strażnicy popiołu
+
+Dwa nowo zaprojektowane typy demonów inspirowane mechanikami wersji 2: pękacz (czytelny promień zapowiadanego wybuchu, ucieczka lub zniszczenie przed samozniszczeniem) oraz rycerz Otchłani (kierunkowa garda, odsłaniany rdzeń na plecach i sygnalizowana szarża). Kapłan dzwonu daje pobliskim demonom widoczną aurę ochrony: osłabia trafienia w korpus, lecz nie w słaby punkt; aura nie chroni bossów i nie kumuluje się. 15 typów, niezmienione limity spawnu i system nagród.
 ## 1.5.1 — Prawdziwa otchłań
 
 Podczas gry domyślnie znika jasne niebo; dalekie arkady toną w czarnej mgle, a światło magicznej rękawicy wydobywa pobliską posadzkę i sylwetki. Trzy tryby ciemności (Klasyczna, Otchłań, Głębia) w opcjach, niezależne od jakości grafiki. Zagęszczanie mgły przy wzroście presji jest ograniczone, a ostrzeżenia kierunkowe w ciemności działają z 12 zamiast 8 metrów. Uniki, asysta, bariera, balans życia, etapy i Kuźnia nie zmieniają się. Menu oraz animowany prolog zachowują własne oświetlenie. Efekt świetlny ataku nadal respektuje ograniczenie ruchu.
