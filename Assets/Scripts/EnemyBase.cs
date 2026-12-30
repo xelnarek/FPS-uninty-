@@ -32,6 +32,26 @@ namespace EmberArena
         protected Renderer MainRenderer;GameObject warning;
         protected AudioSource Loop;
         protected float Age,Telegraph,Flash;
+        public Vector3 Travel {get;private set;}
+        float chill, brand, stagger;
+        public bool WeaponHit(FocusMode mode,float power,EnemyHitbox box,Vector3 where){
+            float previous=Health;
+            bool detonate=brand>0&&mode!=FocusMode.EmberStar;
+            Hit(power*(detonate?1.45f:1),box,where);
+            if(Active&&Health>=previous)return false;
+            if(detonate){
+                brand=0;Game.Pool.Impact(where,Assets.ProjectileAmber,1.35f);
+                Game.Pool.Sparks(where,7);Game.Audio.Play(Sfx.CriticalHit,where,.52f,.72f,true);
+            }
+            if(Active){
+                if(mode==FocusMode.EmberStar)brand=2.2f;
+                if(BossTitle==null&&Kind!=EnemyKind.Centipede){
+                    if(mode==FocusMode.Scythe||(box&&box.isWeakPoint&&Game.Relics.Rank(PerkKind.Salt)>0))chill=.85f;
+                    if(mode==FocusMode.StormOrb)stagger=.32f;
+                }
+            }
+            return true;
+        }
         protected float Health;
         public EnemyKind Kind {get;private set;}
         public bool Active {get;private set;}
@@ -64,7 +84,7 @@ namespace EmberArena
         public void Spawn(Vector3 p)
         {
             transform.SetPositionAndRotation(p,Quaternion.identity);
-            Active=true;Enraged=false;gameObject.SetActive(true);Age=0;deflectAt=0;Telegraph=.95f;Flash=0;Health=HP;
+            Travel=Vector3.zero;brand=chill=stagger=0;Active=true;Enraged=false;gameObject.SetActive(true);Age=0;deflectAt=0;Telegraph=.95f;Flash=0;Health=HP;
             if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.volume=.25f*Game.Audio.SfxVolume;Loop.Play();}
             OnSpawn();Face(new Vector3(Game.Player.transform.position.x,p.y,Game.Player.transform.position.z),1);warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
         }
@@ -73,12 +93,17 @@ namespace EmberArena
             if(!Active)return;
             Age+=dt;if(Loop&&Mathf.Abs(Loop.volume-.25f*Game.Audio.SfxVolume)>.001f)Loop.volume=.25f*Game.Audio.SfxVolume;Telegraph=Mathf.Max(0,Telegraph-dt);Flash=Mathf.Max(0,Flash-dt);
             // A stable body does not need a material property upload every frame.
-            bool animateTint=Telegraph>0||Flash>0||Enraged;
-            if(MainRenderer&&(animateTint||tintActive)){MainRenderer.GetPropertyBlock(block);block.SetColor(Emission,Telegraph>0?new Color(1.7f,.06f,.025f)*(1.1f+.35f*Mathf.Sin(Age*25)):Flash>0?new Color(2.8f,1.8f,.8f):Enraged?new Color(1.45f,.13f,.04f)*(1+.18f*Mathf.Sin(Age*9)):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
+            brand=Mathf.Max(0,brand-dt);chill=Mathf.Max(0,chill-dt);stagger=Mathf.Max(0,stagger-dt);
+            bool animateTint=Telegraph>0||Flash>0||Enraged||brand>0||chill>0||stagger>0;
+            if(MainRenderer&&(animateTint||tintActive)){MainRenderer.GetPropertyBlock(block);block.SetColor(Emission,Telegraph>0?new Color(1.7f,.06f,.025f)*(1.1f+.35f*Mathf.Sin(Age*25)):Flash>0?new Color(2.8f,1.8f,.8f):
+                stagger>0?new Color(.6f,.2f,1):brand>0?new Color(1.55f,.39f,.025f)*(1+.3f*Mathf.Sin(Age*21)):
+                chill>0?new Color(.03f,.67f,.33f):Enraged?new Color(1.45f,.13f,.04f)*(1+.18f*Mathf.Sin(Age*9)):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
             tintActive=animateTint;
             if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/.95f);warning.transform.localScale=new Vector3(radius,1,radius);return;}
             Vector3 from=transform.position;
-            Step((BossTitle==null?dt*Game.ArenaEvents.EnemySpeed:dt)*RunOptions.EnemyTempo(Game.RunDifficulty));
+            if(stagger<=0)Step((BossTitle==null?dt*Game.ArenaEvents.EnemySpeed:dt)*RunOptions.EnemyTempo(Game.RunDifficulty)*(chill>0?.52f:1));
+            if(!Active)return;
+            if(dt>.0001f)Travel=Vector3.Lerp(Travel,Vector3.ClampMagnitude((transform.position-from)/dt,13f),Mathf.Min(1,dt*15));
             if(WindingUp){
                 if(!warning.activeSelf)warning.SetActive(true);
                 var p=transform.position;

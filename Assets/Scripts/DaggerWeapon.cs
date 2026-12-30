@@ -197,7 +197,10 @@ namespace EmberArena
                 game.Pool.SpawnDagger(camera.position+dir*.65f,dir,false,FocusRules.Strength(Mode),i==0,Mode);
             }
             EchoVolley();recoil=1;Pulse();game.Audio.Play(Mode==FocusMode.StormOrb||Mode==FocusMode.Lance?Sfx.HomingShot:Sfx.ShotgunShot,player.transform.position,.7f,Mode==FocusMode.StormOrb?.56f:Mode==FocusMode.EmberStar?1.35f:Mode==FocusMode.Lance?.8f:1.04f,true);
-            game.Pool.Sparks(camera.position+camera.forward*1.3f,Mode==FocusMode.Lance?4:9);player.Kick(Mode==FocusMode.Lance?1.2f:.9f);
+            game.Pool.Sparks(camera.position+camera.forward*1.3f,Mode==FocusMode.Lance?4:9);player.Kick(Mode==FocusMode.Lance?1.4f:Mode==FocusMode.StormOrb?1.85f:Mode==FocusMode.Scythe?.95f:.58f);
+            var flare=Mode==FocusMode.Lance?game.Assets.ProjectileCyan:Mode==FocusMode.StormOrb?game.Assets.ProjectileViolet:
+                Mode==FocusMode.Scythe?game.Assets.ProjectileGreen:game.Assets.ProjectileAmber;
+            game.Pool.Impact(camera.position+camera.forward*1.1f-camera.up*.18f+camera.right*.19f,flare,player.ReduceMotion?.12f:.32f);
         }
         void Burst()
         {

@@ -7,6 +7,7 @@ namespace EmberArena
     {
         GameLoopManager game;GameObject mesh,tracer;Light glow;RetroAssets style;Renderer shardRenderer,tracerRenderer;Vector3 formScale;public Vector3 Direction {get;private set;}
         public bool VisibleTracer=>tracer&&tracer.activeInHierarchy&&tracer.transform.localScale.y>.06f&&shardRenderer.sharedMaterial==style.ProjectileCore;
+        EnemyBase pierced; FocusMode shotForm;
         bool homing,scythe,lance,star,orb;MeshFilter shape;float age,damage;public int PoolIndex {get;set;}=-1;
         // Cast buffers are shared by the sequential pool update. A dense swarm
         // retries with a larger buffer since NonAlloc does not sort contacts.
@@ -15,7 +16,7 @@ namespace EmberArena
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shape=mesh.GetComponent<MeshFilter>();shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.MeshObject(transform,"Tapered unlit projectile streak",assets.Dagger,assets.ProjectileEmber,Vector3.zero);tracer.transform.localRotation=Quaternion.Euler(90,0,0);tracerRenderer=tracer.GetComponent<Renderer>();shardRenderer.shadowCastingMode=tracerRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;if(!Application.isMobilePlatform)glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
         public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers)
-        {transform.position=p;Direction=d.normalized;homing=guided;scythe=form==FocusMode.Scythe;damage=power*game.Score.DamageScale*game.Profile.Power*(game.Dash.Riposte>0?1.5f:1f);age=0;
+        {pierced=null;shotForm=form;transform.position=p;Direction=d.normalized;homing=guided;scythe=form==FocusMode.Scythe;damage=power*game.Score.DamageScale*game.Profile.Power*(game.Dash.Riposte>0?1.5f:1f);age=0;
             if(glow){glow.enabled=light;glow.color=guided?new Color(.72f,.2f,1):game.Rules.Level==4?new Color(.15f,.9f,1):game.Rules.Level==3?new Color(.68f,.24f,1):game.Rules.Level==2?new Color(1,.54f,.08f):new Color(1,.13f,.04f);}
             lance=form==FocusMode.Lance;star=form==FocusMode.EmberStar;orb=form==FocusMode.StormOrb;
             shape.sharedMesh=orb?style.Gem:star?style.ImpactStar:scythe?style.Crescent:style.Dagger;
@@ -28,9 +29,12 @@ namespace EmberArena
             transform.rotation=Quaternion.LookRotation(Direction);gameObject.SetActive(true);}
         public void Tick(float dt)
         {
-            age+=dt;Vector3 p=transform.position;
+            age+=dt;Trace(dt);
+        }
+        void Trace(float dt){
+            Vector3 p=transform.position;
             if(homing&&age>dt){EnemyBase e=game.Pool.NearestEnemy(p);if(e)Direction=Vector3.RotateTowards(Direction,(e.Aim-p).normalized,9*dt,0).normalized;}
-            float speed=homing?32f:lance?62f:orb?22f:star?50f:46f;
+            float speed=MobileAssistRules.ProjectileSpeed(shotForm,homing);
             float distance=speed*dt,radius=orb?.24f:star?.10f:scythe?.145f:lance?.092f:.065f;
             // A sphere cast alone ignores colliders containing its origin, including
             // an enemy already touching the hand. Sweep from the eye on first tick.
@@ -51,7 +55,7 @@ namespace EmberArena
                 }
                 for(int i=0;i<n;i++){
                     var candidate=candidates[i];
-                    if(!candidate||!candidate.TryGetComponent<EnemyHitbox>(out var box)||!box.Owner.Active)continue;
+                    if(!candidate||!candidate.TryGetComponent<EnemyHitbox>(out var box)||!box.Owner.Active||box.Owner==pierced)continue;
                     float gap=(candidate.bounds.center-source).sqrMagnitude;
                     if(gap<best){best=gap;chosen=box;where=source;}
                 }
@@ -68,7 +72,7 @@ namespace EmberArena
                     var h=results[i];var hit=h.collider;if(!hit||h.distance>=best)continue;
                     bool arena=hit.gameObject==game.Arena;
                     hit.TryGetComponent<EnemyHitbox>(out var box);
-                    if(!arena&&(!box||!box.Owner.Active))continue;
+                    if(!arena&&(!box||!box.Owner.Active||box.Owner==pierced))continue;
                     best=h.distance;chosen=box;floor=arena;where=h.point;
                 }
             }
@@ -86,7 +90,13 @@ namespace EmberArena
                 EnemyBase direct=chosen?chosen.Owner:null;
                 if(chosen){
                     int kills=game.Score.Kills;
-                    chosen.Owner.Hit(damage,chosen,where);
+                    bool through=lance&&pierced==null&&direct.BossTitle==null;
+                    if(direct.WeaponHit(shotForm,damage,chosen,where)&&through){
+                        // Re-sweep this frame once, excluding every collider of the first victim.
+                        pierced=direct;damage*=.65f;
+                        game.Pool.Impact(where,style.ProjectileCyan,.96f);
+                        game.Pool.Sparks(where,5);Trace(dt);return;
+                    }
                     if(game.Rules.RefundHoming(homing&&game.Score.Kills>kills,game.Relics.Refunds))
                         game.Audio.Play(Sfx.GemChime,where,.25f,1.4f);
                 }else{game.Pool.Sparks(where,1);if(lance)game.Pool.Impact(where,style.ProjectileCyan,.64f);}
@@ -259,7 +269,7 @@ namespace EmberArena
         readonly List<GemPickup> gems=new List<GemPickup>(160);
         readonly List<SparkFX> sparks=new List<SparkFX>(192);
         readonly List<EnemyBase> enemies=new List<EnemyBase>(224);
-        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7,8,5}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
+        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7,8,5,4,1,1}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
                 int lightSerial;
         readonly struct SummonRequest { public readonly EnemyKind Kind;public readonly Vector3 Position;public readonly float Until;public SummonRequest(EnemyKind kind,Vector3 p,float until){Kind=kind;Position=p;Until=until;} }
         readonly Queue<SummonRequest> summons=new Queue<SummonRequest>(8);float lastRelease=-999;
@@ -288,7 +298,9 @@ namespace EmberArena
                 freeEnemies[k]=new Stack<EnemyBase>(capacities[k]);
                 for(int i=0;i<capacities[k];i++){
                     var o=New("Pooled enemy "+(EnemyKind)k);EnemyBase b;
-                    switch((EnemyKind)k){case EnemyKind.Squid:b=o.AddComponent<SquidEnemy>();break;case EnemyKind.SkullI:case EnemyKind.SkullII:b=o.AddComponent<SkullEnemy>();break;case EnemyKind.Centipede:b=o.AddComponent<CentipedeEnemy>();break;case EnemyKind.VeilBoss:b=o.AddComponent<VeilBoss>();break;case EnemyKind.OracleBoss:b=o.AddComponent<OracleBoss>();break;case EnemyKind.Spider:case EnemyKind.Spiderling:b=o.AddComponent<SpiderEnemy>();break;case EnemyKind.Wraith:b=o.AddComponent<WraithEnemy>();break;case EnemyKind.Maw:b=o.AddComponent<MawEnemy>();break;case EnemyKind.RiftMoth:b=o.AddComponent<RiftMoth>();break;case EnemyKind.BellPriest:b=o.AddComponent<BellPriest>();break;case EnemyKind.Shatterling:b=o.AddComponent<Shatterling>();break;case EnemyKind.AbyssKnight:b=o.AddComponent<AbyssKnight>();break;default:b=o.AddComponent<SpiderEgg>();break;}
+                    switch((EnemyKind)k){
+                        case EnemyKind.Undertow:case EnemyKind.TideWarden:case EnemyKind.TideLord:b=o.AddComponent<TideEnemy>();break;
+                        case EnemyKind.Squid:b=o.AddComponent<SquidEnemy>();break;case EnemyKind.SkullI:case EnemyKind.SkullII:b=o.AddComponent<SkullEnemy>();break;case EnemyKind.Centipede:b=o.AddComponent<CentipedeEnemy>();break;case EnemyKind.VeilBoss:b=o.AddComponent<VeilBoss>();break;case EnemyKind.OracleBoss:b=o.AddComponent<OracleBoss>();break;case EnemyKind.Spider:case EnemyKind.Spiderling:b=o.AddComponent<SpiderEnemy>();break;case EnemyKind.Wraith:b=o.AddComponent<WraithEnemy>();break;case EnemyKind.Maw:b=o.AddComponent<MawEnemy>();break;case EnemyKind.RiftMoth:b=o.AddComponent<RiftMoth>();break;case EnemyKind.BellPriest:b=o.AddComponent<BellPriest>();break;case EnemyKind.Shatterling:b=o.AddComponent<Shatterling>();break;case EnemyKind.AbyssKnight:b=o.AddComponent<AbyssKnight>();break;default:b=o.AddComponent<SpiderEgg>();break;}
                     b.Setup(game,assets,(EnemyKind)k);freeEnemies[k].Push(b);
                 }
             }
@@ -333,12 +345,14 @@ namespace EmberArena
         }
         public void Sparks(Vector3 p,int count){for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p);}}
         public void ReturnSpark(SparkFX b){int i=b.PoolIndex;if(i<0)return;int last=sparks.Count-1;var tail=sparks[last];sparks[i]=tail;tail.PoolIndex=i;sparks.RemoveAt(last);b.PoolIndex=-1;b.gameObject.SetActive(false);freeSparks.Push(b);}
-        public bool TryAimTarget(Vector3 origin,Vector3 forward,EnemyBase prior,out EnemyBase target){
+        public bool TryAimTarget(Vector3 origin,Vector3 forward,EnemyBase prior,out EnemyBase target,int strength=2){
             target=null;float best=float.NegativeInfinity;
             for(int i=0;i<enemies.Count;i++){
                 var e=enemies[i];if(!e.Armed)continue;
                 Vector3 delta=e.Aim-origin;float distance=delta.magnitude;if(distance<=.01f)continue;
-                float score=MobileAssistRules.AimScore(distance,Vector3.Dot(forward,delta/distance),e==prior);
+                float alignment=Vector3.Dot(forward,delta/distance);
+                if(alignment<MobileAssistRules.Cone(strength,e==prior))continue;
+                float score=MobileAssistRules.AimScore(distance,alignment,e==prior);
                 if(score<=best)continue;best=score;target=e;
             }
             return target!=null;

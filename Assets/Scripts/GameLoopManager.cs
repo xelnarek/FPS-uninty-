@@ -371,6 +371,22 @@ namespace EmberArena
             Debug.Log("EMBER V3 HERO PASS: all six class panels, purchase, starter form/HP/ward, reaper heal, alchemist gem, immutable run, guard hidden recovery, isolated record and JSON");
             Debug.Log("EMBER MOBILE PASS: safe edge, automatic target acquisition, shop enforced and persistent heart applied");
             Debug.Log("EMBER vitality PASS: dash, health 100/66/11/51/0, iframe, boss recovery, full restart, void");
+            Restart();Pool.ResetAll();
+            if(!Pool.SpawnEnemy(EnemyKind.TideLord,Player.transform.position+Player.transform.forward*9+Vector3.up*2.2f)){
+                Debug.LogError("EMBER SMOKE FAIL: tide pool");Application.Quit(127);yield break;
+            }
+            var tide=Pool.ActiveBoss;
+            for(int i=0;i<100&&!tide.WindingUp;i++)tide.Tick(.04f);
+            var pearl=Array.Find(tide.GetComponentsInChildren<EnemyHitbox>(),b=>b.isWeakPoint);
+            if(!tide.WindingUp||!pearl){Debug.LogError("EMBER SMOKE FAIL: undertow ritual");Application.Quit(128);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"35-leviathan.png"));
+            tide.WeaponHit(FocusMode.EmberStar,1,pearl,tide.Aim);
+            float brandedHp=tide.HealthFraction;
+            tide.WeaponHit(FocusMode.Daggers,1,pearl,tide.Aim);
+            if(tide.WindingUp||brandedHp-tide.HealthFraction<1.4f*(1-brandedHp)){
+                Debug.LogError("EMBER SMOKE FAIL: eye interrupt and brand");Application.Quit(129);yield break;
+            }
+            Debug.Log("EMBER TIDE PASS: ritual, weak spot and burst");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.

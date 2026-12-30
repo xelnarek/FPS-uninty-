@@ -2,6 +2,14 @@
 
 Oryginalny projekt Unity 6, osobny od LOBO. Mroczna stylizowana arena, magiczne pociski, przeciwnicy fantasy, kryształowy system progresji i wynik czasowy. Bez logowania, sieci, mikropłatności lub zewnętrznych usług podczas gry.
 
+## 1.10.1 — Czarny przypływ
+
+Na telefonie przeciągaj palcem po przycisku ognia lub pocisków naprowadzanych. Szybki obrót chwilowo wyłącza korektę. W ustawieniach wybierz lekką, normalną albo mocną asystę lub ją wyłącz.
+
+Lanca przebija jeden cel i zachowuje 65% mocy na kolejny. Sierp spowalnia trafionych. Gwiazda zostawia piętno na 2,2 s. Zmień broń i traf ponownie, żeby dodać 45% obrażeń. Oko burzy oszałamia zwykły cel na 0,32 s. Falochron rozprasza pociski po uniku w granicę areny. Sól Głębin spowalnia zwykłych wrogów po trafieniu w słaby punkt.
+
+Topielec, Dzwonnik i Lewiatan znaczą podłogę kręgami. Wyjdź poza turkusowy obrys, skocz nad falą albo przerwij rytuał strzałem w perłę. Lewiatan pojawia się po 135 s, gdy arena jest wolna od innych bossów, oraz jako co czwarty boss w trybie szturmu.
+
 ## 1.10.0 — Kuźnia i sygnety
 
 Próba zaczyna się od wyboru klasy, trybu i trudności. Przytrzymaj atak, by strzelać strumieniem. Krótki nacisk daje salwę, która może też wybić cię w powietrze po strzale w ziemię. Puść spust, by przyciągnąć klejnoty. Jeśli przy podniesieniu aktywny wróg jest w promieniu 5 m od gracza, dostajesz dodatkowe 3 PD.
@@ -20,7 +28,7 @@ Opcje z menu i pauzy mają oddzielne zakładki obrazu, sterowania i dźwięku z 
 
 ## 1.7.0 — Kodeks Otchłani
 
-Bestiariusz 15 typów demonów z prawdziwymi licznikami pokonanych jednostek i krótkimi wskazówkami taktycznymi. Dwanaście osiągnięć przystosowanych do własnej mechaniki Unity, każdorazowo jednorazowa nagroda pieczęci i opcjonalny tytuł. Dostęp: Kuźnia → Kodeks. Wpisy utrwalane po zakończeniu próby razem z dotychczasowym profilem; starsze zapisy zachowują wszystkie PD, pieczęcie, czasy i talenty. Nie zgadujemy typów wcześniej pokonanych demonów.
+Bestiariusz 18 typów demonów z prawdziwymi licznikami pokonanych jednostek i krótkimi wskazówkami taktycznymi. Dwanaście osiągnięć przystosowanych do własnej mechaniki Unity, każdorazowo jednorazowa nagroda pieczęci i opcjonalny tytuł. Dostęp: Kuźnia → Kodeks. Wpisy utrwalane po zakończeniu próby razem z dotychczasowym profilem; starsze zapisy zachowują wszystkie PD, pieczęcie, czasy i talenty. Nie zgadujemy typów wcześniej pokonanych demonów.
 ## 1.6.1 — Burza i pamięć próby
 
 Sześć losowanych wydarzeń bez sąsiadujących powtórek: istniejący rezonans, szczelina, echo oraz burza ośmiu klejnotów (co 1,5 s), szał roju (+15% tempa przeciwników i dodatkowe klejnoty poza bossami), przeładowanie (do 4 ładunków po odblokowaniu, pozostałe w postaci klejnotów; odnowienie uniku). Trzy sekundy ostrzeżenia, 12 s działania, bez kumulowania i bez obchodzenia progu mocy. Pauza zawiera wykaz aktywnych darów, reliktów i statystyk próby. Opcja FPS pokazuje aktualną liczbę klatek oraz faktyczną rozdzielczość renderowania, niezależnie od ustawienia jakości.

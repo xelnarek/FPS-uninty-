@@ -2,7 +2,7 @@ using System;
 namespace EmberArena
 {
     public enum RelicKind { Veil, Haste, Gravity }
-    public enum PerkKind { Strider, Resonance, Focus, Quickfire, Capacitor, Ward, Bloodchain, Echo, Counterpulse }
+    public enum PerkKind { Strider, Resonance, Focus, Quickfire, Capacitor, Ward, Bloodchain, Echo, Counterpulse, Breakwater, Salt }
     public sealed class BossDebutQueue
     {
         public bool Pending {get;private set;}
@@ -12,7 +12,7 @@ namespace EmberArena
     }
     public sealed class RelicRules
     {
-        public const int Count=(int)PerkKind.Counterpulse+1;
+        public const int Count=(int)PerkKind.Salt+1;
         readonly int[] ranks=new int[Count];
         readonly PerkKind[] eligible=new PerkKind[Count];
         int casts;
