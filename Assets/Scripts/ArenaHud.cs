@@ -40,7 +40,7 @@ namespace EmberArena
             "Ostrza wróciły do gniazda. Wołały cię po imieniu.",
             "Wrota nie miały zamka. Miały puls. Twój."};
         static readonly string[] bellKeys={"PROLOG","ZNAJDŹ OKO","WEŹ TARCZĘ","WEŹ OSTRZA","OBIE DROGI"};
-        Text capSetting,introSetting,sanitySetting,sanityText,hdrSetting,nativeSetting;Image sanityPanel,sanityFill;int lastSanityKey=-1;
+        Text capSetting,introSetting,sanitySetting,sanityText,hdrSetting,nativeSetting,arenaStyleSetting;Image sanityPanel,sanityFill;int lastSanityKey=-1;
         int optionPage,frameCap;
         Text sigilPage,redraw,heroShortcut,pactSwitch,perkSubtitle;
         readonly Text[] pactButtons=new Text[3];
@@ -407,6 +407,7 @@ namespace EmberArena
             });
             hdrSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.SetHdr(!game.Renderer.HdrRequested);RefreshSettings();});
             nativeSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.SetNativeResolution(!game.Renderer.NativeResolution);RefreshSettings();});
+            arenaStyleSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Presentation.SetMode(1-game.Presentation.Mode);RefreshSettings();});
             introSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Gold,()=>{
                 StoreOption(EmberPrologue.PlayKey,(EmberPrologue.PlayMode+1)%3);RefreshSettings();
             });
@@ -421,7 +422,7 @@ namespace EmberArena
                 settingsTabs[i].fontSize=15;
             }
             settingsPages=new[]{
-                new[]{qualityText,darknessText,hdrSetting,nativeSetting,capSetting,fpsText,motionText,paletteText,sanitySetting},
+                new[]{qualityText,darknessText,hdrSetting,nativeSetting,capSetting,fpsText,motionText,paletteText,sanitySetting,arenaStyleSetting},
                 new[]{sensitivityText,fovText,invertText,aimText,layoutText,opacityText,guardText},
                 new[]{volumeText,ambientText,introSetting,bellVoice},new Text[0]
             };
@@ -517,6 +518,7 @@ namespace EmberArena
             var renderer=game.Renderer;
             hdrSetting.text="HDR / "+(renderer.HdrActive?"WŁ. FP16":!renderer.HdrRequested?"WYŁ.":!renderer.HdrSupported?"SDR / BRAK WSPARCIA":"SDR / NISKA JAKOŚĆ");
             nativeSetting.text="ROZDZIELCZOŚĆ / "+(renderer.NativeResolution?"NATYWNA":"AUTO");
+            arenaStyleSetting.text="ARENA / "+game.Presentation.Name;
             bellVoice.text="GŁOSY KATEDRY / "+(game.Bell.VoiceOn?"WŁ.":"NAPISY");
             introSetting.text="PROLOG   /   "+new[]{"PIERWSZA GRA","ZAWSZE","TYLKO RĘCZNIE"}[EmberPrologue.PlayMode];
             fpsText.text="LICZNIK FPS / "+(fpsEnabled?"WŁ.":"WYŁ.");darknessText.text="MGŁA / "+new[]{"WYŁ.","OTCHŁAŃ","GŁĘBIA"}[game.Renderer.Darkness];qualityText.text="GRAFIKA / "+game.Renderer.QualityName+" / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text="EFEKTY / "+Mathf.RoundToInt(game.Audio.SfxVolume*100)+"%";sensitivityText.text="CZUŁOŚĆ  /  "+Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text="WSTRZĄSY  /  "+(game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE");fovText.text="POLE WIDZENIA / "+Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text="ODWRÓĆ Y / "+(game.Player.InvertY?"TAK":"NIE");layoutText.text="DOTYK / "+new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text="PRZEZROCZ. / "+Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";ambientText.text="TŁO / "+Mathf.RoundToInt(game.Audio.AmbientVolume*100)+"%";paletteText.text="SKÓRKA / "+game.Player.PaletteName+" ("+game.Player.NextPaletteHint+")";aimText.text="ASYSTA / "+new[]{"WYŁ.","LEKKA","NORMALNA","MOCNA"}[game.Player.AssistLevel];guardText.text="ZNAK BARIERY / "+(game.Player.GuardVisible?"WŁ.":"WYŁ.");}

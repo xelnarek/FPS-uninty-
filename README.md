@@ -1,5 +1,13 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.26.0 — Otwarta Otchłań
+
+- Wariant wyglądu areny inspirowany swobodą ruchu Devil Daggers: płaska platforma, jednolity ciemny horyzont i delikatne okręgi pomiaru odległości. Nie kopiujemy zasobów ani geometrii tamtej gry.
+- W menu Opcje → Obraz → ARENA przełączaj Otchłań i Katedrę z Blendera; domyślną nową oprawą walki jest Otchłań, menu/prolog zachowują katedrę. Otchłań wyłącza dekoracje, obserwatorów i beacony, nie przeszkody fizyczne.
+- Obie oprawy korzystają z identycznej platformy 24 jednostek, tej samej bariery bezpieczeństwa, wrogów, fal i dotychczasowych zapisów. Cztery kardynalne widoki są częścią smoke testu.
+- `scripts/fast-native-runner.py` przygotowuje platformowo osobne buildy oraz uruchamia test Windows po jego kompilacji, równolegle z Androidem; cache Library jest izolowany per platforma i wersja Unity. Nie zmniejsza liczby testów. Wymaga sprawdzenia na kolejnym rzeczywistym runie.
+
+
 ## 1.25.0 — Katedra z Blendera, pancerze i nowe menu
 
 - Trzy oryginalne rzeźbione pancerze Squid/Spider/Oracle, osobne tekstury 512 px i normal mapy 256 px, trzy odrębne geometryczne znaki mutacji, bez zmian hitboxów i ID.

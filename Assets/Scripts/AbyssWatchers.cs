@@ -70,7 +70,7 @@ namespace EmberArena
         void LateUpdate(){if(ready)Pose();}
         void Pose()
         {
-            bool visible=game.Playing&&!game.Prologue.Active;
+            bool visible=game.Playing&&!game.Prologue.Active&&(!game.Presentation||!game.Presentation.OpenActive);
             float time=WatcherRules.Motion(game.GameTime,game.Player.ReduceMotion);
             float focus=WatcherRules.Arousal(game.GameTime,game.Sanity.Value,game.Pool.ActiveBoss!=null);
             // Leave all objects already allocated, and stop updates outside the combat scene.

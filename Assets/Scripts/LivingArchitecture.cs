@@ -86,7 +86,7 @@ namespace EmberArena
         void Pose()
         {
             if(!surface||!game.Player||!game.Renderer||!game.Pool||!game.Prologue)return;
-            bool visible=(game.Playing||game.Paused)&&!game.Prologue.Active;surface.enabled=visible;
+            bool visible=(game.Playing||game.Paused)&&!game.Prologue.Active&&(!game.Presentation||!game.Presentation.OpenActive);surface.enabled=visible;
             if(!visible)return;
             float phase=LivingArchitectureRules.Phase(game.GameTime,game.Player.ReduceMotion,game.Renderer.Quality);
             float intensity=LivingArchitectureRules.Intensity(game.Sanity.Value,game.Pool.ActiveBoss!=null,game.Player.ReduceMotion,game.Renderer.Quality);

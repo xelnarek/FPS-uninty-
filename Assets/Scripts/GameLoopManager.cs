@@ -17,7 +17,7 @@ namespace EmberArena
         public int DiagnosticCap=>diagnosticCap;
         public readonly ClassPower Ultimate=new ClassPower();
         public readonly SanityClock Sanity=new SanityClock();
-        public readonly RunVitality Vitality=new RunVitality(); public readonly ArenaStages Stages=new ArenaStages(); public GameObject GuardRing{get;private set;}
+        public readonly RunVitality Vitality=new RunVitality(); public readonly ArenaStages Stages=new ArenaStages(); public GameObject GuardRing{get;private set;} public OpenArenaPresentation Presentation{get;private set;}
         public readonly ArenaEventClock ArenaEvents=new ArenaEventClock(0);
         public float FireRate=>Relics.FireRate*ArenaEvents.FireRate;
         public bool AtRest=>MainMenu||state==State.Dead;
@@ -134,7 +134,7 @@ namespace EmberArena
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
             BuildArena();
             Player=new GameObject("Player").AddComponent<PlayerController>();Player.transform.SetParent(transform,false);Player.Setup(this,Assets);
-            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);Showcase=new MenuShowcase(this,Assets);watchers=gameObject.AddComponent<AbyssWatchers>();watchers.Setup(this,Assets);livingArchitecture=gameObject.AddComponent<LivingArchitecture>();livingArchitecture.Setup(this,Assets);
+            Renderer=gameObject.AddComponent<RetroRenderer>();Renderer.Setup(Player.View);Showcase=new MenuShowcase(this,Assets);watchers=gameObject.AddComponent<AbyssWatchers>();watchers.Setup(this,Assets);livingArchitecture=gameObject.AddComponent<LivingArchitecture>();livingArchitecture.Setup(this,Assets);Presentation=gameObject.AddComponent<OpenArenaPresentation>();Presentation.Setup(this,Assets);
             Pool=gameObject.AddComponent<ObjectPool>();Pool.Setup(this,Assets);director=new SpawnDirector(this);Powerups=new RelicField(this,Assets);Bell=new BellHunt(this);
             if(!FindAnyObjectByType<EventSystem>()){var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(transform,false);}
             hud=new GameObject("Crisp HUD",typeof(RectTransform)).AddComponent<ArenaHud>();hud.transform.SetParent(transform,false);hud.Setup(this,Assets,Player);
@@ -682,6 +682,49 @@ namespace EmberArena
             hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"56-blender-elites.png"));
             Debug.Log("EMBER BLENDER ART PASS: three authored enemy shells and glyph meshes, imported texture atlases, 12 batched cathedral columns, actual armed enemy lineup");
             Pool.ResetAll();
+            // Identical floor geometry in the two presentations. In the new
+            // open variant, put one armed target on each cardinal heading.
+            Player.ResetPlayer();var originalFloorCollider=Arena.GetComponent<MeshCollider>();Presentation.SetMode(1);
+            yield return new WaitForEndOfFrame(); // Let LateUpdate hide the cathedral-only atmosphere before capturing.
+            Pool.ResetAll();
+            if(!Presentation.VerifySmoke(true)){Debug.LogError("EMBER SMOKE FAIL: open arena presentation");Application.Quit(203);yield break;}
+            // Exercise the real mobile controller in eight directions, not only camera sightlines.
+            bool priorGuard=Player.GuardVisible;Player.SetSafeArena(false);
+            if(!Player.TouchMode||!Player.SafeArena){Debug.LogError("EMBER SMOKE FAIL: open arena motion mode");Application.Quit(209);yield break;}
+            for(int i=0;i<8;i++){
+                Player.ResetPlayer();Player.transform.rotation=Quaternion.Euler(0,i*45f,0);Physics.SyncTransforms();
+                Vector3 heading=Player.transform.forward;Player.TouchMove=Vector2.up;
+                for(int j=0;j<48;j++)Player.Tick(1f/60f);
+                Vector3 travel=Player.transform.position;travel.y=0;
+                if(Vector3.Dot(travel,heading)<1.5f||travel.magnitude>MobileAssistRules.SafeRadius+.08f||!Playing){Debug.LogError("EMBER SMOKE FAIL: open arena traversal "+i);Application.Quit(210);yield break;}
+                Player.ResetPlayer();Player.Body.enabled=false;Player.transform.position=heading*(MobileAssistRules.SafeRadius-.12f)+Vector3.up*.15f;Player.transform.rotation=Quaternion.Euler(0,i*45f,0);Player.Body.enabled=true;Physics.SyncTransforms();Player.TouchMove=Vector2.up;
+                for(int j=0;j<32;j++)Player.Tick(1f/60f);
+                var edge=Player.transform.position;edge.y=0;
+                if(!Playing||edge.magnitude>MobileAssistRules.SafeRadius+.08f||edge.magnitude<MobileAssistRules.SafeRadius-.5f){Debug.LogError("EMBER SMOKE FAIL: open arena rim "+i);Application.Quit(211);yield break;}
+            }
+            foreach(float sign in new[]{-1f,1f}){
+                Player.ResetPlayer();Player.Body.enabled=false;Player.transform.position=new Vector3(MobileAssistRules.SafeRadius-.2f,.15f,0);Player.Body.enabled=true;Physics.SyncTransforms();Player.TouchMove=Vector2.up;
+                for(int j=0;j<60;j++){var radial=Player.transform.position;radial.y=0;Player.transform.rotation=Quaternion.LookRotation(Vector3.Cross(Vector3.up,radial).normalized*sign);Player.Tick(1f/60f);}
+                var arc=Player.transform.position;arc.y=0;
+                if(!Playing||arc.magnitude>MobileAssistRules.SafeRadius+.08f||Mathf.Abs(arc.z)<2f||arc.z*sign>=0){Debug.LogError("EMBER SMOKE FAIL: open arena tangent travel");Application.Quit(212);yield break;}
+            }
+            Player.ResetPlayer();Player.SetSafeArena(priorGuard);Pool.ResetAll();Physics.SyncTransforms();
+            Debug.Log("EMBER OPEN MOTION PASS: actual mobile controller eight headings, hidden guard, both rim arcs");
+            var headings=new[]{0f,90f,180f,270f};
+            foreach(float angle in headings){Vector3 p=Quaternion.Euler(0,angle,0)*Vector3.forward*8+Vector3.up*1.1f;if(!Pool.SpawnEnemy(EnemyKind.SkullI,p)){Debug.LogError("EMBER SMOKE FAIL: open arena cardinal target spawn");Application.Quit(204);yield break;}}
+            var cardinal=FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
+            if(cardinal.Length!=4){Debug.LogError("EMBER SMOKE FAIL: open arena target count");Application.Quit(205);yield break;}
+            foreach(var e in cardinal)for(int i=0;i<32&&!e.Armed;i++)e.Tick(.05f);
+            if(Array.Exists(cardinal,e=>!e.Armed)){Debug.LogError("EMBER SMOKE FAIL: open arena target armed");Application.Quit(206);yield break;}
+            for(int i=0;i<headings.Length;i++){Vector3 p=Quaternion.Euler(0,headings[i],0)*Vector3.forward*8+Vector3.up*1.1f;cardinal[i].transform.SetPositionAndRotation(p,Quaternion.LookRotation(new Vector3(-p.x,0,-p.z)));}
+            for(int i=0;i<headings.Length;i++){
+                Player.transform.rotation=Quaternion.Euler(0,headings[i],0);Player.View.transform.localRotation=Quaternion.identity;
+                var viewport=Player.View.WorldToViewportPoint(cardinal[i].Aim);
+                if(viewport.z<=0||viewport.x<.42f||viewport.x>.58f||!Presentation.VerifySmoke(true)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: open arena heading "+headings[i]);Application.Quit(207);yield break;}
+                hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,(57+i)+"-open-arena-"+headings[i]+".png"));
+            }
+            Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}
+            Debug.Log("EMBER OPEN ARENA PASS: four cardinal target views, same physical floor and guard, reversible cathedral presentation");Pool.ResetAll();
 
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
@@ -766,6 +809,7 @@ namespace EmberArena
         {
             if(!initialized)return;
             if(startup.Active){startup.Tick(Time.unscaledDeltaTime);return;}
+            Presentation.Refresh();
             Renderer.SetNightContext(!MainMenu&&!Prologue.Active);if(Prologue.Active){Prologue.Tick(Time.unscaledDeltaTime);return;}
             Showcase.SetVisible(MainMenu);Showcase.Tick(Time.unscaledTime);
             if(Player.Hand.gameObject.activeSelf==MainMenu)Player.Hand.gameObject.SetActive(!MainMenu);

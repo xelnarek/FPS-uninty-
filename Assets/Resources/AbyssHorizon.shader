@@ -1,6 +1,7 @@
 Shader "Ember/AbyssHorizon" {
  Properties { _Eclipse ("Heat", Range(0,1)) = 0
- _Abyss ("Darkness", Range(0,1)) = 0 }
+ _Abyss ("Darkness", Range(0,1)) = 0
+ _OpenArena ("Open arena", Range(0,1)) = 0 }
  SubShader {
  Tags { "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" }
  Cull Off ZWrite Off
@@ -9,7 +10,7 @@ Shader "Ember/AbyssHorizon" {
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
- float _Eclipse; float _Abyss;
+ float _Eclipse; float _Abyss; float _OpenArena;
  struct appdata { float4 vertex:POSITION; };
  struct v2f { float4 pos:SV_POSITION; float3 ray:TEXCOORD0; };
  v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex); o.ray=v.vertex.xyz; return o; }
@@ -27,6 +28,7 @@ Shader "Ember/AbyssHorizon" {
  }
  fixed4 frag(v2f i):SV_Target {
  float3 d=normalize(i.ray);
+ if(_OpenArena>.5){float horizon=exp(-abs(d.y)*8.0);return fixed4(float3(.005,.007,.012)+horizon*float3(.014,.019,.027)*(1-.32*_Abyss)+horizon*_Eclipse*float3(.012,.002,.001),1);}
  if(_Abyss>.01){float glow=pow(saturate(1-abs(d.y)*3),3);float halo=pow(saturate(dot(d,normalize(float3(.16,.18,.97)))),32);return fixed4(omen(d)*(.49-.22*_Abyss)+float3(.006,.004,.009)+float3(.025,.004,.006)*glow*(1-_Abyss*.5)+float3(.035,.008,.003)*halo*(1-_Abyss*.35),1);}
  float2 p=float2(atan2(d.x,d.z)*2.1,d.y*5.5);
  float y=saturate(d.y*1.6+.16);
