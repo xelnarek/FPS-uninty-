@@ -250,7 +250,7 @@ namespace EmberArena
         sealed class Flash
         {
             public Transform root,ring,star;
-            public Renderer ink;
+            public Renderer ink,starInk;
             public float remaining,size;
         }
         readonly Flash[] flashes=new Flash[18];
@@ -261,7 +261,7 @@ namespace EmberArena
             fx.remaining=.19f;fx.size=size*(game.Player.ReduceMotion?.58f:1f);
             var toward=where-game.Player.View.transform.position;
             fx.root.SetPositionAndRotation(where-(toward.normalized*.14f),toward.sqrMagnitude>.0001f?Quaternion.LookRotation(toward):Quaternion.identity);
-            fx.ink.sharedMaterial=tint;
+            fx.ink.sharedMaterial=tint;fx.starInk.sharedMaterial=assets.ProjectileCore;
             fx.star.localScale=Vector3.one*fx.size;
             fx.ring.localScale=Vector3.one*(fx.size*.12f);
             fx.root.gameObject.SetActive(true);
@@ -330,7 +330,7 @@ namespace EmberArena
                 fx.star=assets.MeshObject(fx.root,"Odpryski",assets.ImpactStar,assets.ProjectileCore,Vector3.zero).transform;
                 fx.ring=assets.MeshObject(fx.root,"Fala",assets.Ring,assets.ProjectileAmber,Vector3.zero).transform;
                 fx.ring.localRotation=Quaternion.Euler(-90,0,0);
-                fx.ink=fx.ring.GetComponent<Renderer>();
+                fx.ink=fx.ring.GetComponent<Renderer>();fx.starInk=fx.star.GetComponent<Renderer>();
                 fx.ink.shadowCastingMode=fx.star.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 fx.root.gameObject.SetActive(false);
             }
@@ -408,6 +408,16 @@ namespace EmberArena
             Impact(p,tint,boss?2.8f:kind==EnemyKind.Maw?1.6f:1.05f);
             int count=boss?(reduced?14:22):(reduced?6:11);
             for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p,tint,true);if(weapon.HasValue&&!game.Player.ReduceMotion)b.Fracture(weapon.Value,i,count,p-game.Player.View.transform.position);}
+        }
+        // Cosmetic pickup feedback uses the existing capped flash and shard pools.
+        public void RelicBurst(Vector3 position,RelicKind kind){
+            Material tint=kind==RelicKind.Veil?assets.ProjectileGreen:kind==RelicKind.Haste?assets.ProjectileAmber:assets.ProjectileViolet;
+            Impact(position,tint,.48f);
+            flashes[(flashIndex-1)%flashes.Length].starInk.sharedMaterial=tint;
+            int count=Application.isMobilePlatform||game.Player.ReduceMotion?5:10;
+            for(int i=0;i<count&&freeSparks.Count>0;i++){
+                var shard=freeSparks.Pop();shard.PoolIndex=sparks.Count;sparks.Add(shard);shard.Spawn(position,tint);
+            }
         }
         public void Sparks(Vector3 p,int count){for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p);}}
         public void ReturnSpark(SparkFX b){int i=b.PoolIndex;if(i<0)return;int last=sparks.Count-1;var tail=sparks[last];sparks[i]=tail;tail.PoolIndex=i;sparks.RemoveAt(last);b.PoolIndex=-1;b.gameObject.SetActive(false);freeSparks.Push(b);}

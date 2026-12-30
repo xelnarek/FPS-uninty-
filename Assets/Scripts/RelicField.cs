@@ -43,9 +43,9 @@ namespace EmberArena
                 if(!nodes[i].activeSelf)continue;
                 if(game.GameTime>=expire[i]){nodes[i].SetActive(false);continue;}
                 nodes[i].transform.position=bases[i]+Vector3.up*(Mathf.Sin(game.GameTime*3+i)*.16f);
-                if(!AuthoredRelics||!game.Player.ReduceMotion)nodes[i].transform.Rotate(0,42*dt,0);
+                if(!game.Player.ReduceMotion)nodes[i].transform.Rotate(0,42*dt,0);
                 if((nodes[i].transform.position-game.Player.transform.position-Vector3.up*.83f).sqrMagnitude<1.1f*1.1f){
-                    nodes[i].SetActive(false);game.Relics.Activate((RelicKind)i);game.Vitality.Heal(i==(int)RelicKind.Veil?30:15);game.Audio.Play(Sfx.LevelUpChord,nodes[i].transform.position,.6f,1.2f,true);game.Pool.Sparks(nodes[i].transform.position,14);
+                    nodes[i].SetActive(false);game.Relics.Activate((RelicKind)i);game.Vitality.Heal(i==(int)RelicKind.Veil?30:15);game.Audio.Play(Sfx.LevelUpChord,nodes[i].transform.position,.6f,1.2f,true);game.Pool.RelicBurst(nodes[i].transform.position,(RelicKind)i);
                 }
             }
         }
