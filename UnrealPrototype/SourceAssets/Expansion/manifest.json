@@ -1,0 +1,323 @@
+{
+  "schema": "ember.unreal-expansion.v1",
+  "blender": "4.3.2",
+  "coordinates": "Blender Z-up -> glTF Y-up metres; UE import converts to centimetres",
+  "mapRadiusMetres": 52,
+  "playableRadiusMetres": 50.5,
+  "assets": [
+    {
+      "name": "SM_CinderGolem",
+      "file": "CinderGolem.bytes",
+      "format": "RCW1",
+      "vertices": 5328,
+      "triangles": 6744,
+      "bounds_glTF": [
+        [
+          -0.91,
+          0.91
+        ],
+        [
+          -0.02,
+          3.47008
+        ],
+        [
+          -1.76942,
+          1.76942
+        ]
+      ],
+      "sha256": "81d10f3a630f82ed24d73bf4d07fae19fca93d5b77a8c5c515fecd706b4ad0d3",
+      "material": "enemy"
+    },
+    {
+      "name": "SM_AshWisp",
+      "file": "AshWisp.bytes",
+      "format": "RCW1",
+      "vertices": 4320,
+      "triangles": 5440,
+      "bounds_glTF": [
+        [
+          -0.68391,
+          0.68391
+        ],
+        [
+          -0.61931,
+          2.855
+        ],
+        [
+          -1.05,
+          1.05
+        ]
+      ],
+      "sha256": "7537ae848c9662e16d99ba42ec1de8ea1620c292be7141d696c9d28fcc08382d",
+      "material": "enemy"
+    },
+    {
+      "name": "SM_DarkCrossbowForge",
+      "file": "DarkCrossbowForge.bytes",
+      "format": "RCW1",
+      "vertices": 2232,
+      "triangles": 2596,
+      "bounds_glTF": [
+        [
+          -1.29284,
+          1.35
+        ],
+        [
+          -0.39816,
+          0.31816
+        ],
+        [
+          -1.73003,
+          1.73003
+        ]
+      ],
+      "sha256": "ae94163c333811931e95837891c4d9c8bbb105018afe5c50ae2d83daa45eda5a",
+      "material": "relic"
+    },
+    {
+      "name": "SM_OrbFocusMk2",
+      "file": "OrbFocusMk2.bytes",
+      "format": "RCW1",
+      "vertices": 3274,
+      "triangles": 4292,
+      "bounds_glTF": [
+        [
+          -1.11683,
+          1.11683
+        ],
+        [
+          -1.2,
+          0.905
+        ],
+        [
+          -1.0644,
+          1.1614
+        ]
+      ],
+      "sha256": "124d04974a1b1ceed1f7ad84d1e7dd6e27820cae03cf8c2608925b2b4f482098",
+      "material": "relic"
+    },
+    {
+      "name": "SM_LanceFocusMk2",
+      "file": "LanceFocusMk2.bytes",
+      "format": "RCW1",
+      "vertices": 2821,
+      "triangles": 3594,
+      "bounds_glTF": [
+        [
+          -2.01,
+          2.45685
+        ],
+        [
+          -0.41302,
+          0.41302
+        ],
+        [
+          -0.49492,
+          0.49492
+        ]
+      ],
+      "sha256": "4b19c5fc90207d8c8a68353ea99a8275ff15eb471c9bcb1ca0b8fe0a43057f5a",
+      "material": "relic"
+    },
+    {
+      "name": "SM_StarFocusMk2",
+      "file": "StarFocusMk2.bytes",
+      "format": "RCW1",
+      "vertices": 1990,
+      "triangles": 2438,
+      "bounds_glTF": [
+        [
+          -0.94974,
+          1.08279
+        ],
+        [
+          -0.95,
+          0.845
+        ],
+        [
+          -0.97169,
+          1.08686
+        ]
+      ],
+      "sha256": "1cbcd64977454319823fce67f5c4c69aaeb3e8af64ea660f7a2c5c368de55a82",
+      "material": "relic"
+    },
+    {
+      "name": "SM_AbyssGate",
+      "file": "AbyssGate.bytes",
+      "format": "RCW1",
+      "vertices": 2706,
+      "triangles": 3216,
+      "bounds_glTF": [
+        [
+          -4.34,
+          4.34
+        ],
+        [
+          0.0,
+          10.255
+        ],
+        [
+          -0.975,
+          0.975
+        ]
+      ],
+      "sha256": "4f29e6e661151a38715229e26d45b9668e5f89c3f5c3e3053eab35df9340a099",
+      "material": "stone"
+    },
+    {
+      "name": "SM_AbyssObelisk",
+      "file": "AbyssObelisk.bytes",
+      "format": "RCW1",
+      "vertices": 2354,
+      "triangles": 3036,
+      "bounds_glTF": [
+        [
+          -1.0744,
+          1.07604
+        ],
+        [
+          0.0,
+          4.39
+        ],
+        [
+          -1.07604,
+          1.07604
+        ]
+      ],
+      "sha256": "744f3efc7939d4efd5254801730171a5794b882776c3fc641f77a25fb125da7b",
+      "material": "stone"
+    },
+    {
+      "name": "SM_AbyssBrazier",
+      "file": "AbyssBrazier.bytes",
+      "format": "RCW1",
+      "vertices": 2294,
+      "triangles": 2856,
+      "bounds_glTF": [
+        [
+          -0.8132,
+          0.8132
+        ],
+        [
+          0.0,
+          3.24
+        ],
+        [
+          -0.77297,
+          0.77297
+        ]
+      ],
+      "sha256": "24d12aeebe0b72e35e800aaa760fcf16c7d0fff8c546e03d7845e51f0155c28e",
+      "material": "stone"
+    },
+    {
+      "name": "SM_AbyssReliquary",
+      "file": "AbyssReliquary.bytes",
+      "format": "RCW1",
+      "vertices": 1538,
+      "triangles": 1840,
+      "bounds_glTF": [
+        [
+          -0.96,
+          0.96
+        ],
+        [
+          0.01,
+          1.815
+        ],
+        [
+          -0.75,
+          0.69
+        ]
+      ],
+      "sha256": "5e2a002704955600b4fd78629f4314db8760f814a30ce1a81f969d66b4cafabd",
+      "material": "stone"
+    },
+    {
+      "name": "SM_AbyssRubble",
+      "file": "AbyssRubble.bytes",
+      "format": "RCW1",
+      "vertices": 452,
+      "triangles": 500,
+      "bounds_glTF": [
+        [
+          -1.00161,
+          0.83553
+        ],
+        [
+          -0.26,
+          1.06
+        ],
+        [
+          -0.56,
+          0.72
+        ]
+      ],
+      "sha256": "7dd0966f5299280438be96f33bcc5b2a539b5c475d456c0580d0ddff6263655f",
+      "material": "stone"
+    },
+    {
+      "name": "SM_AbyssTerrace",
+      "file": "AbyssTerrace.bytes",
+      "format": "RCW1",
+      "vertices": 3112,
+      "triangles": 3568,
+      "bounds_glTF": [
+        [
+          -5.0,
+          5.0
+        ],
+        [
+          0.0,
+          2.58
+        ],
+        [
+          -4.01,
+          9.75
+        ]
+      ],
+      "sha256": "c48d46339f1265bfb40d026f115cc934f470c9d2d861c07b13a83357af26a20d",
+      "material": "stone"
+    }
+  ],
+  "textures": [
+    {
+      "file": "ExpansionEnemy_Albedo.png",
+      "role": "base"
+    },
+    {
+      "file": "ExpansionEnemy_Normal.png",
+      "role": "normal"
+    },
+    {
+      "file": "ExpansionEnemy_Packed.png",
+      "role": "orm"
+    },
+    {
+      "file": "ExpansionRelic_Albedo.png",
+      "role": "base"
+    },
+    {
+      "file": "ExpansionRelic_Normal.png",
+      "role": "normal"
+    },
+    {
+      "file": "ExpansionRelic_Packed.png",
+      "role": "orm"
+    },
+    {
+      "file": "ExpansionStone_Albedo.png",
+      "role": "base"
+    },
+    {
+      "file": "ExpansionStone_Normal.png",
+      "role": "normal"
+    },
+    {
+      "file": "ExpansionStone_Packed.png",
+      "role": "orm"
+    }
+  ]
+}
