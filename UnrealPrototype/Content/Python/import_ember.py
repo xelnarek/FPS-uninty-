@@ -233,6 +233,8 @@ for entry in entries:
     if not library.save_loaded_asset(mesh):
         raise RuntimeError("Asset save failed: " + final)
     unreal.log(f"EMBER UE IMPORT {asset_name}: {entry['vertices']} verts, {entry['triangles']} triangles")
+if os.environ.get("EMBER_WET_FLOOR") == "1":
+    runpy.run_path(os.path.join(project, "Content", "Python", "import_wet_floor.py"))["install"](project)
 ensure_effect_material()
 ensure_effect_material(eclipse=True)
 runpy.run_path(os.path.join(project, "Content", "Python", "import_observer_eye.py"))["install"]()

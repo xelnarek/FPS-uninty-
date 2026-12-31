@@ -61,3 +61,6 @@ jobs:
       - name: Validate original Observer Eye asset preflight
         working-directory: UnrealPrototype
         run: python -B Tests/test_observer_assets.py
+      - name: Validate optional wet floor material source
+        working-directory: UnrealPrototype
+        run: python -B Tests/test_wet_floor.py

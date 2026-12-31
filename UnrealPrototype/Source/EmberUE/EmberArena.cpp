@@ -632,7 +632,18 @@ void AEmberArenaMode::BuildArena()
     UStaticMesh* Floor=LoadEmberMesh(TEXT("SM_AbyssFloor"));
     // The existing collision disc and 34.9m safety radius are immutable.
     Place(W,Cylinder,FVector(0,0,-26),FVector(72.f,72.f,.5f),true,!Floor);
-    if(Floor)Place(W,Floor,FVector(0,0,1),FVector(1),false);
+    if(Floor){
+        auto* FloorActor=Place(W,Floor,FVector(0,0,1),FVector(1),false);
+        if(FloorActor&&FParse::Param(FCommandLine::Get(),TEXT("EmberWetFloor"))){
+            auto* Wet=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/LookDev/WetFloor/M_AbyssWetStone.M_AbyssWetStone"));
+            if(Wet){
+                FloorActor->GetStaticMeshComponent()->SetMaterial(0,Wet);
+                UE_LOG(LogTemp,Display,TEXT("EMBER WET FLOOR LOOKDEV ACTIVE"));
+            }else{
+                UE_LOG(LogTemp,Warning,TEXT("EMBER WET FLOOR LOOKDEV IMPORT REQUIRED; verified dry floor retained"));
+            }
+        }
+    }
     auto* Foundation=LoadEmberMesh(TEXT("SM_AbyssFoundation"));
     auto* Inlay=LoadEmberMesh(TEXT("SM_AbyssRimInlay"));
     auto* Arches=LoadEmberMesh(TEXT("SM_AbyssArches"));
