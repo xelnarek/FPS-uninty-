@@ -232,13 +232,9 @@ void AEmberRunner::TickKluskaRig(float Dt,float Age,float Speed,bool bAttacking,
         KluskaBlinkClock+=Dt;
         if(KluskaBlinkClock>=KluskaNextBlink){
             KluskaBlinkClock=0.f;
-            KluskaBlinkNext=0.f;
+            KluskaBlinkLeft=.14f;
+            KluskaNextBlink=FMath::FRandRange(2.6f,5.1f);
         }
-    }
-    if(KluskaBlinkNext>0.f){
-        KluskaBlinkLeft=.14f;
-        KluskaBlinkNext=0.f;
-        KluskaNextBlink=FMath::FRandRange(2.6f,5.1f);
     }
     const float Blink=KluskaBlinkLeft>0.f?
         FMath::Sin(PI*(1.f-KluskaBlinkLeft/.14f)):0.f;
