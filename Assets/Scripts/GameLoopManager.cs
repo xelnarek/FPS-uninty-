@@ -1194,7 +1194,7 @@ namespace EmberArena
             var v=new Vector3[1+rings*segments];var uv=new Vector2[v.Length];var idx=new int[segments*3+(rings-1)*segments*6];
             uv[0]=new Vector2(12,12);int k=0;
             for(int j=1;j<=rings;j++)for(int i=0;i<segments;i++){
-                float angle=i*Mathf.PI*2/segments,x=j*Mathf.Cos(angle),z=j*Mathf.Sin(angle);int here=1+(j-1)*segments+i,next=1+(j-1)*segments+(i+1)%segments;
+                float radius=CampaignWideRules.RingRadius(j,rings),angle=i*Mathf.PI*2/segments,x=radius*Mathf.Cos(angle),z=radius*Mathf.Sin(angle);int here=1+(j-1)*segments+i,next=1+(j-1)*segments+(i+1)%segments;
                 v[here]=new Vector3(x,CampaignWideRules.Height(x,z,scene),z);uv[here]=new Vector2(x*.49f+12,z*.49f+12);
                 if(j==1){idx[k++]=0;idx[k++]=next;idx[k++]=here;}
                 else{int inner=here-segments,innerNext=next-segments;idx[k++]=inner;idx[k++]=innerNext;idx[k++]=here;idx[k++]=innerNext;idx[k++]=next;idx[k++]=here;}

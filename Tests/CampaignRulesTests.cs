@@ -11,6 +11,11 @@ static class CampaignRulesTests
     public static void Run(){
         checks=0;
         Check(CampaignWideRules.Radius==36&&CampaignWideRules.SafeRadius==34.9f,"wide radius and 1.1m margin");
+        for(int rings=36;rings<=144;rings*=2){
+            Check(CampaignWideRules.RingRadius(0,rings)==0&&CampaignWideRules.RingRadius(rings,rings)==CampaignWideRules.Radius,"mesh tessellation preserves C36 radius "+rings);
+            for(int j=1;j<=rings;j++)Check(Math.Abs(CampaignWideRules.RingRadius(j,rings)-CampaignWideRules.RingRadius(j-1,rings)-36f/rings)<.00001f,"uniform radial ring spacing "+j);
+        }
+        Check(CampaignWideRules.RingRadius(1,72)==.5f&&CampaignWideRules.RingRadius(72,72)==36f,"dense mesh half metre rings and correct outer radius");
         for(int scene=0;scene<3;scene++)for(int i=0;i<360;i+=15){
             double a=i*Math.PI/180;float x=40*(float)Math.Cos(a),z=40*(float)Math.Sin(a); Check(CampaignWideRules.Clamp(ref x,ref z)&&Math.Abs(Math.Sqrt(x*x+z*z)-34.9)<.001,"wide guard "+i);
             float h=CampaignWideRules.Height(30*(float)Math.Cos(a),30*(float)Math.Sin(a),scene);

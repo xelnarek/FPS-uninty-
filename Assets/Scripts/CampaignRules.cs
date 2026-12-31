@@ -26,6 +26,11 @@ namespace EmberArena
     public static class CampaignWideRules
     {
         public const float Radius=36f, SafeRadius=34.9f;
+        // Mesh tessellation must never change the physical arena radius.
+        public static float RingRadius(int ring,int rings){
+            if(rings<=0||ring<0||ring>rings)throw new ArgumentOutOfRangeException(nameof(ring));
+            return Radius*ring/rings;
+        }
         public static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         public static bool AtFloor(float x,float z)=>Finite(x)&&Finite(z)&&(double)x*x+(double)z*z<=Radius*Radius;
         public static bool Clamp(ref float x,ref float z){
