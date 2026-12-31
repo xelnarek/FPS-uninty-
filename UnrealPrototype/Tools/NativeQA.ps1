@@ -30,7 +30,7 @@ $uat=Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat'
 $map='/Game/Ember/Maps/AbyssPrototype'
 $qa=Join-Path $ProjectDir "Saved\EmberQA\$RunId"
 $cache=if($SharedDdcPath){[IO.Path]::GetFullPath($SharedDdcPath)}else{Join-Path $ProjectDir 'Saved\EmberLocalDDC'}
-$requiredMesh=@('SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_RivenColumn','SM_Knight','SM_Maw','SM_Oracle','SM_BellPriest','SM_Shatterling','SM_Orb','SM_Lance','SM_Star','SM_Joanna','SM_Kluska','SM_DarkCrossbow','SM_CinderGolem','SM_AshWisp','SM_DarkCrossbowForge','SM_OrbFocusMk2','SM_LanceFocusMk2','SM_StarFocusMk2','SM_AbyssGate','SM_AbyssObelisk','SM_AbyssBrazier','SM_AbyssReliquary','SM_AbyssRubble','SM_OrbBolt','SM_LanceBolt','SM_StarBolt')
+$requiredMesh=@('SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_RivenColumn','SM_Knight','SM_Maw','SM_Oracle','SM_BellPriest','SM_Shatterling','SM_Orb','SM_Lance','SM_Star','SM_Joanna','SM_Kluska','SM_DarkCrossbow','SM_CinderGolem','SM_AshWisp','SM_DarkCrossbowForge','SM_OrbFocusMk2','SM_LanceFocusMk2','SM_StarFocusMk2','SM_AbyssGate','SM_AbyssObelisk','SM_AbyssBrazier','SM_AbyssReliquary','SM_AbyssRubble','SM_AbyssTerrace','SM_OrbBolt','SM_LanceBolt','SM_StarBolt')
 function Get-PackageFiles([string]$source){
     # The playable EXE creates local user settings/crash headers after launch.
     # Treat those as run data, not distributable binaries or package identity.
@@ -238,7 +238,7 @@ try{
         'Export' {
             if(!$UseStagedAssets){Run-Console $node @((Join-Path $ProjectDir 'Tools\export-assets.mjs'),$UnityRoot) (New-Log 'export')}
             $log=New-Log 'asset-validation';$sourceArg=if($UseStagedAssets){'--staged'}else{$UnityRoot};Run-Console $node @((Join-Path $ProjectDir 'Tools\validate-assets.mjs'),$sourceArg) $log
-            $null=Require-Log $log 'EMBER UE (ASSET|STAGING) PASS: 16 meshes'
+            $null=Require-Log $log 'EMBER UE (ASSET|STAGING) PASS: 31 meshes'
             Run-Console $node @((Join-Path $ProjectDir 'Tools\test-orm.mjs')) (New-Log 'orm-fixtures')
             Save-Evidence 'export' @{pass=$true;log=$log;stagedOnly=[bool]$UseStagedAssets}
         }
