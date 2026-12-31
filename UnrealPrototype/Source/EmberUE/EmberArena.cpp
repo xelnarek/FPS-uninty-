@@ -671,7 +671,7 @@ void AEmberArenaMode::BuildArena()
         C->SetVolumetricFogAlbedo(FColor(125,154,184));C->SetVolumetricFogScatteringDistribution(.25f);
         C->SetVolumetricFogExtinctionScale(1.05f);
     }
-    UE_LOG(LogTemp,Display,TEXT("EMBER ABYSS ART %s: open 36m floor, exterior arches, static Nanite assets, six shadowless practical lights"),
+    UE_LOG(LogTemp,Display,TEXT("EMBER ABYSS ART %s: open 52m-radius floor, exterior arches, static Nanite assets, six shadowless practical lights"),
         Floor&&Foundation&&Inlay&&Arches&&Column&&Eclipse&&Gate&&Obelisk&&Brazier&&Reliquary&&Rubble&&Terrace?TEXT("READY"):TEXT("IMPORT REQUIRED"));
 }
 void AEmberArenaMode::Tick(float Dt)
