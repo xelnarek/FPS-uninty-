@@ -169,11 +169,11 @@ namespace EmberArena
         }
         bool benchmarkActive;
         [Serializable] sealed class RenderBenchRow {public string preset;public int width,height,frames,gpuSamples,enemyCount;public double meanMs,p95Ms,p99Ms,meanFps,gpuMeanMs;}
-        [Serializable] sealed class RenderBenchReport {public string version,gpu,graphicsApi;public int vramMB,displayWidth,displayHeight;public string scope="Scripted camera / 22 armed pooled enemies / render-only; not whole-game or mobile FPS";public RenderBenchRow[] rows;}
+        [Serializable] sealed class RenderBenchReport {public string version,gpu,graphicsApi;public int vramMB,displayWidth,displayHeight,benchmarkCap=240;public string scope="Scripted camera / 22 armed pooled enemies / render-only; not whole-game or mobile FPS";public RenderBenchRow[] rows;}
         IEnumerator RenderBenchmark(string directory){
             Directory.CreateDirectory(directory);Restart();Pool.ResetAll();director.Reset();GameTime=180;
             Presentation.SetMode(0);Renderer.SetNightContext(true);Renderer.SetDarkness(1);Renderer.SetHdr(true);Player.ResetPlayer();Player.Hand.gameObject.SetActive(true);
-            Cursor.lockState=CursorLockMode.None;Cursor.visible=true;QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;
+            Cursor.lockState=CursorLockMode.None;Cursor.visible=true;QualitySettings.vSyncCount=0;Application.targetFrameRate=240;
 
             int expected=WaveBudget.Cap(180);var positions=new Vector3[expected];
             // Fixed ring geometry: identical count and scene every run.
@@ -188,14 +188,14 @@ namespace EmberArena
             var names=new[]{"High native","Ultra native","Ultra 2x supersampling"};var frame=new double[8192];var gpuTiming=new FrameTiming[1];
             for(int preset=0;preset<3;preset++){
                 Renderer.SetQuality(preset==0?2:3);Renderer.SetDesktopResolution(preset==2?4:1);hud.Tick(GameTime,CurrentRecord);
-                float start=Time.realtimeSinceStartup,warmup=4f,measure=8f;int samples=0,gpuSamples=0;double gpuSum=0;
-                while(Time.realtimeSinceStartup-start<warmup+measure){
-                    float t=Time.realtimeSinceStartup-start;float phase=t*2*Mathf.PI/4f;
+                var timer=System.Diagnostics.Stopwatch.StartNew();double previous=timer.Elapsed.TotalMilliseconds,captureStart=-1;int samples=0,gpuSamples=0;double gpuSum=0;
+                while(captureStart<0||timer.Elapsed.TotalMilliseconds-captureStart<8000){
+                    float t=(float)timer.Elapsed.TotalSeconds;float phase=t*2*Mathf.PI/4f;
                     Player.View.transform.position=new Vector3(Mathf.Sin(phase)*2.1f,1.8f+Mathf.Sin(phase*2)*.12f,0);
                     Player.View.transform.rotation=Quaternion.Euler(-2,Mathf.Sin(phase)*26,0);
-                    FrameTimingManager.CaptureFrameTimings();yield return null;
-                    if(t<warmup)continue;double ms=Time.unscaledDeltaTime*1000d;
-                    if(samples>=frame.Length||!RenderBenchmarkRules.Valid(ms)){Debug.LogError("EMBER BENCHMARK FAIL: sample bounds");Application.Quit(63);yield break;}
+                    FrameTimingManager.CaptureFrameTimings();yield return new WaitForEndOfFrame();
+                    double now=timer.Elapsed.TotalMilliseconds,ms=now-previous;previous=now;if(captureStart<0){if(now>=4000)captureStart=now;continue;}
+                    if(!RenderBenchmarkRules.Valid(ms))continue;if(samples>=frame.Length){Debug.LogError("EMBER BENCHMARK FAIL: sample count "+samples+" ms="+ms);Application.Quit(63);yield break;}
                     frame[samples++]=ms;
                     if(FrameTimingManager.GetLatestTimings(1,gpuTiming)>0&&RenderBenchmarkRules.Valid(gpuTiming[0].gpuFrameTime)){gpuSum+=gpuTiming[0].gpuFrameTime;gpuSamples++;}
                 }
