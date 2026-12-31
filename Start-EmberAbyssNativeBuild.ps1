@@ -90,6 +90,26 @@ try {
         }
         Write-Host "Asset archive verified: SHA256=$actualAssetSha256; $meshCount models; $textureCount texture bindings." -ForegroundColor Green
 
+        # Inspect every destination before copying any file. This avoids partial staging
+        # when a later archive entry conflicts with local project data.
+        $repoRoot = [IO.Path]::GetFullPath($RepoPath)
+        $repoPrefix = [IO.Path]::TrimEndingDirectorySeparator($repoRoot) + [IO.Path]::DirectorySeparatorChar
+        foreach ($file in $files) {
+            $relative = [IO.Path]::GetRelativePath($temp,$file.FullName)
+            if ($relative.StartsWith('..') -or [IO.Path]::IsPathRooted($relative)) { throw "Unsafe archive path: $relative" }
+            $target = [IO.Path]::GetFullPath((Join-Path $repoRoot $relative))
+            if (-not $target.StartsWith($repoPrefix,[StringComparison]::OrdinalIgnoreCase)) { throw "Archive path escapes repository: $relative" }
+            if (Test-Path -LiteralPath $target -PathType Container) { throw "Archive file collides with an existing directory: $target" }
+            if (Test-Path -LiteralPath $target -PathType Leaf) {
+                $sourceHash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+                $targetHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+                if ($sourceHash -ne $targetHash) {
+                    throw "Existing file differs; refusing to stage any files: $target. Back it up and inspect it manually."
+                }
+            }
+        }
+
+        # All paths and pre-existing files are now clear; copy only missing entries.
         foreach ($file in $files) {
             $relative = [IO.Path]::GetRelativePath($temp,$file.FullName)
             if ($relative.StartsWith('..') -or [IO.Path]::IsPathRooted($relative)) { throw "Unsafe archive path: $relative" }
