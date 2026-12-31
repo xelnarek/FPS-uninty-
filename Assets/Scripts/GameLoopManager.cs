@@ -1190,8 +1190,7 @@ namespace EmberArena
         public bool HitFeedback(bool weak=false)=>hud.MarkHit(weak);public void ShowEnemyDamage(int owner,Vector3 position,float amount,bool critical){if(Playing)Vitality.RallyFromHit(amount);if(hud)hud.ShowDamage(owner,position,amount,critical);}
         public void EnemyContact(Vector3 position,int damage=34)
         {
-+
-+            int evadeCount=Dash.PerfectEvades;
+            if(!Playing||Expedition.Enabled&&Expedition.Phase==ExpeditionPhase.Portal)return;
             int evadeCount=Dash.PerfectEvades;
             if(Dash.Evade()){
                 if(Dash.PerfectEvades!=evadeCount){
@@ -1237,8 +1236,7 @@ namespace EmberArena
         public void TogglePause(){if(Playing)Pause();else if(state==State.Paused)BeginOrRestart();}
         void Pause()
         {
-+
-+            int evadeCount=Dash.PerfectEvades;state=State.Paused;Player.CancelDashInput();slowLeft=0;Time.timeScale=0;AudioListener.pause=true;
+            if(!Playing)return;state=State.Paused;Player.CancelDashInput();slowLeft=0;Time.timeScale=0;AudioListener.pause=true;
             Player.TouchFire=Player.TouchHoming=false;Player.TouchMove=Player.TouchLook=Vector2.zero;
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;hud.ScreenState(Player.TouchMode?"PAUZA":"PAUZA    /    Esc  •  wróć      R  •  zakończ próbę","WZNÓW",true);
         }
