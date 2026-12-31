@@ -587,6 +587,12 @@ namespace EmberArena
         public static int Next(int value)=>(Choice(value)+1)%5;
         public static bool PremiumMobile(bool mobile,int ramMb,int quality)=>mobile&&ramMb>=4096&&quality>=2;
         public static int DesktopAutoHeight(bool ultra)=>ultra?int.MaxValue:1440;
+        public static void DesktopAutoSize(int w,int h,bool ultra,int maxTexture,out int width,out int height){
+            // Preserve the established 720p minimum in small desktop windows without changing mobile budgets.
+            w=Math.Max(2,w);h=Math.Max(2,h);double factor=Math.Max(1d,720d/Math.Min(w,h));
+            int scaledW=(int)Math.Min(int.MaxValue,Math.Ceiling(w*factor)),scaledH=(int)Math.Min(int.MaxValue,Math.Ceiling(h*factor));
+            Fit(scaledW,scaledH,DesktopAutoHeight(ultra),ultra?HdrQualityRules.DesktopNativePixels:DesktopAutoPixels,maxTexture,out width,out height);
+        }
         public static void Fit(int screenWidth,int screenHeight,int requestedHeight,int pixels,int maxTexture,out int width,out int height){
             int w=Math.Max(2,screenWidth),h=Math.Max(2,screenHeight),max=Math.Max(2,maxTexture);
             double f=Math.Min(1d,Math.Min((double)Math.Max(2,requestedHeight)/h,Math.Min((double)max/Math.Max(w,h),Math.Sqrt((double)Math.Max(4,pixels)/((double)w*h)))));

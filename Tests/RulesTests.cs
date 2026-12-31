@@ -128,6 +128,8 @@ static class RulesTests
         Check(HdrQualityRules.Shoulder(.1f)==.1f&&HdrQualityRules.Shoulder(2)>HdrQualityRules.Shoulder(1)&&HdrQualityRules.Shoulder(8)<1,"HDR highlights compress while dim silhouettes retain contrast");
         ClarityRules.Fit(2560,1440,ClarityRules.DesktopAutoHeight(false),ClarityRules.DesktopAutoPixels,8192,out int cw,out int ch);
         Check(cw==2560&&ch==1440,"desktop high AUTO now renders QHD");
+        ClarityRules.DesktopAutoSize(960,540,false,8192,out cw,out ch);Check(cw==1280&&ch==720,"desktop high AUTO preserves 720p minimum");
+        ClarityRules.DesktopAutoSize(2560,1440,false,8192,out cw,out ch);Check(cw==2560&&ch==1440,"desktop high AUTO preserves QHD");
         ClarityRules.Fit(3840,2160,ClarityRules.DesktopAutoHeight(true),HdrQualityRules.DesktopNativePixels,8192,out cw,out ch);
         Check(cw==3840&&ch==2160,"ultra AUTO uses bounded native 4K");
         ClarityRules.Fit(3200,1440,1440,ClarityRules.PremiumMobilePixels,4096,out cw,out ch);
