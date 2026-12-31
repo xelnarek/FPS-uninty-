@@ -29,7 +29,7 @@
 
 namespace {
 constexpr float SafeRadius=3490.f;
-UStaticMesh* Mesh(const TCHAR* Name)
+UStaticMesh* LoadEmberMesh(const TCHAR* Name)
 {
     const FString Path=FString::Printf(TEXT("/Game/Ember/Meshes/%s.%s"),Name,Name);
     return LoadObject<UStaticMesh>(nullptr,*Path);
@@ -81,7 +81,7 @@ AEmberRunner::AEmberRunner()
 }
 void AEmberRunner::BeginPlay(){
     Super::BeginPlay();
-    if(auto* Imported=Mesh(TEXT("SM_Orb"))) Relic->SetStaticMesh(Imported);
+    if(auto* Imported=LoadEmberMesh(TEXT("SM_Orb"))) Relic->SetStaticMesh(Imported);
     else Relic->SetStaticMesh(EngineMesh(TEXT("Sphere")));
 }
 void AEmberRunner::SetupPlayerInputComponent(UInputComponent* Input)
@@ -347,7 +347,7 @@ void AEmberArenaMode::InitGame(const FString& MapName,const FString& Options,FSt
 void AEmberArenaMode::StartPlay()
 {
     BuildArena();
-    EnemyMeshes={Mesh(TEXT("SM_Knight")),Mesh(TEXT("SM_Maw")),Mesh(TEXT("SM_Oracle")),Mesh(TEXT("SM_BellPriest")),Mesh(TEXT("SM_Shatterling"))};
+    EnemyMeshes={LoadEmberMesh(TEXT("SM_Knight")),LoadEmberMesh(TEXT("SM_Maw")),LoadEmberMesh(TEXT("SM_Oracle")),LoadEmberMesh(TEXT("SM_BellPriest")),LoadEmberMesh(TEXT("SM_Shatterling"))};
     Super::StartPlay();
     if(!BenchmarkCount)LoadControls();
     bool bEnemyAssets=EnemyMeshes.Num()==5;for(const auto& M:EnemyMeshes)bEnemyAssets&=M!=nullptr;
@@ -357,17 +357,17 @@ void AEmberArenaMode::BuildArena()
 {
     UWorld* W=GetWorld();
     UStaticMesh* Cylinder=EngineMesh(TEXT("Cylinder"));
-    UStaticMesh* Floor=Mesh(TEXT("SM_AbyssFloor"));
+    UStaticMesh* Floor=LoadEmberMesh(TEXT("SM_AbyssFloor"));
     // The existing collision disc and 34.9m safety radius are immutable.
     Place(W,Cylinder,FVector(0,0,-26),FVector(72.f,72.f,.5f),true,!Floor);
     if(Floor)Place(W,Floor,FVector(0,0,1),FVector(1),false);
-    auto* Foundation=Mesh(TEXT("SM_AbyssFoundation"));
-    auto* Inlay=Mesh(TEXT("SM_AbyssRimInlay"));
-    auto* Arches=Mesh(TEXT("SM_AbyssArches"));
+    auto* Foundation=LoadEmberMesh(TEXT("SM_AbyssFoundation"));
+    auto* Inlay=LoadEmberMesh(TEXT("SM_AbyssRimInlay"));
+    auto* Arches=LoadEmberMesh(TEXT("SM_AbyssArches"));
     Place(W,Foundation,FVector(0),FVector(1),false);
     Place(W,Inlay,FVector(0,0,1),FVector(1),false);
     Place(W,Arches,FVector(0),FVector(1),false);
-    auto* Column=Mesh(TEXT("SM_RivenColumn"));
+    auto* Column=LoadEmberMesh(TEXT("SM_RivenColumn"));
     // Open gothic colonnade is wholly outside the guard: no invisible obstacles in gameplay.
     for(int32 I=0;I<12;++I)
     {
@@ -518,7 +518,7 @@ void AEmberArenaMode::SampleBenchmark()
 void AEmberArenaMode::SpawnWraith()
 {
     auto* PC=GetWorld()->GetFirstPlayerController();
-    auto* P=PC?PC->GetPawn():nullptr;if(!P)return;
+    APawn* P=PC?PC->GetPawn().Get():nullptr;if(!P)return;
     for(int32 Try=0;Try<12;++Try)
     {
         float A=FMath::DegreesToRadians(float((SpawnNumber++*137)%360));
