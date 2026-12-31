@@ -83,11 +83,11 @@ namespace EmberArena
             var act=game.Expedition;if(act.Phase==ExpeditionPhase.Portal||act.Phase==ExpeditionPhase.Complete)return;
             if(expeditionAct!=act.Act){expeditionAct=act.Act;waiting.Clear();deck=new EncounterDeck(runSeed^(act.Act*131));elites=new EliteDeck(runSeed^0x454c4954^act.Act);nextRelease=time;expeditionNext=time+1;}
             if(act.Phase==ExpeditionPhase.Boss&&!game.Pool.ActiveBoss)SpawnBoss(act.Boss,70+act.Act*137.5f);
-            int cap=act.Phase==ExpeditionPhase.Boss?4:Math.Min(6+act.Act*2,WaveBudget.Cap(time));
+            int cap=act.Phase==ExpeditionPhase.Boss?4:Mathf.Min(6+act.Act*2,WaveBudget.Cap(time));
             if(time>=expeditionNext&&waiting.Count==0&&game.Pool.ActiveEnemies<cap){
                 expeditionNext=time+(act.Phase==ExpeditionPhase.Boss?6:3.2f);
                 var theme=act.Act==1?WaveTheme.Ritual:act.Act==2?WaveTheme.Siege:WaveTheme.Hunt;
-                int count=Math.Min(cap-game.Pool.ActiveEnemies,act.Phase==ExpeditionPhase.Boss?1:2+act.Act);
+                int count=Mathf.Min(cap-game.Pool.ActiveEnemies,act.Phase==ExpeditionPhase.Boss?1:2+act.Act);
                 for(int i=0;i<count;i++)Enqueue(deck.PickForWave(15+act.Act*36+act.ActAge,theme,i),time*83+i*137.5f,1,time);
             }
             Release(time);
