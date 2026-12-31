@@ -22,6 +22,7 @@ namespace EmberArena
         readonly FixedSimulationClock campaignClock=new FixedSimulationClock();bool pendingCampaignUltimate,pendingCampaignBell;
         public readonly ArenaEventClock ArenaEvents=new ArenaEventClock(0);
         public readonly AbyssWeatherClock Weather=new AbyssWeatherClock(0);
+        public int RequestedMobileFrameRate=>hud?hud.RequestedMobileFrameRate:60;
         public float FireRate=>Relics.FireRate*ArenaEvents.FireRate;
         public bool AtRest=>MainMenu||state==State.Dead;
         public int SelectedMode{get;private set;} public int SelectedDifficulty{get;private set;}
@@ -853,7 +854,7 @@ namespace EmberArena
             // Capture real in-game authored enemies without changing the combat fixture.
             Pool.ResetAll();Player.ResetPlayer();Renderer.SetDarkness(0);
             if(!Pool.SpawnEnemy(EnemyKind.AbyssStitcher,new Vector3(-1.6f,1.3f,4.4f))||!Pool.SpawnEnemy(EnemyKind.RiftFission,new Vector3(1.6f,1.3f,4.4f))){Debug.LogError("EMBER SMOKE FAIL: covenant display fixture");Application.Quit(51);yield break;}
-            hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"101-covenant-models.png"));Pool.ResetAll();
+            var stitcher=Pool.EnemyForTacticalMap(0);var fission=Pool.EnemyForTacticalMap(1);for(int k=0;k<40&&(!stitcher.Armed||!fission.Armed);k++){if(!stitcher.Armed)stitcher.Tick(.05f);if(!fission.Armed)fission.Tick(.05f);}stitcher.transform.position=new Vector3(-1.6f,1.3f,4.4f);fission.transform.position=new Vector3(1.6f,1.3f,4.4f);Physics.SyncTransforms();if(!stitcher.Armed||!fission.Armed){Debug.LogError("EMBER SMOKE FAIL: unarmed covenant models");Application.Quit(51);yield break;}hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"101-covenant-models.png"));Pool.ResetAll();
 
             ResetRun();GameTime=15;for(int i=0;i<4;i++)Score.Kill();
             Vitality.TakeHit(30);int preSealHp=Vitality.Hp;int preSealXp=Rewards.Earned;ApplyCheckpoint();ApplyCheckpoint();
@@ -1004,6 +1005,9 @@ namespace EmberArena
                 var mission=CampaignCatalog.At(i*3);Presentation.SetExpeditionStyle(mission.Scene);Renderer.SetDarkness(1);if(!Prologue.VerifyCampaignCinematic(mission,()=>CaptureFrame(Path.Combine(directory,"148-cinematic-"+i+".png")))){Debug.LogError("EMBER SMOKE FAIL: campaign cinematic " +i);Application.Quit(51);yield break;}
             }
             Presentation.SetExpeditionStyle(-1);Debug.Log("EMBER CAMPAIGN CINEMATICS PASS: three actual camera sequences, modal input and restored camera; no run time changes");
+            if(!Presentation.VerifySmokeOssified()){Debug.LogError("EMBER SMOKE FAIL: actual ossified material integration");Application.Quit(52);yield break;}
+            Presentation.SetMode(2);Renderer.SetQuality(3);Renderer.SetDarkness(1);Player.ResetPlayer();hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"149-ossified-pbr.png"));Presentation.SetMode(0);
+            Debug.Log("EMBER OSSIFIED PBR PASS: real shared maps on arena masonry and drowned gate batch");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.

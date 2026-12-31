@@ -84,7 +84,7 @@ namespace EmberArena.Editor
             if(!File.Exists(ScenePath)) { Directory.CreateDirectory("Assets/Scenes");var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);EditorSceneManager.SaveScene(scene,ScenePath); }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.productName="Ember Abyss";PlayerSettings.companyName="Xelnarek";
-            PlayerSettings.bundleVersion="1.48.0";
+            PlayerSettings.bundleVersion="1.49.0";
             PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
@@ -152,6 +152,17 @@ namespace EmberArena.Editor
             if(!height||height.width<256||!basalt.HasProperty("_ParallaxMap"))throw new BuildFailedException("Matched basalt height map or URP parallax property missing.");
             basalt.SetTexture("_ParallaxMap",height);basalt.SetFloat("_Parallax",.026f);basalt.EnableKeyword("_PARALLAXMAP");
             EditorUtility.SetDirty(basalt);
+            // One embedded Lit material, used on visible stone fragments and drowned arches.
+            var ossifiedPath="Assets/Resources/OssifiedStoneAnchor.mat";
+            var ossified=AssetDatabase.LoadAssetAtPath<Material>(ossifiedPath);
+            if(!ossified){ossified=new Material(ArenaMaterialPipeline.LitShader());AssetDatabase.CreateAsset(ossified,ossifiedPath);}
+            if(!ArenaMaterialPipeline.MatchesLit(ossified))ossified.shader=ArenaMaterialPipeline.LitShader();
+            var ossifiedColor=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/OssifiedStone_Albedo.png");
+            var ossifiedNormal=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/OssifiedStone_Normal.png");
+            var ossifiedPacked=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/OssifiedStone_MetalAO_Smooth.png");
+            if(!ossifiedColor||!ossifiedNormal||!ossifiedPacked)throw new BuildFailedException("Missing ossified stone PBR maps");
+            ossified.mainTexture=ossifiedColor;ossified.SetTexture("_BumpMap",ossifiedNormal);ossified.SetFloat("_BumpScale",.78f);ossified.EnableKeyword("_NORMALMAP");
+            ArenaMaterialPipeline.SetBaseColor(ossified,new Color(.65f,.58f,.52f));ArenaMaterialPipeline.ApplyPackedSurface(ossified,ossifiedPacked,.42f,.85f);ArenaMaterialPipeline.SetSmoothness(ossified,.42f);ArenaMaterialPipeline.DisableEnvironmentReflections(ossified);EditorUtility.SetDirty(ossified);
             // Keep the post-processing variants in player builds even though the
             // active volume is configured at runtime for each quality preset.
             var postPath="Assets/Resources/EmberPostAnchor.asset";
@@ -185,7 +196,7 @@ namespace EmberArena.Editor
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
-            PlayerSettings.Android.bundleVersionCode=67;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
+            PlayerSettings.Android.bundleVersionCode=68;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
             EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,"Builds/Android/EmberAbyss.apk");
         }

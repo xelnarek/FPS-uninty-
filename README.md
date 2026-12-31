@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.49.0 - Głębia minerałów i oszczędniejsze światło
+
+- Materiał Ossified Stone: oryginalne mapy 2K albedo, normal i pakowane metal/AO/smoothness na gruzie katedry oraz zatopionych bramach. Android używa ograniczonego formatu ASTC. Makrozróżnicowanie bazaltu w światowej przestrzeni działa tylko w PC Ultra POM.
+- Sygnały trafień i materializacja zachowują fakturę ciał; zwykłe renderery bez aktywnego efektu nie mają MaterialPropertyBlock. Mniejsza emisja rękawicy nie zmienia mechaniki strzałów.
+- Governor reaguje na rzeczywisty docelowy FPS (30–120 Hz), Android 29+ ogranicza FPS wyłącznie przy poważnym przegrzaniu, po odzyskaniu temperatury przywraca ustawienie. Brak obietnicy FPS bez pomiarów sprzętowych.
+
 ## 1.48.0 - Pogoda Otchłani i sceny aktów
 
 - Popielata zamieć i krwawy deszcz w otwartej Otchłani: zapowiedź, czasowe ograniczenie widoczności i ruchu, ograniczona pula GPU oraz tryb ograniczonego ruchu.

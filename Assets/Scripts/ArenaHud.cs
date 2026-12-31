@@ -608,6 +608,7 @@ namespace EmberArena
             PlayerPrefs.SetInt(key,value);PlayerPrefs.Save();
         }
         static int RefreshRate()=>Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+        public int RequestedMobileFrameRate=>HdrQualityRules.CapTarget(frameCap,true,RefreshRate());
         void ApplyCap(){
             if(game.SmokeMode)return;
             QualitySettings.vSyncCount=0;Application.targetFrameRate=Application.isMobilePlatform?HdrQualityRules.CapTarget(frameCap,true,RefreshRate()):frameCap==0?-1:DesktopRenderRules.CapChoice(frameCap);

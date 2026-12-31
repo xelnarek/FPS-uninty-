@@ -549,12 +549,24 @@ namespace EmberArena
             ApplyPostEffects(adapt);if(gradeMaterial)ApplyColorGrade(adapt);
             world.targetTexture=target;output.texture=target;output.enabled=true;
         }
+        readonly MobileThermalPolicy thermal=new MobileThermalPolicy();float nextThermalPoll;int thermalStatus=-1;bool thermalUnavailable;
+        void PollAndroidThermal(){
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(thermalUnavailable)return;
+            try{
+                using(var version=new AndroidJavaClass("android.os.Build$VERSION"))if(version.GetStatic<int>("SDK_INT")<29){thermalUnavailable=true;return;}
+                using(var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using(var activity=player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using(var power=activity.Call<AndroidJavaObject>("getSystemService","power"))thermalStatus=power.Call<int>("getCurrentThermalStatus");
+            }catch(System.Exception){thermalUnavailable=true;thermalStatus=-1;}
+#endif
+        }
         void Update(){
 #if UNITY_STANDALONE_WIN
             if(!adaptive&&(Screen.width!=screenW||Screen.height!=screenH||!target||!target.IsCreated()))Resize(Screen.width,Screen.height,false);
 #endif
-            if(!adaptive)return;bool resize=Screen.width!=screenW||Screen.height!=screenH||!target||!target.IsCreated();
-            if(!NativeResolution&&game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality))resize=true;
+            if(!adaptive)return;if(game&&!game.SmokeMode&&Time.unscaledTime>=nextThermalPoll){nextThermalPoll=Time.unscaledTime+5f;PollAndroidThermal();int cap=thermal.Sample(thermalStatus,game.RequestedMobileFrameRate);if(Application.targetFrameRate!=cap){Application.targetFrameRate=cap;governor.Reset();}}bool resize=Screen.width!=screenW||Screen.height!=screenH||!target||!target.IsCreated();
+            if(!NativeResolution&&game&&game.Playing&&!game.SmokeMode&&governor.Sample(Time.unscaledDeltaTime,Quality,Mathf.Max(30,Application.targetFrameRate)))resize=true;
             if(resize)Resize(Screen.width,Screen.height,true);
         }
         // Verify real render target selection and presentation shader, not just preference flags.

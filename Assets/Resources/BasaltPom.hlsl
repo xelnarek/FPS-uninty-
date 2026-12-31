@@ -61,6 +61,11 @@ void ApplyPerPixelDisplacement(half3 directionTS,inout float2 uv)
 
 #if defined(EMBER_BASALT_FORWARD)
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+#ifndef REQUIRES_WORLD_SPACE_POS_INTERPOLATOR
+#define REQUIRES_WORLD_SPACE_POS_INTERPOLATOR
+#endif
+#define EMBER_MACRO_TWO_SAMPLES
+#include "SurfaceMacroVariation.hlsl"
 
 // Additional local relief horizon evaluation from the actual height field.
 // A fixed 6-sample light ray estimates the main-light visibility: no extra
@@ -81,7 +86,7 @@ float EmberLocalSelfVisibility(float2 uv,float height,float3 lightTS,float depth
     return 1.0-.45*hit*fade;
 }
 
-void EmberInitializeSurface(float2 uv,out SurfaceData data,float3 normalWS,half4 tangentWS)
+void EmberInitializeSurface(float2 uv,out SurfaceData data,float3 normalWS,half4 tangentWS,float3 positionWS)
 {
     EmberStockInitialize(uv,data);
     float2 gx=ddx(uv),gy=ddy(uv);
@@ -104,6 +109,7 @@ void EmberInitializeSurface(float2 uv,out SurfaceData data,float3 normalWS,half4
     visibility=lerp(1,visibility,saturate(max(key.color.r,max(key.color.g,key.color.b))));
     // Keep stock URP direct/indirect PBR. This is a conservative local
     // cavity visibility approximation, not physically traced world shadows.
+    EmberApplySurfaceMacro(positionWS,n,half3(.014951,.019713,.024440)*_BaseColor.rgb,.78h,data.albedo,data.smoothness);
     data.albedo*=visibility;
     data.occlusion*=lerp(1.0,visibility,.75);
     // Only displaced cracks emit; not the surface as a whole. Scene tint from
@@ -112,6 +118,6 @@ void EmberInitializeSurface(float2 uv,out SurfaceData data,float3 normalWS,half4
     float3 glow=float3(1.35,.20,.035)*(.035+1.15*p)+_EmissionColor.rgb;
     data.emission=glow*crack;
 }
-#define InitializeStandardLitSurfaceData(uv,data) EmberInitializeSurface(uv,data,input.normalWS,input.tangentWS)
+#define InitializeStandardLitSurfaceData(uv,data) EmberInitializeSurface(uv,data,input.normalWS,input.tangentWS,input.positionWS)
 #endif
 #endif

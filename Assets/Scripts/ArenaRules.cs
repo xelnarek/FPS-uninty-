@@ -89,15 +89,30 @@ namespace EmberArena
             int value=(int)Math.Round(target*factor/2)*2;
             return Math.Max(2,Math.Min(Math.Max(2,screenHeight/2*2),Math.Max(360,value)));
         }
-        public bool Sample(float frame,int quality){
+        public bool Sample(float frame,int quality,int targetFps=60){
             if(quality==0||float.IsNaN(frame)||float.IsInfinity(frame)||frame<=0)return false;
             total+=Math.Min(.1f,frame);count++;
             if(count<90)return false;
-            float average=total/count;count=0;total=0;
-            if(average>1f/43){fastWindows=0;if(Step<3){Step++;return true;}}
-            else if(average<1f/57){if(++fastWindows>=3&&Step>0){Step--;fastWindows=0;return true;}}
+            float average=total/count;count=0;total=0;targetFps=Math.Max(30,Math.Min(120,targetFps));
+            if(average>1f/(targetFps*(43f/60f))){fastWindows=0;if(Step<3){Step++;return true;}}
+            else if(average<1f/(targetFps*(57f/60f))){if(++fastWindows>=3&&Step>0){Step--;fastWindows=0;return true;}}
             else fastWindows=0;
             return false;
+        }
+    }
+    // Android PowerManager thermal statuses are 0..6. Preserve the requested
+    // cap on unsupported/unknown hardware. Only severe heat reduces it.
+    public sealed class MobileThermalPolicy {
+        int coolSamples;public int Tier{get;private set;}
+        public int Sample(int status,int requested){
+            requested=Math.Max(24,Math.Min(360,requested));
+            if(status>=0&&status<=6){
+                int next=status>=4?2:status>=3?1:0;
+                if(next>Tier){Tier=next;coolSamples=0;}
+                else if(next<Tier&&status<=1){if(++coolSamples>=4){Tier=next;coolSamples=0;}}
+                else coolSamples=0;
+            }
+            return Tier==2?Math.Min(requested,30):Tier==1?Math.Min(requested,60):requested;
         }
     }
     public enum ExpeditionPhase { Hunt,Boss,Portal,Complete }
@@ -530,7 +545,7 @@ namespace EmberArena
     public static class VisualDepthRules
     {
         public const int MobilePixels=2400000;
-        public static float FocusEmission(int level,bool evolved)=>.44f+.12f*Math.Max(1,Math.Min(4,level))+(evolved?.08f:0);
+        public static float FocusEmission(int level,bool evolved)=>.16f+.065f*Math.Max(1,Math.Min(4,level))+(evolved?.045f:0);
         static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         static float Clamp(float v,float min,float max)=>Math.Max(min,Math.Min(max,Finite(v)?v:min));
         public static int MobileTarget(int quality)=>quality<=0?360:quality==1?810:1080;

@@ -24,7 +24,7 @@ namespace EmberArena
         public string Name=>Mode==3?"BIBLIOTEKA SZALEŃSTWA":Mode==2?"ZATOPIONE MIASTO":Mode==1?"OTCHŁAŃ":"KATEDRA";
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {
-            game=owner;surfaceAssets=assets;
+            game=owner;surfaceAssets=assets;var macro=Resources.Load<Texture2D>("SurfaceMacroVariation");if(macro)Shader.SetGlobalTexture("_EmberSurfaceMacro",macro);
             cathedral=transform.Find("Cathedral of the Empty Sky")?.gameObject;
             dressing=transform.Find("Cathedral field dressing")?.gameObject;
             floor=game.Arena.GetComponent<Renderer>();originalFloor=floor.sharedMaterial;
@@ -80,7 +80,7 @@ namespace EmberArena
                     var pillarRenderer=sunkenPillars.GetComponent<MeshRenderer>();pillarRenderer.sharedMaterial.color=new Color(.30f,.58f,.56f);pillarRenderer.sharedMaterial.EnableKeyword("_EMISSION");pillarRenderer.sharedMaterial.SetColor("_EmissionColor",new Color(.018f,.12f,.10f));pillarRenderer.shadowCastingMode=ShadowCastingMode.Off;pillarRenderer.receiveShadows=false;
                 }
             }
-            sunkenGates=BuildSunkenGates(sunkenCity.transform,assets,openStone);var tideLine=assets.Surface(new Color(.07f,.25f,.22f),new Color(.013f,.064f,.057f));MakeRibbons(assets,sunkenCity.transform,"Submerged ripple rings",tideLine,new[]{5.8f,11.8f,17.8f},.047f);preferredMode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));if(preferredMode==3&&!HasLibrary)preferredMode=1;
+            var ossified=Resources.Load<Material>("OssifiedStoneAnchor");sunkenGates=BuildSunkenGates(sunkenCity.transform,assets,ossified?ossified:openStone);var tideLine=assets.Surface(new Color(.07f,.25f,.22f),new Color(.013f,.064f,.057f));MakeRibbons(assets,sunkenCity.transform,"Submerged ripple rings",tideLine,new[]{5.8f,11.8f,17.8f},.047f);preferredMode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));if(preferredMode==3&&!HasLibrary)preferredMode=1;
             SetSurfaceQuality(game.Renderer.Quality,Application.isMobilePlatform);Refresh();
         }
         static void MakeRibbons(RetroAssets assets,Transform parent,string name,Material material,float[] radii,float halfWidth)
@@ -141,7 +141,7 @@ namespace EmberArena
                 }
             }
             var mesh=assets.Own(new Mesh{name="Eight fractured gates of the drowned city"});mesh.SetVertices(verts);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
-            var mat=assets.Surface(new Color(.48f,.74f,.68f),new Color(.035f,.24f,.20f));mat.name="Drowned carved basalt arches";mat.mainTexture=stone.mainTexture;if(stone.GetTexture("_BumpMap")){mat.SetTexture("_BumpMap",stone.GetTexture("_BumpMap"));mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.8f);}ArenaMaterialPipeline.SetSmoothness(mat,.24f);
+            var mat=assets.Own(new Material(stone){name="Drowned carved ossified arches"});ArenaMaterialPipeline.SetBaseColor(mat,new Color(.43f,.65f,.58f));mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",new Color(.012f,.032f,.028f));ArenaMaterialPipeline.SetSmoothness(mat,.28f);
             var gates=assets.MeshObject(parent,"Drowned waterfront arch batch",mesh,mat,Vector3.zero);
             gates.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;gates.GetComponent<MeshRenderer>().receiveShadows=false;
             return gates;
@@ -245,6 +245,13 @@ namespace EmberArena
             if(envelope<=0)bellAt=-1;
         }
         void OnDisable(){bellAt=-1;Shader.SetGlobalFloat(BasaltBellPulse,0);}
+        public bool VerifySmokeOssified(){
+            if(!game.SmokeMode||!dressing||!sunkenGates)return false;
+            var target=dressing.transform.Find("Broken ashlar floor fragments");var stone=Resources.Load<Material>("OssifiedStoneAnchor");var macro=Resources.Load<Texture2D>("SurfaceMacroVariation");
+            if(!target||!stone||!macro||macro.width<256||!stone.mainTexture||!stone.GetTexture("_BumpMap")||!stone.GetTexture("_MetallicGlossMap"))return false;
+            var rubble=target.GetComponent<Renderer>();var arches=sunkenGates.GetComponent<Renderer>();
+            return rubble&&arches&&rubble.sharedMaterial==stone&&arches.sharedMaterial.mainTexture==stone.mainTexture&&arches.sharedMaterial.GetTexture("_BumpMap")==stone.GetTexture("_BumpMap")&&arches.sharedMaterial.GetTexture("_MetallicGlossMap")==stone.GetTexture("_MetallicGlossMap");
+        }
         public bool VerifySmokeBasaltPom(bool expected){
             if(!game.SmokeMode||!floor||!floor.sharedMaterial)return false;
             if(pomActive!=expected)return false;
