@@ -6,6 +6,7 @@
 #include "EmberArena.generated.h"
 
 class UCameraComponent;
+class UPointLightComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UCapsuleComponent;
@@ -25,8 +26,10 @@ public:
 private:
     UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Relic;
-    float NextPulse=0.f;
-    bool bFallen=false;
+    UPROPERTY() TObjectPtr<UPointLightComponent> PulseGlow;
+    float NextPulse=0.f, GlowUntil=0.f;
+    bool bFallen=false; bool bPulseHeld=false;
+    void StartPulse(); void StopPulse(); void Restart();
     void MoveForward(float Value);
     void MoveRight(float Value);
     void Turn(float Value);
@@ -60,12 +63,19 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     float Age=0.f;
     int32 Wave=1;
+    int32 ActiveWraiths=0, BenchmarkCount=0;
+    bool bBenchmarkBuilt=false;
 private:
     float NextSpawn=1.f;
     int32 SpawnNumber=0;
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> EnemyMeshes;
     void BuildArena();
     void SpawnWraith();
+    void BuildBenchmark(AEmberRunner* Runner);
+    void SampleBenchmark();
+    double BenchmarkStart=0, BenchmarkPrevious=0;
+    TArray<double> BenchmarkSamples;
+    bool bBenchmarkLogged=false;
 };
 
 UCLASS()

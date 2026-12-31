@@ -1,4 +1,10 @@
 #include "EmberArena.h"
+#include "EmberPressure.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "HAL/PlatformTime.h"
+#include "Engine/StaticMesh.h"
+#include "Kismet/GameplayStatics.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -63,6 +69,10 @@ AEmberRunner::AEmberRunner()
     Relic->SetRelativeLocation(FVector(52,24,-22));
     Relic->SetRelativeScale3D(FVector(.12f));
     Relic->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PulseGlow=CreateDefaultSubobject<UPointLightComponent>(TEXT("PulseGlow"));
+    PulseGlow->SetupAttachment(Eyes); PulseGlow->SetRelativeLocation(FVector(80,0,0));
+    PulseGlow->SetCastShadows(false); PulseGlow->SetAttenuationRadius(480.f);
+    PulseGlow->SetLightColor(FLinearColor(1.f,.24f,.06f)); PulseGlow->SetIntensity(0.f);
 }
 void AEmberRunner::BeginPlay(){
     Super::BeginPlay();
@@ -79,8 +89,13 @@ void AEmberRunner::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAxis("LookUp",this,&AEmberRunner::Look);
     Input->BindAction("Jump",IE_Pressed,this,&ACharacter::Jump);
     Input->BindAction("Jump",IE_Released,this,&ACharacter::StopJumping);
-    Input->BindAction("Pulse",IE_Pressed,this,&AEmberRunner::Pulse);
+    Input->BindAction("Pulse",IE_Pressed,this,&AEmberRunner::StartPulse);
+    Input->BindAction("Pulse",IE_Released,this,&AEmberRunner::StopPulse);
+    Input->BindAction("Restart",IE_Pressed,this,&AEmberRunner::Restart);
 }
+void AEmberRunner::StartPulse(){bPulseHeld=true;Pulse();}
+void AEmberRunner::StopPulse(){bPulseHeld=false;}
+void AEmberRunner::Restart(){if(bFallen)UGameplayStatics::OpenLevel(this,FName(*UGameplayStatics::GetCurrentLevelName(this,true)));}
 void AEmberRunner::MoveForward(float V){if(!bFallen)AddMovementInput(GetActorForwardVector(),V);}
 void AEmberRunner::MoveRight(float V){if(!bFallen)AddMovementInput(GetActorRightVector(),V);}
 void AEmberRunner::Turn(float V){if(!bFallen)AddControllerYawInput(V);}
@@ -88,9 +103,16 @@ void AEmberRunner::Look(float V){if(!bFallen)AddControllerPitchInput(V);}
 void AEmberRunner::Tick(float Dt)
 {
     Super::Tick(Dt);
+    if(bPulseHeld)Pulse();
+    if(GlowUntil>0.f && GetWorld()->GetTimeSeconds()>=GlowUntil){PulseGlow->SetIntensity(0.f);GlowUntil=0.f;}
     FVector P=GetActorLocation();
     const float Radius=FVector2D(P.X,P.Y).Size();
-    if(Radius>SafeRadius){P.X*=SafeRadius/Radius;P.Y*=SafeRadius/Radius;SetActorLocation(P,false,nullptr,ETeleportType::TeleportPhysics);}
+    if(Radius>SafeRadius){
+        const FVector Normal(P.X/Radius,P.Y/Radius,0);
+        P.X*=SafeRadius/Radius; P.Y*=SafeRadius/Radius; SetActorLocation(P,false,nullptr,ETeleportType::TeleportPhysics);
+        auto* Movement=GetCharacterMovement(); const double Out=FVector::DotProduct(Movement->Velocity,Normal);
+        if(Out>0)Movement->Velocity-=Normal*Out;
+    }
     if(P.Z< -100.f){SetActorLocation(FVector(0,0,110),false,nullptr,ETeleportType::TeleportPhysics);GetCharacterMovement()->StopMovementImmediately();}
     if(Relic){const float T=GetWorld()->GetTimeSeconds();Relic->SetRelativeRotation(FRotator(6.f*FMath::Sin(T*2.f),T*30.f,5.f*FMath::Sin(T*3.f)));}
 }
@@ -104,6 +126,7 @@ void AEmberRunner::Pulse()
 {
     if(bFallen||GetWorld()->GetTimeSeconds()<NextPulse) return;
     NextPulse=GetWorld()->GetTimeSeconds()+.22f;
+    GlowUntil=GetWorld()->GetTimeSeconds()+.075f; PulseGlow->SetIntensity(950.f);
     const FVector Origin=Eyes->GetComponentLocation();
     FVector End=Origin+Eyes->GetForwardVector()*3000.f;
     FHitResult Hit;
@@ -144,7 +167,7 @@ void AEmberWraith::Tick(float Dt)
     FVector D=Target->GetActorLocation()-GetActorLocation();D.Z=0;
     const float Distance=D.Size();
     if(Distance>84.f){FHitResult Hit;AddActorWorldOffset(D.GetSafeNormal()*FMath::Min(Distance-82.f,Speed*Dt),true,&Hit);SetActorRotation(D.Rotation());}
-    if(Distance<110.f&&GetWorld()->GetTimeSeconds()>NextTouch){NextTouch=GetWorld()->GetTimeSeconds()+.7f;Target->Hurt(8.f);}
+    if(Distance<110.f&&FMath::Abs(Target->GetActorLocation().Z-GetActorLocation().Z)<115.f&&GetWorld()->GetTimeSeconds()>NextTouch){NextTouch=GetWorld()->GetTimeSeconds()+.7f;Target->Hurt(8.f);}
 }
 void AEmberWraith::ReceivePulse(AEmberRunner* Source)
 {
@@ -160,6 +183,8 @@ AEmberArenaMode::AEmberArenaMode()
 void AEmberArenaMode::InitGame(const FString& MapName,const FString& Options,FString& ErrorMessage)
 {
     Super::InitGame(MapName,Options,ErrorMessage);
+    int32 Requested=0; FParse::Value(FCommandLine::Get(),TEXT("EmberBenchmark="),Requested);
+    BenchmarkCount=EmberPressure::BenchmarkCount(Requested);
     GetWorld()->SpawnActor<APlayerStart>(FVector(0,0,110),FRotator::ZeroRotator);
 }
 void AEmberArenaMode::StartPlay()
@@ -196,12 +221,55 @@ void AEmberArenaMode::Tick(float Dt)
     Super::Tick(Dt);
     auto* PC=GetWorld()->GetFirstPlayerController();
     auto* Runner=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
-    if(!Runner||Runner->Health<=0) return;
-    Age+=Dt;Wave=1+int32(Age/25);
+    if(!Runner) return;
+    if(BenchmarkCount){
+        if(!bBenchmarkBuilt)BuildBenchmark(Runner);
+        if(bBenchmarkBuilt)SampleBenchmark();
+        return;
+    }
+    if(Runner->Health<=0) return;
+    Age+=Dt;Wave=EmberPressure::Wave(Age);
     if(Age<NextSpawn) return;
-    int32 Count=0;for(TActorIterator<AEmberWraith> It(GetWorld());It;++It)++Count;
-    if(Count<FMath::Min(48,6+Wave*4))SpawnWraith();
-    NextSpawn=Age+FMath::Max(.32f,1.3f-Wave*.08f);
+    ActiveWraiths=0;for(TActorIterator<AEmberWraith> It(GetWorld());It;++It)++ActiveWraiths;
+    if(ActiveWraiths<EmberPressure::HordeCap(Age))SpawnWraith();
+    NextSpawn=Age+EmberPressure::SpawnInterval(Age);
+}
+void AEmberArenaMode::BuildBenchmark(AEmberRunner* Runner)
+{
+    Runner->SetActorLocation(FVector(-1200,0,110));
+    Runner->GetCharacterMovement()->DisableMovement();
+    if(auto* PC=Cast<APlayerController>(Runner->GetController())){
+        PC->SetControlRotation(FRotator(-3,0,0));
+        PC->SetIgnoreLookInput(true);PC->SetIgnoreMoveInput(true);
+        Runner->DisableInput(PC);
+    }
+    for(int32 I=0;I<BenchmarkCount;++I){
+        const int32 Row=I/8, Col=I%8, Kind=I%3;
+        const FVector L(350.f+Row*350.f,(Col-3.5f)*140.f,75.f);
+        FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+        auto* E=GetWorld()->SpawnActor<AEmberWraith>(L,FRotator(0,180,0),Params);
+        if(E){E->Configure(EnemyMeshes[Kind].Get(),Kind);E->SetActorTickEnabled(false);++ActiveWraiths;}
+    }
+    bBenchmarkBuilt=true;
+    BenchmarkSamples.Reserve(20000);
+    BenchmarkStart=BenchmarkPrevious=FPlatformTime::Seconds();
+    UE_LOG(LogTemp,Display,TEXT("EMBER BENCH START requested=%d actual=%d"),BenchmarkCount,ActiveWraiths);
+}
+void AEmberArenaMode::SampleBenchmark()
+{
+    if(bBenchmarkLogged)return;
+    const double Now=FPlatformTime::Seconds();
+    const double Elapsed=Now-BenchmarkStart;
+    const double FrameMs=(Now-BenchmarkPrevious)*1000.0;
+    BenchmarkPrevious=Now;
+    if(Elapsed>=5.0&&Elapsed<25.0&&BenchmarkSamples.Num()<20000)BenchmarkSamples.Add(FrameMs);
+    if(Elapsed<25.0)return;
+    bBenchmarkLogged=true;
+    if(ActiveWraiths!=BenchmarkCount||BenchmarkSamples.Num()<30){UE_LOG(LogTemp,Error,TEXT("EMBER BENCH INVALID requested=%d actual=%d samples=%d"),BenchmarkCount,ActiveWraiths,BenchmarkSamples.Num());return;}
+    BenchmarkSamples.Sort();
+    double Total=0;for(double Value:BenchmarkSamples)Total+=Value;
+    const int32 N=BenchmarkSamples.Num();
+    UE_LOG(LogTemp,Display,TEXT("EMBER BENCH RESULT enemies=%d samples=%d mean_ms=%.3f p95_ms=%.3f p99_ms=%.3f fps=%.2f"),ActiveWraiths,N,Total/N,BenchmarkSamples[FMath::CeilToInt(N*.95)-1],BenchmarkSamples[FMath::CeilToInt(N*.99)-1],1000.0*N/Total);
 }
 void AEmberArenaMode::SpawnWraith()
 {
@@ -213,7 +281,7 @@ void AEmberArenaMode::SpawnWraith()
         FVector L(FMath::Cos(A)*2900.f,FMath::Sin(A)*2900.f,75.f);
         if(FVector::Dist2D(L,P->GetActorLocation())<1200.f)continue;
         FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
-        const int32 Type=SpawnNumber%3;
+        const int32 Type=EmberPressure::EnemyKind(SpawnNumber,Age);
         if(auto* E=GetWorld()->SpawnActor<AEmberWraith>(L,FRotator::ZeroRotator,Params)){E->Configure(EnemyMeshes.IsValidIndex(Type)?EnemyMeshes[Type].Get():nullptr,Type);return;}
     }
 }
@@ -224,8 +292,9 @@ void AEmberArenaHud::DrawHUD()
     auto* R=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>();
     DrawText(TEXT("EMBER ABYSS | UE PC RENDER LAB"),FLinearColor(.77f,.58f,.33f),22,20,nullptr,1.15f);
-    if(R&&G)DrawText(FString::Printf(TEXT("HP %.0f   WAVE %d   ECHO %d   %.1fs"),R->Health,G->Wave,R->Kills,G->Age),FLinearColor::White,22,48);
+    if(R&&G)DrawText(FString::Printf(TEXT("HP %.0f   WAVE %d   ECHO %d   %.1fs   HORDE %d"),R->Health,G->Wave,R->Kills,G->Age,G->ActiveWraiths),FLinearColor::White,22,48);
+    if(G&&G->BenchmarkCount)DrawText(FString::Printf(TEXT("BENCHMARK %d / %d | fixed camera | see log"),G->ActiveWraiths,G->BenchmarkCount),FLinearColor::Yellow,22,80);
     DrawLine(Canvas->SizeX*.5f-7,Canvas->SizeY*.5f,Canvas->SizeX*.5f+7,Canvas->SizeY*.5f,FLinearColor::White);
     DrawLine(Canvas->SizeX*.5f,Canvas->SizeY*.5f-7,Canvas->SizeX*.5f,Canvas->SizeY*.5f+7,FLinearColor::White);
-    if(R&&R->Health<=0)DrawText(TEXT("PRÓBA ZAKOŃCZONA - uruchom ponownie poziom"),FLinearColor::Red,40,90);
+    if(R&&R->Health<=0)DrawText(TEXT("PROBA ZAKONCZONA - R: ponow probe"),FLinearColor::Red,40,90);
 }

@@ -1,0 +1,15 @@
+#include "../Source/EmberUE/EmberPressure.h"
+using namespace EmberPressure;
+static_assert(HordeCap(0)==6 && HordeCap(15)==12 && HordeCap(45)==18 && HordeCap(90)==26 && HordeCap(150)==34 && HordeCap(240)==42 && HordeCap(420)==48);
+static_assert(BenchmarkCount(22)==22 && BenchmarkCount(48)==48 && BenchmarkCount(99)==0 && BenchmarkCount(0)==0);
+constexpr bool Check(int Start, int End){
+    for(int Tick=Start;Tick<End;++Tick){
+        float T=Tick*.1f;
+        if(HordeCap(T)<HordeCap(T-.1f)||SpawnInterval(T)>SpawnInterval(T-.1f)||SpawnInterval(T)<.46f||HordeCap(T)>48)return false;
+        for(int I=1;I<=60;++I){
+            int Kind=EnemyKind(I,T);if(Kind<0||Kind>2||(T<15&&Kind!=0)||(T<45&&Kind>=2))return false;
+        }
+    }
+    return true;
+}
+static_assert(Check(0,1000));static_assert(Check(1000,2000));static_assert(Check(2000,3000));static_assert(Check(3000,4000));static_assert(Check(4000,5000));static_assert(Check(5000,6000));static_assert(Check(6000,7200));
