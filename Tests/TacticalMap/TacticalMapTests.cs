@@ -25,7 +25,7 @@ static class TacticalMapTests
         Check(visible>=16,"map available for practical landscape and portrait areas, available="+visible);
         // A crowded 16:9 screen with empty space below the left HUD rail.
         var crowded=new List<CaptionBox>{new CaptionBox(0,250,235,290),new CaptionBox(105,0,855,540),new CaptionBox(0,0,105,135)};
-        Check(TacticalMapRules.TryPlacePreferred(960,540,crowded,out var fallback)&&TacticalMapRules.Clear(fallback,960,540,crowded)&&fallback.X<105,"empty rail fallback without overlay");
+        Check(TacticalMapRules.TryPlacePreferred(960,540,crowded,out var fallback)&&TacticalMapRules.Clear(fallback,960,540,crowded)&&fallback.X<105,"empty rail fallback without overlay");Check(TacticalMapRules.Clear(new CaptionBox(fallback.X-.1f,fallback.Y-.1f,fallback.W+.2f,fallback.H+.2f),960,540,crowded),"reserve for real canvas transform rounding");
         Check(!TacticalMapRules.TryPlace(100,100,new[]{new CaptionBox(0,0,100,100)},out _),"tight screen hides rather than overlaps");
         Console.WriteLine("TACTICAL MAP PASS: fog/frustum/occlusion, boundary, "+visible+" safe placements / "+hidden+" hidden crowded layouts");
     }

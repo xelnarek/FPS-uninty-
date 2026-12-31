@@ -1721,7 +1721,7 @@ namespace EmberArena
             bool before=touch.activeSelf;SetTouch(true);Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();minimap.RefreshNow();
             bool marker=minimap.SmokeContains(visible),rear=minimap.SmokeContains(unseen),far=minimap.SmokeContains(distant),elite=minimap.SmokeHasVisibleRole(1);bool pass=minimap.gameObject.activeInHierarchy&&minimap.TargetCount>0&&marker&&!rear&&!far&&elite;
             var box=ToCaptionBox(minimap.Area);var blockers=CaptionObstacles();AddMapObstacles(blockers);blockers.Add(ToCaptionBox(verseCard.rectTransform));blockers.Add(ToCaptionBox(edgeWarning.rectTransform));
-            bool clear=TacticalMapRules.Clear(box,safeRoot.rect.width,safeRoot.rect.height,blockers);pass&=clear;if(!pass)Debug.LogError($"MINIMAP detail: marker={marker} rear={rear} far={far} elite={elite} clear={clear}");
+            bool clear=TacticalMapRules.Clear(box,safeRoot.rect.width,safeRoot.rect.height,blockers);pass&=clear;if(!pass){Debug.LogError($"MINIMAP detail: marker={marker} rear={rear} far={far} elite={elite} clear={clear} rect={box.X},{box.Y},{box.W},{box.H} safe={safeRoot.rect.size}");for(int i=0;i<blockers.Count;i++)if(box.Overlaps(blockers[i],6))Debug.LogError($"MINIMAP overlap {i}: {blockers[i].X},{blockers[i].Y},{blockers[i].W},{blockers[i].H}");}
             Debug.Log("EMBER MINIMAP "+(pass?"PASS":"FAIL")+": actual UI icon count "+minimap.TargetCount+", visible elite, hidden rear and fogged targets, safe controls and captions "+box.W+" px");
             if(!pass)SetTouch(before);return pass;
         }

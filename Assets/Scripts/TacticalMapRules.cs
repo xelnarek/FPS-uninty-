@@ -36,7 +36,7 @@ namespace EmberArena
         }
         public static bool TryPlace(float w,float h,IList<CaptionBox> blocked,out CaptionBox result){
             result=default;if(!Finite(w)||!Finite(h)||w<=16||h<=16||blocked==null)return false;
-            const float margin=8,gap=6;
+            const float margin=8,gap=7; // one logical pixel reserve for projected canvas rounding
             foreach(float size in Sizes){
                 if(w<size+2*margin||h<size+2*margin)continue;
                 float score=float.PositiveInfinity;
