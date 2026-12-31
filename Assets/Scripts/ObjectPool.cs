@@ -824,7 +824,7 @@ namespace EmberArena
                     // Skull meshes extend beyond their damage radius. Keep their visible
                     // geometry outside the first-person camera even when body contact is not registered.
                     var cameraDelta=enemy.transform.position-game.Player.View.transform.position;cameraDelta.y=0;
-                    float cameraPush=SkullSafetyRules.CameraPush(cameraDelta.magnitude);
+                    float cameraPush=enemy.CameraClearanceDistance>0f?SkullSafetyRules.CameraPush(cameraDelta.magnitude):0f;
                     if(cameraPush>0){
                         var away=cameraDelta.sqrMagnitude<.000001f?((enemy.SpawnGeneration&1)==0?Vector3.right:Vector3.left):cameraDelta.normalized;
                         var cameraStep=away*cameraPush;var cameraMoved=enemy.NudgeBody(cameraStep);var cameraResidual=cameraStep-cameraMoved;
