@@ -6,7 +6,7 @@ This procedure is source readiness, not evidence that the game has already compi
 
 Leave the editor and workers running. From this revision, `node Tools/check-logs.mjs` scans project logs, QA run logs and the current user's UBT log read-only. Pass explicit log paths when the running copy is elsewhere or to isolate one attempt. A progress marker is not a pass. Exit 1 indicates error signals, 2 indicates unavailable inputs. The first ten findings per log include line numbers. Check timestamps because older runs may also be present.
 
-Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (74 bindings including all Blender expansion albedo, normal and ORM maps). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
+Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (86 bindings including all Blender expansion albedo, normal and ORM maps). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
 
 ## Commands (explicit execution required)
 ### Bootstrap from the Windows start kit
@@ -30,6 +30,11 @@ Copy that template to `manual-qa.json`, open the native project/game, perform th
     pwsh -NoProfile -File UnrealPrototype\Tools\Run-EmberAbyssNativeQA.ps1 -FromStage Package -EngineRoot "D:\unreal eng\UE_5.9" -RunId first-win64 -ManualQaPath "D:\unreal eng\FPS-uninty-\UnrealPrototype\Saved\EmberQA\first-win64\manual-qa.json"
 
 After successful verification the executable is at `UnrealPrototype\Saved\EmberQA\first-win64\Package\Windows\EmberUE.exe`. No package or EXE is reported as ready before the native build, import, smoke, benchmark, manual gate and packaged-runtime smoke have passed. To resume a failed stage, use `-FromStage` for the first stage without evidence; choose a fresh RunId only when any earlier evidence or outputs must be regenerated.
+After `VerifyPackage`, the runner creates `package-manual-qa-template.json` containing the verified package digest and all manual flags false. Copy it to `package-manual-qa.json`, launch the packaged EXE from the packaged directory and complete the full checklist against that packaged build. Only after direct observation set the flags true, then create the final distribution archive:
+
+    pwsh -NoProfile -File UnrealPrototype\Tools\Run-EmberAbyssNativeQA.ps1 -FromStage Zip -EngineRoot "D:\unreal eng\UE_5.9" -RunId first-win64 -ManualQaPath "D:\unreal eng\FPS-uninty-\UnrealPrototype\Saved\EmberQA\first-win64\package-manual-qa.json"
+
+The `Zip` stage verifies the package digest and packaged-runtime evidence again, writes `EmberAbyss-Win64-first-win64.zip` plus `SHA256SUMS.txt`, and refuses to overwrite an existing archive.
 
 
 Use one RunId, e.g. first-win64. Without -Execute every invocation only prints the plan.
