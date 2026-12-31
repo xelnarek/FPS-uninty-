@@ -84,10 +84,10 @@
     "file": "SM_DarkCrossbow/SM_DarkCrossbow.gltf",
     "vertices": 4848,
     "triangles": 1616,
-    "sourceSha": "6b5ebfb683794033865646238704cfbefdb54d2e4faebec19312a19386a25b22",
+    "sourceSha": "988ad5f96e8bfbd36c0a75c75e0efcc28ff4e9f267f7ca4be380208d7ef59d9b",
     "reordered": 0,
     "degenerate": 0,
-    "bufferSha": "cfdb8abe49d037c0c31ea24e14c94658485cbbf999fab9a489558bc2d4ba0267",
+    "bufferSha": "dd7397491a686059f1ed9ed0a4de51630c7c25cb43817faaaaecc655d4d4a005",
     "images": [
       {
         "role": "base",
@@ -127,7 +127,7 @@
     "sourceSha": "procedural matching 36m radius",
     "reordered": 0,
     "degenerate": 0,
-    "bufferSha": "13d32fe9c0d86497406e5f3be646539c108f87bdefeceabb332853b04c1f18f3",
+    "bufferSha": "68a7995146d1bd6e5b9aa0feb3ce0197c2dc6d9e7bec84f182aa98949cd09e76",
     "images": [
       {
         "role": "base",
@@ -148,10 +148,10 @@
         "filename": "orm.png",
         "source": "Assets/Art/MaterialLibrary/WetBasalt_MetalAO_Smooth.png",
         "sourceSha": "2f8add2a805b1c9b4090801f30c976262e39abe724457ad5eb4935df000c4728",
-        "sha": "8e48b4bf88580591b2dcddaeda6aee9fa09d9c133f5978ba1679c4ee0fb18e21",
+        "sha": "3a54cee2f9255912038bc9ea1cd8dbbc609f36eff6194d2adc43a2a43e9a3da2",
         "width": 1024,
         "height": 1024,
-        "channels": "R=AO,G=255-smoothness,B=metal"
+        "channels": "R=AO,G=140+round(115*(255-smoothness)/255),B=metal"
       }
     ],
     "bounds": [

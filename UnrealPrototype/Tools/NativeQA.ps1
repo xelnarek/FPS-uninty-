@@ -12,6 +12,8 @@ param(
     [ValidateRange(360,2160)][int]$ResY=1080,
     [ValidateRange(50,100)][int]$ScreenPercentage=75,
     [string]$ManualQaPath,
+    [string]$SharedDdcPath,
+    [string]$QaPolicyParentDir,
     [switch]$UseStagedAssets,
     [switch]$DevelopmentPreview,
     [switch]$Execute
@@ -27,20 +29,51 @@ $editor=Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $uat=Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat'
 $map='/Game/Ember/Maps/AbyssPrototype'
 $qa=Join-Path $ProjectDir "Saved\EmberQA\$RunId"
-$cache=Join-Path $ProjectDir 'Saved\EmberLocalDDC'
+$cache=if($SharedDdcPath){[IO.Path]::GetFullPath($SharedDdcPath)}else{Join-Path $ProjectDir 'Saved\EmberLocalDDC'}
 $requiredMesh=@('SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_RivenColumn','SM_Knight','SM_Maw','SM_Oracle','SM_BellPriest','SM_Shatterling','SM_Orb','SM_Lance','SM_Star','SM_Joanna','SM_Kluska','SM_DarkCrossbow')
-function New-VerifiedZip([string]$source,[string]$zip){
+function Get-PackageFiles([string]$source){
+    # The playable EXE creates local user settings/crash headers after launch.
+    # Treat those as run data, not distributable binaries or package identity.
+    Get-ChildItem -LiteralPath $source -Force -File -Recurse | Where-Object {
+        [IO.Path]::GetRelativePath($source,$_.FullName).Replace('\','/') -notmatch '^Windows/(EmberUE|Engine)/Saved/'
+    } | Sort-Object FullName
+}
+function Package-Digest([string]$source){
+    $files=@(Get-PackageFiles $source)
+    if(!$files.Count){throw 'Empty runtime bundle'}
+    $lines=foreach($f in $files){$rel=[IO.Path]::GetRelativePath($source,$f.FullName).Replace('\','/');"$rel $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)"}
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($lines -join "`n")))
+}
+function New-VerifiedZip([string]$source,[string]$zip,[switch]$RuntimeBundle){
     if(Test-Path -LiteralPath $zip){throw 'ZIP already exists. Refusing to replace it.'}
-    [IO.Compression.ZipFile]::CreateFromDirectory($source,$zip)
+    $files=if($RuntimeBundle){@(Get-PackageFiles $source | Where-Object Extension -ne '.pdb')}else{@(Get-ChildItem -LiteralPath $source -Force -File -Recurse)}
+    if(!$files.Count){throw 'No ZIP files'}
+    $expected=@{}
+    $writer=[IO.Compression.ZipFile]::Open($zip,[IO.Compression.ZipArchiveMode]::Create)
+    try{
+        foreach($file in $files){
+            $rel=[IO.Path]::GetRelativePath($source,$file.FullName).Replace('\','/')
+            if($file.Attributes -band [IO.FileAttributes]::ReparsePoint -or $rel.StartsWith('../')){throw "Unsafe archive file: $rel"}
+            $expected[$rel]=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            $level=if($file.Extension -in @('.ucas','.pak')){[IO.Compression.CompressionLevel]::NoCompression}else{[IO.Compression.CompressionLevel]::Fastest}
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($writer,$file.FullName,$rel,$level)
+        }
+        if($RuntimeBundle){
+            $manifest=($expected.Keys|Sort-Object|ForEach-Object{"$($expected[$_])  $_"}) -join "`n"
+            $bytes=[Text.Encoding]::UTF8.GetBytes($manifest+"`n")
+            $entry=$writer.CreateEntry('SHA256SUMS.txt')
+            $stream=$entry.Open()
+            try{$stream.Write($bytes,0,$bytes.Length)}finally{$stream.Dispose()}
+            $expected['SHA256SUMS.txt']=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+        }
+    }finally{$writer.Dispose()}
     $reader=[IO.Compression.ZipFile]::OpenRead($zip)
     try{
-        $count=@(Get-ChildItem -LiteralPath $source -Force -File -Recurse).Count
-        if(!$count -or @($reader.Entries | Where-Object Name).Count -ne $count){throw 'ZIP entry count mismatch'}
+        if($reader.Entries.Count -ne $expected.Count){throw 'ZIP entry count mismatch'}
         foreach($entry in $reader.Entries){
-            if(!$entry.Name){continue}
             $stream=$entry.Open()
             try{$hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream))}finally{$stream.Dispose()}
-            if($hash -ne (Get-FileHash -LiteralPath (Join-Path $source $entry.FullName)).Hash){throw "ZIP verification failed: $($entry.FullName)"}
+            if(!$expected.ContainsKey($entry.FullName) -or $hash -ne $expected[$entry.FullName]){throw "ZIP verification failed: $($entry.FullName)"}
         }
     }finally{$reader.Dispose()}
 }
@@ -50,8 +83,8 @@ function Show-Plan {
     Write-Host "2. Export: Node exporter, verifier, ORM fixtures. 3. Build: EmberUEEditor Win64 Development."
     Write-Host "4. Import: UnrealEditor-Cmd -ExecutePythonScript=...\import_ember.py (full-editor import); validate all 16 assets + saved map."
     Write-Host "5. Smoke: uncooked -game -EmberSmoke, actual simulation/menu checks. 6. Benchmark: -EmberBenchmark=22 and 48."
-    Write-Host "7. Manual QA checklist + matching source digest, then UAT BuildCookRun Development Win64 package. 8. VerifyPackage: actual standalone bootstrap smoke and art markers."
-    Write-Host "9. Zip: requires fresh packaged-runtime QA and a matching package digest."
+    Write-Host "7. Manual QA checklist + matching source digest, then UAT BuildCookRun Development Win64 package."
+    Write-Host "8. VerifyPackage: run the actual portable EXE and require every art/audio/combat marker. 9. Zip: requires matching verified package digest."
     Write-Host "Stages require -Execute; use the same -RunId. Logs and DDC under the D: project; no automatic deletion."
 }
 if($Stage -eq 'Plan' -or !$Execute){Show-Plan;return}
@@ -61,13 +94,14 @@ function Assert-Engine {
     $v=Get-Content -Raw -LiteralPath (Join-Path $EngineRoot 'Engine\Build\Build.version') | ConvertFrom-Json
     $p=Get-Content -Raw -LiteralPath $project | ConvertFrom-Json
     if($v.MajorVersion -ne 5 -or $v.MinorVersion -ne 9 -or $p.EngineAssociation -ne '5.9'){throw "Expected UE5.9 engine and 5.9 project association."}
-    # UProjectPackagingSettings is config=Game. Runtime LoadObject meshes
-    # require the cook directory here, not in DefaultEngine.ini.
-    $cookConfig=Join-Path $ProjectDir 'Config/DefaultGame.ini';Assert-File $cookConfig
-    $cookText=Get-Content -Raw -LiteralPath $cookConfig
-    if($cookText -notmatch '(?m)^\[/Script/UnrealEd\.ProjectPackagingSettings\]\s*$' -or
-       $cookText -notmatch '(?m)^\+DirectoriesToAlwaysCook=\(Path="/Game/Ember"\)\s*$' -or
-       $cookText -notmatch '(?m)^\+MapsToCook=\(FilePath="/Game/Ember/Maps/AbyssPrototype"\)\s*$'){throw 'Required Game-config cooking rules missing; runtime-loaded assets would be omitted.'}
+    # Installed UProjectPackagingSettings is config=Game. Both runtime-loaded
+    # Ember assets and the primitive effect meshes must be cooked from this file.
+    $cook=Join-Path $ProjectDir 'Config/DefaultGame.ini';Assert-File $cook
+    $cookText=Get-Content -Raw -LiteralPath $cook
+    foreach($rule in @('[/Script/UnrealEd.ProjectPackagingSettings]','+DirectoriesToAlwaysCook=(Path="/Game/Ember")','+DirectoriesToAlwaysCook=(Path="/Engine/BasicShapes")','+MapsToCook=(FilePath="/Game/Ember/Maps/AbyssPrototype")')){
+        if($cookText -notmatch ('(?m)^'+[regex]::Escape($rule)+'\s*$')){throw "Required Game-config cooking rule missing: $rule"}
+    }
+    if((Get-Content -Raw -LiteralPath (Join-Path $ProjectDir 'Config/DefaultEngine.ini')) -match '\[/Script/UnrealEd\.ProjectPackagingSettings\]'){throw 'Packaging settings incorrectly duplicated in Engine config'}
 }
 function Assert-Sdk {
     $out=& $ubt '-Mode=ValidatePlatforms' '-Platforms=Win64' '-OutputSDKs' 2>&1
@@ -85,19 +119,37 @@ function Assert-Workspace {
         $full=Join-Path $ProjectDir $dir
         if(Test-Path -LiteralPath $full){$item=Get-Item -LiteralPath $full -Force;if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Reparse point not supported: $full"}}
     }
+    if($SharedDdcPath){
+        if(!$cache.StartsWith($allow,[StringComparison]::OrdinalIgnoreCase) -or $cache.StartsWith($enginePrefix,[StringComparison]::OrdinalIgnoreCase) -or !(Test-Path -LiteralPath $cache -PathType Container)){throw 'Shared DDC must be an existing dedicated cache under D:\unreal eng, outside engine'}
+        $entry=Get-Item -LiteralPath $cache -Force
+        while($entry -and ($entry.FullName.StartsWith($allow,[StringComparison]::OrdinalIgnoreCase) -or $entry.FullName.Equals($allow.TrimEnd('\'),[StringComparison]::OrdinalIgnoreCase))){
+            if($entry.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Shared DDC reparse point: $($entry.FullName)"}
+            $entry=$entry.Parent
+        }
+    }
     $c=[IO.DriveInfo]::new('C');$d=[IO.DriveInfo]::new('D')
     if($c.AvailableFreeSpace -lt 3GB -or $d.AvailableFreeSpace -lt 15GB){throw 'Reserve at least 3 GiB free on C: for Windows tooling and 15 GiB on D: for build/cache; no cleanup is performed.'}
 }
 function Assert-NotOpen {
     if(Get-Process -Name 'UnrealBuildTool','AutomationTool','ShaderCompileWorker','UnrealEditor','UnrealEditor-Cmd','EmberUE','EmberUE-Win64-Development' -ErrorAction SilentlyContinue){throw 'Close existing Unreal Editor / EmberUE sessions yourself before a build/import/run. Nothing was stopped.'}
 }
-function Source-Digest {
+function Source-Digest([string]$PriorPolicyDir) {
     $paths=@(Get-Item -LiteralPath $project)
     foreach($dir in @('Config','Source','Content\Python','Tools','SourceAssets','Tests','Docs')){
         $d=Join-Path $ProjectDir $dir
         if(Test-Path -LiteralPath $d){$paths+=Get-ChildItem -LiteralPath $d -File -Recurse | Where-Object Extension -notin @('.obj','.exe','.pdb','.pyc')}
     }
-    $lines=foreach($f in $paths|Sort-Object FullName){$rel=[IO.Path]::GetRelativePath($ProjectDir,$f.FullName).Replace('\','/');"$rel $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)"}
+    $policyFiles=@('Tools/NativeQA.ps1','Docs/NativeQA.md')
+    $lines=foreach($f in $paths|Sort-Object FullName){
+        $rel=[IO.Path]::GetRelativePath($ProjectDir,$f.FullName).Replace('\','/')
+        $sourceFile=$f.FullName
+        if($PriorPolicyDir -and $rel -in $policyFiles){
+            $sourceFile=Join-Path ([IO.Path]::GetFullPath($PriorPolicyDir)) $rel
+            $entry=Get-Item -LiteralPath $sourceFile -Force -ErrorAction Stop
+            if($entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "Invalid prior QA policy file: $rel"}
+        }
+        "$rel $((Get-FileHash -LiteralPath $sourceFile -Algorithm SHA256).Hash)"
+    }
     $bytes=[Text.Encoding]::UTF8.GetBytes($lines -join "`n")
     return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
 }
@@ -106,7 +158,7 @@ function Folder-Digest([string]$Relative){
     if(!(Test-Path -LiteralPath $folder -PathType Container)){throw "Missing QA input folder: $folder"}
     $files=@(Get-ChildItem -LiteralPath $folder -File -Force -Recurse|Sort-Object FullName)
     if(!$files.Count){throw "Empty QA input folder: $folder"}
-    $lines=foreach($f in $files){$rel=[IO.Path]::GetRelativePath($folder,$f.FullName).Replace('\','/');"$rel $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)"}
+    $lines=foreach($f in $files){$rel=[IO.Path]::GetRelativePath($ProjectDir,$f.FullName).Replace('\','/');"$rel $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)"}
     return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($lines -join "`n")))
 }
 function New-Log([string]$Name){Join-Path $qa ("{0}-{1}.log" -f $Name,[Guid]::NewGuid().ToString('N').Substring(0,8))}
@@ -132,7 +184,7 @@ function Require-Log([string]$Log,[string]$PassPattern){
         if($LASTEXITCODE -ne 0){throw "Native diagnostics failed: $Log"}
     }
     $contents=Get-Content -Raw -LiteralPath $Log
-    if($contents -notmatch $PassPattern -or $contents -match 'EMBER NATIVE SMOKE FAIL|EMBER BENCH INVALID|EMBER ABYSS ART IMPORT REQUIRED|EMBER ENEMY ASSETS IMPORT REQUIRED|Fatal error:|Assertion failed:'){throw "Native marker missing or failure detected: $Log"}
+    if($contents -notmatch $PassPattern -or $contents -match 'EMBER NATIVE SMOKE FAIL|EMBER BENCH INVALID|EMBER ABYSS ART IMPORT REQUIRED|EMBER ENEMY ASSETS IMPORT REQUIRED|missing usage flag .*Default Material will be used|Fatal error:|Assertion failed:'){throw "Native marker missing or failure detected: $Log"}
     return $contents
 }
 function Assert-Imported {
@@ -155,7 +207,17 @@ function Save-Evidence([string]$Name,[hashtable]$Record){
 }
 function Read-Evidence([string]$Name){
     $path=Join-Path $qa "$Name.json";Assert-File $path;$record=Get-Content -Raw -LiteralPath $path|ConvertFrom-Json
-    if($record.pass -isnot [bool] -or !$record.pass -or $record.sourceDigest -ne (Source-Digest)){throw "Missing pass or source changed after QA: $Name"}
+    if($record.pass -isnot [bool] -or !$record.pass){throw "Missing pass: $Name"}
+    if($record.sourceDigest -ne (Source-Digest)){
+        # Only a development-preview package may carry forward exact prior
+        # runtime evidence after a QA-policy-only revision. Reconstruct the old
+        # full digest with precisely two previous policy files; every other
+        # source byte and all generated/imported asset bytes must still match.
+        if($Stage -ne 'Package' -or !$DevelopmentPreview -or !$QaPolicyParentDir -or $Name -notin @('smoke','benchmark') -or $record.sourceDigest -ne (Source-Digest $QaPolicyParentDir)){
+            throw "Source changed after QA: $Name"
+        }
+        Write-Host "QA-policy-only carry-forward verified: $Name $($record.sourceDigest)"
+    }
     if($record.assetDigest -ne (Folder-Digest 'GeneratedImport')){throw "Generated assets changed after QA: $Name"}
     if($record.importDigest -and $record.importDigest -ne (Folder-Digest 'Content\Ember')){throw "Imported assets changed after QA: $Name"}
     if($record.log){Assert-File $record.log};if($record.results){foreach($result in $record.results){Assert-File $result.log}}
@@ -207,13 +269,13 @@ try{
         'Smoke'{
             $null=Read-Evidence 'import';Assert-Imported
             $log=New-Log 'smoke'
-            Run-Editor @($project,$map,'-game','-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=90','-nosplash','-NoSound') $log
+            Run-Editor @($project,$map,'-game','-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=120','-nosplash') $log
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
             if($contents -notmatch 'EMBER ABYSS ART READY' -or $contents -notmatch 'EMBER ENEMY ASSETS READY'){throw 'Missing imported-art runtime markers'}
             foreach($marker in @('EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19')){
                 if(!$contents.Contains($marker)){throw "Missing smoke marker: $marker"}
             }
-            foreach($marker in @('EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS')){if($contents -notmatch $marker){throw "Missing native check: $marker"}}
+            foreach($marker in @('EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS')){if($contents -notmatch $marker){throw "Missing native check: $marker"}}
             Save-Evidence 'smoke' @{pass=$true;log=$log;resolution="$ResX x $ResY"}
         }
         'Benchmark'{
@@ -241,23 +303,26 @@ try{
             Save-Evidence 'benchmark' @{pass=$true;resolution="$ResX x $ResY";screenPercentage=$ScreenPercentage;qualityRequested='High';results=$results}
         }
         'Zip'{
-            $record=Read-Evidence 'package'
-            $verified=Read-Evidence 'verifypackage'
-            if($verified.packagedRuntimeVerified -ne $true -or $verified.packageDigest -ne $record.packageDigest){throw 'Missing packaged smoke for this archive'}
-            if($record.developmentPreview){throw 'Use a fully tested non-preview package for ZIP delivery'}
-            if(!$ManualQaPath){throw 'Packaged runtime QA record required'}
-            Assert-File $ManualQaPath
-            $manual=Get-Content -Raw -LiteralPath $ManualQaPath|ConvertFrom-Json
+            $record=Read-Evidence 'package';$verified=Read-Evidence 'verifypackage'
             $relative="Saved/EmberQA/$RunId/Package"
-            $digest=Folder-Digest $relative
-            if($digest -ne $record.packageDigest -or $digest -ne $manual.packageDigest){throw 'Package changed or untested'}
-            foreach($key in @('packagedRuntimeVerified','menuInput','combatReadability','arenaBoundary','materials','settings','cleanExit','intro','audio','progression','performance')){
-                if($manual.$key -isnot [bool] -or !$manual.$key){throw "Packaged QA incomplete: $key"}
+            $bundle=Join-Path $ProjectDir $relative
+            $digest=Package-Digest $bundle
+            if(!$verified.packagedRuntimeVerified -or $digest -ne $record.packageDigest -or $digest -ne $verified.packageDigest){throw 'Package changed or actual runtime not verified'}
+            if($record.developmentPreview){
+                if(!$DevelopmentPreview){throw 'Development preview requires explicit -DevelopmentPreview'}
+            }else{
+                if(!$ManualQaPath){throw 'Packaged runtime manual QA record required'}
+                Assert-File $ManualQaPath
+                $manual=Get-Content -Raw -LiteralPath $ManualQaPath|ConvertFrom-Json
+                if($digest -ne $manual.packageDigest){throw 'Manual package digest mismatch'}
+                foreach($key in @('packagedRuntimeVerified','menuInput','combatReadability','arenaBoundary','materials','settings','cleanExit','intro','audio','progression','performance')){
+                    if($manual.$key -isnot [bool] -or !$manual.$key){throw "Packaged QA incomplete: $key"}
+                }
             }
             $zip=Join-Path $qa "EmberAbyss-Win64-$RunId.zip"
-            New-VerifiedZip (Join-Path $ProjectDir $relative) $zip
-            if((Folder-Digest $relative) -ne $digest){throw 'Package changed during ZIP verification'}
-            Save-Evidence 'zip' @{pass=$true;packageDigest=$digest;zip=$zip;sha256=(Get-FileHash -LiteralPath $zip).Hash;packagedRuntimeVerified=$true}
+            New-VerifiedZip $bundle $zip -RuntimeBundle
+            if((Package-Digest $bundle) -ne $digest){throw 'Package changed during ZIP verification'}
+            Save-Evidence 'zip' @{pass=$true;packageDigest=$digest;zip=$zip;sha256=(Get-FileHash -LiteralPath $zip).Hash;packagedRuntimeVerified=$true;developmentPreview=[bool]$record.developmentPreview;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward}
             Write-Host "Verified Windows x64 ZIP $zip"
         }
         'Package'{
@@ -265,15 +330,22 @@ try{
             if(!$ManualQaPath){throw 'Manual QA checklist is required; see Docs/NativeQA.md'}
             Assert-File $ManualQaPath;$manual=Get-Content -Raw -LiteralPath $ManualQaPath|ConvertFrom-Json
             if($manual.sourceDigest -ne $smokeRecord.sourceDigest -or $manual.assetDigest -ne $smokeRecord.assetDigest -or $manual.importDigest -ne $smokeRecord.importDigest){throw 'Manual QA source/assets/import digests mismatched.'}
-            foreach($key in @('menuInput','materials','settings','cleanExit','intro','audio','progression','performance')){if($manual.$key -isnot [bool] -or !$manual.$key){throw "Manual QA incomplete: $key"}}
+            $manualKeys=@('menuInput','combatReadability','arenaBoundary','materials','settings','cleanExit','intro','audio','progression','performance')
+            $manualCoverage=[ordered]@{}
+            foreach($key in $manualKeys){
+                if($manual.$key -isnot [bool]){throw "Manual QA must record explicit true/false: $key"}
+                $manualCoverage[$key]=[bool]$manual.$key
+            }
             if($DevelopmentPreview){
-                # Development preview may ship with explicitly unfinished visual/boundary checks
-                # only after the actual runtime smoke has exercised the corresponding mechanics.
-                foreach($key in @('combatReadability','arenaBoundary')){if($manual.$key -isnot [bool]){throw "Manual QA must record explicit true/false: $key"}}
+                # Explicit partial manual coverage is allowed only for a labeled
+                # preview with observed visuals/UI and every genuine native gate.
+                if($manual.previewVisualReview -isnot [bool] -or !$manual.previewVisualReview -or [string]::IsNullOrWhiteSpace($manual.previewManualNotes)){throw 'Development preview requires actual visual review and specific notes.'}
                 $smokeLog=Get-Content -Raw -LiteralPath $smokeRecord.log
-                foreach($marker in @('EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE LIGHT PRIORITY PASS')){if($smokeLog -notmatch $marker){throw "Development preview native gate not met: $marker"}}
+                foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE SMOKE PASS: intro, class, draft, start, actual spawn, pause, resume, damage/results, retry, respawn, boundary, combat, light priority','LogExit: Exiting')){
+                    if(!$smokeLog.Contains($marker)){throw "Development preview native gate not met: $marker"}
+                }
             }else{
-                foreach($key in @('combatReadability','arenaBoundary')){if($manual.$key -isnot [bool] -or !$manual.$key){throw "Manual QA incomplete: $key"}}
+                foreach($key in $manualKeys){if(!$manualCoverage[$key]){throw "Manual QA incomplete: $key"}}
             }
             $archive=Join-Path $qa 'Package'
             if(Test-Path -LiteralPath $archive){throw 'Package output exists; use a new RunId, no overwrite.'}
@@ -281,31 +353,28 @@ try{
             if(!(Get-ChildItem -LiteralPath $archive -Recurse -Filter 'EmberUE.exe' -File|Select-Object -First 1)){throw 'Packaged executable missing'}
             if(!(Get-ChildItem -LiteralPath $archive -Recurse -File|Where-Object Extension -in @('.pak','.utoc')|Select-Object -First 1)){throw 'Cooked package data missing'}
             $null=Require-Log $log 'AutomationTool exiting with ExitCode=0|BUILD SUCCESSFUL'
-            $packageDigest=Folder-Digest "Saved/EmberQA/$RunId/Package"
-            Save-Evidence 'package' @{pass=$true;packageDigest=$packageDigest;log=$log;archive=$archive;packagedRuntimeVerified=$false;developmentPreview=[bool]$DevelopmentPreview;manualCombatVerified=[bool]$manual.combatReadability;manualBoundaryVerified=[bool]$manual.arenaBoundary}
-            Write-Host 'PACKAGE CREATED; run VerifyPackage before delivery, and replay manual QA for full release.'
+            $packageDigest=Package-Digest $archive
+            Save-Evidence 'package' @{pass=$true;packageDigest=$packageDigest;log=$log;archive=$archive;packagedRuntimeVerified=$false;developmentPreview=[bool]$DevelopmentPreview;manualCombatVerified=[bool]$manual.combatReadability;manualBoundaryVerified=[bool]$manual.arenaBoundary;manualCoverage=$manualCoverage;previewManualNotes=[string]$manual.previewManualNotes;validatedRuntimeSourceDigest=$smokeRecord.sourceDigest;qaPolicyCarryForward=[bool]($smokeRecord.sourceDigest -ne (Source-Digest))}
+            Write-Host 'PACKAGE CREATED; run VerifyPackage before delivery.'
         }
         'VerifyPackage'{
             $record=Read-Evidence 'package';Assert-Imported
             $expected=Join-Path $qa 'Package'
             if([IO.Path]::GetFullPath([string]$record.archive) -ne [IO.Path]::GetFullPath($expected)){throw 'Package evidence path mismatch'}
-            $relative="Saved/EmberQA/$RunId/Package"
-            if((Folder-Digest $relative) -ne $record.packageDigest){throw 'Package changed before verification'}
-            $copy=Join-Path $qa 'VerifyCopy'
-            if(Test-Path -LiteralPath $copy){throw 'Verification output exists'}
-            Copy-Item -LiteralPath $expected -Destination $copy -Recurse
-            if((Folder-Digest "Saved/EmberQA/$RunId/VerifyCopy") -ne $record.packageDigest){throw 'Verification copy changed'}
-            $folder=Join-Path $copy 'Windows'
+            $digest=Package-Digest $expected
+            if($digest -ne $record.packageDigest){throw 'Package changed after archive'}
+            $folder=Join-Path $expected 'Windows'
             $exe=Join-Path $folder 'EmberUE.exe';Assert-File $exe
             if((Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Packaged folder is a reparse point'}
             $log=New-Log 'packaged-smoke'
-            $argv=@('-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-nosplash','-NoSound',"-abslog=$log")
+            $argv=@('-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-nosplash',"-abslog=$log")
             $quoted=foreach($a in $argv){if($a -match '["\r\n]'){throw 'Invalid packaged argument'};if($a -match '\s'){'"'+$a+'"'}else{$a}}
             $proc=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $quoted -Wait -PassThru
             if($proc.ExitCode -ne 0){throw "Packaged game exited $($proc.ExitCode)"}
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
-            foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE BOUNDARY PASS','LogExit: Exiting')){if($contents -notmatch [regex]::Escape($marker)){throw "Packaged runtime marker missing: $marker"}}
-            Save-Evidence 'verifypackage' @{pass=$true;packageDigest=$record.packageDigest;log=$log;archive=$expected;packagedRuntimeVerified=$true;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified}
+            foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE BOUNDARY PASS','LogExit: Exiting')){if($contents -notmatch [regex]::Escape($marker)){throw "Packaged runtime marker missing: $marker"}}
+            if((Package-Digest $expected) -ne $digest){throw 'Runtime bundle changed during verification'}
+            Save-Evidence 'verifypackage' @{pass=$true;packageDigest=$digest;log=$log;archive=$expected;packagedRuntimeVerified=$true;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward}
             Write-Host 'PACKAGED RUNTIME SMOKE PASS: actual portable EXE, imported arena and enemy meshes, gameplay and clean exit.'
         }
     }

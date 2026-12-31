@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {foundations,inlays,arches} from './abyss-architecture.mjs';
-import {unityPackedToOrm,readPng} from './png-orm.mjs';
+import {unityPackedToOrm,unityPackedToFloorOrm,readPng} from './png-orm.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -37,7 +37,7 @@ function decode(file){
 }
 function floor(){
  const p=[0,0,0],norm=[0,1,0],uv=[12,12],idx=[],N=128;
- for(let i=0;i<N;i++){const a=i*2*Math.PI/N,x=Math.cos(a)*36,z=Math.sin(a)*36;p.push(x,0,z);norm.push(0,1,0);uv.push(x*.49+12,-z*.49+12);}
+ for(let i=0;i<N;i++){const a=i*2*Math.PI/N,x=Math.cos(a)*36,z=Math.sin(a)*36;p.push(x,0,z);norm.push(0,1,0);uv.push(x*.27+12,-z*.27+12);}
  for(let i=0;i<N;i++)idx.push(0,1+(i+1)%N,1+i);
  return {p,norm,uv,idx,sourceSha:'procedural matching 36m radius',reordered:0,degenerate:0};
 }
@@ -65,15 +65,16 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
   if(role==='base')mat.pbrMetallicRoughness.baseColorTexture={index:tex};else mat.normalTexture={index:tex};
  }
  if(packed){
-  const packedBytes=fs.readFileSync(source(packed)),orm=unityPackedToOrm(packedBytes),meta=readPng(orm);
+  const packedBytes=fs.readFileSync(source(packed)),orm=name==='SM_AbyssFloor'?unityPackedToFloorOrm(packedBytes):unityPackedToOrm(packedBytes),meta=readPng(orm);
   fs.writeFileSync(path.join(dir,'orm.png'),orm);
   const image=images.push({uri:'orm.png',mimeType:'image/png'})-1,tex=textures.push({sampler:0,source:image})-1;
   mat.pbrMetallicRoughness.metallicFactor=1;
   mat.pbrMetallicRoughness.roughnessFactor=1;
+  if(name==='SM_AbyssFloor')mat.pbrMetallicRoughness.baseColorFactor=[.78,.74,.68,1];
   mat.pbrMetallicRoughness.metallicRoughnessTexture={index:tex,texCoord:0};
   mat.occlusionTexture={index:tex,texCoord:0,strength:.7};
   mat.normalTexture.scale=.65;
-  imageInfo.push({role:'orm',filename:'orm.png',source:packed,sourceSha:sha(packedBytes),sha:sha(orm),width:meta.width,height:meta.height,channels:'R=AO,G=255-smoothness,B=metal'});
+  imageInfo.push({role:'orm',filename:'orm.png',source:packed,sourceSha:sha(packedBytes),sha:sha(orm),width:meta.width,height:meta.height,channels:name==='SM_AbyssFloor'?'R=AO,G=140+round(115*(255-smoothness)/255),B=metal':'R=AO,G=255-smoothness,B=metal'});
  }
  if(ao){
   const payload=fs.readFileSync(source(ao)),filename='ao.png';

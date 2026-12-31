@@ -150,13 +150,19 @@ void AEmberRunner::Pulse()
     Burst(Relic->GetComponentLocation(),Eyes->GetForwardVector(),Form==EmberRun::Focus::Star?9:5,285.f);
     const TCHAR* Casts[]={TEXT("Cast"),TEXT("Pierce"),TEXT("Scatter")};
     Mode->Cue(FName(Casts[int32(Form)]),nullptr,.48f);
+    // The local view's control rotation is current even before the camera
+    // manager updates its component (e.g. first frame after unpausing).
+    const FRotator AimRotation=GetController()?GetController()->GetControlRotation():Eyes->GetComponentRotation();
+    const FVector Aim=AimRotation.Vector();
+    const FVector Up=FRotationMatrix(AimRotation).GetUnitAxis(EAxis::Z);
+    if(Mode->IsNativeSmoke())UE_LOG(LogTemp,Display,TEXT("EMBER SMOKE CAST origin=%s aim=%s camera=%s"),*Eyes->GetComponentLocation().ToCompactString(),*Aim.ToCompactString(),*Eyes->GetForwardVector().ToCompactString());
     int32 Shot=0;
     for(int32 I=0;I<BoltMeshes.Num()&&Shot<Spec.Count;++I){
         auto& Bolt=Bolts[I];
         if(Bolt.Range>0||Bolt.Flash>0)continue;
         Bolt=FEmberBolt{};
         Bolt.Position=Eyes->GetComponentLocation();
-        Bolt.Direction=Eyes->GetForwardVector().RotateAngleAxis(EmberRun::Spread(Shot++,Spec.Count),Eyes->GetUpVector());
+        Bolt.Direction=Aim.RotateAngleAxis(EmberRun::Spread(Shot++,Spec.Count),Up);
         Bolt.Power=Trial.Power()*Spec.Damage;Bolt.Range=3700.f;Bolt.Form=Form;
         auto* Part=BoltMeshes[I].Get();
         if(Flames[int32(Form)])Part->SetMaterial(0,Flames[int32(Form)]);
@@ -205,6 +211,7 @@ void AEmberRunner::TickBolts(float Dt)
             const TCHAR* Hits[]={TEXT("Impact"),TEXT("LanceHit"),TEXT("StarHit")};
             GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(FName(Hits[int32(Bolt.Form)]),&Point,Orb||Lance?.53f:.22f);
             auto* Enemy=Cast<AEmberWraith>(Hit.GetActor());
+            if(GetWorld()->GetAuthGameMode<AEmberArenaMode>()->IsNativeSmoke())UE_LOG(LogTemp,Display,TEXT("EMBER SMOKE IMPACT actor=%s component=%s point=%s"),*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),*Point.ToCompactString());
             if(Enemy){
                 HitMarker=.14f;
                 const bool Weak=Enemy->IsWeakPoint(Hit);

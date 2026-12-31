@@ -88,7 +88,7 @@ void AEmberRunner::BeginPlay(){
     UE_LOG(LogTemp,Display,TEXT("EMBER RELIC %s"),Weapons[0]&&Weapons[1]&&Weapons[2]?TEXT("READY"):TEXT("IMPORT REQUIRED"));
     SetupMagic();
     Crossbow=LoadEmberMesh(TEXT("SM_DarkCrossbow"));
-    auto MakeModel=[this](UStaticMesh* Mesh){
+    auto MakeModel=[this](UStaticMesh* ModelMesh){
         auto* Part=NewObject<UStaticMeshComponent>(this);
         AddInstanceComponent(Part);
         Part->SetupAttachment(GetRootComponent());
@@ -97,7 +97,7 @@ void AEmberRunner::BeginPlay(){
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Part->SetCanEverAffectNavigation(false);
         Part->SetVisibility(false);
-        Part->SetStaticMesh(Mesh);
+        Part->SetStaticMesh(ModelMesh);
         Part->RegisterComponent();
         return Part;
     };
@@ -139,7 +139,7 @@ bool AEmberRunner::CanRun()const
     return G&&G->CanPlay()&&bFlowActive&&!bFallen;
 }
 void AEmberRunner::StartPulse(){
-    if(!CanRun()){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->MenuClick();return;}
+    if(!CanRun()){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())if(!G->IsNativeSmoke())G->MenuClick();return;}
     bPulseHeld=true;Pulse();
 }
 void AEmberRunner::StopPulse(){bPulseHeld=false;}
@@ -150,8 +150,8 @@ void AEmberRunner::OpenTree(){
 }
 void AEmberRunner::MenuUp(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->MenuNavigate(-1);}
 void AEmberRunner::MenuDown(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->MenuNavigate(1);}
-void AEmberRunner::MenuConfirm(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->MenuConfirm();}
-void AEmberRunner::MenuEscape(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->HandleMenu(EmberFlow::Command::Escape);}
+void AEmberRunner::MenuConfirm(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())if(!G->IsNativeSmoke())G->MenuConfirm();}
+void AEmberRunner::MenuEscape(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())if(!G->IsNativeSmoke())G->HandleMenu(EmberFlow::Command::Escape);}
 void AEmberRunner::MoveForward(float V){if(CanRun()&&Trial.DashLeft<=0)AddMovementInput(GetActorForwardVector(),V);}
 void AEmberRunner::MoveRight(float V){if(CanRun()&&Trial.DashLeft<=0)AddMovementInput(GetActorRightVector(),V);}
 void AEmberRunner::Turn(float V){if(CanRun())AddControllerYawInput(V*MouseSensitivity);}
@@ -173,7 +173,7 @@ void AEmberRunner::SetFlowActive(bool bActive){
     }
 }
 void AEmberRunner::ResetRunState(){
-    const auto Role=Trial.Role;Trial=EmberRun::Trial{};Trial.Role=Role;
+    const auto ChosenRole=Trial.Role;Trial=EmberRun::Trial{};Trial.Role=ChosenRole;
     Equip(EmberRun::Focus::Orb);
     Hunt={};Marked.Reset();Pursued.Reset();Exposed.Reset();
     Kluska->SetWorldLocationAndRotation(FVector(175,-110,1),FRotator::ZeroRotator);
@@ -639,10 +639,23 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     // This drives the actual runtime methods in a Development game, never
     // synthesizes a screenshot, and does not change ordinary runs.
     if(SmokeStage==0){
-        if(SmokeWall==0)SmokeWall=Now;
-        if(Now-SmokeWall<.6)return true;
-        if(Flow.Page!=Screen::Intro)return Fail(TEXT("intro"));
+        if(SmokeWall==0){
+            SmokeWall=Now;
+            if(Flow.Page!=Screen::Intro)return Fail(TEXT("intro initial page"));
+        }
+        if(Flow.Page==Screen::Intro){
+            if(Now-SmokeWall>60.0)return Fail(TEXT("intro natural transition timeout"));
+            return true;
+        }
+        if(Flow.Page!=Screen::Main||IntroTime<9.f)return Fail(TEXT("intro natural transition"));
+        StartIntro();
+        SmokeStage=-1;SmokeWall=Now;return true;
+    }
+    if(SmokeStage==-1){
+        if(Now-SmokeWall<.3)return true;
+        if(Flow.Page!=Screen::Intro||IntroTime<=0.f||IntroTime>=9.f)return Fail(TEXT("intro skip precondition"));
         HandleMenu(Command::Escape);
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE INTRO PASS: natural completion and early skip"));
         if(Flow.Page!=Screen::Main||Age!=0||ActiveWraiths!=0||Runner->Health!=100.f)return Fail(TEXT("menu freeze"));
         HandleMenu(Command::Start);
         if(Flow.Page!=Screen::Calling)return Fail(TEXT("class selection"));
@@ -668,14 +681,18 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
         SmokeStage=3;SmokeWall=Now;return false;
     }
     if(SmokeStage==3&&Age>=SmokeAge+.25f){
-        // The first knight walks down +X into the initial sight line.
+        // Reacquire the moving target exactly as a player would; actual projectile collisions decide hits.
         // The first shot was suspended by pause. Keep casting until the real kill.
         if(!Runner->Kills){
             if(Age>SmokeAge+4.f)return Fail(TEXT("projectile collision/kill"));
+            if(!SmokeEnemy.IsValid())return Fail(TEXT("target lost before kill"));
+            Runner->GetController()->SetControlRotation((SmokeEnemy->GetActorLocation()-Runner->Eyes->GetComponentLocation()).Rotation());
             Runner->ShootForSmoke();
             return false;
         }
         if(Runner->Trial.XP!=1)return Fail(TEXT("kill reward"));
+        if(!CheckSmokeAudio())return Fail(TEXT("audio device/ambient/cast/spatial hit playback"));
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE AUDIO PASS: real audio device, ambient loop, cast and spatial hit"));
         for(int32 I=0;I<3;++I)Runner->Reward(0);
         if(Flow.Page!=Screen::Draft||Runner->Trial.Level!=2||CanPlay())return Fail(TEXT("level up"));
         MenuConfirm();

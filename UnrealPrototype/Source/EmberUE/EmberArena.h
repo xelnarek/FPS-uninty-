@@ -164,6 +164,7 @@ public:
     const EmberFlow::SessionBest& GetBest()const{return Best;}
     bool ReserveAttack(bool Ranged){return Director.Reserve(Age,Ranged);}
     bool CanPlay()const{return Flow.CanSimulate();}
+    bool IsNativeSmoke()const{return bNativeSmoke;}
     void MenuNavigate(int32 Direction);
     void MenuConfirm();
     void MenuClick();
@@ -218,6 +219,8 @@ private:
     bool bBenchmarkLogged=false;
     bool bNativeSmoke=false;int32 SmokeStage=0;double SmokeWall=0;float SmokeAge=0;
     TWeakObjectPtr<AEmberWraith> SmokeEnemy;FVector SmokePosition=FVector::ZeroVector;
+    bool bSmokeCastAudio=false,bSmokeHitAudio=false;
+    bool CheckSmokeAudio()const;
     bool TickNativeSmoke(AEmberRunner* Runner);
 };
 

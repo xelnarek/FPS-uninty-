@@ -157,7 +157,7 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
     const auto Before=Flow.Page;
     const int32 Pick=Flow.Selected;
     const auto Effect=Flow.Apply(Command);
-    if(Before==EmberFlow::Screen::Intro&&Before!=Flow.Page)Runner->SetIntroCamera(1.f);
+    if(Before==EmberFlow::Screen::Intro&&Before!=Flow.Page){Runner->SetIntroCamera(1.f);UE_LOG(LogTemp,Display,TEXT("EMBER INTRO END at %.2f sec"),IntroTime);}
     if(Command!=EmberFlow::Command::Finish&&Command!=EmberFlow::Command::LevelUp&&
         (Before!=Flow.Page||Effect!=EmberFlow::Effect::None))Cue(TEXT("Select"),nullptr,.35f);
     auto* Settings=UGameUserSettings::GetGameUserSettings();
@@ -217,7 +217,7 @@ FString AEmberArenaMode::MenuLabel(EmberFlow::Command Command,int32 Index)const
         case EmberFlow::Command::Resolution:{
             if(!Settings)return TEXT("ROZDZIELCZOŚĆ / N/D");
             const FIntPoint Size=Settings->GetScreenResolution();
-            if(ConfirmUntil>0)return FString::Printf(TEXT("ZACHOWAJ %d x %d ?  [%d s]"),Size.X,Size.Y,FMath::CeilToInt(ConfirmUntil-FPlatformTime::Seconds()));
+            if(ConfirmUntil>0)return FString::Printf(TEXT("ZACHOWAJ %d x %d ?  [%d s]"),Size.X,Size.Y,FMath::CeilToInt32(ConfirmUntil-FPlatformTime::Seconds()));
             return FString::Printf(TEXT("ROZDZIELCZOŚĆ / %d x %d"),Size.X,Size.Y);
         }
         case EmberFlow::Command::RenderScale:{

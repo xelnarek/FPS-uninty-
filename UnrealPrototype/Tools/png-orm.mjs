@@ -43,11 +43,14 @@ export function writeRgbPng(width,height,pixels){
  for(let y=0;y<height;y++){raw[y*(stride+1)]=1;for(let x=0;x<stride;x++){const k=y*stride+x;raw[y*(stride+1)+x+1]=(pixels[k]-(x>=3?pixels[k-3]:0))&255;}}
  return Buffer.concat([signature,chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(raw,{level:9})),chunk('IEND',Buffer.alloc(0))]);
 }
-export function unityPackedToOrm(buf){
+function packedToOrm(buf,floorMatte){
  const image=readPng(buf);
  if(image.channels!==4||image.colorChunks.length)throw Error('Expected raw linear RGBA Unity packed mask without gamma/alpha transforms');
  const out=Buffer.alloc(image.width*image.height*3);
  // Authored source: R metal, G AO, B unused, A smoothness. Alpha is data.
- for(let i=0,j=0;i<image.pixels.length;i+=4,j+=3){out[j]=image.pixels[i+1];out[j+1]=255-image.pixels[i+3];out[j+2]=image.pixels[i];}
+ for(let i=0,j=0;i<image.pixels.length;i+=4,j+=3){out[j]=image.pixels[i+1];const raw=255-image.pixels[i+3];out[j+1]=floorMatte?140+Math.round(115*raw/255):raw;out[j+2]=image.pixels[i];}
  return writeRgbPng(image.width,image.height,out);
 }
+export function unityPackedToOrm(buf){return packedToOrm(buf,false);}
+// Only the arena floor uses a deliberate matte treatment. AO and metallic remain exact.
+export function unityPackedToFloorOrm(buf){return packedToOrm(buf,true);}

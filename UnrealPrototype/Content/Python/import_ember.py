@@ -35,6 +35,34 @@ def verify_mesh(mesh, name, images):
     material = mesh.get_material(0)
     if not material:
         raise RuntimeError(f"{name}: missing material")
+    # Persist actual material shader permutations before runtime. Interchange
+    # creates project-owned instances of shared plugin materials: override only
+    # the instance, never modify the shared plugin/Engine material parent.
+    if not material.get_path_name().startswith("/Game/Ember/"):
+        raise RuntimeError(f"{name}: unexpected non-Ember material")
+    usages = [unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES]
+    if subsystem.get_nanite_settings(mesh).get_editor_property("enabled"):
+        usages.append(unreal.MaterialUsage.MATUSAGE_NANITE)
+    changed = False
+    for usage in usages:
+        if not editing.has_material_usage(material, usage):
+            if isinstance(material, unreal.MaterialInstanceConstant):
+                editing.set_material_usage_override(material, usage, True, True)
+            elif isinstance(material, unreal.Material):
+                editing.set_base_material_usage(material, usage, True)
+            else:
+                raise RuntimeError(f"{name}: unsupported material class")
+            changed = True
+    if changed:
+        if isinstance(material, unreal.Material):
+            editing.recompile_material(material)
+        else:
+            editing.update_material_instance(material)
+        if not library.save_loaded_asset(material, False):
+            raise RuntimeError(f"{name}: failed to persist material usages")
+    for usage in usages:
+        if not editing.has_material_usage(material, usage):
+            raise RuntimeError(f"{name}: missing material shader permutation {usage}")
     # Inspect the actual material interface (Interchange may create instances).
     roles = set()
     for texture in editing.get_material_used_textures(material):

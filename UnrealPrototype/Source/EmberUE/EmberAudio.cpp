@@ -1,4 +1,5 @@
 #include "EmberArena.h"
+#include "Engine/World.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
@@ -12,7 +13,7 @@ void AEmberArenaMode::SetupAudio()
         TEXT("Knight"),TEXT("Maw"),TEXT("Oracle"),TEXT("Bell"),TEXT("Shard")};
     for(const TCHAR* Name:Names){
         const FString Path=FString::Printf(TEXT("/Game/Ember/Audio/S_%s.S_%s"),Name,Name);
-        if(auto* Wave=LoadObject<USoundWave>(nullptr,*Path))Sounds.Add(FName(Name),Wave);
+        if(auto* SoundAsset=LoadObject<USoundWave>(nullptr,*Path))Sounds.Add(FName(Name),SoundAsset);
     }
     UE_LOG(LogTemp,Display,TEXT("EMBER AUDIO %s count=%d"),Sounds.Num()==19?TEXT("READY"):TEXT("IMPORT REQUIRED"),Sounds.Num());
     Attenuation=NewObject<USoundAttenuation>(this);
@@ -34,11 +35,23 @@ void AEmberArenaMode::SetupAudio()
 
 void AEmberArenaMode::Cue(FName Name,const FVector* Position,float Gain)
 {
-    auto* Wave=Sounds.FindRef(Name).Get();
-    if(!Wave||Volume<=0||BenchmarkCount)return;
+    auto* SoundAsset=Sounds.FindRef(Name).Get();
+    if(!SoundAsset||Volume<=0||BenchmarkCount)return;
     const float Pitch=Position?FMath::FRandRange(.96f,1.04f):1.f;
-    if(Position)UGameplayStatics::PlaySoundAtLocation(this,Wave,*Position,FRotator::ZeroRotator,Gain*Volume,Pitch,0.f,Attenuation);
-    else UGameplayStatics::PlaySound2D(this,Wave,Gain*Volume,Pitch);
+    // Native smoke exercises actual AudioComponent playback with the same
+    // sound, location, pitch, attenuation and gain as the gameplay route.
+    if(bNativeSmoke){
+        UAudioComponent* Component=Position?
+            UGameplayStatics::SpawnSoundAtLocation(this,SoundAsset,*Position,FRotator::ZeroRotator,Gain*Volume,Pitch,0.f,Attenuation):
+            UGameplayStatics::SpawnSound2D(this,SoundAsset,Gain*Volume,Pitch);
+        if(Component&&Component->IsPlaying()){
+            if(!Position&&(Name==TEXT("Cast")||Name==TEXT("Pierce")||Name==TEXT("Scatter")))bSmokeCastAudio=true;
+            if(Position&&(Name==TEXT("Impact")||Name==TEXT("LanceHit")||Name==TEXT("StarHit")))bSmokeHitAudio=true;
+        }
+        return;
+    }
+    if(Position)UGameplayStatics::PlaySoundAtLocation(this,SoundAsset,*Position,FRotator::ZeroRotator,Gain*Volume,Pitch,0.f,Attenuation);
+    else UGameplayStatics::PlaySound2D(this,SoundAsset,Gain*Volume,Pitch);
 }
 
 void AEmberArenaMode::MixAudio(AEmberRunner* Runner)
@@ -50,4 +63,9 @@ void AEmberArenaMode::MixAudio(AEmberRunner* Runner)
         Heart->SetPitchMultiplier(.85f+.65f*Danger);
     }
     if(Wind)Wind->SetVolumeMultiplier(Volume*(CanPlay()?.23f+Danger*.12f:.12f));
+}
+
+bool AEmberArenaMode::CheckSmokeAudio()const
+{
+    return GetWorld()->GetAudioDeviceRaw()!=nullptr&&Volume>0.f&&Wind&&Wind->IsPlaying()&&bSmokeCastAudio&&bSmokeHitAudio;
 }

@@ -56,3 +56,7 @@ Native visual or behavioral acceptance is not established by a compile-only sour
 ## Display settings
 
 Fresh settings request native desktop resolution, Ultra (Epic level 3), and TSR 100%. Settings offer 100%, 110% or 120% combat time dilation. Use left/right or up/down for menu and card selection. The resolution selector cycles supported display modes at the desktop aspect ratio up to native resolution. Reconfirm in 15 seconds or the previous mode returns. The TSR input scale cycles 67/75/85/100 within the engine range. Ultra uses full-resolution Lumen reflections and 200% TSR history, which increases VRAM cost. Select quality before fine-tuning the resolution scale. High is the starting profile for measurements on a 6 GiB card. The [NVIDIA UE 5.9 DLSS beta](https://developer.nvidia.com/rtx/dlss/get-started) is restricted to Preview 2 and is not required.
+
+## Arena floor material refinement (native screenshot follow-up)
+
+The source WetBasalt mask showed low-roughness patches (p10 0.259, median 0.635), which appeared overly glossy and repetitive in the verified preview. Only SM_AbyssFloor uses a deterministic matte ORM treatment: R=AO and B=metal stay exact, G=140+round(115*(255-smoothness)/255) in 8-bit linear space. Floor UV density is 0.27 repeats/m rather than 0.49 and the neutral-warm linear base-color factor is [0.78,0.74,0.68,1]. All other meshes/textures must match the preceding candidate hashes. The change needs a real native visual review; source tests do not establish aesthetic or performance success.

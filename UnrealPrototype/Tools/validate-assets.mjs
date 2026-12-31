@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {readPng,unityPackedToOrm} from './png-orm.mjs';
+import {readPng,unityPackedToOrm,unityPackedToFloorOrm} from './png-orm.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const originalSource=(p)=>p.startsWith("UnrealPrototype/SourceAssets/")?path.joi
 const report=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
 const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[4848,1616],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296],SM_Lance:[2002,1096],SM_Star:[2296,1244]};
 assert.equal(report.length,Object.keys(expected).length);
-let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0; const seenNames=new Set();
+let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0,derivedFloorPixels=0; const seenNames=new Set();
 for(const item of report){
  assert.ok(expected[item.name]);assert.ok(!seenNames.has(item.name));seenNames.add(item.name);
  assert.equal(item.file,item.name+"/"+item.name+".gltf");
@@ -35,6 +35,7 @@ for(const item of report){
   return Array.from({length:a.count*components},(_,i)=>a.componentType===5123?bin.readUInt16LE(offset+i*2):bin.readFloatLE(offset+i*4));
  };
  const points=read(prim.attributes.POSITION,3),normals=read(prim.attributes.NORMAL,3),indices=read(prim.indices,1),uv=read(prim.attributes.TEXCOORD_0,2);
+ if(item.name==='SM_AbyssFloor'){const span=axis=>{const values=uv.filter((_,k)=>k%2===axis);return Math.max(...values)-Math.min(...values)};assert.ok(Math.abs(span(0)-19.44)<1e-4&&Math.abs(span(1)-19.44)<1e-4,'Floor tile density');}
  assert.equal(uv.length,item.vertices*2);assert.equal(indices.length,item.triangles*3);assert.ok([...points,...normals,...uv].every(Number.isFinite));
  assert.ok(indices.every(i=>i<item.vertices));assert.ok(g.images?.every(i=>fs.existsSync(path.join(dir,i.uri)))??true);
  for(const entry of item.images){
@@ -59,21 +60,23 @@ for(const item of report){
    assert.equal(mat.pbrMetallicRoughness.roughnessFactor,.64);
    if(original)assert.deepEqual(payload,original);
   }else if(entry.role==='orm'){
+   const floor=item.name==='SM_AbyssFloor';
    const src=original?readPng(original):null,dst=readPng(payload);
    assert.equal(dst.channels,3);if(src)assert.equal(src.channels,4);
    if(src)assert.deepEqual([dst.width,dst.height],[src.width,src.height]);
    assert.deepEqual([dst.width,dst.height],[entry.width,entry.height]);
    assert.equal(dst.colorChunks.length,0);if(src)assert.equal(src.colorChunks.length,0);
-   if(original)assert.deepEqual(payload,unityPackedToOrm(original),'deterministic encoding');
+   if(original)assert.deepEqual(payload,floor?unityPackedToFloorOrm(original):unityPackedToOrm(original),'deterministic encoding');
    ormpixels+=dst.width*dst.height;
    if(src)for(let i=0,j=0;i<src.pixels.length;i+=4,j+=3){
     assert.equal(dst.pixels[j],src.pixels[i+1]);
-    assert.equal(dst.pixels[j+1]+src.pixels[i+3],255);
+    const raw=255-src.pixels[i+3];assert.equal(dst.pixels[j+1],floor?140+Math.round(115*raw/255):raw);if(floor)derivedFloorPixels++;
     assert.equal(dst.pixels[j+2],src.pixels[i]);
     exactPixels++;
    }
    const mr=mat.pbrMetallicRoughness;
    assert.equal(mr.metallicFactor,1);assert.equal(mr.roughnessFactor,1);
+   if(floor){assert.deepEqual(mr.baseColorFactor,[.78,.74,.68,1]);assert.ok(dst.pixels.every((x,k)=>k%3!==1||x>=140));assert.equal(entry.channels,'R=AO,G=140+round(115*(255-smoothness)/255),B=metal');}
    assert.equal(texUri(mr.metallicRoughnessTexture.index),entry.filename);
    assert.equal(mat.occlusionTexture.index,mr.metallicRoughnessTexture.index);
    assert.equal(mat.occlusionTexture.strength,.7);assert.equal(mat.normalTexture.scale,.65);
@@ -124,4 +127,4 @@ for(const item of report){
 assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-36,36],[0,0],[-36,36]]);
 for(const name of ['SM_Orb','SM_Lance','SM_Star'])assert.deepEqual(report.find(r=>r.name===name).images.map(x=>x.role),['base','normal','ao']);
 assert.equal(texcount,41);
-console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' exact source channel comparisons'+(staged?' (remaining staged textures verified against committed hashes).':'.'));
+console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' verified source channel comparisons ('+derivedFloorPixels+' derived floor roughness; '+(exactPixels*3-derivedFloorPixels)+' raw channel matches)'+(staged?' (remaining staged textures verified against committed hashes).':'.'));

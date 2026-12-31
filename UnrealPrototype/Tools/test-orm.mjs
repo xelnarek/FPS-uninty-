@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import {readPng,writeRgbPng,unityPackedToOrm} from './png-orm.mjs';
+import {readPng,writeRgbPng,unityPackedToOrm,unityPackedToFloorOrm} from './png-orm.mjs';
 function chunk(type,data){
  const b=Buffer.concat([Buffer.from(type),data]);let c=0xffffffff;
  for(const v of b){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}
@@ -32,3 +32,5 @@ assert.throws(()=>unityPackedToOrm(writeRgbPng(1,1,Buffer.from([1,2,3]))),/RGBA/
 assert.throws(()=>writeRgbPng(0,1,Buffer.alloc(0)));
 assert.deepEqual(orm,unityPackedToOrm(f.png));
 console.log('EMBER ORM FIXTURES PASS: all five PNG filters, alpha endpoints without premultiplication, exact channel conversion, CRC/corruption/gamma rejection and determinism.');
+
+const floor=readPng(unityPackedToFloorOrm(f.png));for(let i=0;i<15;i++){const raw=255-f.pixels[i*4+3];assert.deepEqual([...floor.pixels.subarray(i*3,i*3+3)],[f.pixels[i*4+1],140+Math.round(115*raw/255),f.pixels[i*4]]);}assert.equal(floor.pixels[1],255);assert.equal(floor.pixels[4],140);assert.deepEqual(unityPackedToFloorOrm(f.png),unityPackedToFloorOrm(f.png));console.log('EMBER FLOOR MATTE FIXTURE PASS: AO/metal unchanged, exact roughness remap, linear PNG.');

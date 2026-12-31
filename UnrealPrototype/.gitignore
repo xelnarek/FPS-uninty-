@@ -6,3 +6,5 @@ Saved/
 *.sln
 GeneratedImport/
 Content/Ember/
+__pycache__/
+*.pyc

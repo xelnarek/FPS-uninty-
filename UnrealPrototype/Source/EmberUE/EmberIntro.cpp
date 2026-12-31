@@ -22,6 +22,7 @@ void AEmberArenaMode::StartIntro()
 {
     Flow.Page=EmberFlow::Screen::Intro;
     IntroTime=0;
+    UE_LOG(LogTemp,Display,TEXT("EMBER INTRO START"));
 }
 
 void AEmberArenaMode::TickIntro(AEmberRunner* Runner,float Dt)

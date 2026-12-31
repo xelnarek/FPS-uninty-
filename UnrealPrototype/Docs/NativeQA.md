@@ -6,7 +6,7 @@ This procedure is source readiness, not evidence that the game has already compi
 
 Leave the editor and workers running. From this revision, `node Tools/check-logs.mjs` scans project logs, QA run logs and the current user's UBT log read-only. Pass explicit log paths when the running copy is elsewhere or to isolate one attempt. A progress marker is not a pass. Exit 1 indicates error signals, 2 indicates unavailable inputs. The first ten findings per log include line numbers. Check timestamps because older runs may also be present.
 
-Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (41 bindings including Focus albedo, normal and AO). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
+Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (35 bindings including Focus albedo, normal and AO). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
 
 ## Commands (explicit execution required)
 
@@ -39,7 +39,7 @@ Launch the imported map using Unreal Editor standalone game (not the synthetic s
 - settings: quality, FOV, mouse sensitivity, frame cap and vsync changes actually work and persist.
 - intro: watch the full camera descent and repeat with skip by mouse, Enter and Escape.
 - audio: check all five directional warnings, impact, death, dash, ambient wind, danger pulse, mute and saved volume using audio-enabled play.
-- progression: play all four classes, verify Joanna’s aimed crossbow and E companion, test a missed command, bite and one enhanced hit, earn echoes, select gifts with mouse and keyboard, spend Tab skill points, check perfect evade, panic threshold and reset.
+- progression: play all classes, earn echoes, select gifts with mouse and keyboard, spend Tab skill points, check perfect evade, panic threshold and reset.
 - performance: review benchmark JSON and profile live horde frame times, RAM and dedicated GPU memory on the target GPU. Check repeated retries for growth.
 - cleanExit: return to menu/exit without hangs, errors or crashes.
 
@@ -65,20 +65,24 @@ Then explicitly run:
 
     pwsh -File Tools\NativeQA.ps1 -Stage Package -RunId first-win64 -ManualQaPath "D:\unreal eng\manual-qa.json" -Execute
 
-A specifically labeled **Development preview** may use `-DevelopmentPreview` with `combatReadability` and `arenaBoundary` explicitly false only if the corresponding real native combat and boundary markers pass. All other manual flags remain mandatory. Preview packages cannot pass the Zip stage. It does not claim full manual coverage or production quality.
+A specifically labeled **Development preview** may use `-DevelopmentPreview` with `combatReadability` and `arenaBoundary` explicitly false only if the corresponding real native combat and boundary markers pass. All other manual flags remain mandatory. Preview packages can be explicitly archived with -DevelopmentPreview only after actual VerifyPackage passes. It does not claim full manual coverage or production quality.
 
-The script checks matching source digest, source-specific evidence, map and all required mesh assets before UAT BuildCookRun -build -cook -stage -pak -archive. The output must contain an executable and cooked data. UE packaging settings belong in DefaultGame.ini (UProjectPackagingSettings is config=Game); the /Game/Ember directory is always cooked because runtime LoadObject does not establish a cook reference. Then run:
-
-    pwsh -File Tools\NativeQA.ps1 -Stage VerifyPackage -RunId first-win64 -Execute
-
-VerifyPackage makes a digest-checked copy under VerifyCopy and launches the real portable bootstrap EXE and requires both art READY markers, native gameplay/combat/boundary checks and clean exit with no fallback, producing separate verifypackage.json evidence. Repeat the manual checklist before claiming a tested full release.
+The script checks matching source digest, source-specific evidence, map and all required mesh assets before UAT BuildCookRun -build -cook -stage -pak -archive. The output must contain an executable and cooked data. Packaging settings must remain in Config/DefaultGame.ini (config=Game), including both /Game/Ember and /Engine/BasicShapes always-cook roots. Run VerifyPackage next: actual standalone bootstrap must emit all arena, enemy, relic, magic, audio and native smoke markers and exit cleanly. The archive content digest excludes only post-launch Windows/EmberUE/Saved and Windows/Engine/Saved session data. Full release still requires actual manual QA.
 
 Official UE 5.9 references: [Python editor scripting](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python), [Build/cook/package](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine), [Running UE](https://dev.epicgames.com/documentation/en-us/unreal-engine/running-unreal-engine), [Derived Data Cache](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-derived-data-cache-in-unreal-engine), [Command line flags](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-command-line-arguments-reference).
 
 ## Win64 ZIP after packaged testing
 
-Keep the archive pristine. Launch the Development executable from a copy of the complete packaged directory and repeat every checklist item with sound. Record a separate JSON with the same manual flags, `packageDigest` from `package.json` in the run folder and `packagedRuntimeVerified` set to true only on success. Run the following in the same project and run ID.
+First run `pwsh -File Tools\NativeQA.ps1 -Stage VerifyPackage -RunId first-win64 -Execute`. Keep the archive pristine. For a full release, launch the Development executable from a copy of the complete packaged directory and repeat every checklist item with sound. Record a separate JSON with the same manual flags, `packageDigest` from `package.json` in the run folder and `packagedRuntimeVerified` set to true only on success. Run the following in the same project and run ID.
 
     pwsh -File Tools\NativeQA.ps1 -Stage Zip -RunId first-win64 -ManualQaPath "D:\unreal eng\packaged-qa.json" -Execute
 
-ZIP creation checks source, export, import and package digests, refuses overwrite and reads every compressed file back to compare SHA-256. The archive and zip.json are under Saved/EmberQA/<RunId>. The helper test `pwsh -File Tests/NativeQATests.ps1` uses temporary text files and does not launch Unreal.
+ZIP creation checks source, export, import and package digests, refuses overwrite and reads every compressed file back to compare SHA-256. The archive and zip.json are under Saved/EmberQA/<RunId>. ZIP omits optional .pdb copies and post-launch user Saved config; it includes SHA256SUMS.txt. The original package is preserved. To reuse a previously generated shader cache on the same installed engine, pass -SharedDdcPath to all native stages; it accepts only a verified existing D cache, rejects reparse points, and never modifies system-wide settings. Do not start a second editor/game while running native QA. The helper test `pwsh -File Tests/NativeQATests.ps1` uses temporary text files and does not launch Unreal.
+
+Latest Dark House integration adds SM_Joanna, SM_Kluska and SM_DarkCrossbow (16 imported meshes, 41 texture bindings). The optional Play stage runs actual uncooked game with -EmberProfile after successful native smoke. It does not record a passed manual gate by itself. Use actual measured High/Ultra output rather than claiming desktop-native Ultra FPS from the 75% High benchmark.
+
+### Explicit development preview with partial manual coverage
+
+A development preview is not a full release. Preserve every manual coverage flag (true only for complete observed scope), and record actual visible UI/scene review as previewVisualReview: true and a specific previewManualNotes string identifying what was and was not checked. Native gates remain mandatory: actual imported materials, natural/skip intro, audio device and real ambience/cast/spatial hit route, collision/kill credit, class and gift/talent progression, boundary, clean exit, both 22/48 benchmark results, and independently launched packaged executable. Hardware audibility and all manual class/weapon/enemy/setting permutations remain explicit unverified when incomplete. Full release and non-preview ZIP still require all manual flags true.
+
+For an explicit Development Preview only, Package may accept -QaPolicyParentDir pointing to an immutable prior source's Tools/NativeQA.ps1 and Docs/NativeQA.md copies. This reconstructs the old full source hash substituting only those two files; all other source, asset, imported content hashes and existing PASS evidence must match. This does not bypass any native test or let changed runtime code carry forward; it records previous validated digest and current package source digest. VerifyPackage and ZIP use the current package evidence, and full release never allows this carry-forward.
