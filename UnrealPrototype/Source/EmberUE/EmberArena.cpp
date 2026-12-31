@@ -525,7 +525,8 @@ bool AEmberWraith::IsWeakPoint(const FHitResult& Hit)const
 void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force,EmberRun::Focus Form,const FVector& HitPoint)
 {
     auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>();if(!G||!G->CanPlay()||bDying)return;
-    PushLeft=(PushLeft+Force).GetClampedToMaxSize(128.f);
+    const EmberRun::ImpactProfile Feedback=EmberRun::CombatFeedback(Form);
+    PushLeft=(PushLeft+Force).GetClampedToMaxSize(Feedback.Knockback*1.35f);
     Durability-=Power;
     if(Source)Durability=Source->Trial.Execute(Durability);
     HitFlash=.23f;
