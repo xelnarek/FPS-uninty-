@@ -9,9 +9,10 @@ namespace EmberArena
     // remain the graceful fallback. Never creates colliders or gameplay data.
     public static class BlenderEnemyArt
     {
-        public static Mesh Load(string resource,int budget,Vector3 limit)
+        public static Mesh Load(string resource,int budget,Vector3 limit)=>LoadResource("BlenderEnemies/"+resource,budget,limit);
+        public static Mesh LoadResource(string resourcePath,int budget,Vector3 limit)
         {
-            var asset=Resources.Load<TextAsset>("BlenderEnemies/"+resource);
+            var asset=Resources.Load<TextAsset>(resourcePath);
             if(!asset)return null;
             byte[] data=asset.bytes;
             if(data==null||data.Length<12)return null;
@@ -35,7 +36,7 @@ namespace EmberArena
                     uv[i]=new Vector2(input.ReadUInt16(),input.ReadUInt16())/65535f;
                 }
                 for(int i=0;i<indices;i++){int index=input.ReadUInt16();if(index>=count)return null;triangles[i]=index;}
-                var mesh=new Mesh{name="Blender: "+resource};mesh.vertices=positions;
+                var mesh=new Mesh{name="Blender: "+resourcePath};mesh.vertices=positions;
                 mesh.normals=normals;mesh.uv=uv;mesh.triangles=triangles;
                 mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
             }

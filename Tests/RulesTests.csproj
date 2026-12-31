@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
-  <ItemGroup><Compile Include="RulesTests.cs"/><Compile Include="CampaignRulesTests.cs"/><Compile Include="../Assets/Scripts/EchoTransfer.cs"/><Compile Include="../Assets/Scripts/ArenaRandom.cs"/><Compile Include="../Assets/Scripts/ArenaRules.cs"/><Compile Include="../Assets/Scripts/CampaignRules.cs"/><Compile Include="../Assets/Scripts/RelicRules.cs"/><Compile Include="../Assets/Editor/OfflineAndroidManifest.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="RulesTests.cs"/><Compile Include="CampaignRulesTests.cs"/><Compile Include="../Assets/Scripts/EchoTransfer.cs"/><Compile Include="../Assets/Scripts/ArenaRandom.cs"/><Compile Include="../Assets/Scripts/ArenaRules.cs"/><Compile Include="../Assets/Scripts/CampaignRules.cs"/><Compile Include="../Assets/Scripts/RelicRules.cs"/><Compile Include="../Assets/Scripts/BestiaryRules.cs"/><Compile Include="../Assets/Editor/OfflineAndroidManifest.cs"/></ItemGroup>
 </Project>

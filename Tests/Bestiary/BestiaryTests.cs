@@ -4,7 +4,7 @@ static class BestiaryTests
 {
     static void Check(bool success,string label){if(!success)throw new Exception(label);}
     static void Main(){
-        Check(ArenaCodex.EnemyCount==20,"catalog count preserved");
+        Check(ArenaCodex.EnemyCount==22&&(int)EnemyKind.RuinHarbinger==19&&(int)EnemyKind.AbyssStitcher==20&&(int)EnemyKind.RiftFission==21,"catalog extended with old IDs preserved");
         var profile=new EmberProfile();var before=profile.enemyKills;
         for(int i=0;i<ArenaCodex.EnemyCount;i++){
             var kind=(EnemyKind)i;
@@ -21,6 +21,6 @@ static class BestiaryTests
         Check(BestiaryRules.Next(EnemyKind.VeilBoss,0)==1&&BestiaryRules.Next(EnemyKind.TideWarden,1)==5&&BestiaryRules.Next(EnemyKind.SkullI,0)==5,"boss mastery scales fairly");
         Check(BestiaryRules.HasWeakPoint(EnemyKind.AbyssKnight)&&BestiaryRules.HasWeakPoint(EnemyKind.Centipede)&&!BestiaryRules.HasWeakPoint(EnemyKind.SkullI)&&!BestiaryRules.HasWeakPoint((EnemyKind)99),"weak target distinctions");
         Check(ReferenceEquals(before,profile.enemyKills)&&profile.Discovered==0&&profile.credits==0&&profile.totalKills==0,"read-only progression");
-        Console.WriteLine("BESTIARY RULES PASS: 20 dossiers, rank boundaries, progression and read-only profile");
+        Console.WriteLine("BESTIARY RULES PASS: 22 dossiers, rank boundaries, progression and read-only profile");
     }
 }

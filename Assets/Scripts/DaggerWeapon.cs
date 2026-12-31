@@ -11,6 +11,9 @@ namespace EmberArena
         Transform flare,focusArt,rankRing,ritualCore; readonly Transform[] shutters=new Transform[2]; Material runeInlay; float visualKick,visualVelocity,runeHeat;
         readonly Transform[] forms=new Transform[5],spinners=new Transform[5];
         readonly Transform[] talons=new Transform[3];
+        readonly Mesh[] focusHigh=new Mesh[5],focusLow=new Mesh[5];
+        readonly MeshFilter[] authoredFocusParts=new MeshFilter[7];
+        Material focusPlating;bool lowFocus;
         GameObject castRing;Renderer castRenderer;float castPulse;
         float holdTime,carry,quiet,modeCooldown,alternateCooldown,recoil;
         bool previous,spraying,lastEvolved;
@@ -84,7 +87,7 @@ namespace EmberArena
             var brass=a.Surface(new Color(.49f,.31f,.13f),new Color(.045f,.021f,.005f));
             if(brass.HasProperty("_Metallic"))brass.SetFloat("_Metallic",.58f);
             ArenaMaterialPipeline.SetSmoothness(brass,.38f);
-            Mesh plate=a.Own(ForgedPlate());
+            Mesh plate=a.Own(ForgedPlate());BuildAuthoredFocus(a);
             BuildRitualAperture(a,plate);
             Part(a,focusArt,"Raised forged socket",plate,a.Metal,Vector3.zero,new Vector3(.111f,.052f,.13f),Vector3.zero);
             Part(a,focusArt,"Bronze socket bezel",a.IrisRim,brass,new Vector3(0,.032f,0),new Vector3(.094f,.073f,.094f),Vector3.zero);
@@ -102,36 +105,90 @@ namespace EmberArena
             for(int i=0;i<3;i++){
                 float x=(i-1)*.067f;float shift=i==1?.035f:0;
                 talons[i]=Pivot(t,"Retractable ember talon "+i,new Vector3(x,.015f,.075f+shift));
-                Part(a,talons[i],"Forged talon spine",a.Dagger,a.Metal,new Vector3(0,.03f,.05f),new Vector3(.42f,.44f,.42f),new Vector3(64,0,0));
+                if(focusPlating&&focusHigh[0]&&focusLow[0])
+                    authoredFocusParts[i]=Part(a,talons[i],"Blender forged talon",lowFocus?focusLow[0]:focusHigh[0],focusPlating,new Vector3(0,.015f,0),Vector3.one*.092f,Vector3.zero).GetComponent<MeshFilter>();
+                else Part(a,talons[i],"Forged talon spine",a.Dagger,a.Metal,new Vector3(0,.03f,.05f),new Vector3(.42f,.44f,.42f),new Vector3(64,0,0));
                 Part(a,talons[i],"Inset glowing edge",a.Dagger,handMaterial,new Vector3(0,.052f,.08f),new Vector3(.18f,.36f,.18f),new Vector3(64,0,0));
             }
             t=forms[1];
-            Part(a,t,"Long void prism",a.Dagger,handMaterial,new Vector3(0,.015f,.12f),new Vector3(.53f,.78f,.53f),new Vector3(89,0,0));
-            for(int i=-1;i<=1;i+=2)
-                Part(a,t,"Braced lance channel",a.Dagger,brass,new Vector3(i*.047f,0,.066f),new Vector3(.32f,.48f,.22f),new Vector3(89,0,i*8));
+            if(focusPlating&&focusHigh[1]&&focusLow[1]){
+                authoredFocusParts[3]=Part(a,t,"Blender void lance",lowFocus?focusLow[1]:focusHigh[1],focusPlating,new Vector3(0,.015f,.03f),Vector3.one*.105f,Vector3.zero).GetComponent<MeshFilter>();
+                Part(a,t,"Void lance rune crystal",a.Gem,handMaterial,new Vector3(0,.043f,.13f),Vector3.one*.16f,Vector3.zero);
+            }else{
+                Part(a,t,"Long void prism",a.Dagger,handMaterial,new Vector3(0,.015f,.12f),new Vector3(.53f,.78f,.53f),new Vector3(89,0,0));
+                for(int i=-1;i<=1;i+=2)
+                    Part(a,t,"Braced lance channel",a.Dagger,brass,new Vector3(i*.047f,0,.066f),new Vector3(.32f,.48f,.22f),new Vector3(89,0,i*8));
+            }
             Part(a,spinners[1],"Closed lance chamber",a.IrisRim,a.Metal,new Vector3(0,.0f,.10f),new Vector3(.08f,.055f,.08f),new Vector3(90,0,0));
             Part(a,spinners[1],"Narrow luminous chamber",a.IrisRim,handMaterial,new Vector3(0,0,.13f),new Vector3(.069f,.04f,.069f),new Vector3(90,0,0));
             t=spinners[2];
-            // Twin crescents, metallic body and thin luminous cutting edge, never a full flash disk.
-            for(int i=-1;i<=1;i+=2){
+            // Single shared closed twin-crescent mesh, retaining the kinetic pivot.
+            if(focusPlating&&focusHigh[2]&&focusLow[2]){
+                authoredFocusParts[4]=Part(a,t,"Blender twin reaper",lowFocus?focusLow[2]:focusHigh[2],focusPlating,new Vector3(0,.025f,.015f),Vector3.one*.10f,Vector3.zero).GetComponent<MeshFilter>();
+                for(int i=-1;i<=1;i+=2)
+                    Part(a,t,"Reaper spectral rune",a.Gem,handMaterial,new Vector3(i*.075f,.045f,.058f),Vector3.one*.15f,Vector3.zero);
+            }else for(int i=-1;i<=1;i+=2){
                 Part(a,t,"Reaper crescent steel",a.Crescent,a.Metal,new Vector3(i*.078f,.025f,.075f),new Vector3(.42f,.47f,.42f),new Vector3(-28,0,i*67));
                 Part(a,t,"Emerald crescent edge",a.Crescent,handMaterial,new Vector3(i*.078f,.027f,.08f),new Vector3(.34f,.31f,.34f),new Vector3(-28,0,i*67));
             }
             Part(a,forms[2],"Reaper spindle",a.Gem,brass,new Vector3(0,.025f,.055f),new Vector3(.26f,.42f,.26f),new Vector3(45,0,0));
             t=spinners[3];
-            var starSeal=a.Own(ForgedStarSeal());Part(a,t,"Hammered star medallion",starSeal,brass,new Vector3(0,.005f,.06f),Vector3.one*.089f,new Vector3(-28,0,0));
-            // Offset along the actual medallion normal: the former flat VFX mesh gap was
-            // only 0.000245 m, effectively coplanar under the URP depth test.
+            var starSeal=a.Own(ForgedStarSeal());
             var starFace=Quaternion.Euler(-28,0,0)*Vector3.back;
-            Part(a,t,"Ember star inlay",starSeal,handMaterial,new Vector3(0,.005f,.06f)+starFace*.032f,Vector3.one*.045f,new Vector3(-28,0,0));
-            for(int i=0;i<4;i++){var r=Quaternion.Euler(0,0,90*i);
-                Part(a,t,"Solar filament",a.Dagger,a.Metal,new Vector3(0,.005f,.05f)+r*Vector3.up*.075f,new Vector3(.12f,.22f,.12f),new Vector3(0,0,90*i));
+            var starCenter=new Vector3(0,.005f,.06f);
+            if(focusPlating&&focusHigh[3]&&focusLow[3]){
+                // Blender face lies in the XZ plane, so turn its raised +Y face
+                // towards the same camera-facing normal used by the old seal.
+                authoredFocusParts[5]=Part(a,t,"Blender solar medallion",lowFocus?focusLow[3]:focusHigh[3],focusPlating,starCenter,Vector3.one*.095f,new Vector3(-118,0,0)).GetComponent<MeshFilter>();
+                Part(a,t,"Ember star inlay",starSeal,handMaterial,starCenter+starFace*.030f,Vector3.one*.032f,new Vector3(-28,0,0));
+            }else{
+                Part(a,t,"Hammered star medallion",starSeal,brass,starCenter,Vector3.one*.089f,new Vector3(-28,0,0));
+                // Offset along actual medallion normal to prevent coplanar depth artifacts.
+                Part(a,t,"Ember star inlay",starSeal,handMaterial,starCenter+starFace*.032f,Vector3.one*.045f,new Vector3(-28,0,0));
+                for(int i=0;i<4;i++){var r=Quaternion.Euler(0,0,90*i);
+                    Part(a,t,"Solar filament",a.Dagger,a.Metal,new Vector3(0,.005f,.05f)+r*Vector3.up*.075f,new Vector3(.12f,.22f,.12f),new Vector3(0,0,90*i));
+                }
             }
             t=spinners[4];
-            Part(a,t,"Storm heart",a.Gem,handMaterial,new Vector3(0,.039f,.055f),Vector3.one*.38f,Vector3.zero);
-            Part(a,t,"Bronze gyroscope cage",a.IrisRim,brass,new Vector3(0,.039f,.055f),new Vector3(.105f,.068f,.105f),new Vector3(52,0,37));
-            Part(a,t,"Obsidian gyroscope cage",a.IrisRim,a.Metal,new Vector3(0,.039f,.055f),new Vector3(.116f,.075f,.116f),new Vector3(-40,0,-50));
-            Part(a,t,"Ion filament",a.IrisRim,handMaterial,new Vector3(0,.039f,.055f),new Vector3(.086f,.021f,.086f),new Vector3(90,0,0));
+            var eyeCenter=new Vector3(0,.039f,.055f);
+            bool authoredOrb=focusPlating&&focusHigh[4]&&focusLow[4];
+            Part(a,t,"Storm heart",a.Gem,handMaterial,eyeCenter,Vector3.one*(authoredOrb?.32f:.38f),Vector3.zero);
+            if(authoredOrb){
+                authoredFocusParts[6]=Part(a,t,"Blender open gyroscope cage",lowFocus?focusLow[4]:focusHigh[4],focusPlating,eyeCenter,Vector3.one*.105f,new Vector3(15,0,23)).GetComponent<MeshFilter>();
+            }else{
+                Part(a,t,"Bronze gyroscope cage",a.IrisRim,brass,eyeCenter,new Vector3(.105f,.068f,.105f),new Vector3(52,0,37));
+                Part(a,t,"Obsidian gyroscope cage",a.IrisRim,a.Metal,eyeCenter,new Vector3(.116f,.075f,.116f),new Vector3(-40,0,-50));
+            }
+            Part(a,t,"Ion filament",a.IrisRim,handMaterial,eyeCenter,new Vector3(.086f,.021f,.086f),new Vector3(90,0,0));
+        }
+        void BuildAuthoredFocus(RetroAssets a){
+            focusPlating=BlenderFocusArt.CreateMaterial(a);
+            if(!focusPlating)return;
+            string[] names={"Talon","Lance","Sickle","Star","Orb"};
+            for(int i=0;i<names.Length;i++){
+                var hi=BlenderFocusArt.Load(names[i]+"High",3200);
+                var lo=BlenderFocusArt.Load(names[i]+"Low",1600);
+                if(hi)focusHigh[i]=a.Own(hi);if(lo)focusLow[i]=a.Own(lo);
+            }
+            lowFocus=Application.isMobilePlatform;
+        }
+        // Platform policy: Android low, desktop high unless low graphics.
+        // Swap only the shared mesh when quality changes; transforms and spell physics stay fixed.
+        void UpdateFocusLod(){
+            bool low=Application.isMobilePlatform||game.Renderer&&game.Renderer.Quality==0;
+            if(low==lowFocus)return;lowFocus=low;
+            for(int i=0;i<authoredFocusParts.Length;i++)if(authoredFocusParts[i]){
+                int form=i<3?0:i-2;
+                authoredFocusParts[i].sharedMesh=low?focusLow[form]:focusHigh[form];
+            }
+        }
+        public bool VerifyAuthoredFocusModels(){
+            if(!game.SmokeMode||!focusPlating)return false;
+            for(int i=0;i<focusHigh.Length;i++)if(!focusHigh[i]||!focusLow[i]||
+                focusHigh[i].vertexCount<=focusLow[i].vertexCount||
+                focusHigh[i].vertexCount>3200||focusLow[i].vertexCount>1600)return false;
+            for(int i=0;i<authoredFocusParts.Length;i++)if(!authoredFocusParts[i]||authoredFocusParts[i].GetComponent<Collider>())return false;
+            return true;
         }
         // Shared fictional rune chamber; two engraved lids uncover a suspended crystal.
         // Art-only transforms and shared materials; never participate in aim or collision.
@@ -170,6 +227,13 @@ namespace EmberArena
         public bool VerifySmokeFocusLayers(){
             if(!game.SmokeMode||!spinners[3])return false;
             var basePlate=spinners[3].Find("Hammered star medallion");var face=spinners[3].Find("Ember star inlay");
+            if(authoredFocusParts[5]){
+                var body=authoredFocusParts[5];var plate=body.sharedMesh;
+                var inset=face?face.GetComponent<MeshFilter>().sharedMesh:null;
+                return plate&&(plate==focusHigh[3]||plate==focusLow[3])&&inset&&inset.vertexCount==50&&
+                    Vector3.Dot(face.localPosition-body.transform.localPosition,body.transform.localRotation*Vector3.up)>.026f&&
+                    !body.GetComponent<Collider>()&&(!handMaterial.HasProperty("_EmissionColor")||handMaterial.GetColor("_EmissionColor").maxColorComponent<=1.05f);
+            }
                         if(!basePlate||!face)return false;var mesh=basePlate.GetComponent<MeshFilter>().sharedMesh;
             return mesh&&mesh.name=="Forged closed six-point seal"&&mesh.vertexCount==50&&mesh.triangles.Length==288&&mesh.bounds.size.z>.25f&&
                    mesh.uv.Length==mesh.vertexCount&&face.GetComponent<MeshFilter>().sharedMesh==mesh&&
@@ -206,7 +270,7 @@ namespace EmberArena
         }
         public void Tick(float dt,bool fire,bool homing)
         {
-            if(lastLevel!=game.Rules.Level||lastEvolved!=Evolved)ApplyLevel();
+            UpdateFocusLod();if(lastLevel!=game.Rules.Level||lastEvolved!=Evolved)ApplyLevel();
             quiet=Mathf.Max(0,quiet-dt);
             bool homingActive=homing&&game.Rules.HomingReady;Firing=fire||homingActive;recoil=Mathf.MoveTowards(recoil,0,dt*6.5f);
             modeCooldown=Mathf.Max(0,modeCooldown-dt*game.FireRate);

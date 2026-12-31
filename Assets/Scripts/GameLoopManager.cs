@@ -789,6 +789,7 @@ namespace EmberArena
             Pool.ResetAll();Player.ResetPlayer();Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}
             Debug.Log("EMBER OPEN ARENA PASS: four cardinal target views, same physical floor and guard, reversible cathedral presentation");Pool.ResetAll();
 
+            if(!Player.Weapon.VerifyAuthoredFocusModels()){Debug.LogError("EMBER SMOKE FAIL: five authored focus models/LOD");Application.Quit(50);yield break;}Debug.Log("EMBER FOCUS ART PASS: five original forms, high/low meshes and shared atlas");
             if(!Player.Weapon.VerifySmokeFocusLayers()){Debug.LogError("EMBER SMOKE FAIL: focus layer separation");Application.Quit(228);yield break;}
             Debug.Log("EMBER FOCUS LAYERS PASS: visible inlay separated from medallion plane");
             // Native Echo Stalker contract: imported art, finite pool, a visible
@@ -823,6 +824,12 @@ namespace EmberArena
             if(!firedBolt||Vitality.Hp>=beforeHerald){Debug.LogError("EMBER SMOKE FAIL: Mi-Go charge or bolt");Application.Quit(244);yield break;}
             Pool.ReturnEnemy(herald);if(Pool.ActiveRiftBolts!=0||!Pool.CanSpawnEnemy(EnemyKind.RuinHarbinger)){Debug.LogError("EMBER SMOKE FAIL: Mi-Go pool cleanup");Application.Quit(245);yield break;}
             Debug.Log("EMBER MYTHOS PASS: visible warning, damaging charge, interceptable bolt and pool cleanup");
+            Restart();if(!Pool.VerifySmokeCovenantEnemies()){Debug.LogError("EMBER SMOKE FAIL: covenant enemies / imported art, single heal, weak split, cap");Application.Quit(247);yield break;}
+            Debug.Log("EMBER COVENANT PASS: shared Blender geometry, real support windup and heal, ordinary split, weak-point cancellation, summon budget and pool return");
+            // Capture real in-game authored enemies without changing the combat fixture.
+            Pool.ResetAll();Player.ResetPlayer();Renderer.SetDarkness(0);
+            if(!Pool.SpawnEnemy(EnemyKind.AbyssStitcher,new Vector3(-1.6f,1.3f,4.4f))||!Pool.SpawnEnemy(EnemyKind.RiftFission,new Vector3(1.6f,1.3f,4.4f))){Debug.LogError("EMBER SMOKE FAIL: covenant display fixture");Application.Quit(51);yield break;}
+            hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"101-covenant-models.png"));Pool.ResetAll();
 
             ResetRun();GameTime=15;for(int i=0;i<4;i++)Score.Kill();
             Vitality.TakeHit(30);int preSealHp=Vitality.Hp;int preSealXp=Rewards.Earned;ApplyCheckpoint();ApplyCheckpoint();
@@ -948,6 +955,16 @@ namespace EmberArena
             Debug.Log("EMBER COMBAT ART PASS: live projectile, animated opening, stable view, reduced motion and reset; interactive phantoms and settled debris");
             Debug.Log("EMBER CINEMATIC PASS: supported POM floor, stock mobile fallback, horizon gaze and motion guard, horizontal bell wave, bounded fog and grade");
             if(!Renderer.VerifySmokeTextureFormats()){Debug.LogError("EMBER SMOKE FAIL: texture format or mip streaming");Application.Quit(48);yield break;}Debug.Log("EMBER TEXTURE TECHNOLOGY PASS: platform formats, resident POM maps and distant world mip streaming");
+            // Native first-person and projectile evidence for each existing form.
+            Restart();Renderer.SetDarkness(0);for(int i=0;i<230&&Rules.Level<4;i++)Rules.Collect();
+            if(Rules.Level!=4){Debug.LogError("EMBER SMOKE FAIL: authored focus showcase unlock");Application.Quit(50);yield break;}
+            for(int i=0;i<5;i++){
+                Pool.ResetAll();Player.Weapon.ResetWeapon();Player.ResetPlayer();
+                if(!Player.Weapon.SelectMode((FocusMode)i)){Debug.LogError("EMBER SMOKE FAIL: authored showcase selection "+i);Application.Quit(50);yield break;}
+                Player.Weapon.Tick(.016f,true,false);hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"102-focus-"+i+".png"));
+            }
+            Player.Weapon.ResetWeapon();Pool.ResetAll();
+            Debug.Log("EMBER FOCUS SHOWCASE PASS: 5 rendered authored forms and fantasy projectiles");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.

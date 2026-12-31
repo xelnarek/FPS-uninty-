@@ -23,9 +23,9 @@ namespace EmberArena
             new SpawnEvent(25,EnemyKind.Undertow,122),new SpawnEvent(28,EnemyKind.SkullII,290,2),new SpawnEvent(35,EnemyKind.SkullI,150,5),
             new SpawnEvent(40,EnemyKind.Spider,335),new SpawnEvent(43,EnemyKind.Shatterling,265),new SpawnEvent(46,EnemyKind.Wraith,80),
             new SpawnEvent(49,EnemyKind.TideWarden,160),new SpawnEvent(52,EnemyKind.Centipede,240),new SpawnEvent(59,EnemyKind.RiftMoth,30,4),
-            new SpawnEvent(66,EnemyKind.SkullI,190,6),new SpawnEvent(70,EnemyKind.VeilBoss,325),new SpawnEvent(76,EnemyKind.BellPriest,10,1),
+            new SpawnEvent(63,EnemyKind.AbyssStitcher,92),new SpawnEvent(66,EnemyKind.SkullI,190,6),new SpawnEvent(70,EnemyKind.VeilBoss,325),new SpawnEvent(76,EnemyKind.BellPriest,10,1),
             new SpawnEvent(82,EnemyKind.Maw,270),new SpawnEvent(88,EnemyKind.AbyssKnight,155),new SpawnEvent(90,EnemyKind.Centipede,160),
-            new SpawnEvent(97,EnemyKind.SkullII,310,5),new SpawnEvent(103,EnemyKind.SkullI,60,7),
+            new SpawnEvent(94,EnemyKind.RiftFission,220),new SpawnEvent(97,EnemyKind.SkullII,310,5),new SpawnEvent(103,EnemyKind.SkullI,60,7),
             new SpawnEvent(105,EnemyKind.OracleBoss,70),new SpawnEvent(113,EnemyKind.Spider,210,2),new SpawnEvent(119,EnemyKind.Squid,15),
             new SpawnEvent(125,EnemyKind.Centipede,340,1),new SpawnEvent(132,EnemyKind.SkullII,120,7)};
         readonly Queue<Pending> waiting=new Queue<Pending>(28);

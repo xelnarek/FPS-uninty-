@@ -5,8 +5,8 @@ namespace EmberArena
 {
     public sealed class DaggerProjectile:MonoBehaviour
     {
-        GameLoopManager game;GameObject mesh,tracer;Light glow;RetroAssets style;Renderer shardRenderer,tracerRenderer;Vector3 formScale;public Vector3 Direction {get;private set;}
-        public bool VisibleTracer=>tracer&&tracer.activeInHierarchy&&tracer.transform.localScale.y>.06f&&shardRenderer.sharedMaterial==style.ProjectileCore;
+        GameLoopManager game;GameObject mesh,tracer;Light glow;RetroAssets style;Renderer shardRenderer,tracerRenderer;MeshFilter tracerShape;Material expectedHead;Vector3 formScale;public Vector3 Direction {get;private set;}
+        public bool VisibleTracer=>tracer&&tracer.activeInHierarchy&&tracer.transform.localScale.y>.06f&&expectedHead&&shardRenderer.sharedMaterial==expectedHead;
         EnemyBase pierced; FocusMode shotForm;
         bool homing,scythe,lance,star,orb,evolved;public bool Spectral{get;set;}MeshFilter shape;float age,damage;public int PoolIndex {get;set;}=-1;
         // Cast buffers are shared by the sequential pool update. A dense swarm
@@ -14,14 +14,17 @@ namespace EmberArena
         static readonly RaycastHit[] hits=new RaycastHit[24],dense=new RaycastHit[384];
         static readonly Collider[] overlaps=new Collider[64],denseOverlaps=new Collider[1024];
         public void Setup(GameLoopManager owner,RetroAssets assets)
-        {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shape=mesh.GetComponent<MeshFilter>();shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.MeshObject(transform,"Twisted wake",assets.Helix,assets.ProjectileEmber,Vector3.zero);tracer.transform.localRotation=Quaternion.Euler(90,0,0);tracerRenderer=tracer.GetComponent<Renderer>();shardRenderer.shadowCastingMode=tracerRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;if(!Application.isMobilePlatform)glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
+        {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shape=mesh.GetComponent<MeshFilter>();shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.MeshObject(transform,"Twisted wake",assets.Helix,assets.ProjectileEmber,Vector3.zero);tracer.transform.localRotation=Quaternion.Euler(90,0,0);tracerRenderer=tracer.GetComponent<Renderer>();tracerShape=tracer.GetComponent<MeshFilter>();shardRenderer.shadowCastingMode=tracerRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;if(!Application.isMobilePlatform)glow=RetroAssets.Glow(transform,new Color(1,.13f,.04f),3.2f,.9f);gameObject.SetActive(false);}
         public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers,bool ascended=false)
         {pierced=null;shotForm=form;evolved=ascended;transform.position=p;Direction=d.normalized;Spectral=false;homing=guided;scythe=form==FocusMode.Scythe;damage=power*game.Score.DamageScale*game.Profile.Power*game.Relics.MagicScale*game.ArenaEvents.MagicScale*(1+ClassMastery.DamageBonus(game.RunHero,form,game.Relics.Rank(ClassMastery.Gift(game.RunHero)))+ClassMastery.PermanentBonus(game.RunHero,form,game.Profile.HeroMasteryRank(game.RunHero)))*(game.Dash.Riposte>0?1.5f:1f);age=0;
             if(glow){glow.enabled=light;glow.color=guided?new Color(.72f,.2f,1):game.Rules.Level==4?new Color(.15f,.9f,1):game.Rules.Level==3?new Color(.68f,.24f,1):game.Rules.Level==2?new Color(1,.54f,.08f):new Color(1,.13f,.04f);}
             lance=form==FocusMode.Lance;star=form==FocusMode.EmberStar;orb=form==FocusMode.StormOrb;
-            shape.sharedMesh=orb?style.Gem:star?style.ImpactStar:scythe?style.Crescent:style.Dagger;
+            bool compact=Application.isMobilePlatform||game.Renderer.Quality<2;
+            shape.sharedMesh=style.ProjectileArt.Model(form,compact);
+            tracerShape.sharedMesh=style.ProjectileArt.Trail(compact);
             mesh.transform.localRotation=scythe||orb?Quaternion.identity:Quaternion.Euler(90,0,0);
-            shardRenderer.sharedMaterial=style.ProjectileCore;
+            expectedHead=style.ProjectileArt.Head(form,compact);
+            shardRenderer.sharedMaterial=expectedHead;
             formScale=orb?Vector3.one*.72f:star?Vector3.one*.19f:lance?new Vector3(1.52f,3.35f,1.52f):scythe?Vector3.one*1.14f:Vector3.one*1.6f;
             Material tint=guided||game.Rules.Level==3?style.ProjectileViolet:game.Rules.Level==4?style.ProjectileCyan:game.Rules.Level==2?style.ProjectileAmber:style.ProjectileEmber;
             if(form==FocusMode.Lance)tint=style.ProjectileCyan;else if(form==FocusMode.Scythe)tint=style.ProjectileGreen;else if(star)tint=style.ProjectileAmber;else if(orb)tint=style.ProjectileViolet;
@@ -109,22 +112,22 @@ namespace EmberArena
                         // Re-sweep this frame once, excluding every collider of the first victim.
                         pierced=direct;damage*=.65f;
                         game.Pool.Impact(where,style.ProjectileCyan,.96f);
-                        game.Pool.Sparks(where,5);Trace(dt);return;
+                        game.Pool.FormSparks(where,5,shotForm);Trace(dt);return;
                     }
                     if(game.Rules.RefundHoming(homing&&!Spectral&&game.Score.Kills>kills,game.Relics.Refunds))
                         game.Audio.Play(Sfx.GemChime,where,.25f,1.4f);
-                }else{game.Pool.Sparks(where,1);if(lance)game.Pool.Impact(where,style.ProjectileCyan,.64f);}
+                }else{game.Pool.FormSparks(where,1,shotForm);if(lance)game.Pool.Impact(where,style.ProjectileCyan,.64f);}
                 if(orb){
                     float blastRadius=EvolutionRules.OrbRadius(evolved);
                     game.Pool.Impact(where,style.ProjectileViolet,blastRadius);
-                    game.Pool.Sparks(where,10);game.Pool.OrbSplash(where,direct,damage*EvolutionRules.OrbSplash(evolved)*HeroRules.Splash(game.RunHero),blastRadius);
+                    game.Pool.FormSparks(where,10,shotForm);game.Pool.OrbSplash(where,direct,damage*EvolutionRules.OrbSplash(evolved)*HeroRules.Splash(game.RunHero),blastRadius);
                 }
                 game.Pool.ReturnDagger(this);return;
             }
             transform.position=p+Direction*distance;transform.rotation=Quaternion.LookRotation(Direction);
             if(scythe)mesh.transform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(age*14)*32);else if(star||orb)mesh.transform.localRotation=Quaternion.Euler(age*90,age*180,age*210);
             if(!game.Player.ReduceMotion)tracer.transform.localRotation=Quaternion.Euler(90,0,0)*Quaternion.AngleAxis(age*(lance?890:520),Vector3.up);
-            float length=MobileDisplayRules.StreakLength(age,speed)*(orb?.72f:lance?1.55f:scythe?.56f:1),t=Mathf.Clamp01(age*7),width=Mathf.Lerp(.04f,.12f,t);mesh.transform.localScale=formScale*Mathf.Lerp(.5f,1f,t);tracer.transform.localScale=new Vector3(width/.15f,Mathf.Max(.01f,length/.66f),width/.15f);tracer.transform.localPosition=Vector3.back*(length*.5f);
+            float length=MobileDisplayRules.StreakLength(age,speed)*(orb?.72f:lance?1.55f:scythe?.56f:1),t=Mathf.Clamp01(age*7),width=Mathf.Lerp(.04f,.12f,t)*(scythe?1.18f:lance?.84f:star?1.10f:orb?.92f:1f);mesh.transform.localScale=formScale*Mathf.Lerp(.5f,1f,t);tracer.transform.localScale=new Vector3(width/.15f,Mathf.Max(.01f,length/.66f),width/.15f);tracer.transform.localPosition=Vector3.back*(length*.5f);
             if(age>2.8f||transform.position.y<-8||transform.position.sqrMagnitude>95*95)game.Pool.ReturnDagger(this);
         }
     }
@@ -149,13 +152,34 @@ namespace EmberArena
         public void Spawn(Vector3 p,Material tint=null,bool death=false){
             debris=death;settled=false;
             transform.SetPositionAndRotation(p,Quaternion.identity);shard.sharedMaterial=tint?tint:style.Amber;
-            shardMesh.sharedMesh=death?style.Dagger:style.Gem;
+            shardMesh.sharedMesh=death?style.Dagger:style.Gem;shard.transform.localRotation=Quaternion.identity;
             shard.transform.localScale=death?new Vector3(.20f,.22f,.13f):Vector3.one*.20f;
             velocity=Random.insideUnitSphere*(death?6.7f:5f)+Vector3.up*(death?2.3f:1.6f);
             lifetime=left=death?(game.Player.ReduceMotion?.65f:.88f+Random.value*.28f):.34f+Random.value*.2f;
             scale=death?(.75f+Random.value*.52f):1;spin=death&&!game.Player.ReduceMotion?Random.insideUnitSphere*280:Vector3.zero;
             if(death&&game.Player.ReduceMotion)velocity*=.45f;
             transform.localScale=Vector3.one*scale;gameObject.SetActive(true);
+        }
+        public void Spell(Vector3 p,FocusMode form,Material tint,int index,int count){
+            Spawn(p,tint);
+            shardMesh.sharedMesh=style.ProjectileArt.Model(form,true);
+            float size=form==FocusMode.EmberStar?.10f:form==FocusMode.StormOrb?.30f:form==FocusMode.Scythe?.26f:.24f;
+            shard.transform.localScale=Vector3.one*size;
+            float a=index*2*Mathf.PI/Mathf.Max(1,count),motion=game.Player.ReduceMotion?.50f:1f;
+            var forward=p-game.Player.View.transform.position;forward.y=0;forward=forward.sqrMagnitude>.0001f?forward.normalized:Vector3.forward;
+            var side=Vector3.Cross(Vector3.up,forward);
+            Vector3 radial=side*Mathf.Cos(a)+Vector3.up*Mathf.Sin(a);
+            // Each spell leaves a distinctive short scatter, still using the bounded
+            // pool and existing random draws. No attack, damage or collision.
+            switch(form){
+                case FocusMode.Lance:velocity=(forward*5.8f+radial*1.6f)*motion;break;
+                case FocusMode.Scythe:velocity=(side*Mathf.Cos(a)*4.6f+forward*Mathf.Sin(a)*2.5f+Vector3.up*.9f)*motion;break;
+                case FocusMode.EmberStar:velocity=(radial*4.4f+forward*.9f)*motion;break;
+                case FocusMode.StormOrb:velocity=(radial*2.7f-forward*.8f+Vector3.up*1.5f)*motion;break;
+                default:velocity=(velocity*.48f+forward*2.2f)*motion;break;
+            }
+            if(form==FocusMode.Daggers||form==FocusMode.Lance)shard.transform.localRotation=Quaternion.FromToRotation(Vector3.up,velocity.sqrMagnitude>.0001f?velocity.normalized:Vector3.up);
+            if(!game.Player.ReduceMotion)spin=radial*110;
         }
         public void Tick(float dt){
             left-=dt;if(left<=0){game.Pool.ReturnSpark(this);return;}
@@ -372,7 +396,7 @@ namespace EmberArena
             game.Renderer.SetQuality(2);game.Player.SetReduceMotion(false);
             var position=game.Player.View.transform.position+game.Player.View.transform.forward*3;
             Impact(position,assets.ProjectileCyan,1.1f);
-            bool pass=impactLight.enabled&&impactLight.range>=2.5f&&impactLight.range<=6f&&impactLight.color.b>.8f&&impactLight.shadows==UnityEngine.LightShadows.None;
+            bool pass=assets.ProjectileArt.Verified&&impactLight.enabled&&impactLight.range>=2.5f&&impactLight.range<=6f&&impactLight.color.b>.8f&&impactLight.shadows==UnityEngine.LightShadows.None;
             float start=impactLight.intensity;AnimateImpacts(.08f);pass&=impactLight.enabled&&impactLight.intensity<start;
             AnimateImpacts(.2f);pass&=!impactLight.enabled;
             game.Player.SetReduceMotion(true);Impact(position,assets.ProjectileAmber,1.1f);pass&=!impactLight.enabled;
@@ -425,7 +449,7 @@ namespace EmberArena
         readonly List<GemPickup> gems=new List<GemPickup>(160);
         readonly List<SparkFX> sparks=new List<SparkFX>(192);
         readonly List<EnemyBase> enemies=new List<EnemyBase>(224);
-        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7,8,5,4,1,1,4,5}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
+        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7,8,5,4,1,1,4,5,CovenantEnemyRules.StitcherCapacity,CovenantEnemyRules.FissionCapacity}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
                 int lightSerial;
         readonly struct SummonRequest { public readonly EnemyKind Kind;public readonly Vector3 Position;public readonly float Until;public SummonRequest(EnemyKind kind,Vector3 p,float until){Kind=kind;Position=p;Until=until;} }
         readonly Queue<SummonRequest> summons=new Queue<SummonRequest>(8);float lastRelease=-999;
@@ -490,6 +514,8 @@ namespace EmberArena
             switch(kind){
                         case EnemyKind.EchoStalker:b=o.AddComponent<EchoStalker>();break;
                         case EnemyKind.RuinHarbinger:b=o.AddComponent<RuinHarbinger>();break;
+                        case EnemyKind.AbyssStitcher:b=o.AddComponent<AbyssStitcher>();break;
+                        case EnemyKind.RiftFission:b=o.AddComponent<RiftFission>();break;
                         case EnemyKind.Undertow:case EnemyKind.TideWarden:case EnemyKind.TideLord:b=o.AddComponent<TideEnemy>();break;
                         case EnemyKind.Squid:b=o.AddComponent<SquidEnemy>();break;case EnemyKind.SkullI:case EnemyKind.SkullII:b=o.AddComponent<SkullEnemy>();break;case EnemyKind.Centipede:b=o.AddComponent<CentipedeEnemy>();break;case EnemyKind.VeilBoss:b=o.AddComponent<VeilBoss>();break;case EnemyKind.OracleBoss:b=o.AddComponent<OracleBoss>();break;case EnemyKind.Spider:case EnemyKind.Spiderling:b=o.AddComponent<SpiderEnemy>();break;case EnemyKind.Wraith:b=o.AddComponent<WraithEnemy>();break;case EnemyKind.Maw:b=o.AddComponent<MawEnemy>();break;case EnemyKind.RiftMoth:b=o.AddComponent<RiftMoth>();break;case EnemyKind.BellPriest:b=o.AddComponent<BellPriest>();break;case EnemyKind.Shatterling:b=o.AddComponent<Shatterling>();break;case EnemyKind.AbyssKnight:b=o.AddComponent<AbyssKnight>();break;default:b=o.AddComponent<SpiderEgg>();break;}
             return b;
@@ -497,6 +523,16 @@ namespace EmberArena
         GameObject New(string name){var o=new GameObject(name);o.transform.SetParent(transform,false);return o;}
         public bool CanSpawnEnemy(EnemyKind kind)=>(uint)kind<freeEnemies.Length&&freeEnemies[(int)kind].Count>0;
         public bool SpawnEnemy(EnemyKind kind,Vector3 p,EliteAffix mutation=EliteAffix.None){if(!CanSpawnEnemy(kind))return false;var stack=freeEnemies[(int)kind];var e=stack.Pop();e.PoolIndex=enemies.Count;mutation=EliteRules.Valid(kind,mutation);if(mutation!=EliteAffix.None&&ActiveElites>=EliteRules.Cap(game.GameTime))mutation=EliteAffix.None;enemies.Add(e);e.Spawn(p,mutation);lastRelease=game.GameTime;return true;}
+        internal EnemyBase FindStitchTarget(EnemyBase source){
+            EnemyBase best=null;float bestDistance=CovenantEnemyRules.HealRange*CovenantEnemyRules.HealRange;
+            var p=source.transform.position;
+            for(int i=0;i<enemies.Count;i++){
+                var e=enemies[i];if(e==source||!e.CanReceiveStitch)continue;
+                float d=(e.transform.position-p).sqrMagnitude;if(d>bestDistance)continue;
+                best=e;bestDistance=d;
+            }
+            return best;
+        }
         public bool TrySummon(EnemyKind kind,Vector3 position){if(enemies.Count+summons.Count>=WaveBudget.Cap(game.GameTime)||summons.Count>=6)return false;
             var gap=position-game.Player.transform.position;gap.y=0;if(gap.sqrMagnitude<16f)return false;summons.Enqueue(new SummonRequest(kind,position,game.GameTime+3f));return true;
         }
@@ -513,6 +549,39 @@ namespace EmberArena
             // Arrange two real pooled bolts, independent of the normal caster cooldown.
             bolts[0].Cast(near,p);bolts[1].Cast(far,p);
             return near.Armed&&far.Armed&&elite.Armed&&elite.Mutation==EliteAffix.Carapace&&ActiveRiftBolts==2;
+        }
+        // Play-mode fixture: real pooled actors, armed hitboxes, locked support
+        // cadence, queue budget, and weak-point death. No test-only abilities.
+        public bool VerifySmokeCovenantEnemies(){
+            if(!game.SmokeMode||!assets.VerifyCovenantArt())return false;
+            ResetAll();var p=game.Player.transform.position;
+            if(!SpawnEnemy(EnemyKind.AbyssStitcher,p+new Vector3(0,1.65f,10))||!SpawnEnemy(EnemyKind.SkullI,p+new Vector3(-2,1.35f,10))||!SpawnEnemy(EnemyKind.SkullI,p+new Vector3(2,1.35f,10)))return false;
+            var stitch=(AbyssStitcher)enemies[0];var a=enemies[1];var b=enemies[2];
+            foreach(var e in enemies)for(int i=0;i<32&&!e.Armed;i++)e.Tick(.05f);
+            a.Hit(.55f,null,a.transform.position);b.Hit(.55f,null,b.transform.position);
+            float ah=a.HealthFraction,bh=b.HealthFraction;int kills=game.Score.Kills,gems=game.Rules.Gems,xp=game.Rewards.Earned;
+            for(int i=0;i<140&&!stitch.WindingUp;i++)stitch.Tick(.05f);
+            if(!stitch.WindingUp||a.HealthFraction!=ah||b.HealthFraction!=bh)return false;
+            for(int i=0;i<70&&stitch.WindingUp;i++)stitch.Tick(.05f);
+            float da=a.HealthFraction-ah,db=b.HealthFraction-bh;
+            if(stitch.WindingUp||Mathf.Abs(da+db-.18f)>.001f||da>0&&db>0||game.Score.Kills!=kills||game.Rules.Gems!=gems||game.Rewards.Earned!=xp)return false;
+            for(int i=0;i<12;i++)stitch.Tick(.05f);
+            if(a.HealthFraction-ah!=da||b.HealthFraction-bh!=db)return false;
+            ResetAll();var center=p+new Vector3(0,1.2f,10);
+            if(!SpawnEnemy(EnemyKind.RiftFission,center))return false;
+            var fission=(RiftFission)enemies[0];for(int i=0;i<32&&!fission.Armed;i++)fission.Tick(.05f);
+            fission.Hit(999,null,fission.transform.position);
+            if(fission.Active||PendingSummons!=2||game.Score.Kills!=kills+1)return false;
+            ResetAll();if(!SpawnEnemy(EnemyKind.RiftFission,center))return false;
+            fission=(RiftFission)enemies[0];for(int i=0;i<32&&!fission.Armed;i++)fission.Tick(.05f);
+            EnemyHitbox weak=null;foreach(var h in fission.GetComponentsInChildren<EnemyHitbox>())if(h.isWeakPoint){weak=h;break;}
+            if(!weak)return false;fission.Hit(999,weak,weak.transform.position);
+            if(fission.Active||PendingSummons!=0||game.Score.Kills!=kills+2)return false;
+            ResetAll();if(!SpawnEnemy(EnemyKind.RiftFission,center))return false;
+            fission=(RiftFission)enemies[0];for(int i=1;i<WaveBudget.Cap(game.GameTime);i++)if(!SpawnEnemy(EnemyKind.SkullI,center+Vector3.right*i*.45f))return false;
+            for(int i=0;i<32&&!fission.Armed;i++)fission.Tick(.05f);fission.Hit(999,null,fission.transform.position);
+            bool bounded=PendingSummons==1&&ActiveEnemies+PendingSummons==WaveBudget.Cap(game.GameTime)&&game.Score.Kills==kills+3;
+            ResetAll();return bounded&&CanSpawnEnemy(EnemyKind.AbyssStitcher)&&CanSpawnEnemy(EnemyKind.RiftFission);
         }
         public void NeutralizeHostileBolts(){foreach(var bolt in bolts)bolt.Hide();}
         public void ClearExpeditionThreats(){NeutralizeHostileBolts();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);summons.Clear();}
@@ -614,6 +683,11 @@ namespace EmberArena
             for(int i=0;i<count&&freeSparks.Count>0;i++){
                 var shard=freeSparks.Pop();shard.PoolIndex=sparks.Count;sparks.Add(shard);shard.Spawn(position,tint);
             }
+        }
+        public void FormSparks(Vector3 p,int count,FocusMode? form){
+            if(!form.HasValue){Sparks(p,count);return;}
+            var f=form.Value;Material tint=f==FocusMode.Lance?assets.ProjectileCyan:f==FocusMode.Scythe?assets.ProjectileGreen:f==FocusMode.EmberStar?assets.ProjectileAmber:f==FocusMode.StormOrb?assets.ProjectileViolet:assets.ProjectileEmber;
+            for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spell(p,f,tint,i,count);}
         }
         public void Sparks(Vector3 p,int count){for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p);}}
         public void ReturnSpark(SparkFX b){int i=b.PoolIndex;if(i<0)return;int last=sparks.Count-1;var tail=sparks[last];sparks[i]=tail;tail.PoolIndex=i;sparks.RemoveAt(last);b.PoolIndex=-1;b.gameObject.SetActive(false);freeSparks.Push(b);}
