@@ -406,6 +406,13 @@ void AEmberRunner::Pulse()
     NextPulse=Mode->Age+Trial.Interval()*Spec.Delay;
     GlowUntil=Mode->Age+.11f;
     Kickback=EmberRun::Recoil(Form);
+    if(auto* Controller=GetController();Controller&&!Mode->IsNativeSmoke()){
+        const float PitchKick=FMath::Clamp(Kickback*.28f,.16f,.48f);
+        const float YawKick=FMath::FRandRange(-.10f,.10f)*Kickback;
+        CameraRecoilPitch=FMath::Min(2.2f,CameraRecoilPitch+PitchKick);
+        CameraRecoilYaw=FMath::Clamp(CameraRecoilYaw+YawKick,-.65f,.65f);
+        Controller->SetControlRotation(Controller->GetControlRotation()+FRotator(PitchKick,YawKick,0.f));
+    }
     PulseGlow->SetIntensity(900.f*Kickback);
     const EmberRun::ImpactProfile Feedback=EmberRun::CombatFeedback(Form);
     Burst(Relic->GetComponentLocation(),Eyes->GetForwardVector(),FMath::Max(4,Feedback.Sparks/2),Feedback.Speed*.34f,Form);
