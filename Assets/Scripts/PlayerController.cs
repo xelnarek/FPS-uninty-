@@ -225,9 +225,9 @@ namespace EmberArena
             Vector3 v=Velocity,flat=new Vector3(v.x,0,v.z);
             if(ground){float speed=flat.magnitude;if(speed>0){float dec=Mathf.Max(speed,2)*groundFriction*dt;flat*=Mathf.Max(0,speed-dec)/speed;}if(v.y<=0)v.y=-1f;}
             float speedMax=moveSpeed*Game.Relics.SpeedMultiplier*Game.Profile.Agility*HeroRules.Speed(Game.RunHero);
-            float desired=MotionRules.WishSpeed(ground,wish.magnitude,speedMax);float add=desired-Vector3.Dot(flat,wish.normalized);
+            float weather=Game.Weather.MoveMultiplier;float desired=MotionRules.WishSpeed(ground,wish.magnitude,speedMax)*weather;float add=desired-Vector3.Dot(flat,wish.normalized);
             if(add>0)flat+=wish.normalized*Mathf.Min(add,(ground?groundAccel:airAccel)*desired*dt);
-            flat=Vector3.ClampMagnitude(flat,19.5f);
+            flat=Vector3.ClampMagnitude(flat,19.5f*weather);
             if(MotionRules.CanJump(jumpBuffer,ground,coyote)){v.y=jumpSpeed;jumpBuffer=coyote=0;}
             else if(!ground)v.y-=gravity*Game.ArenaEvents.Gravity*dt;
             v.x=flat.x;v.z=flat.z;

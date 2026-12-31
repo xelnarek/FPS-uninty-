@@ -24,6 +24,7 @@ namespace EmberArena
         GameObject specimenCard;BestiaryPreview specimenPreview;Text specimenName,specimenRole,specimenAttack,specimenWeak,specimenTactic,specimenMastery,specimenLegend,specimenBack,specimenLeft,specimenRight,specimenMarks;RawImage specimenImage;Image specimenProgress;RectTransform specimenTrack;int specimenIndex=-1;bool specimenTall;
         readonly Button[] specimenLinks=new Button[5];
         Text ultimateStatus,ultimateCaption,heroPowerDetail,bellCaption,bellDesktop,archiveText;Image ultimateButton,bellButton;int lastPowerKey=-1,lastBellKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil,checkpointUntil,loreUntil;int lastLore=-1;
+        TacticalMap minimap;Text minimapSetting;CaptionBox minimapBox;Vector2 mapLayoutSize;
         Text[][] settingsPages;
         readonly Text[] settingsTabs=new Text[5];
         Text echoSummary,echoStatus,echoCopy,echoPaste,echoUndo,echoConfirm,echoCancel;
@@ -249,6 +250,7 @@ namespace EmberArena
             ButtonZone(touch.transform,"ULT",new Vector2(EditorialUi.TouchX(6,0),EditorialUi.TouchY(6)),new Vector2(EditorialUi.TouchWidth(6),EditorialUi.TouchHeight(6)),MobileHoldTrigger.Kind.Ultimate,player);
             ButtonZone(touch.transform,"DZWON",new Vector2(EditorialUi.TouchX(7,0),EditorialUi.TouchY(7)),new Vector2(EditorialUi.TouchWidth(7),EditorialUi.TouchHeight(7)),MobileHoldTrigger.Kind.CombatBell,player);
             bellDesktop=Label(safeRoot,"[B] DZWON 0%",14,Gold,Vector2.zero,new Vector2(206,34));bellDesktop.rectTransform.anchorMin=bellDesktop.rectTransform.anchorMax=Vector2.zero;bellDesktop.rectTransform.anchoredPosition=new Vector2(112,29);bellDesktop.raycastTarget=false;
+            var mapObject=new GameObject("Taktyczna mapa areny R24",typeof(RectTransform),typeof(TacticalMap));minimap=mapObject.GetComponent<TacticalMap>();minimap.Setup(game,safeRoot);minimap.SetUserEnabled(game.SmokeMode||PlayerPrefs.GetInt("emberarena.minimap",1)!=0);
             Canvas.ForceUpdateCanvases();ApplyTouchLayout();SetTouch(player.TouchMode);
             var safeMenu=new GameObject("Safe menus",typeof(RectTransform));safeMenu.transform.SetParent(transform,false);menuRoot=safeMenu.GetComponent<RectTransform>();SetSafeRoot(menuRoot,Screen.safeArea,new Vector2Int(Screen.width,Screen.height));
             overlay=new GameObject("State screen",typeof(RectTransform),typeof(Image));
@@ -515,6 +517,7 @@ namespace EmberArena
             bellVoice=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{
                 game.Bell.SetVoice(!game.Bell.VoiceOn);RefreshSettings();
             });
+            minimapSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{minimap.SetUserEnabled(!minimap.UserEnabled);StoreOption("emberarena.minimap",minimap.UserEnabled?1:0);ReflowCaptions(true);RefreshSettings();});
             BuildTransfer();
             string[] names={"WYDAJNOŚĆ","STEROWANIE","DŹWIĘK / INTRO","PROFIL","OBRAZ / EFEKTY"};
             for(int i=0;i<names.Length;i++){
@@ -526,13 +529,13 @@ namespace EmberArena
                 new[]{qualityText,hdrSetting,nativeSetting,capSetting,fpsText,darknessText},
                 new[]{sensitivityText,fovText,invertText,aimText,layoutText,opacityText,guardText},
                 new[]{volumeText,ambientText,introSetting,bellVoice},new Text[0],
-                new[]{motionText,paletteText,sanitySetting,arenaStyleSetting}
+                new[]{motionText,paletteText,sanitySetting,arenaStyleSetting,minimapSetting}
             };
             string[][] namesByPage={
                 new[]{"Jakość grafiki","HDR renderowania","Rozdzielczość","Limit klatek","Licznik FPS","Mgła otchłani"},
                 new[]{"Czułość kamery","Pole widzenia","Odwróć oś Y","Asysta celowania","Układ dotykowy","Przezroczystość","Znak bariery"},
                 new[]{"Głośność efektów","Głośność tła","Odtwarzanie prologu","Głosy katedry"},new string[0],
-                new[]{"Wstrząsy kamery","Skórka postaci","Powidoki i szepty","Scenografia areny"}};
+                new[]{"Wstrząsy kamery","Skórka postaci","Powidoki i szepty","Scenografia areny","Mapa taktyczna"}};
             settingLabels=new Text[settingsPages.Length][];
             for(int i=0;i<settingsPages.Length;i++){
                 settingLabels[i]=new Text[settingsPages[i].Length];
@@ -668,6 +671,7 @@ namespace EmberArena
             arenaStyleSetting.text=game.Presentation.Name;
             bellVoice.text=game.Bell.VoiceOn?"WŁĄCZONE":"NAPISY";
             introSetting.text=new[]{"PIERWSZA GRA","ZAWSZE","TYLKO RĘCZNIE"}[EmberPrologue.PlayMode];
+            minimapSetting.text=minimap.UserEnabled?"WŁĄCZONA":"WYŁĄCZONA";
             fpsText.text=fpsEnabled?"WŁĄCZONY":"WYŁĄCZONY";darknessText.text=new[]{"WYŁ.","OTCHŁAŃ","GŁĘBIA"}[game.Renderer.Darkness];
             qualityText.text=game.Renderer.QualityName+" / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text=Mathf.RoundToInt(game.Audio.SfxVolume*100)+"%";sensitivityText.text=Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text=game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE";fovText.text=Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text=game.Player.InvertY?"TAK":"NIE";layoutText.text=new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text=Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";ambientText.text=Mathf.RoundToInt(game.Audio.AmbientVolume*100)+"%";paletteText.text=game.Player.PaletteName+" ("+game.Player.NextPaletteHint+")";aimText.text=new[]{"WYŁ.","LEKKA","NORMALNA","MOCNA"}[game.Player.AssistLevel];guardText.text=game.Player.GuardVisible?"WŁ.":"WYŁ.";
         }
@@ -1622,6 +1626,12 @@ namespace EmberArena
             captionArea=size;captionLayout=layout;captionThumbPosition=thumbPosition;
             var blockers=CaptionObstacles();
             captionsFit=CaptionLayout.TryPlace(size.x,size.y,blockers,out var card,out var warning);
+            if(minimap){
+                blockers.Add(captionsFit?card:ToCaptionBox(verseCard.rectTransform));blockers.Add(captionsFit?warning:ToCaptionBox(edgeWarning.rectTransform));
+                bool fits=minimap.UserEnabled&&mapLayoutSize==size&&TacticalMapRules.Clear(minimapBox,size.x,size.y,blockers);
+                if(!fits&&minimap.UserEnabled)fits=TacticalMapRules.TryPlace(size.x,size.y,blockers,out minimapBox);
+                mapLayoutSize=size;minimap.Place(size.x,minimapBox,fits);
+            }
             if(!captionsFit)return;
             PlaceCaption(verseCard.rectTransform,card);PlaceCaption(edgeWarning.rectTransform,warning);
             float scale=card.H/80f;
@@ -1630,6 +1640,18 @@ namespace EmberArena
             verseName.fontSize=Mathf.Max(9,Mathf.RoundToInt(11*scale));
             verse.fontSize=Mathf.Max(10,Mathf.RoundToInt((card.W<240?13:14)*scale));
             edgeWarning.fontSize=warning.W<240||warning.H<34?13:15;
+        }
+        public bool VerifySmokeTacticalMap(Vector3 visible,Vector3 unseen,Vector3 distant){
+            if(!game.SmokeMode||!minimap||!game.Playing)return false;
+            bool before=touch.activeSelf;SetTouch(true);Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();minimap.RefreshNow();
+            bool marker=minimap.SmokeContains(visible),rear=minimap.SmokeContains(unseen),far=minimap.SmokeContains(distant),elite=minimap.SmokeHasVisibleRole(1);bool pass=minimap.gameObject.activeInHierarchy&&minimap.TargetCount>0&&marker&&!rear&&!far&&elite;
+            var box=ToCaptionBox(minimap.Area);var blockers=CaptionObstacles();blockers.Add(ToCaptionBox(verseCard.rectTransform));blockers.Add(ToCaptionBox(edgeWarning.rectTransform));
+            bool clear=TacticalMapRules.Clear(box,safeRoot.rect.width,safeRoot.rect.height,blockers);pass&=clear;if(!pass)Debug.LogError($"MINIMAP detail: marker={marker} rear={rear} far={far} elite={elite} clear={clear}");
+            Debug.Log("EMBER MINIMAP "+(pass?"PASS":"FAIL")+": actual UI icon count "+minimap.TargetCount+", visible elite, hidden rear and fogged targets, safe controls and captions "+box.W+" px");
+            if(!pass)SetTouch(before);return pass;
+        }
+        public bool VerifySmokeMapGoals(int expected){
+            if(!game.SmokeMode||!minimap)return false;Canvas.ForceUpdateCanvases();ReflowCaptions(true);minimap.RefreshNow();return minimap.gameObject.activeInHierarchy&&minimap.GoalCount==expected;
         }
         void LateUpdate(){ReflowCaptions();UpdateDamageNumbers();}
         bool VerifyCaptionRects(){
@@ -1823,6 +1845,21 @@ namespace EmberArena
         }
         void UpdateArenaEvent(){
             var clock=game.ArenaEvents;
+            var weather=game.Weather;
+            bool showWeather=clock.Phase==ArenaEventPhase.Idle&&weather.Phase!=AbyssWeatherPhase.Clear&&game.Playing;
+            if(showWeather){
+                if(!eventCard.gameObject.activeSelf)eventCard.gameObject.SetActive(true);
+                int remain=Mathf.CeilToInt(weather.Remaining);
+                int weatherKey=20000+(int)weather.Kind*1000+(int)weather.Phase*100+remain;
+                bool forecast=weather.Phase==AbyssWeatherPhase.Forecast;
+                if(eventKey!=weatherKey){
+                    eventKey=weatherKey;bool ash=weather.Kind==AbyssWeatherKind.AshenBlizzard;
+                    eventText.text=(ash?"ZAWIEJA POPIOŁU":"KRWAWY DESZCZ")+"   "+(forecast?"ZA ":"")+remain+"s\n"+(ash?"Gęsta mgła / ruch -16%":"Krwawa mgła / ruch -8%");
+                    eventText.color=forecast?Gold:ash?Ice:new Color(1,.48f,.36f);eventFill.color=eventText.color;
+                }
+                eventFill.rectTransform.sizeDelta=new Vector2(270*Mathf.Clamp01(weather.Remaining/(forecast?AbyssWeatherClock.ForecastSeconds:AbyssWeatherClock.ActiveSeconds)),0);
+                return;
+            }
             bool visible=clock.Phase!=ArenaEventPhase.Idle&&game.Playing;
             if(eventCard.gameObject.activeSelf!=visible)eventCard.gameObject.SetActive(visible);
             if(!visible){eventKey=-1;return;}

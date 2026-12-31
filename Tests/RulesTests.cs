@@ -7,6 +7,7 @@ static class RulesTests
     static void Main()
     {
         CampaignRulesTests.Run();
+        WeatherRulesTests.Run();
         Check(FocusAlternate.Count(FocusMode.Daggers)==0&&FocusAlternate.Count(FocusMode.Lance)==2&&FocusAlternate.Count(FocusMode.Scythe)==5&&FocusAlternate.Count(FocusMode.EmberStar)==3&&FocusAlternate.Count(FocusMode.StormOrb)==1,"distinct alternative attack patterns");
         Check(!FocusAlternate.Guided(FocusMode.Lance)&&FocusAlternate.Guided(FocusMode.EmberStar)&&FocusAlternate.Guided(FocusMode.StormOrb)&&FocusAlternate.Cooldown(FocusMode.StormOrb)>FocusAlternate.Cooldown(FocusMode.Lance),"alternative attack guidance and cadence");
         Check(EnemyTacticsRules.WraithFeint(.96f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.8f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,19f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,10f,2f,3f)&&!EnemyTacticsRules.WraithFeint(float.NaN,10f,4f,3f),"wraith only changes flank when aimed at within range and cooldown");

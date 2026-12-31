@@ -455,6 +455,12 @@ namespace EmberArena
         readonly Queue<SummonRequest> summons=new Queue<SummonRequest>(8);float lastRelease=-999;
         public int PendingSummons=>summons.Count;
         public bool CanReleaseNormal(float time)=>time-lastRelease>=.48f;
+        // A read-only view over the active pool, not another tracking list.
+        public EnemyBase EnemyForTacticalMap(int index)=>(uint)index<(uint)enemies.Count?enemies[index]:null;
+        public bool TryTacticalPortal(int index,out Vector3 position){
+            position=Vector3.zero;if(!game.Expedition.Enabled||game.Expedition.Phase!=ExpeditionPhase.Portal||(uint)index>=expeditionPortals.Length)return false;
+            var portal=expeditionPortals[index];if(!portal||!portal.gameObject.activeSelf)return false;position=portal.position;return true;
+        }
         public int ActiveEnemies=>enemies.Count;public int ActiveGems=>gems.Count;public int ActiveDaggers=>daggers.Count;
         public bool CanSpawnDaggers(int count)=>count>=0&&freeDaggers.Count>=count;
         public bool CanSpawnGems(int count)=>count>=0&&freeGems.Count>=count;public int VisibleDaggers{get{int n=0;foreach(var e in daggers)if(e.VisibleTracer)n++;return n;}}

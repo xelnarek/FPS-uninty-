@@ -1,0 +1,6 @@
+# Abyss weather episodes
+* Open arena only (no scripted campaign missions). Starts after an arena event ends, never overlaps the next event's warning. First event is seeded and types alternate thereafter with a seeded 48–78 second cooldown.
+* 3s forecast, 14s active, 1.5s in / 2s out. Ashen blizzard: up to 16% slower horizontal move, 28% added fog density; blood rain: 8% and 10%. Brighter preset receives only 65% of the visibility penalty.
+* Existing event slot shows Polish forecast, duration and penalty. No new overlay or control. No global time scale, damage, enemy or weapon changes. Dash and jump impulses unchanged. Existing material, lighting, ACES, HDR and URP/Built-in fallback preserved.
+* Shader-animated, depth-tested world billboards are capped to 48/80/112 mobile and 80/160/256 desktop. One pooled mesh draw, no particle spawning per frame, no additional textures or passes. Reduced motion hides weather billboards.
+* Validation: rules fixture exercises 200 seeds, forecast, fade, reset, overlap cancellation and caps. The native smoke contract captures both actual effects and compares travel with baseline, checks exact density and mesh budget and reduced-motion behavior. Native Unity smoke and Android performance must run on integrated candidate.
