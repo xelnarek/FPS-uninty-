@@ -1145,7 +1145,7 @@ namespace EmberArena
         void TickGameplay(float dt,bool fixedTick,float unscaledStep){
             GameTime+=dt;Score.Tick(dt);
             var eventChange=ArenaEvents.Advance(GameTime);if(eventChange==ArenaEventTransition.Warning){Audio.Play(Sfx.SpawnBass,Player.transform.position,.4f,.78f,true);Prologue.PlayCue(6);}else if(eventChange==ArenaEventTransition.Started)Audio.Play(Sfx.GemChime,Player.transform.position,.72f,.62f,true);else if(eventChange==ArenaEventTransition.Ended)Prologue.PlayCue(7);
-            Weather.Advance(GameTime,Presentation&&Presentation.OpenActive&&Campaign==null,ArenaEvents.Phase==ArenaEventPhase.Idle,eventChange==ArenaEventTransition.Ended);
+            Weather.Advance(GameTime,Presentation&&Presentation.Mode==1&&Campaign==null,ArenaEvents.Phase==ArenaEventPhase.Idle,eventChange==ArenaEventTransition.Ended);
             ApplyArenaEventEffects();
             if(Campaign==null&&!Expedition.Enabled&&Stages.Advance(GameTime,Rewards.Bosses,RunMode)){Rewards.Milestone();Vitality.Heal(20);Audio.Play(Sfx.LevelUpChord,Player.transform.position,.8f,.86f,true);hud.MarkStage();if(RunMode!=RunOptions.Rush)Prologue.PlayMilestone(Stages.Stage);}
             if(Campaign==null&&!Expedition.Enabled)ApplyCheckpoint();

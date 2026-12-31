@@ -208,7 +208,7 @@ namespace EmberArena
         Texture2D mist;
         float illumination,drift;
         static readonly int DriftId=Shader.PropertyToID("_Drift"),TideId=Shader.PropertyToID("_Tide"),GroundBankId=Shader.PropertyToID("_GroundBank");
-        public float Sight=>IsOpen?Mathf.Sqrt(-Mathf.Log(.15f))/OpenAtmosphereRules.Density(ActiveDarkness,heat):curtain?AbyssLightRules.FogSight(ActiveDarkness,heat,illumination):30f;
+        public float Sight=>IsOpen?Mathf.Sqrt(-Mathf.Log(.15f))/(OpenAtmosphereRules.Density(ActiveDarkness,heat)*(game.Playing&&!IsSunken&&!IsLibrary?game.Weather.FogMultiplier(ActiveDarkness):1)):curtain?AbyssLightRules.FogSight(ActiveDarkness,heat,illumination):30f;
         void BuildCurtain(){
             var shader=Resources.Load<Shader>("UndertowFog");
             if(!shader||!shader.isSupported)return;
@@ -246,7 +246,7 @@ namespace EmberArena
         float lastWeatherFog=1f;
         void SyncWeather(){
             if(!game||!game.Player)return;
-            bool show=IsOpen&&game.Playing;
+            bool show=IsOpen&&!IsSunken&&!IsLibrary&&game.Playing;
             float multiplier=show?game.Weather.FogMultiplier(ActiveDarkness):1f;
             if(Mathf.Abs(multiplier-lastWeatherFog)>.001f){lastWeatherFog=multiplier;ApplyAtmosphere(false);}
             weatherFx?.Sync(game.Weather,game.Player.transform.position,show,game.Player.ReduceMotion,adaptive,Quality);
@@ -299,7 +299,7 @@ namespace EmberArena
             RenderSettings.fogMode=open?FogMode.ExponentialSquared:FogMode.Exponential;
             RenderSettings.fogColor=library?(mode==0?new Color(.037f,.021f,.055f):mode==1?new Color(.016f,.007f,.028f):new Color(.007f,.003f,.012f)):sunken?(mode==0?new Color(.012f,.043f,.047f):mode==1?new Color(.006f,.020f,.024f):new Color(.003f,.010f,.013f)):open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.012f,.010f,.014f):new Color(.008f,.006f,.010f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
             RenderSettings.fogDensity=library?(mode==0?.028f:mode==1?.049f+heat*.006f:.080f+heat*.010f):sunken?(mode==0?.030f:mode==1?.050f+heat*.006f:.082f+heat*.010f):open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
-            if(open&&game.Playing){
+            if(open&&!sunken&&!library&&game.Playing){
                 RenderSettings.fogDensity*=game.Weather.FogMultiplier(mode);
                 Color tint=game.Weather.Kind==AbyssWeatherKind.BloodRain?new Color(.040f,.007f,.009f):new Color(.029f,.027f,.030f);
                 RenderSettings.fogColor=Color.Lerp(RenderSettings.fogColor,tint,game.Weather.Intensity*.36f);
@@ -350,11 +350,11 @@ namespace EmberArena
             return pass;
         }
         public bool VerifySmokeWeather(){
-            if(!game.SmokeMode||!IsOpen||weatherFx==null||!weatherFx.Ready||game.Weather.Phase!=AbyssWeatherPhase.Active||game.Weather.Intensity<.95f)return false;
+            if(!game.SmokeMode||!IsOpen||weatherFx==null||!weatherFx.Ready||game.Weather.Phase!=AbyssWeatherPhase.Active||game.Weather.Intensity<.95f){Debug.LogError("Weather prerequisite: open="+IsOpen+" ready="+(weatherFx!=null&&weatherFx.Ready)+" phase="+game.Weather.Phase+" intensity="+game.Weather.Intensity);return false;}
             bool reduced=game.Player.ReduceMotion;
             game.Player.SetReduceMotion(false);ApplyAtmosphere(false);SyncWeather();
             float expected=OpenAtmosphereRules.Density(ActiveDarkness,heat)*game.Weather.FogMultiplier(ActiveDarkness);
-            bool pass=weatherFx.Visible&&weatherFx.Count==AbyssWeatherClock.ParticleBudget(adaptive,Quality)&&Mathf.Abs(RenderSettings.fogDensity-expected)<.001f;
+            bool pass=weatherFx.Visible&&weatherFx.Count==AbyssWeatherClock.ParticleBudget(adaptive,Quality)&&Mathf.Abs(RenderSettings.fogDensity-expected)<.001f;if(!pass)Debug.LogError("Weather render: visible="+weatherFx.Visible+" count="+weatherFx.Count+" fog="+RenderSettings.fogDensity+" expected="+expected);
             game.Player.SetReduceMotion(true);SyncWeather();pass&=!weatherFx.Visible;
             game.Player.SetReduceMotion(false);SyncWeather();
             game.Player.SetReduceMotion(reduced);
