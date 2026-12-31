@@ -13,9 +13,9 @@ using EmberEclipse::Gate;
 using EmberEclipse::Phase;
 using EmberEclipse::Event;
 
-void AEmberWraith::DesignateRitualGate(Gate Role){
-    if(Role==Gate::None||GateRole!=Gate::None||!Alive())return;
-    const float Before=CombatSpec().Health;GateRole=Role;Durability*=CombatSpec().Health/Before;
+void AEmberWraith::DesignateRitualGate(Gate RitualRole){
+    if(RitualRole==Gate::None||GateRole!=Gate::None||!Alive())return;
+    const float Before=CombatSpec().Health;GateRole=RitualRole;Durability*=CombatSpec().Health/Before;
     // Same physical collider and animated shot zones. Higher durability and
     // explicitly longer/larger telegraph, not a cosmetic boss or instant death.
     if(MarkInk)MarkInk->SetVectorParameterValue(TEXT("Color"),FLinearColor(1.f,.12f,.06f)*4.f);
@@ -28,9 +28,9 @@ void AEmberArenaMode::ResetRitual(){
 }
 void AEmberArenaMode::RecordRitualDefeat(AEmberWraith* Enemy){
     if(!bRitual||!CanPlay()||!Enemy)return;
-    const Gate Role=Enemy->RitualGate();
-    if(Role!=Gate::None){if(RitualEnemy.Get()!=Enemy||!Enemy->ConsumeRitualDefeat())return;
-        Ritual.Report(Ritual.Stage(),++RitualSerial,Role==Gate::Boss?Event::Boss:Event::Miniboss);}
+    const Gate RitualRole=Enemy->RitualGate();
+    if(RitualRole!=Gate::None){if(RitualEnemy.Get()!=Enemy||!Enemy->ConsumeRitualDefeat())return;
+        Ritual.Report(Ritual.Stage(),++RitualSerial,RitualRole==Gate::Boss?Event::Boss:Event::Miniboss);}
     else if(Enemy->ConsumeRitualDefeat())Ritual.Report(Ritual.Stage(),++RitualSerial,Event::Kill);
 }
 bool AEmberArenaMode::SpawnRitualGate(){
@@ -38,15 +38,15 @@ bool AEmberArenaMode::SpawnRitualGate(){
     auto* PC=GetWorld()->GetFirstPlayerController();APawn* Pawn=PC?PC->GetPawn():nullptr;if(!Pawn)return false;
     int32 AliveCount=0;for(TActorIterator<AEmberWraith> It(GetWorld());It;++It)++AliveCount;
     if(AliveCount>=EmberPressure::HordeCap(Age))return false;
-    const Gate Role=EmberEclipse::Goal(Ritual.Stage()).GateKind;const int32 Kind=EmberRitualBridge::Archetype(Role);
+    const Gate RitualRole=EmberEclipse::Goal(Ritual.Stage()).GateKind;const int32 Kind=EmberRitualBridge::Archetype(RitualRole);
     if(!EnemyMeshes.IsValidIndex(Kind)||!EnemyMeshes[Kind])return false;
     for(int32 Try=0;Try<12;++Try){
         const float A=FMath::DegreesToRadians(float((SpawnNumber++*137)%360));const FVector L(FMath::Cos(A)*2900.f,FMath::Sin(A)*2900.f,75.f);
         if(FVector::Dist2D(L,Pawn->GetActorLocation())<1200.f)continue;
         FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
         if(auto* Enemy=GetWorld()->SpawnActor<AEmberWraith>(L,FRotator::ZeroRotator,Params)){
-            Enemy->Configure(EnemyMeshes[Kind].Get(),Kind);Enemy->DesignateRitualGate(Role);
-            if(!Ritual.GateSpawned(Ritual.Stage(),Role)){Enemy->Destroy();return false;}
+            Enemy->Configure(EnemyMeshes[Kind].Get(),Kind);Enemy->DesignateRitualGate(RitualRole);
+            if(!Ritual.GateSpawned(Ritual.Stage(),RitualRole)){Enemy->Destroy();return false;}
             RitualEnemy=Enemy;++ActiveWraiths;Cue(TEXT("Surge"),&L,.8f);return true;
         }
     }
@@ -99,9 +99,9 @@ FString AEmberArenaMode::RitualNotice()const{
         const auto* Player=FlowRunner.Get();const FVector D=SealPosition-Player->GetActorLocation();
         const float Facing=Player->GetControlRotation().Yaw;const float Turn=FMath::FindDeltaAngleDegrees(Facing,D.Rotation().Yaw);
         Guide=SealHold>0?FString::Printf(TEXT(" / TRZYMAJ %.1fs"),FMath::Max(0.f,1.2f-SealHold)):
-            FString::Printf(TEXT(" / %dm %+.0f°"),FMath::RoundToInt(D.Size2D()/100.f),Turn);
+            FString::Printf(TEXT(" / %dm %+.0f°"),FMath::RoundToInt32(D.Size2D()/100.f),Turn);
     }
-    return FString::Printf(TEXT("%d/5 | %ds | POK. %d/%d | PIECZ. %d/%d%s"),Ritual.Stage(),FMath::Max(0,FMath::CeilToInt(G.Seconds-Ritual.Elapsed())),Ritual.StageKills(),G.Kills,Ritual.StageSeals(),G.Seals,*Guide);
+    return FString::Printf(TEXT("%d/5 | %ds | POK. %d/%d | PIECZ. %d/%d%s"),Ritual.Stage(),int32(FMath::Max(0,FMath::CeilToInt(G.Seconds-Ritual.Elapsed()))),Ritual.StageKills(),G.Kills,Ritual.StageSeals(),G.Seals,*Guide);
 }
 
 bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
@@ -132,9 +132,9 @@ bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
     if(Ritual.StageSeals()!=1)return false;
     if((FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberMindSmoke")))&&!VerifyBellEyeRuntime(Runner))return false;
     if(!AdvanceGoals()||!Choose()||Ritual.Stage()!=3)return false;
-    auto GateCase=[&](Gate Role){
+    auto GateCase=[&](Gate RitualRole){
         if(!AdvanceGoals()||!Ritual.NeedsGate()||!SpawnRitualGate())return false;
-        auto* Enemy=RitualEnemy.Get();if(!Enemy||Enemy->RitualGate()!=Role||Enemy->RemainingDurability()<10.f)return false;
+        auto* Enemy=RitualEnemy.Get();if(!Enemy||Enemy->RitualGate()!=RitualRole||Enemy->RemainingDurability()<10.f)return false;
         const auto Prior=Ritual.Bosses();Enemy->ReceivePulse(Runner,999.f,FVector::ZeroVector);Enemy->ReceivePulse(Runner,999.f,FVector::ZeroVector);RecordRitualDefeat(Enemy);
         if(Ritual.Bosses()!=Prior+1||Ritual.State()!=Phase::Urn)return false;
         if(Flow.Page==Screen::Draft)MenuConfirm();return Choose();

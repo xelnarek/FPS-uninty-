@@ -1,3 +1,4 @@
+#include "EmberRitualBook.h"
 #include "EmberArena.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"

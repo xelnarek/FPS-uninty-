@@ -586,12 +586,12 @@ void AEmberArenaHud::DrawHUD()
             const auto& Hunt=R->Hunt;
             const bool Open=Hunt.OpenLeft>0&&R->Exposed.IsValid()&&R->Exposed->Alive();
             const bool Mark=Hunt.MarkLeft>0&&R->Marked.IsValid()&&R->Marked->Alive();
-            const FString Hint=Open?FString::Printf(TEXT("BEŁT +75%%   %.1f s"),Hunt.OpenLeft):
+            const FString HuntHint=Open?FString::Printf(TEXT("BEŁT +75%%   %.1f s"),Hunt.OpenLeft):
                 R->Pursued.IsValid()?FString(TEXT("KLUSKA W POGONI")):
                 Hunt.ReadyIn>0?FString::Printf(TEXT("KLUSKA   %.1f s"),Hunt.ReadyIn):
                 Mark?FString(TEXT("E   /   BIERZ GO, KLUSKA!")):FString(TEXT("E   /   TRAF CEL KUSZĄ"));
             Backing(HuntPanel);
-            Center(Hint,HuntPanel,.88f,Open||Mark?Ice:Ivory);
+            Center(HuntHint,HuntPanel,.88f,Open||Mark?Ice:Ivory);
             const auto* Target=Open?R->Exposed.Get():Mark?R->Marked.Get():nullptr;
             if(Target){
                 const FVector Pin=Project(Target->GetActorLocation()+FVector(0,0,115));

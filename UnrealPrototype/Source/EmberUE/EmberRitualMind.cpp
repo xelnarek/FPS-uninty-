@@ -1,3 +1,4 @@
+#include "EmberRitualMind.h"
 #include "EmberArena.h"
 
 float AEmberArenaMode::RitualCastMultiplier()const{
