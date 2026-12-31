@@ -14,6 +14,7 @@
 #include "EmberWeather.h"
 #include "EmberRitualBridge.h"
 #include "EmberBellEye.h"
+#include "EmberRitualMind.h"
 #include "EmberArena.generated.h"
 
 class AEmberWraith;
@@ -204,6 +205,12 @@ public:
     int32 BellChargeCount()const{return bRitual?BellEye.Charges():0;}
     bool TryRitualBell(AEmberRunner* Runner);
     float RitualMagicMultiplier()const;
+    float RitualCastMultiplier()const;
+    float ObserverStress(const AEmberRunner* Runner)const;
+    bool ObserverMotionAllowed()const{return !bRitual||BellRuntimeLive();}
+    FString MindHudText()const;
+    FString MindNotice()const;
+    FString MindTag()const;
     bool IsRitual()const{return bRitual;}
     void RecordRitualDefeat(AEmberWraith* Enemy);
     bool IsNativeSmoke()const{return bNativeSmoke;}
@@ -284,6 +291,11 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> RitualSeal;
     FVector SealPosition=FVector::ZeroVector;float SealHold=0;int32 SealStage=0,SealIndex=-1;
     EmberBellEye::State BellEye;
+    EmberRitualMind::State RitualMind;
+    EmberRitualMind::Emitters RitualPracticals{};
+    void UpdateRitualMind(AEmberRunner* Runner,float Dt);
+    void ResetRitualMind(){RitualMind.Reset(RitualSeed);}
+    bool VerifyRitualMindRuntime(AEmberRunner* Runner);
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BellEyeMarks;
     FVector BellEyeCenter=FVector::ZeroVector;float BellFloorNotice=0.f;
     bool BellRuntimeLive()const;

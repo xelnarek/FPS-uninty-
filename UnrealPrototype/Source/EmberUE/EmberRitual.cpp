@@ -24,7 +24,7 @@ void AEmberArenaMode::ResetRitual(){
     ResetBellEye();
     if(RitualSeal){RitualSeal->DestroyComponent();RitualSeal=nullptr;}
     RitualEnemy.Reset();SealHold=0;SealStage=0;SealIndex=-1;RitualSerial=0;
-    RitualSeed=bRitual?uint32(FPlatformTime::Cycles()):0;Ritual=EmberEclipse::Ritual(RitualSeed);
+    RitualSeed=bRitual?uint32(FPlatformTime::Cycles()):0;Ritual=EmberEclipse::Ritual(RitualSeed);ResetRitualMind();
 }
 void AEmberArenaMode::RecordRitualDefeat(AEmberWraith* Enemy){
     if(!bRitual||!CanPlay()||!Enemy)return;
@@ -54,6 +54,7 @@ bool AEmberArenaMode::SpawnRitualGate(){
 }
 void AEmberArenaMode::UpdateRitual(AEmberRunner* Runner,float Dt){
     if(!bRitual||!Runner||!CanPlay())return;
+    UpdateRitualMind(Runner,Dt);
     UpdateBellEye(Runner,Dt);
     Ritual.Tick(Dt,true);
     if(Ritual.State()==Phase::Active){
@@ -107,6 +108,7 @@ bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
     using namespace EmberFlow;
     HandleMenu(Command::StartRitual);if(Flow.Page!=Screen::Calling||!bRitual)return false;MenuConfirm();
     if(!CanPlay()||Ritual.Stage()!=1)return false;
+    if(FParse::Param(FCommandLine::Get(),TEXT("EmberMindSmoke"))&&!VerifyRitualMindRuntime(Runner))return false;
     SpawnWraith();AEmberWraith* Normal=nullptr;for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){Normal=*It;break;}
     if(!Normal)return false;
     Normal->ReceivePulse(Runner,999.f,FVector::ZeroVector);Normal->ReceivePulse(Runner,999.f,FVector::ZeroVector);RecordRitualDefeat(Normal);
@@ -125,7 +127,7 @@ bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
     for(int I=0;I<13;++I)UpdateRitual(Runner,.1f);
     Runner->SetActorLocation(SavePosition,false);
     if(Ritual.StageSeals()!=1)return false;
-    if(FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke"))&&!VerifyBellEyeRuntime(Runner))return false;
+    if((FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberMindSmoke")))&&!VerifyBellEyeRuntime(Runner))return false;
     if(!AdvanceGoals()||!Choose()||Ritual.Stage()!=3)return false;
     auto GateCase=[&](Gate Role){
         if(!AdvanceGoals()||!Ritual.NeedsGate()||!SpawnRitualGate())return false;
@@ -142,6 +144,6 @@ bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
     if(!GateCase(Gate::Boss)||Ritual.State()!=Phase::Cleared||Flow.Page!=Screen::RitualCleared)return false;
     HandleMenu(Command::EnterEndless);if(!CanPlay()||Ritual.State()!=Phase::Endless)return false;
     HandleMenu(Command::Finish);HandleMenu(Command::MainMenu);
-    if(Flow.Page!=Screen::Main||bRitual||RitualSeal||RitualEnemy.IsValid()||Ritual.Completed()!=0||Runner->Kills!=0||BellEye.Charges()!=0||BellEye.Current()!=EmberBellEye::Phase::Idle||RitualMagicMultiplier()!=1.f)return false;
+    if(Flow.Page!=Screen::Main||bRitual||RitualSeal||RitualEnemy.IsValid()||Ritual.Completed()!=0||Runner->Kills!=0||BellEye.Charges()!=0||BellEye.Current()!=EmberBellEye::Phase::Idle||RitualMagicMultiplier()!=1.f||RitualMind.Sanity()!=100||RitualMind.Trials()!=0)return false;
     UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE RITUAL PASS: fixture goals, real actor kill/duplicate rejection, seal capture, two real gate defeats, pacts, Endless and reset"));return true;
 }

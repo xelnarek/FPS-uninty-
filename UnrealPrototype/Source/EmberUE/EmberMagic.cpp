@@ -222,7 +222,7 @@ void AEmberRunner::Pulse()
         Bolt=FEmberBolt{};
         Bolt.Position=Eyes->GetComponentLocation();
         Bolt.Direction=Aim.RotateAngleAxis(EmberRun::Spread(Shot++,Spec.Count),Up);
-        Bolt.Power=Trial.Power()*Spec.Damage*Mode->RitualMagicMultiplier();Bolt.Range=3700.f;Bolt.Form=Form;
+        Bolt.Power=Trial.Power()*Spec.Damage*Mode->RitualCastMultiplier();Bolt.Range=3700.f;Bolt.Form=Form;
         auto* Part=BoltMeshes[I].Get();
         if(Flames[int32(Form)])Part->SetMaterial(0,Flames[int32(Form)]);
         Part->SetWorldLocationAndRotation(Relic->Bounds.Origin,Bolt.Direction.Rotation());

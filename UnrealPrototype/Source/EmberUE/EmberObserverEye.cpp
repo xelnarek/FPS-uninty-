@@ -64,20 +64,20 @@ void AEmberObserverEye::Tick(float Dt)
 {
     Super::Tick(Dt);
     auto* Mode=GetWorld()?GetWorld()->GetAuthGameMode<AEmberArenaMode>():nullptr;
-    if(!bReady||!Mode||!Mode->CanPlay())return;
+    if(!bReady||!Mode||!Mode->CanPlay()||!Mode->ObserverMotionAllowed())return;
     auto* PC=GetWorld()->GetFirstPlayerController();
     auto* Runner=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Runner)return;
     const FVector Local=GetActorTransform().InverseTransformVectorNoScale(Runner->GetActorLocation()-GetActorLocation());
     if(Local.IsNearlyZero())return;
     const FRotator Desired=Local.Rotation();
-    Motion.Advance(float(Desired.Yaw),float(Desired.Pitch),Runner->Trial.Dread,Dt,true);
+    Motion.Advance(float(Desired.Yaw),float(Desired.Pitch),Mode->ObserverStress(Runner),Dt,true);
     Gaze->SetRelativeRotation(FRotator(Motion.Pitch,Motion.Yaw,0.f));
     FVector PupilSize(Motion.Pupil);
     if(PupilDepthAxis==0)PupilSize.X=1.f;else if(PupilDepthAxis==1)PupilSize.Y=1.f;else PupilSize.Z=1.f;
     Pupil->SetRelativeScale3D(PupilSize);
     if(!bTrackingLogged){
-        UE_LOG(LogTemp,Display,TEXT("EMBER OBSERVER GAZE ACTIVE: actual pawn direction and Dread visual proxy"));
+        UE_LOG(LogTemp,Display,TEXT("EMBER OBSERVER GAZE ACTIVE: actual pawn direction and Dread/Sanity visual proxy"));
         bTrackingLogged=true;
     }
 }

@@ -23,7 +23,7 @@ constexpr bool RitualViewports(){
  using namespace EmberCardUI;using namespace EmberFlow;
  for(const Rect size: {Rect{0,0,1280,720},Rect{0,0,1920,1080},Rect{0,0,2560,1080},Rect{0,0,800,600}}){
     const Viewport view(size.W,size.H);
-    for(const Rect r:{TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ForecastPanel,RitualGoalPanel}){
+    for(const Rect r:{TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ForecastPanel,RitualGoalPanel,MindHealth,MindStatus}){
        const Rect actual{view.X(r.X),view.Y(r.Y),r.W*view.Scale,r.H*view.Scale};if(!actual.Inside(size.W,size.H))return false;
     }
     if(RitualHudFraction()*960.f*540.f*view.Scale*view.Scale/(size.W*size.H)>.195f)return false;

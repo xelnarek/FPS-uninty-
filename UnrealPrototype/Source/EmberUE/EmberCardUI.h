@@ -8,6 +8,8 @@ namespace EmberCardUI
 constexpr EmberFlow::Rect TopLeft{18,18,224,64},TopRight{718,18,224,64};
 constexpr EmberFlow::Rect StatusLeft{18,88,224,42},StatusRight{718,88,224,30};
 constexpr EmberFlow::Rect Weapon{718,474,224,42},HuntPanel{718,438,224,30},Hint{18,474,300,42};
+constexpr EmberFlow::Rect MindHealth{28,46,90,20},MindStatus{124,46,108,20};
+static_assert(!MindHealth.Overlap(MindStatus)&&MindHealth.X>=TopLeft.X&&MindStatus.X+MindStatus.W<=TopLeft.X+TopLeft.W&&MindHealth.Y+MindHealth.H<=TopLeft.Y+TopLeft.H&&MindStatus.Y+MindStatus.H<=TopLeft.Y+TopLeft.H);
 constexpr EmberFlow::Rect ForecastPanel{296,77,368,27},RitualGoalPanel{250,109,460,25};
 constexpr float Area(EmberFlow::Rect R){return R.W*R.H;}
 constexpr float HudFraction()

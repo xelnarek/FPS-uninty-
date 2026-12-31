@@ -42,6 +42,7 @@ bool AEmberArenaMode::TryRitualBell(AEmberRunner* Runner){
     if(!Runner||Runner!=FlowRunner.Get()||!BellEye.CanRing(BellRuntimeLive()))return false;
     if(!PrepareBellEye(Runner)){BellFloorNotice=1.5f;return false;}
     BellFloorNotice=0.f;if(!BellEye.Ring(BellRuntimeLive(),true))return false;
+    RitualMind.RestoreBell(true);
     for(UStaticMeshComponent* Mark:BellEyeMarks)if(Mark)Mark->SetVisibility(true);
     const FVector P=Runner->GetActorLocation();Cue(TEXT("Bell"),&P,.9f);return true;
 }
@@ -65,7 +66,9 @@ FString AEmberArenaMode::BellEyeNotice()const{
 }
 bool AEmberArenaMode::VerifyBellEyeRuntime(AEmberRunner* Runner){
     if(!bNativeSmoke||!Runner||!bRitual||BellEye.Charges()!=1)return false;
-    const auto Prior=Runner->Form;Runner->SwitchFocus(); // actual Q binding target
+    const auto Prior=Runner->Form;
+    const double PreSanity=RitualMind.Sanity();if(PreSanity>=99.999)return false;Runner->SwitchFocus(); // actual Q binding target
+    if(!FMath::IsNearlyEqual(RitualMind.Sanity(),FMath::Min(100.,PreSanity+EmberRitualMind::BellRestore),.001))return false;
     if(Runner->Form!=Prior||BellEye.Current()!=EmberBellEye::Phase::Eye||BellEye.Charges()!=0||BellEyeMarks.Num()!=12)return false;
     for(UStaticMeshComponent* Mark:BellEyeMarks)if(!Mark||!Mark->IsVisible()||Mark->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)return false;
     Runner->SwitchFocus();if(BellEye.Charges()!=0||BellEye.Current()!=EmberBellEye::Phase::Eye)return false;

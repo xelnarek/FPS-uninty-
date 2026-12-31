@@ -220,7 +220,8 @@ void AEmberRunner::Tick(float Dt)
 {
     Super::Tick(Dt);
     if(!CanRun())return;
-    const float Age=GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Age;
+    const auto* Mode=GetWorld()->GetAuthGameMode<AEmberArenaMode>();
+    const float Age=Mode->Age;
     const float Step=Trial.Tick(Dt);
     if(Step>0)AddActorWorldOffset(StepDirection*Step,true);
     HitMarker=FMath::Max(0.f,HitMarker-Dt);
@@ -229,7 +230,7 @@ void AEmberRunner::Tick(float Dt)
     Kickback*=FMath::Exp(-16.f*Dt);
     // Weapon motion never changes the player camera or reticle.
     DamageFlash=FMath::Max(0.f,DamageFlash-Dt);
-    Eyes->PostProcessSettings.VignetteIntensity=.24f+Trial.Dread*.0028f;
+    Eyes->PostProcessSettings.VignetteIntensity=.24f+Mode->ObserverStress(this)*.0028f;
     if(bPulseHeld)Pulse();
     if(GlowUntil>0.f && Age>=GlowUntil){PulseGlow->SetIntensity(0.f);GlowUntil=0.f;}
     FVector P=GetActorLocation();
@@ -683,6 +684,8 @@ void AEmberArenaMode::BuildArena()
                 C->SetIntensityUnits(ELightUnits::Lumens);
                 C->SetIntensity(bWarm?EmberLighting::WarmLumens:EmberLighting::ColdLumens);
                 C->SetAttenuationRadius(EmberLighting::PracticalRadius);
+                const FVector Actual=C->GetComponentLocation();
+                RitualPracticals[I/2]={{Actual.X,Actual.Y,Actual.Z},EmberLighting::PracticalRadius,bWarm?EmberLighting::WarmLumens:EmberLighting::ColdLumens,true};
                 C->SetSourceRadius(58.f);C->SetSoftSourceRadius(115.f);
                 C->SetCastShadows(false);C->SetVolumetricScatteringIntensity(bWarm?.32f:.12f);
             }}
@@ -837,7 +840,7 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     }
     if(SmokeStage==-6){
         if(!VerifyAdaptiveScaleRuntime())return Fail(TEXT("adaptive render scale restore"));
-        if((FParse::Param(FCommandLine::Get(),TEXT("EmberRitualSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke")))&&!VerifyRitualRuntime(Runner))return Fail(TEXT("ritual runtime fixture"));
+        if((FParse::Param(FCommandLine::Get(),TEXT("EmberRitualSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberMindSmoke")))&&!VerifyRitualRuntime(Runner))return Fail(TEXT("ritual runtime fixture"));
         HandleMenu(Command::Start);
         if(Flow.Page!=Screen::Calling)return Fail(TEXT("class selection"));
         MenuConfirm();

@@ -327,12 +327,12 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
     if(Before==EmberFlow::Screen::Main&&(Command==EmberFlow::Command::Start||Command==EmberFlow::Command::StartRitual))bRitual=Command==EmberFlow::Command::StartRitual;
     if(Before==EmberFlow::Screen::RitualUrn){
         if(Command==EmberFlow::Command::Choose)ChooseRitual(Runner,Pick);
-        else if(Command==EmberFlow::Command::Escape){Ritual.Fail();ResetBellEye();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
+        else if(Command==EmberFlow::Command::Escape){Ritual.Fail();ResetBellEye();ResetRitualMind();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
         return;
     }
     if(Before==EmberFlow::Screen::RitualCleared){
         if(Command==EmberFlow::Command::EnterEndless&&Ritual.BeginEndless()){Flow.Page=EmberFlow::Screen::Running;Flow.Selected=0;ApplyFlowInput(Runner);}
-        else if(Command==EmberFlow::Command::Finish||Command==EmberFlow::Command::Escape){ResetBellEye();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
+        else if(Command==EmberFlow::Command::Finish||Command==EmberFlow::Command::Escape){ResetBellEye();ResetRitualMind();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
         return;
     }
     const auto Effect=Flow.Apply(Command);
@@ -375,7 +375,7 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
             if(Before==EmberFlow::Screen::Calling)Runner->Trial.Role=EmberRun::Calling(Pick);
             ResetArenaRun(Runner);break;
         case EmberFlow::Effect::ResetMenu:bRitual=false;ResetArenaRun(Runner);break;
-        case EmberFlow::Effect::RecordResult:if(bRitual){Ritual.Fail();ResetBellEye();}else Best.Record(Age,Runner->Kills);break;
+        case EmberFlow::Effect::RecordResult:if(bRitual){Ritual.Fail();ResetBellEye();ResetRitualMind();}else Best.Record(Age,Runner->Kills);break;
         case EmberFlow::Effect::Quit:UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return;
         case EmberFlow::Effect::Sensitivity:Sensitivity=EmberFlow::CycleValue(Sensitivity,EmberFlow::Sensitivities,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
         case EmberFlow::Effect::Fov:CameraFov=EmberFlow::CycleValue(CameraFov,EmberFlow::Fovs,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
@@ -541,24 +541,30 @@ void AEmberArenaHud::DrawHUD()
         auto Backing=[&](EmberFlow::Rect B){Plate(B.X,B.Y,B.W,B.H,Ink);};
         Backing(TopLeft);Backing(TopRight);Backing(StatusLeft);Backing(StatusRight);
         Text(FString::Printf(TEXT("%.1f s   /   FALA %d"),G->Age,G->Wave),28,22,1.04f,Ivory,204);
-        Text(FString::Printf(TEXT("ŻYCIE %.0f/%.0f"),R->Health,Trial.MaxHP()),28,46,.86f,Ivory,204);
+        if(G->IsRitual()){
+            Text(FString::Printf(TEXT("PŻ %.0f/%.0f"),R->Health,Trial.MaxHP()),MindHealth.X,MindHealth.Y,.86f,Ivory,MindHealth.W);
+            Text(G->MindHudText(),MindStatus.X,MindStatus.Y,.76f,Ice,MindStatus.W);
+        }else Text(FString::Printf(TEXT("ŻYCIE %.0f/%.0f"),R->Health,Trial.MaxHP()),28,46,.86f,Ivory,204);
         Plate(28,70,204,4,Slate);Plate(28,70,204*FMath::Clamp(R->Health/Trial.MaxHP(),0.f,1.f),4,Red);
         Text(FString::Printf(TEXT("POKONANI %d"),R->Kills),728,22,1.04f,Ivory,204);
         Text(FString::Printf(TEXT("WROGOWIE %d  /  SERIA %d"),G->ActiveWraiths,Trial.Combo),728,48,.85f,Muted,204);
         Text(FString::Printf(TEXT("POZIOM %d  /  ECHA %d/%d"),Trial.Level,Trial.XP,Trial.Goal()),28,91,.79f,Ice,204);
         Plate(28,108,204,3,Slate);Plate(28,108,204.f*FMath::Clamp(float(Trial.XP)/Trial.Goal(),0.f,1.f),3,Ice);
-        Text(FString::Printf(TEXT("OBŁĘD %.0f%%  %s"),Trial.Dread,Trial.Dread>=75?TEXT("RANY +25%"):TEXT("")),28,114,.73f,Trial.Dread>=75?Red:Muted,204);
+        if(G->IsRitual()){
+            const FString MindTag=G->MindTag();
+            Text(FString::Printf(TEXT("OBŁĘD %.0f%% %s %s"),Trial.Dread,Trial.Dread>=75?TEXT("RANY+25%"):TEXT(""),*MindTag),28,114,.73f,Trial.Dread>=75?Red:Muted,204);
+        }else Text(FString::Printf(TEXT("OBŁĘD %.0f%%  %s"),Trial.Dread,Trial.Dread>=75?TEXT("RANY +25%"):TEXT("")),28,114,.73f,Trial.Dread>=75?Red:Muted,204);
         Text(Trial.Riposte>0?TEXT("RIPOSTA   +35%"):Trial.Recharge<=0?TEXT("UNIK GOTOWY"):
             FString::Printf(TEXT("UNIK   %.1f s"),Trial.Recharge),728,94,.82f,Ice,204);
         if(Trial.Combo>=5)Center(TEXT("SZAŁ  +25%"),{392,40,176,32},1.f,Red);
         const FString Forecast=G->WeatherNotice();
         if(!Forecast.IsEmpty())Center(Forecast,ForecastPanel,.79f,Muted);
-        const FString RitualText=G->RitualNotice(),BellText=G->BellEyeNotice();
+        const FString RitualText=G->RitualNotice(),BellText=G->BellEyeNotice(),MindText=G->MindNotice();
         if(!RitualText.IsEmpty()){
             // Single shared stage/ritual row. Active Eye/Apo details temporarily
             // replace the ordinary goal; no extra HUD plate is reserved.
-            const bool Urgent=!BellText.IsEmpty();Backing(RitualGoalPanel);
-            const FString Label=Urgent?BellText:FString::Printf(TEXT("%s | DZWON(Q) %d/2"),*RitualText,G->BellChargeCount());
+            const bool Urgent=!BellText.IsEmpty()||!MindText.IsEmpty();Backing(RitualGoalPanel);
+            const FString Label=!BellText.IsEmpty()?BellText:!MindText.IsEmpty()?MindText:FString::Printf(TEXT("%s | DZWON(Q) %d/2"),*RitualText,G->BellChargeCount());
             Center(Label,RitualGoalPanel,.80f,Urgent?Gold:Ice);
         }
         if(R->HitMarker>0){
