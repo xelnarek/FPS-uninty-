@@ -338,6 +338,7 @@ namespace EmberArena
         float impactLightLeft,impactLightStart;
         Material boneDebris,rustDebris,voidDebris;
         public void Impact(Vector3 where,Material tint,float size,bool hit=false,bool dark=false){
+            if(hit&&!dark)game.Renderer.LensPulse(where,tint,size*1.35f,true);
             var fx=flashes[flashIndex++%flashes.Length];
             fx.remaining=.19f;fx.hold=hit?ImpactDebrisRules.HoldSeconds(size>.62f,game.Player.ReduceMotion):0;fx.size=size*(game.Player.ReduceMotion?.58f:1f);
             var toward=where-game.Player.View.transform.position;

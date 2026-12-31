@@ -40,15 +40,27 @@ Shader "Ember/AbyssHorizon" {
     float time=_Time.y*saturate(_SkyMotion);
     float cloud=sin(d.x*7+d.z*4+time*.035)*cos(d.y*9-d.x*5-time*.025);
     col+=lerp(lerp(float3(.025,.008,.024),float3(.008,.045,.045),_SunkenCity),float3(.043,.014,.057),_Library)*(0.5+0.5*cloud)*horizon;
-    float3 direction=normalize(float3(.16,.27,.95));
-    float distance=length(d-direction),edge=abs(distance-.17);
-    float disk=(1-smoothstep(.163,.171,distance))*horizon;
+    float3 direction=normalize(float3(.59,.397,.95));
+    float distance=length(d-direction),edge=abs(distance-.207);
+    float disk=(1-smoothstep(.198,.208,distance))*horizon;
     col*=1-disk*.84;
     float halo=exp2(-edge*24);
     float3 gold=lerp(float3(1,.48,.12),float3(1,.19,.075),saturate(_Eclipse));
     gold=lerp(lerp(gold,float3(.26,.88,.79),_SunkenCity),float3(.92,.56,.98),_Library);
     col+=lerp(float3(.32,.055,.025),float3(.03,.24,.21),_SunkenCity)*halo*.30*horizon;
-    col+=EmberSkyEye(d,direction,.17,gold,.86,_Time.y)*horizon;
+    // Backlight the existing ruins with a cold ash shelf, preserving the fog seam.
+    float shelf=smoothstep(.012,.14,d.y)*(1-smoothstep(.17,.55,d.y))*(1-disk);
+    float3 ash=lerp(float3(.085,.045,.112),float3(.02,.11,.13),_SunkenCity);
+    col+=ash*shelf*(.60+.28*cloud);
+    float penumbra=exp2(-edge*12.0)*horizon;
+    col+=gold*penumbra*(.16+.11*cloud)*(1-.86*disk);
+    if(_SkyDetail>.5 && distance<.38){
+        float2 ray=(d.xy-direction.xy)/max(distance,.06);
+        float rays=sin(ray.x*35+time*.12)*cos(ray.y*41-time*.09);
+        float plume=smoothstep(.21,.225,distance)*(1-smoothstep(.23,.36,distance));
+        col+=gold*plume*(.10+.085*rays)*penumbra;
+    }
+    col+=EmberSkyEye(d,direction,.207,gold,1.72,_Time.y)*horizon;
     if(_SkyDetail>.5){
         float2 grid=floor(d.xz*210+d.y*97);
         float star=step(.998,hash(grid))*smoothstep(.15,.55,d.y)*(1-disk);

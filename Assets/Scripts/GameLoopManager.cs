@@ -832,6 +832,8 @@ namespace EmberArena
             Pool.RelicBurst(new Vector3(0,1.3f,3.8f),RelicKind.Haste);
             Pool.RelicBurst(new Vector3(1.3f,1.3f,3.8f),RelicKind.Gravity);
             CaptureFrame(Path.Combine(directory,"74-relic-bursts.png"));
+            if(!Renderer.VerifySmokeOptics()){Debug.LogError("EMBER SMOKE FAIL: shot location, bloom response or reduced motion");Application.Quit(237);yield break;}
+            Debug.Log("EMBER OPTICS PASS: projected muzzle and hit, bounded bloom, reduced motion reset");
             if(!Pool.VerifySmokeImpactLight()){Debug.LogError("EMBER SMOKE FAIL: pooled impact light and quality budgets");Application.Quit(236);yield break;}
             Debug.Log("EMBER IMPACT LIGHT PASS: pooled light, color, fade, low quality and reduced motion");
             Debug.Log("EMBER RELIC BURST PASS: three pooled pickup effects");

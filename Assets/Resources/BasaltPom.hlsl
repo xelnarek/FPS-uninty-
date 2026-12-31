@@ -115,7 +115,7 @@ void EmberInitializeSurface(float2 uv,out SurfaceData data,float3 normalWS,half4
     // Only displaced cracks emit; not the surface as a whole. Scene tint from
     // the cloned Lit material preserves appearance of the individual arenas.
     float p=saturate(_EmberBasaltBellPulse);
-    float3 glow=float3(1.35,.20,.035)*(.035+1.15*p)+_EmissionColor.rgb;
+    float3 glow=float3(1.35,.20,.035)*(.115+1.15*p)+_EmissionColor.rgb;
     data.emission=glow*crack;
 }
 #define InitializeStandardLitSurfaceData(uv,data) EmberInitializeSurface(uv,data,input.normalWS,input.tangentWS,input.positionWS)

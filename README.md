@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.52.0 – Korona Otchłani
+
+W Otchłani widać większe zaćmienie i warstwę popiołu za ruinami. Na Ultra mocniej żarzą się wgłębienia w bazalcie. Strzał i trafienie modulują próg i intensywność Bloom w URP. Smugi przy broni i trafieniu przejmują barwę zaklęcia. Redukcja ruchu wyłącza impulsy, a niski preset pomija efekt.
+
+Punktem odniesienia był EmberRenderer.kt z xelnarek/FPS-unoty-test (1526af1). Zachowano ACES i piramidę URP. Limit intensywności wynosi 0,32 na Androidzie i 0,64 na PC. Nie dodano drugiego rozmycia ani tekstur ekranowych.
+
 ## 1.51.0 – Przebudzenie klas i rdzenie Kuźni
 
 - Po śmierci rośnie stały poziom. W Kuźni przejdź przez Sygnety do Rdzeni. Załóż jeden obok sygnetu. Pierwsze odblokowanie zużywa wyłącznie saldo PD, zmiana jest darmowa. Poziom 2 daje darmowy Odłamek Lustra (po przechwyceniu pocisku w ciągu 1,65 s użyj salwy lub głównego ataku formy, aby dorzucić 4 ostrza). Na poziomie 4 za 60 PD Głód Rykoszetu przekierowuje zabójczy pocisk do kolejnego celu w promieniu 8 m z 55% mocy, maksymalnie raz, zamiast pierwszego przebicia lub wybuchu. Na poziomie 6 za 90 PD Kontra Astralna wypuszcza 3 naprowadzane gwiazdy po idealnym uniku, o ile jest cel i miejsce w puli.

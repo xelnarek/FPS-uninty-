@@ -328,6 +328,7 @@ namespace EmberArena
             castRenderer.sharedMaterial=game.Score.Overdrive?a.ProjectileAmber:
                 Mode==FocusMode.Lance||Mode==FocusMode.Daggers&&lastLevel==4?a.ProjectileCyan:
                 Mode==FocusMode.Scythe?a.ProjectileGreen:Mode==FocusMode.EmberStar?a.ProjectileAmber:Mode==FocusMode.StormOrb?a.ProjectileViolet:lastLevel==3?a.ProjectileViolet:lastLevel==2?a.ProjectileAmber:a.ProjectileEmber;
+            game.Renderer.LensPulse(castRing.transform.position,castRenderer.sharedMaterial,Mode==FocusMode.Daggers?.58f:Mode==FocusMode.StormOrb?1.32f:1f,false);
         }
         void CastAlternate(int count){
             Transform eye=player.View.transform;bool evolved=Evolved;

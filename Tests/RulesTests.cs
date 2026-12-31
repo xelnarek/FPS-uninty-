@@ -43,6 +43,13 @@ static class RulesTests
     static void Main()
     {
         CheckForge();
+        Check(EmberOptics.Bloom(0,false,1,1,1)==0,"low quality optics");
+        foreach(bool mobile in new[]{true,false}){
+            float idle=EmberOptics.Bloom(2,mobile,0,0,0);
+            Check(EmberOptics.Bloom(2,mobile,0,0,1)>idle&&EmberOptics.Bloom(2,mobile,0,1,0)>idle,"shot and impact both drive bloom");
+            Check(EmberOptics.Bloom(2,mobile,1,1.4f,1.5f)<=(mobile?.32f:.64f),"bloom cap");
+            Check(EmberOptics.Threshold(1,true,mobile)<EmberOptics.Threshold(0,true,mobile)&&EmberOptics.Threshold(1,false,mobile)==.86f,"adaptive HDR prefilter and SDR fallback");
+        }
         CampaignRulesTests.Run();
         WeatherRulesTests.Run();
         Check(FocusAlternate.Count(FocusMode.Daggers)==0&&FocusAlternate.Count(FocusMode.Lance)==2&&FocusAlternate.Count(FocusMode.Scythe)==5&&FocusAlternate.Count(FocusMode.EmberStar)==3&&FocusAlternate.Count(FocusMode.StormOrb)==1,"distinct alternative attack patterns");

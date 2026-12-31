@@ -19,6 +19,10 @@ Shader "UI/EmberAbyss/CinematicGrade"
         _OpenArena ("Open Arena", Float) = 0
         _OpenShadowGrade ("Open arena shadow strength", Range(0,1)) = 1
         _SanityVeil ("Sanity veil",Range(0,1))=0
+        [HideInInspector] _ShotLens ("Aperture",Vector)=(0,0,0,0)
+        [HideInInspector] _HitLens ("Impact",Vector)=(0,0,0,0)
+        [HideInInspector] _ShotHue ("Aperture tint",Vector)=(0,0,0,0)
+        [HideInInspector] _HitHue ("Impact tint",Vector)=(0,0,0,0)
     }
 
     // URP pass port; retain the original Built-in subshader exactly for rollback.
@@ -57,7 +61,18 @@ Shader "UI/EmberAbyss/CinematicGrade"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
             float4 _MainTex_TexelSize; float4 _Color; float _HdrEnabled, _GradeStrength, _VignetteStrength, _BloomStrength, _AbyssTone, _EmberHeat, _OpenArena, _OpenShadowGrade, _SanityVeil;
+            float4 _ShotLens, _HitLens, _ShotHue, _HitHue;
             CBUFFER_END
+
+            // Anamorphic streak plus peripheral scatter. Preserve the target's centre.
+            float3 emberFlare(float2 uv,float aspect,float4 lens,float3 hue){
+                float2 d=(uv-lens.xy)*float2(aspect,1);
+                float r2=dot(d,d);
+                float halo=rcp(1+230*r2);
+                float streak=rcp(1+dot(d*d,float2(45,18000)));
+                float mask=smoothstep(.00009,.0014,r2)*(1-smoothstep(.036,.16,r2));
+                return hue*lens.z*mask*(.082*halo+.14*streak);
+            }
 
             struct appdata_t
             {
@@ -157,6 +172,10 @@ Shader "UI/EmberAbyss/CinematicGrade"
                 float sanityEdge=smoothstep(.48,.95,dot(centered,centered)+ripple);
                 color*=1.0-sanityEdge*saturate(_SanityVeil)*.13;
 
+                if(_ShotLens.z+_HitLens.z>0){
+                    float3 flare=emberFlare(i.uv,aspect,_HitLens,_HitHue.rgb)+emberFlare(i.uv,aspect,_ShotLens,_ShotHue.rgb);
+                    color+=flare*(1-saturate(color))*grade;
+                }
                 return float4(saturate(color*i.color.rgb),i.color.a);
             }
             ENDHLSL

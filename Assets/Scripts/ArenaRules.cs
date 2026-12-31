@@ -117,6 +117,20 @@ namespace EmberArena
     }
     // Independent render benchmark statistics. No sorting/allocations during
     // capture; sorting happens once after the measured interval.
+    // Calibrated for URP's linear HDR prefilter and our single ACES transform.
+    public static class EmberOptics {
+        public static float Threshold(float impact,bool hdr,bool mobile){
+            if(!hdr)return .86f;
+            return Math.Max(.68f,1.10f-Math.Max(0,Math.Min(1.4f,impact))*(mobile?.12f:.24f));
+        }
+        public static float Bloom(int quality,bool mobile,float heat,float hit,float fire){
+            if(quality<1)return 0;
+            float energy=.44f+.14f*Math.Max(0,Math.Min(1,heat))+.24f*hit+.16f*fire;
+            float budget=mobile?(quality==2?.50f:.32f):(quality==2?.88f:.60f);
+            return Math.Min(mobile?.32f:.64f,Math.Max(0,energy*budget));
+        }
+    }
+
     public static class RenderBenchmarkRules {
         public static bool Valid(double milliseconds)=>!double.IsNaN(milliseconds)&&!double.IsInfinity(milliseconds)&&milliseconds>0&&milliseconds<=10000;
         public static double Percentile(double[] sorted,int count,double p){
