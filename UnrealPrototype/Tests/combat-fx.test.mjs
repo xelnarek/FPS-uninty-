@@ -130,7 +130,7 @@ test("class weapons are visually distinct and projectiles are slower and larger"
   assert.ok(magic.includes("FVector(.62f,.24f,.24f)"));
   assert.ok(magic.includes("FVector(.94f,.16f,.16f)"));
   assert.ok(run.includes("Spell{3,3900,.76f,1.55f,7.f}"));
-  assert.ok(run.includes("Role==Calling::Warden?.48f"));
+  assert.ok(run.includes("Role==Calling::Warden?.72f"));
   assert.ok(run.includes("Role==Calling::Revenant?1.8f"));
 });
 
