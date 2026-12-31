@@ -1,5 +1,125 @@
 [
   {
+    "name": "SM_Joanna",
+    "file": "SM_Joanna/SM_Joanna.gltf",
+    "vertices": 34146,
+    "triangles": 11382,
+    "sourceSha": "cda1b4381f9dadc6acaa6e0a6cd3c9f1d27abc230b1576991edbbd89380ddffc",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "50c12e3af2289f3ae48368bf0cb3006d75e0f0270e8f954c2c75f4f3248f9894",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Albedo.png",
+        "sourceSha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614",
+        "sha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Normal.png",
+        "sourceSha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7",
+        "sha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7"
+      }
+    ],
+    "bounds": [
+      [
+        -0.5182,
+        0.5182
+      ],
+      [
+        0.002,
+        2.2504
+      ],
+      [
+        -0.4907,
+        0.394
+      ]
+    ]
+  },
+  {
+    "name": "SM_Kluska",
+    "file": "SM_Kluska/SM_Kluska.gltf",
+    "vertices": 22188,
+    "triangles": 7396,
+    "sourceSha": "b7397656e35ed1eb72c7975b10d34bc277e081b65f9c3fb33447009de165ed08",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "f48ed53c522b57e0599874a76dcf875101916c001b893a01453ec6c5886ac6d1",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Albedo.png",
+        "sourceSha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614",
+        "sha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Normal.png",
+        "sourceSha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7",
+        "sha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7"
+      }
+    ],
+    "bounds": [
+      [
+        -0.3225,
+        0.3225
+      ],
+      [
+        0.003,
+        0.933
+      ],
+      [
+        -0.6885,
+        0.622
+      ]
+    ]
+  },
+  {
+    "name": "SM_DarkCrossbow",
+    "file": "SM_DarkCrossbow/SM_DarkCrossbow.gltf",
+    "vertices": 4848,
+    "triangles": 1616,
+    "sourceSha": "988ad5f96e8bfbd36c0a75c75e0efcc28ff4e9f267f7ca4be380208d7ef59d9b",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "dd7397491a686059f1ed9ed0a4de51630c7c25cb43817faaaaecc655d4d4a005",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Albedo.png",
+        "sourceSha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614",
+        "sha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Normal.png",
+        "sourceSha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7",
+        "sha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7"
+      }
+    ],
+    "bounds": [
+      [
+        -0.5198,
+        0.5198
+      ],
+      [
+        -0.1877,
+        0.1516
+      ],
+      [
+        -0.2502,
+        0.75
+      ]
+    ]
+  },
+  {
     "name": "SM_AbyssFloor",
     "file": "SM_AbyssFloor/SM_AbyssFloor.gltf",
     "vertices": 129,
@@ -468,7 +588,29 @@
     "reordered": 1296,
     "degenerate": 0,
     "bufferSha": "700c3ee720b2d6d979be95f03cce45be67e3bb8b828522dcd0f046cdb86f04d0",
-    "images": [],
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAlbedo.png",
+        "sourceSha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f",
+        "sha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderFocus/FocusNormal.png",
+        "sourceSha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f",
+        "sha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f"
+      },
+      {
+        "role": "ao",
+        "filename": "ao.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAO.png",
+        "sourceSha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264",
+        "sha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264"
+      }
+    ],
     "bounds": [
       [
         -0.99,
@@ -481,6 +623,100 @@
       [
         -0.99,
         0.99
+      ]
+    ]
+  },
+  {
+    "name": "SM_Lance",
+    "file": "SM_Lance/SM_Lance.gltf",
+    "vertices": 2002,
+    "triangles": 1096,
+    "sourceSha": "dfc12304ca8d3bc3c1c00f8ff54e3140852fb7459bc72bdcdc9a14a8c443b898",
+    "reordered": 1096,
+    "degenerate": 0,
+    "bufferSha": "8d8df23c07b74b9198a15843f657bd58990ee3fcd731a222aaee63fd3be8c606",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAlbedo.png",
+        "sourceSha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f",
+        "sha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderFocus/FocusNormal.png",
+        "sourceSha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f",
+        "sha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f"
+      },
+      {
+        "role": "ao",
+        "filename": "ao.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAO.png",
+        "sourceSha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264",
+        "sha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264"
+      }
+    ],
+    "bounds": [
+      [
+        -0.38,
+        0.38
+      ],
+      [
+        -0.26,
+        0.26
+      ],
+      [
+        -2.1,
+        0.0975
+      ]
+    ]
+  },
+  {
+    "name": "SM_Star",
+    "file": "SM_Star/SM_Star.gltf",
+    "vertices": 2296,
+    "triangles": 1244,
+    "sourceSha": "4cbc33350f12502a6b5db26aeaad922b68214398c3453913c53710ec3f0627c8",
+    "reordered": 1244,
+    "degenerate": 0,
+    "bufferSha": "95a0ed888aadc10b193ac437d1a378a619c967e94270ac9a2a4a2347997dac55",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAlbedo.png",
+        "sourceSha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f",
+        "sha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderFocus/FocusNormal.png",
+        "sourceSha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f",
+        "sha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f"
+      },
+      {
+        "role": "ao",
+        "filename": "ao.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAO.png",
+        "sourceSha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264",
+        "sha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264"
+      }
+    ],
+    "bounds": [
+      [
+        -1.04,
+        1.04
+      ],
+      [
+        -0.09,
+        0.228
+      ],
+      [
+        -0.9007,
+        0.9007
       ]
     ]
   }

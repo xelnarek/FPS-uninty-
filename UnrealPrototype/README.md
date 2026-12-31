@@ -1,10 +1,16 @@
 # EMBER ABYSS - Unreal PC arena survival (source candidate)
 Independent Unreal Engine 5.9 project, intentionally NOT merged into Unity main. No dependency or change to Remix, LOBO, or Android. This is the first playable-port source candidate with a real game flow, NOT a compiled or natively verified release.
 
+See [gameplay and class rules](Docs/GameplayFlow.md) and [native acceptance](Docs/NativeQA.md). Use a fresh project copy and matching staged assets for this revision. Do not mix with an in-progress import.
+
+## Quick launch with staged assets
+
+After the existing Unreal session finishes, extract the source archive with GeneratedImport to a new folder under `D:\unreal eng`. Run `Graj.cmd` there with PowerShell 7, Node.js and the UE 5.9 Windows build toolchain available. This sequentially checks staging, builds the editor module, imports, runs the native smoke and opens the game with sound. Later launches reuse matching evidence. For a Git checkout without staging, use the export below first. The launcher never installs tools or terminates workers.
+
 ## What is here
 - Windows DX12/SM6, Lumen software indirect lighting and reflections, Virtual Shadow Maps and TSR. Use hardware Lumen only as an explicit A/B experiment after baseline; DLSS/Reflex is not bundled.
 - C++ first-person arena survival: menu, settings, start, pause/resume, retry and results; WASD, mouse, jump, LMB fantasy pulse, five enemy types (Knight, Maw, Oracle, BellPriest, Shatterling) with distinct warning, strike and recovery timings, hit/death effects, escalating waves, health and arena edge guard. Persistent Unity progression/saves are not ported.
-- Original Unity source assets decoded from UEM1/RCW1 into glTF 2.0: authored Riven column, Knight, Maw, Oracle, Orb, plus 36m radius floor, new foundation, boundary inlay, black gothic arches, BellPriest and Shatterling. Imported base color/normal maps, explicit material factors; authored WetBasalt, OssifiedStone, PatinatedBronze and two matching enemy packed maps converted losslessly to glTF RGB ORM (R=AO, G=255-smoothness, B=metal), shared by occlusion and metallic-roughness, without gamma or alpha premultiplication. Authored height/POM is still pending. Other legacy meshes retain constant PBR factors. Static arena meshes use Nanite on import; mobile unsupported in this experiment.
+- Original Unity source assets decoded from UEM1/RCW1 into glTF 2.0: authored Riven column, Knight, Maw, Oracle, Orb, Lance and Star, plus 36m radius floor, new foundation, boundary inlay, black gothic arches, BellPriest and Shatterling. Imported base color/normal maps, explicit material factors; authored WetBasalt, OssifiedStone, PatinatedBronze and two matching enemy packed maps converted losslessly to glTF RGB ORM (R=AO, G=255-smoothness, B=metal), shared by occlusion and metallic-roughness, without gamma or alpha premultiplication. Authored height/POM is still pending. Other legacy meshes retain constant PBR factors. Static arena meshes use Nanite on import; mobile unsupported in this experiment.
 - The script does not copy entire Unity project or mutate original assets; generated glTF and Unreal assets are local ignored outputs.
 
 ## Build and open on Windows
@@ -13,7 +19,7 @@ Independent Unreal Engine 5.9 project, intentionally NOT merged into Unity main.
    Validate output: `node UnrealPrototype/Tools/validate-assets.mjs .` and `node UnrealPrototype/Tools/test-orm.mjs`.
 3. Open `UnrealPrototype/EmberUE.uproject` and build its native module (Development Editor, Win64). If the default map is missing, open an empty level.
 4. In Unreal Editor, run the Python file `UnrealPrototype/Content/Python/import_ember.py` via Tools > Execute Python Script. It imports the glTF meshes/materials, enables Nanite on the static arena, and creates the dedicated map. Do not run during Play In Editor.
-5. Play the generated map (start via the menu; WASD, mouse, Space, LMB, Escape for pause). Package Win64 Development only after verifying this path. Native compilation, import and play testing remain required before release.
+5. Play the generated map (skip the intro or watch it, pick a class, WASD, mouse, Space, F or left Ctrl to dodge, LMB, Escape for pause). Package Win64 Development only after verifying this path. Native compilation, import and play testing remain required before release.
 
 ## Acceptance / comparison
 - Git source and output mesh manifest, per-mesh vertex/index bounds and hashes; no fake visual results.
@@ -32,3 +38,8 @@ Importer uses Unreal 5.9 Interchange via synchronous AssetImportTask and validat
 Source checks: see Docs/GameplayFlow.md, Docs/abyss-architecture.md and Tests/EmberEnemyRulesTests.cpp. The latter is a standalone C++ test for the five stable IDs, attack windows, impact boundaries, one-hit-per-strike, pause-safe countdown design and deterministic spawn gates. Full Unreal C++/UHT, imported asset and runtime verification remain pending.
 
 For a repeatable first native build, use Tools/NativeQA.ps1 (dry-run unless -Execute) and Docs/NativeQA.md. The optional portable staging verifier validates supplied GeneratedImport against the checked-in asset manifest. Native QA markers and packaging gates are source-only until actual compile/import/run succeeds.
+
+
+The editor import creates the emissive projectile and eclipse materials and synthesizes 19 mono sound effects with the bundled Python standard library. The High scalability overrides target software Lumen, VSM, volumetric fog and TSR. Benchmark timings and memory figures must be collected on the actual hardware.
+
+Additional checks from UnrealPrototype include `blender -b --factory-startup --python-exit-code 1 --python Tools/check-blender.py` after export, `python -B Tests/test_sfx.py`, `node --test Tests/check-logs.test.mjs`, and the standalone C++20 Tests/RunTests.cpp executable.

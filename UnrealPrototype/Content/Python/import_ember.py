@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import runpy
 import unreal
 
 def require_clean_editor():
@@ -15,13 +16,126 @@ project = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 generated = os.path.join(project, "GeneratedImport")
 with open(os.path.join(generated, "manifest.json"), encoding="utf-8") as handle:
     entries = json.load(handle)
-expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb"}
+expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb", "SM_Lance", "SM_Star", "SM_Joanna", "SM_Kluska", "SM_DarkCrossbow"}
 if len(entries) != len(expected) or {e["name"] for e in entries} != expected:
-    raise RuntimeError("Manifest must contain all 11 unique Ember assets")
+    raise RuntimeError("Manifest must contain all 16 unique Ember assets")
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
 library = unreal.EditorAssetLibrary
 subsystem = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+architecture = {"SM_RivenColumn", "SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches"}
+editing = unreal.MaterialEditingLibrary
+
+
+def verify_mesh(mesh, name, images):
+    if not isinstance(mesh, unreal.StaticMesh) or not mesh.get_num_sections(0):
+        raise RuntimeError(f"{name}: no renderable LOD 0")
+    if name in architecture and not subsystem.get_nanite_settings(mesh).get_editor_property("enabled"):
+        raise RuntimeError(f"{name}: Nanite disabled after import")
+    material = mesh.get_material(0)
+    if not material:
+        raise RuntimeError(f"{name}: missing material")
+    # Inspect the actual material interface (Interchange may create instances).
+    roles = set()
+    for texture in editing.get_material_used_textures(material):
+        if not texture or not texture.get_path_name().startswith("/Game/Ember/"):
+            continue
+        compression = texture.get_editor_property("compression_settings")
+        srgb = texture.get_editor_property("srgb")
+        if compression == unreal.TextureCompressionSettings.TC_NORMALMAP:
+            if srgb:
+                raise RuntimeError(f"{name}: sRGB normal {texture.get_path_name()}")
+            roles.add("normal")
+        elif srgb:
+            roles.add("base")
+        else:
+            roles.add("mask")
+            if compression != unreal.TextureCompressionSettings.TC_MASKS:
+                unreal.log_warning(f"{name}: check linear mask compression {texture.get_path_name()} {compression}")
+    required = {"base", "normal"}
+    if any(i["role"] in ("orm", "ao") for i in images):
+        required.add("mask")
+    if required - roles:
+        raise RuntimeError(f"{name}: missing material inputs or wrong color space {sorted(required - roles)}")
+    unreal.log(f"EMBER MATERIAL READY {name} roles={sorted(roles)} nanite={name in architecture}")
+
+
+def ensure_effect_material(eclipse=False):
+    folder = "/Game/Ember/Materials"
+    name = "M_Eclipse" if eclipse else "M_EmberRadiance"
+    path = folder + "/" + name
+    if library.does_asset_exist(path):
+        material = library.load_asset(path)
+        if not isinstance(material, unreal.Material) or library.get_metadata_tag(material, "EmberFX") != "2":
+            raise RuntimeError("Unexpected existing FX material, refusing to overwrite " + path)
+    else:
+        library.make_directory(folder)
+        material = assets.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+        if not material:
+            raise RuntimeError("Cannot create " + path)
+        material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        if not eclipse:
+            material.set_editor_property("used_with_instanced_static_meshes", True)
+        tint = editing.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -320, 0)
+        tint.set_editor_property("parameter_name", "Color")
+        tint.set_editor_property("default_value", unreal.LinearColor(5.0, 1.0, 0.15, 1.0))
+        output = tint
+        if eclipse:
+            # A view-dependent copper corona wraps the dark side of the sphere.
+            tint.set_editor_property("default_value", unreal.LinearColor(19.0, 3.1, 0.45, 1.0))
+            rim = editing.create_material_expression(material, unreal.MaterialExpressionFresnel, -320, 220)
+            rim.set_editor_property("exponent", 3.2)
+            rim.set_editor_property("base_reflect_fraction", 0.0)
+            output = editing.create_material_expression(material, unreal.MaterialExpressionMultiply, -140, 0)
+            if not (editing.connect_material_expressions(tint, "", output, "A") and
+                    editing.connect_material_expressions(rim, "", output, "B")):
+                raise RuntimeError("Cannot connect eclipse rim")
+        if not editing.connect_material_property(output, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+            raise RuntimeError("Cannot connect emissive color")
+        editing.recompile_material(material)
+        library.set_metadata_tag(material, "EmberFX", "2")
+        if not library.save_loaded_asset(material, False):
+            raise RuntimeError("Cannot save " + path)
+    if "Color" not in [str(n) for n in editing.get_vector_parameter_names(material)]:
+        raise RuntimeError("Missing emissive Color parameter in " + path)
+
+
+def import_audio():
+    script = os.path.join(project, "Tools", "ember_sfx.py")
+    synth = runpy.run_path(script)
+    with open(script, "rb") as handle:
+        version = hashlib.sha256(handle.read()).hexdigest()
+    directory = os.path.join(project, "Saved", "EmberWaves", version)
+    os.makedirs(directory, exist_ok=True)
+    dest = "/Game/Ember/Audio"
+    library.make_directory(dest)
+    for name in synth["CUES"]:
+        path = dest + "/S_" + name
+        if library.does_asset_exist(path):
+            sound = library.load_asset(path)
+            if not isinstance(sound, unreal.SoundWave) or library.get_metadata_tag(sound, "EmberSFX") != version:
+                raise RuntimeError("Unexpected or stale sound: " + path)
+            continue
+        task = unreal.AssetImportTask()
+        task.set_editor_property("filename", synth["write_wave"](directory, name))
+        task.set_editor_property("destination_path", dest)
+        task.set_editor_property("automated", True)
+        task.set_editor_property("async_", False)
+        task.set_editor_property("replace_existing", False)
+        assets.import_asset_tasks([task])
+        sound = next((o for o in task.get_objects() if isinstance(o, unreal.SoundWave)), None)
+        if not sound or sound.get_path_name().split(".")[0] != path:
+            raise RuntimeError("Sound import failed: " + path)
+        ambient = name in ("Wind", "Heart")
+        sound.set_editor_property("looping", ambient)
+        if ambient:
+            sound.set_editor_property("virtualization_mode", unreal.VirtualizationMode.PLAY_WHEN_SILENT)
+        library.set_metadata_tag(sound, "EmberSFX", version)
+        if not library.save_loaded_asset(sound, False):
+            raise RuntimeError("Sound save failed: " + path)
+    unreal.log(f"EMBER AUDIO IMPORT READY count={len(synth['CUES'])}")
+
+
 library.make_directory("/Game/Ember/Meshes")
 for entry in entries:
     asset_name = entry["name"]
@@ -38,7 +152,7 @@ for entry in entries:
     # All generated mesh geometry is part of the verified import identity.
     # Detect stale imports rather than silently accepting old constant PBR.
     # No generated Unreal asset is deleted or overwritten by this script.
-    material_digest = hashlib.sha256(json.dumps(entry.get("images", []), sort_keys=True).encode("utf-8")).hexdigest()
+    material_digest = hashlib.sha256(json.dumps([gltf, entry["images"]], sort_keys=True).encode("utf-8")).hexdigest()
     for image in entry.get("images", []):
         image_path = os.path.join(generated, os.path.dirname(entry["file"]), image["filename"])
         with open(image_path, "rb") as handle:
@@ -50,8 +164,11 @@ for entry in entries:
             raise RuntimeError("Stale generated import: " + final + ". Reimport in a clean generated-content copy; no asset replaced.")
         if library.get_metadata_tag(existing, "EmberGeometryDigest") != geometry_digest:
             raise RuntimeError("Stale generated mesh: " + final + ". Reimport in a clean generated-content copy.")
+        verify_mesh(existing, asset_name, entry["images"])
         unreal.log("Using existing verified source digest " + final)
         continue
+    if library.does_directory_exist(dest) and library.list_assets(dest, recursive=True):
+        raise RuntimeError("Partial import already exists, refusing to reuse or replace " + dest)
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", os.path.join(generated, entry["file"]))
     task.set_editor_property("destination_path", dest)
@@ -69,15 +186,24 @@ for entry in entries:
     if not library.rename_asset(mesh.get_path_name(), final):
         raise RuntimeError("Rename failed: " + final)
     mesh = library.load_asset(final)
-    if entry["name"] in ("SM_RivenColumn", "SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches"):
+    if asset_name in architecture:
+        if asset_name in ("SM_AbyssArches", "SM_AbyssFoundation"):
+            # A single imported mesh spans the entire circumference.
+            build = subsystem.get_lod_build_settings(mesh, 0)
+            build.set_editor_property("max_lumen_mesh_cards", 48)
+            subsystem.set_lod_build_settings(mesh, 0, build)
         settings = subsystem.get_nanite_settings(mesh)
         settings.set_editor_property("enabled", True)
         subsystem.set_nanite_settings(mesh, settings, True)
+    verify_mesh(mesh, asset_name, entry["images"])
     library.set_metadata_tag(mesh, "EmberMaterialDigest", material_digest)
     library.set_metadata_tag(mesh, "EmberGeometryDigest", geometry_digest)
     if not library.save_loaded_asset(mesh):
         raise RuntimeError("Asset save failed: " + final)
     unreal.log(f"EMBER UE IMPORT {asset_name}: {entry['vertices']} verts, {entry['triangles']} triangles")
+ensure_effect_material()
+ensure_effect_material(eclipse=True)
+import_audio()
 map_path = "/Game/Ember/Maps/AbyssPrototype"
 library.make_directory("/Game/Ember/Maps")
 editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -87,10 +213,12 @@ if not library.does_asset_exist(map_path):
     if not editor.new_level_from_template(map_path, "/Engine/Maps/Entry"):
         if not editor.new_level(map_path):
             raise RuntimeError("Unable to create prototype map")
+    if not editor.save_current_level():
+        raise RuntimeError("Arena map not saved")
 else:
     if not editor.load_level(map_path, unreal.LevelEditorUnsavedChangesPolicy.FAIL):
         raise RuntimeError("Unable to load expected arena map")
-if not editor.save_current_level() or not library.does_asset_exist(map_path):
+if not library.does_asset_exist(map_path):
     raise RuntimeError("Arena map not saved")
 for asset_name in expected:
     if not library.does_asset_exist("/Game/Ember/Meshes/" + asset_name):

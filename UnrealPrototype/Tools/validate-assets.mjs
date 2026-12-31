@@ -11,7 +11,7 @@ const unityRoot=path.resolve(process.argv[2]&&!staged?process.argv[2]:path.join(
 const trusted=staged?new Map(JSON.parse(fs.readFileSync(path.join(project,'Docs/verified-export-manifest.json'))).map(x=>[x.name,x])):null;
 const originalSource=(p)=>p.startsWith("UnrealPrototype/SourceAssets/")?path.join(project,p.slice("UnrealPrototype/".length)):path.join(unityRoot,p);
 const report=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
-const expected={SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296]};
+const expected={SM_Joanna:[34146,11382],SM_Kluska:[22188,7396],SM_DarkCrossbow:[4848,1616],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296],SM_Lance:[2002,1096],SM_Star:[2296,1244]};
 assert.equal(report.length,Object.keys(expected).length);
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0; const seenNames=new Set();
 for(const item of report){
@@ -20,6 +20,11 @@ for(const item of report){
  if(staged){const known=trusted.get(item.name);assert.ok(known);assert.equal(item.bufferSha,known.bufferSha);assert.deepEqual(item.images,known.images);assert.deepEqual([item.vertices,item.triangles],[known.vertices,known.triangles]);}
  assert.deepEqual([item.vertices,item.triangles],expected[item.name]);
  assert.equal(item.degenerate,0);
+ if(['SM_Joanna','SM_Kluska','SM_DarkCrossbow'].includes(item.name)){
+   const original=originalSource('UnrealPrototype/SourceAssets/DarkHouse/'+item.name.slice(3)+'.bytes');
+   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(original)).digest('hex'),item.sourceSha);
+   assert.deepEqual(item.images.map(image=>image.role),['base','normal']);
+ }
  const file=path.join(root,item.file),g=JSON.parse(fs.readFileSync(file));
  assert.equal(g.buffers.length,1);assert.equal(g.buffers[0].uri,item.name+".bin");
  const dir=path.dirname(file),bin=fs.readFileSync(path.join(dir,g.buffers[0].uri));
@@ -45,6 +50,14 @@ for(const item of report){
   }else if(entry.role==='normal'){
    if(original)assert.deepEqual(payload,original);
    assert.equal(texUri(mat.normalTexture.index),entry.filename);
+  }else if(entry.role==='ao'){
+   assert.ok(['SM_Orb','SM_Lance','SM_Star'].includes(item.name));
+   assert.equal(texUri(mat.occlusionTexture.index),entry.filename);
+   assert.equal(mat.occlusionTexture.strength,.78);
+   assert.equal(mat.normalTexture.scale,.65);
+   assert.equal(mat.pbrMetallicRoughness.metallicFactor,.64);
+   assert.equal(mat.pbrMetallicRoughness.roughnessFactor,.64);
+   if(original)assert.deepEqual(payload,original);
   }else if(entry.role==='orm'){
    const src=original?readPng(original):null,dst=readPng(payload);
    assert.equal(dst.channels,3);if(src)assert.equal(src.channels,4);
@@ -109,5 +122,6 @@ for(const item of report){
  vcount+=item.vertices;tcount+=item.triangles;
 }
 assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-36,36],[0,0],[-36,36]]);
-assert.equal(texcount,26);
+for(const name of ['SM_Orb','SM_Lance','SM_Star'])assert.deepEqual(report.find(r=>r.name===name).images.map(x=>x.role),['base','normal','ao']);
+assert.equal(texcount,41);
 console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' exact source channel comparisons'+(staged?' (remaining staged textures verified against committed hashes).':'.'));
