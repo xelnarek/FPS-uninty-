@@ -99,9 +99,11 @@ struct Trial
         return Clamp(Base*(Has(Path::Shade,1)?.8f:1.f)/(1.f+.12f*Rank(Gift::Step)),.55f,2.8f);
     }
     float Interval()const{
-        const float Base=Role==Calling::Warden?.48f:Role==Calling::Seer?.41f:Role==Calling::Joanna?.43f:.36f;
-        const float Synergy=GiftSynergy(Gift::Haste)?.08f:0.f;
-        return Clamp(Base/(1.f+.14f*Rank(Gift::Haste)+Synergy),.23f,.55f);
+        // Slow, weighty base cadence. Haste is a meaningful build choice,
+        // not permission to turn the game into a continuous projectile hose.
+        const float Base=Role==Calling::Warden?.72f:Role==Calling::Seer?.61f:Role==Calling::Joanna?.64f:.55f;
+        const float Synergy=GiftSynergy(Gift::Haste)?.10f:0.f;
+        return Clamp(Base/(1.f+.14f*Rank(Gift::Haste)+Synergy),.30f,.82f);
     }
     float Power()const{
         const float Base=Role==Calling::Seer?1.38f:Role==Calling::Warden?1.14f:Role==Calling::Joanna?1.10f:.96f;
