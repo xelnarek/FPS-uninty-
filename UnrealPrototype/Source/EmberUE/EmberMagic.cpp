@@ -181,12 +181,12 @@ void AEmberRunner::SpawnImpactFX(const FVector& Point,const FVector& Direction,E
         Flash->SetWorldLocationAndRotation(Point+Axis*2.f,Facing);
         Flash->SetWorldScale3D(FVector(.025f));
         Flash->SetVisibility(true);
-        ImpactFlashDuration[Slot]=Slot==1?.16f:Slot==0?.23f:.20f;
+        const EmberRun::ImpactProfile Profile=EmberRun::CombatFeedback(Kind);
+        ImpactFlashDuration[Slot]=Profile.FlashDuration;
         ImpactFlashLeft[Slot]=ImpactFlashDuration[Slot];
     }
-    const int32 Count=Slot==0?16:Slot==1?10:19;
-    const float Speed=Slot==0?610.f:Slot==1?920.f:720.f;
-    Burst(Point+Axis*1.5f,Axis,Count,Speed,Kind);
+    const EmberRun::ImpactProfile Profile=EmberRun::CombatFeedback(Kind);
+    Burst(Point+Axis*1.5f,Axis,Profile.Sparks,Profile.Speed,Kind);
 }
 
 void AEmberRunner::SpawnBloodBurst(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind,bool bHeavy)
@@ -194,7 +194,9 @@ void AEmberRunner::SpawnBloodBurst(const FVector& Point,const FVector& Direction
     if(!BloodDrops)return;
     const int32 Slot=FMath::Clamp(int32(Kind),0,2);
     const FVector Axis=Direction.IsNearlyZero()?FVector::UpVector:Direction.GetSafeNormal();
-    const int32 Count=bHeavy?30:(Slot==0?14:Slot==1?9:17);
+    const EmberRun::ImpactProfile Profile=EmberRun::CombatFeedback(Kind);
+    const int32 Count=FMath::Clamp(FMath::RoundToInt(Profile.Blood*(bHeavy?1.4f:1.f)),1,36);
+    int32 StainsRemaining=Profile.Stains;
     const float Spread=Slot==1?.58f:Slot==0?1.0f:1.22f;
     for(int32 I=0;I<Count;++I){
         const int32 Index=BloodIndex;
@@ -207,7 +209,9 @@ void AEmberRunner::SpawnBloodBurst(const FVector& Point,const FVector& Direction
         Particle.Age=0.f;
         Particle.Duration=FMath::FRandRange(.34f,bHeavy?.98f:.78f);
         Particle.Size=FMath::FRandRange(.035f,bHeavy?.085f:.065f);
-        if(BloodDrops.IsValid()){
+        Particle.bLeavesStain=StainsRemaining>0;
+        if(Particle.bLeavesStain)--StainsRemaining;
+        if(BloodDrops){
             const FTransform Spawn(FQuat::Identity,Particle.Position,FVector(Particle.Size));
             BloodDrops->UpdateInstanceTransform(Index,Spawn,true,false,true);
         }
@@ -231,7 +235,7 @@ void AEmberRunner::TickBlood(float Dt)
         if(bLanded){
             Particle.Position=Hit.ImpactPoint;
             Particle.Duration=0.f;
-            if(Hit.ImpactNormal.Z>.28f){
+            if(Hit.ImpactNormal.Z>.28f&&Particle.bLeavesStain){
                 const int32 MarkIndex=BloodMarkIndex;
                 BloodMarkIndex=(BloodMarkIndex+1)%BloodStainCount;
                 auto& Mark=BloodMarks[MarkIndex];
@@ -308,10 +312,11 @@ void AEmberRunner::TickSparks(float Dt)
         const float Life=FMath::Clamp(ImpactFlashLeft[Slot]/FMath::Max(.001f,ImpactFlashDuration[Slot]),0.f,1.f);
         const float Expand=1.f+(1.f-Life)*2.2f;
         const float Fade=.18f+.82f*Life;
+        const EmberRun::ImpactProfile Profile=EmberRun::CombatFeedback(EmberRun::Focus(Slot));
         FVector Scale;
-        if(Slot==0)Scale=FVector(.32f,.32f,.32f)*Expand*Fade;
-        else if(Slot==1)Scale=FVector(.15f,.15f,.54f)*Expand*Fade;
-        else Scale=FVector(.22f,.22f,.72f)*Expand*Fade;
+        if(Slot==0)Scale=FVector(.32f,.32f,.32f)*Profile.FlashScale*Expand*Fade;
+        else if(Slot==1)Scale=FVector(.15f,.15f,.54f)*Profile.FlashScale*Expand*Fade;
+        else Scale=FVector(.22f,.22f,.72f)*Profile.FlashScale*Expand*Fade;
         Flash->SetWorldScale3D(Scale);
     }
 }
@@ -386,7 +391,8 @@ void AEmberRunner::Pulse()
     GlowUntil=Mode->Age+.11f;
     Kickback=EmberRun::Recoil(Form);
     PulseGlow->SetIntensity(900.f*Kickback);
-    Burst(Relic->GetComponentLocation(),Eyes->GetForwardVector(),Form==EmberRun::Focus::Star?12:7,345.f,Form);
+    const EmberRun::ImpactProfile Feedback=EmberRun::CombatFeedback(Form);
+    Burst(Relic->GetComponentLocation(),Eyes->GetForwardVector(),FMath::Max(4,Feedback.Sparks/2),Feedback.Speed*.34f,Form);
     const TCHAR* Casts[]={TEXT("Cast"),TEXT("Pierce"),TEXT("Scatter")};
     Mode->Cue(FName(Casts[int32(Form)]),nullptr,.48f);
     const FRotator AimRotation=GetController()?GetController()->GetControlRotation():Eyes->GetComponentRotation();
@@ -434,8 +440,9 @@ void AEmberRunner::TickBolts(float Dt)
         Bolt.TrailClock+=Dt;
         if(Bolt.TrailClock>=.075f){
             Bolt.TrailClock=FMath::Fmod(Bolt.TrailClock,.075f);
-            Burst(Bolt.Position+Bolt.Direction*(Travel*.60f),-Bolt.Direction,1,
-                Orb?110.f:Lance?185.f:145.f,Bolt.Form);
+            const EmberRun::ImpactProfile Feedback=EmberRun::CombatFeedback(Bolt.Form);
+            const float TrailSpeed=Feedback.Speed*(Orb?.18f:Lance?.225f:.28f);
+            Burst(Bolt.Position+Bolt.Direction*(Travel*.60f),-Bolt.Direction,1,TrailSpeed,Bolt.Form);
         }
         FCollisionQueryParams Params(SCENE_QUERY_STAT(EmberBolt),false,this);
         if(Bolt.Pierced.IsValid())Params.AddIgnoredActor(Bolt.Pierced.Get());
