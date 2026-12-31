@@ -1,7 +1,7 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [ValidateSet('Preflight','Export','Build','Import','Smoke','Benchmark','Package','VerifyPackage')]
+    [ValidateSet('Preflight','Export','Build','Import','Smoke','Benchmark','Package','VerifyPackage','Zip')]
     [string]$FromStage = 'Preflight',
     [string]$EngineRoot = 'D:\unreal eng\UE_5.9',
     [string]$ProjectDir = (Split-Path -Parent $PSScriptRoot),
@@ -32,9 +32,9 @@ function Invoke-NativeStage {
     if ($Stage -eq 'Benchmark') {
         $arguments += @('-ResX', "$ResX", '-ResY', "$ResY", '-ScreenPercentage', "$ScreenPercentage")
     }
-    if ($Stage -eq 'Package') {
+    if ($Stage -in @('Package','Zip')) {
         if ([string]::IsNullOrWhiteSpace($ManualQaPath)) {
-            throw 'Package requires -ManualQaPath. Complete the false-by-default manual checklist first.'
+            throw "$Stage requires -ManualQaPath. Complete the matching manual QA checklist first."
         }
         $arguments += @('-ManualQaPath', [IO.Path]::GetFullPath($ManualQaPath))
         if ($DevelopmentPreview) { $arguments += '-DevelopmentPreview' }
@@ -42,7 +42,7 @@ function Invoke-NativeStage {
     Write-Host ''
     Write-Host ("========== EMBER ABYSS / " + $Stage + " ==========") -ForegroundColor Cyan
     & pwsh @arguments
-    if (-not $?) { throw "Native QA stage failed: $Stage" }
+    if ($LASTEXITCODE -ne 0) { throw "Native QA stage failed: $Stage (exit $LASTEXITCODE)" }
 }
 
 try {
@@ -60,7 +60,7 @@ try {
         (Join-Path $ProjectDir 'Content\Python\import_ember.py')
     )) {
         if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
-            throw "Missing $required. Use the merged experiment/unreal-pc checkout and extract the Blender/Unreal expansion ZIP into the repository root."
+            throw "Missing $required. Use the merged experiment/unreal-pc checkout and extract the matching Blender/Unreal expansion ZIP into the repository root."
         }
     }
     $node = Get-Command node -ErrorAction Stop
@@ -68,8 +68,8 @@ try {
     if ($LASTEXITCODE -ne 0 -or $nodeMajor -ne 22) {
         throw "Node.js 22 LTS is required; found major version $nodeMajor."
     }
-    if ($DevelopmentPreview -and $FromStage -ne 'Package') {
-        throw '-DevelopmentPreview is valid only with -FromStage Package.'
+    if ($DevelopmentPreview -and $FromStage -notin @('Package','Zip')) {
+        throw '-DevelopmentPreview is valid only for Package or Zip.'
     }
 
     Write-Host ("Project: " + $uproject)
@@ -77,7 +77,7 @@ try {
     Write-Host ("Run ID:  " + $RunId)
     Write-Host 'NativeQA.ps1 remains the authority for source digests, test gates and packaging.'
 
-    $sequence = @('Preflight','Export','Build','Import','Smoke','Benchmark','Package','VerifyPackage')
+    $sequence = @('Preflight','Export','Build','Import','Smoke','Benchmark','Package','VerifyPackage','Zip')
     $start = [Array]::IndexOf($sequence, $FromStage)
     if ($start -lt 0) { throw "Unknown starting stage: $FromStage" }
 
@@ -100,8 +100,51 @@ try {
             if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
                 throw "VerifyPackage passed but the expected EXE was not found: $exe"
             }
+            $qa = Join-Path $ProjectDir "Saved\EmberQA\$RunId"
+            $verificationPath = Join-Path $qa 'verifypackage.json'
+            if (-not (Test-Path -LiteralPath $verificationPath -PathType Leaf)) {
+                throw "Missing packaged runtime verification evidence: $verificationPath"
+            }
+            $verification = Get-Content -Raw -LiteralPath $verificationPath | ConvertFrom-Json
+            $template = Join-Path $qa 'package-manual-qa-template.json'
+            $packageManual = [ordered]@{
+                packageDigest = [string]$verification.packageDigest
+                packagedRuntimeVerified = $false
+                menuInput = $false
+                combatReadability = $false
+                arenaBoundary = $false
+                materials = $false
+                settings = $false
+                cleanExit = $false
+                intro = $false
+                audio = $false
+                progression = $false
+                performance = $false
+                notes = 'Perform these checks against the packaged Windows EXE, not only inside Unreal Editor. Set each flag true only after direct observation.'
+            }
+            $packageManual | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $template -Encoding utf8NoBOM
+            $manual = Join-Path $qa 'package-manual-qa.json'
             Write-Host ''
             Write-Host ("PACKAGED EXE VERIFIED: " + $exe) -ForegroundColor Green
+            Write-Host 'Automated packaged smoke passed. Complete a separate manual pass on the packaged EXE before creating a distribution ZIP.'
+            Write-Host ('Copy checklist: Copy-Item "' + $template + '" "' + $manual + '"')
+            Write-Host 'After direct visual/gameplay/audio checks, set all required flags true.'
+            Write-Host ('Then run: pwsh -NoProfile -File "' + (Join-Path $PSScriptRoot 'Run-EmberAbyssNativeQA.ps1') + '" -FromStage Zip -RunId ' + $RunId + ' -ManualQaPath "' + $manual + '"')
+            return
+        }
+        if ($stage -eq 'Zip') {
+            $zipEvidence = Join-Path $ProjectDir "Saved\EmberQA\$RunId\zip.json"
+            if (-not (Test-Path -LiteralPath $zipEvidence -PathType Leaf)) {
+                throw "Zip stage returned without evidence: $zipEvidence"
+            }
+            $zip = Get-Content -Raw -LiteralPath $zipEvidence | ConvertFrom-Json
+            if ($zip.pass -ne $true -or -not (Test-Path -LiteralPath ([string]$zip.zip) -PathType Leaf)) {
+                throw 'Distribution ZIP was not created and verified.'
+            }
+            Write-Host ''
+            Write-Host ("VERIFIED WINDOWS DISTRIBUTION ZIP: " + $zip.zip) -ForegroundColor Green
+            Write-Host ("SHA-256: " + $zip.sha256)
+            return
         }
     }
 }
