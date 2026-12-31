@@ -15,7 +15,7 @@ namespace EmberArena
         public readonly RunDiagnostics Diagnostics=new RunDiagnostics();
         int diagnosticCap,diagnosticWidth,diagnosticHeight,diagnosticPicks=-1,diagnosticLevel=-1;
         public int DiagnosticCap=>diagnosticCap;
-        public readonly ClassPower Ultimate=new ClassPower();public readonly CombatBellRules CombatBell=new CombatBellRules();public readonly LibraryClock ArchiveClock=new LibraryClock();bool archiveInMap;
+        public readonly ClassPower Ultimate=new ClassPower();public readonly CombatBellRules CombatBell=new CombatBellRules();public readonly SkullAttackTokenManager SkullAttackTokens=new SkullAttackTokenManager();public readonly LibraryClock ArchiveClock=new LibraryClock();bool archiveInMap;
         public readonly SanityClock Sanity=new SanityClock();
         public readonly RunVitality Vitality=new RunVitality();public readonly ExpeditionFlow Expedition=new ExpeditionFlow();
         public CampaignSession Campaign{get;private set;}public int SelectedCampaignMission{get;private set;}int campaignGems,campaignBells,campaignDamage;EnemyKind? campaignBoss;bool portalsShown,portalArmed;public int ResultStage=>Campaign!=null?Campaign.Mission.Index+1:Expedition.Enabled?Expedition.Act+(Expedition.Phase==ExpeditionPhase.Complete?1:0):Stages.Stage; public readonly ArenaStages Stages=new ArenaStages(); public readonly RunCheckpoints Checkpoints=new RunCheckpoints(); public readonly RunContracts Contracts=new RunContracts(); public readonly LoreClock Lore=new LoreClock(0); public GameObject GuardRing{get;private set;} public OpenArenaPresentation Presentation{get;private set;}

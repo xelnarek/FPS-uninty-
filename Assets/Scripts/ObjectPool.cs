@@ -815,11 +815,21 @@ namespace EmberArena
                             var push=new Vector3(x,0,z);if(push.sqrMagnitude>deepest.sqrMagnitude)deepest=push;
                         }
                     }
-                    if(deepest.sqrMagnitude<.000001f)continue;
-                    contact=enemy;var desired=Vector3.ClampMagnitude(deepest,1f);var moved=enemy.NudgeBody(desired);
-                    // At the rim the mob may not have enough room. A small hero slide
-                    // resolves the residual while respecting the controller's boundary.
-                    var residual=desired-moved;if(residual.sqrMagnitude>.0004f){game.Player.ResolveBodyPush(-residual);player=game.Player.transform.position;}
+                    if(deepest.sqrMagnitude>=.000001f){
+                        contact=enemy;var desired=Vector3.ClampMagnitude(deepest,1f);var moved=enemy.NudgeBody(desired);
+                        // At the rim the mob may not have enough room. A small hero slide
+                        // resolves the residual while respecting the controller's boundary.
+                        var residual=desired-moved;if(residual.sqrMagnitude>.0004f){game.Player.ResolveBodyPush(-residual);player=game.Player.transform.position;}
+                    }
+                    // Skull meshes extend beyond their damage radius. Keep their visible
+                    // geometry outside the first-person camera even when body contact is not registered.
+                    var cameraDelta=enemy.transform.position-game.Player.View.transform.position;cameraDelta.y=0;
+                    float cameraPush=SkullSafetyRules.CameraPush(cameraDelta.magnitude);
+                    if(cameraPush>0){
+                        var away=cameraDelta.sqrMagnitude<.000001f?((enemy.SpawnGeneration&1)==0?Vector3.right:Vector3.left):cameraDelta.normalized;
+                        var cameraStep=away*cameraPush;var cameraMoved=enemy.NudgeBody(cameraStep);var cameraResidual=cameraStep-cameraMoved;
+                        if(cameraResidual.sqrMagnitude>.0004f){game.Player.ResolveBodyPush(-cameraResidual);player=game.Player.transform.position;}
+                    }
                 }
             }
             if(contact&&game.Playing)game.EnemyContact(contact.transform.position,contact.CollisionDamage);
