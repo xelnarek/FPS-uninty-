@@ -14,10 +14,12 @@ namespace EmberArena
         public Material SquidPlating,SpiderPlating,OraclePlating,VeilPlating,TidePlating,CentipedePlating;
         public Material MawPlating,KnightPlating,KnightGuardPlating;
         public Mesh MawShell,KnightShell,KnightGuardShell;
+        public Mesh StitcherShell,FissionShell;public Material StitcherPlating,FissionPlating;public bool ImportedCovenantEnemies{get;private set;}
         public bool ImportedCombatArmor{get;private set;}
         public bool ImportedBlenderShells{get;private set;}
         public Mesh Crescent,ImpactStar;
         public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, TideShell, Tendril, StoneRim;
+        public ProjectileVisualLibrary ProjectileArt{get;private set;}
         public Font Font { get; private set; } public bool ImportedSkull{get;private set;}
         public void Build()
         {
@@ -70,7 +72,7 @@ namespace EmberArena
             Diadem=Own(Crown(5,.47f,.18f));
             ForkedCrown=Own(Crown(7,.5f,.4f));
             ShardSpine=Own(Crown(9,.65f,.52f));
-            Helix=Own(Streak());
+            Helix=Own(Streak());ProjectileArt=new ProjectileVisualLibrary(this);
             Platform=Own(Disk(ArenaRules.Radius,96));Ring=Own(Annulus());
                         var imported=Resources.Load<Mesh>("RelicSkull");var skullColor=Resources.Load<Texture2D>("RelicSkullColor");var skullNormal=Resources.Load<Texture2D>("RelicSkullNormal");
             ImportedSkull=imported&&skullColor;SkullShell=ImportedSkull?imported:Own(EldritchModels.Skull());
@@ -104,6 +106,13 @@ namespace EmberArena
             MawPlating=maw&&mawColor?Plating("Maw",mawColor,new Color(.052f,.023f,.015f),.23f,.42f):Ash;
             KnightPlating=knight&&knightColor?Plating("Knight",knightColor,new Color(.027f,.042f,.052f),.50f,.47f):Obsidian;
             KnightGuardPlating=knightGuard&&knightGuardColor?Plating("KnightGuard",knightGuardColor,new Color(.022f,.049f,.044f),.61f,.48f):Metal;
+            var stitcher=BlenderEnemyArt.Load("StitcherAnatomy",7500,new Vector3(.64f,.86f,.585f));
+            var fission=BlenderEnemyArt.Load("FissionAnatomy",8500,new Vector3(.74f,.61f,.55f));
+            var stitcherColor=BlenderEnemyArt.Plating("StitcherAnatomy");var fissionColor=BlenderEnemyArt.Plating("FissionAnatomy");
+            ImportedCovenantEnemies=stitcher&&fission&&stitcherColor&&fissionColor;
+            StitcherShell=stitcher?Own(stitcher):OracleShell;FissionShell=fission?Own(fission):MawShell;
+            StitcherPlating=stitcher&&stitcherColor?Plating("StitcherAnatomy",stitcherColor,new Color(.018f,.06f,.045f),.31f,.40f):Verdigris;
+            FissionPlating=fission&&fissionColor?Plating("FissionAnatomy",fissionColor,new Color(.065f,.018f,.028f),.25f,.42f):Ash;
             var armor=BlenderEnemyArt.Load("EliteArmor",700,new Vector3(.33f,.34f,.12f));
             var frenzy=BlenderEnemyArt.Load("EliteFrenzy",700,new Vector3(.33f,.34f,.12f));
             var blood=BlenderEnemyArt.Load("EliteBlood",700,new Vector3(.33f,.34f,.12f));
@@ -129,6 +138,10 @@ namespace EmberArena
                 VeilShell.vertexCount==2133&&TideShell.vertexCount==1806&&CentipedeShell.vertexCount==805&&TideShell!=SquidShell&&
                 VerifyArmorTexture(SquidPlating,512)&&VerifyArmorTexture(SpiderPlating,512)&&VerifyArmorTexture(CentipedePlating,512)&&VerifyArmorTexture(OraclePlating,bossAtlas)&&VerifyArmorTexture(VeilPlating,bossAtlas)&&VerifyArmorTexture(TidePlating,bossAtlas)&&
                 EliteArmorGlyph!=Gem&&EliteFrenzyGlyph!=Dagger&&EliteBloodGlyph!=ImpactStar;
+        }
+        public bool VerifyCovenantArt(){
+            int size=Application.isMobilePlatform?512:1024;
+            return ImportedCovenantEnemies&&StitcherShell!=OracleShell&&FissionShell!=MawShell&&StitcherShell.vertexCount==6015&&FissionShell.vertexCount==7451&&VerifyArmorTexture(StitcherPlating,size)&&VerifyArmorTexture(FissionPlating,size);
         }
         static bool VerifyArmorTexture(Material mat,int size){
             if(!mat||!mat.mainTexture||mat.mainTexture.width!=size||mat.mainTexture.height!=size||!mat.HasProperty("_BumpMap"))return false;

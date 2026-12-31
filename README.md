@@ -1,5 +1,12 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.47.0 - Rzeźbiony arsenał i bestie Otchłani
+
+- Pięć własnych form pierwszoosobowych i pięć charakterystycznych pocisków z siatkami High/Low. PBR, wspólny atlas, zachowane działanie, kolizje i animacje. Lżejsze siatki pocisków na telefonach.
+- Zszywacz Głębin i Rozszczepieniec: dwa odrębne, oryginalne modele i zachowania. Medyk ma sygnalizowane, ograniczone leczenie zwykłych wrogów; rozszczepienie respektuje istniejący limit hordy, a śmiertelne trafienie słabego punktu powstrzymuje podział.
+- 22 wpisy bestiariusza; zachowane poprzednie ID i migracja zapisów. C# oraz geometria sprawdzana, native weryfikacja obejmuje prawdziwe zachowanie nowych typów, 5 form i 10 modeli pocisków.
+- Wszystkie zasoby gry są natywne; do uruchomienia nie są potrzebne narzędzia zewnętrzne.
+
 ## 1.46.0 - Kampania i zegar gry
 
 - Trzy akty i dziewięć misji z realnymi celami, bossami, osobnymi odblokowaniami, gwiazdkami i zapisem nagród bez duplikacji. Kampania korzysta ze sprawdzonej areny r=24; wszystkie dotychczasowe tryby zachowują zasady i ranking.

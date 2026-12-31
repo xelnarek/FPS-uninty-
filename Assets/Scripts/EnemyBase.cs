@@ -79,6 +79,13 @@ namespace EmberArena
         bool tintActive;
         public virtual string BossTitle=>null;
         public float HealthFraction=>Health/(HP*EliteRules.Health(Mutation));
+        internal int SpawnGeneration=>damageOwner;
+        internal bool CanReceiveStitch=>Armed&&BossTitle==null&&CovenantEnemyRules.HealEligible(Kind)&&HealthFraction<.82f;
+        internal float ReceiveStitch(){
+            if(!CanReceiveStitch)return 0;
+            float amount=CovenantEnemyRules.Heal(Health,HP*EliteRules.Health(Mutation));
+            Health+=amount;return amount;
+        }
         public int PoolIndex {get;set;}=-1;
         MaterialPropertyBlock block;
         static readonly int Emission=Shader.PropertyToID("_EmissionColor");
@@ -223,8 +230,8 @@ namespace EmberArena
             bool weak=box!=null&&box.isWeakPoint;
             float accepted=amount*(weak?HeroRules.Critical(Game.RunHero):1)*Game.Pool.WardMultiplier(this,weak);
             bool criticalCue=Game.HitFeedback(weak);
-            if(criticalCue){Game.Pool.Impact(position,Assets.ProjectileAmber,1.04f,accepted>0);Game.Pool.Sparks(position,5);Game.Audio.Play(Sfx.CriticalHit,position,.55f,1,true);}
-            else if(Flash<=.03f){Game.Pool.Impact(position,weak?Assets.ProjectileCyan:Assets.ProjectileEmber,weak?.63f:.35f,accepted>0);Game.Pool.Sparks(position,3);}
+            if(criticalCue){Game.Pool.Impact(position,Assets.ProjectileAmber,1.04f,accepted>0);Game.Pool.FormSparks(position,5,killingForm);Game.Audio.Play(Sfx.CriticalHit,position,.55f,1,true);}
+            else if(Flash<=.03f){Game.Pool.Impact(position,weak?Assets.ProjectileCyan:Assets.ProjectileEmber,weak?.63f:.35f,accepted>0);Game.Pool.FormSparks(position,3,killingForm);}
             Flash=.11f;if(!weak)Game.Audio.Play(Sfx.EnemyHit,position,.37f);
             float beforeHp=Health;bool marked=bellMark>0&&accepted>0;
             Damage(CombatBellRules.Amplify(accepted,bellMark),box);

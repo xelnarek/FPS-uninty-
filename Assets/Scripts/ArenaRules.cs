@@ -284,8 +284,20 @@ namespace EmberArena
         public static bool InSeal(float x,float z,float radius)=>x*x+z*z<radius*radius;
         public static float Warning(int count,bool enraged)=>enraged?.95f:1.55f-.12f*count;
     }
-    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest, Shatterling, AbyssKnight, Undertow, TideWarden, TideLord, EchoStalker, RuinHarbinger }
+    public enum EnemyKind { Squid, SkullI, SkullII, Centipede, Spider, SpiderEgg, Spiderling, VeilBoss, OracleBoss, Wraith, Maw, RiftMoth, BellPriest, Shatterling, AbyssKnight, Undertow, TideWarden, TideLord, EchoStalker, RuinHarbinger, AbyssStitcher, RiftFission }
     public enum EliteAffix { None, Carapace, Frenzy, Blood }
+    // Support and split budgets do not change the existing spawn/reward rules.
+    public static class CovenantEnemyRules
+    {
+        public const int StitcherCapacity=3,FissionCapacity=5;
+        public const float HealRange=7.5f,HealWindup=1f,HealCooldown=5.5f,HealCap=1.5f;
+        public static bool HealEligible(EnemyKind kind)=>kind==EnemyKind.SkullI||kind==EnemyKind.SkullII||kind==EnemyKind.Squid||kind==EnemyKind.Spider||kind==EnemyKind.Spiderling||kind==EnemyKind.Wraith||kind==EnemyKind.Maw||kind==EnemyKind.RiftMoth||kind==EnemyKind.BellPriest||kind==EnemyKind.Shatterling||kind==EnemyKind.AbyssKnight||kind==EnemyKind.Undertow||kind==EnemyKind.EchoStalker||kind==EnemyKind.RuinHarbinger||kind==EnemyKind.RiftFission;
+        public static float Heal(float current,float maximum){
+            if(float.IsNaN(current)||float.IsNaN(maximum)||float.IsInfinity(current)||float.IsInfinity(maximum)||current<=0||maximum<=0||current>=maximum)return 0;
+            return Math.Min(maximum-current,Math.Min(HealCap,maximum*.18f));
+        }
+        public static int SplitCount(bool weakLethal)=>weakLethal?0:2;
+    }
     public static class EliteRules
     {
         public static bool Eligible(EnemyKind kind)=>kind==EnemyKind.SkullI||kind==EnemyKind.SkullII||kind==EnemyKind.Spider||kind==EnemyKind.RiftMoth||kind==EnemyKind.Maw||kind==EnemyKind.AbyssKnight||kind==EnemyKind.RuinHarbinger;
@@ -354,6 +366,8 @@ namespace EmberArena
                 if(special>=10&&special<15)return EnemyKind.Undertow;
                 if(seconds>=88&&special>=15&&special<20)return EnemyKind.AbyssKnight;
                 if(special>=20&&special<25)return EnemyKind.Shatterling;
+                if(special>=25&&special<30)return EnemyKind.AbyssStitcher;
+                if(special>=30&&special<35)return EnemyKind.RiftFission;
                 return LateCommon[random.Next(LateCommon.Length)];
             }
             int roll=random.Next(100);if(seconds>=35&&roll<5)return EnemyKind.Undertow;if(seconds>=43&&roll>=89&&roll<94)return EnemyKind.Shatterling;
@@ -670,11 +684,11 @@ namespace EmberArena
     // Permanent discoverable enemy records and one-time rewards. Keep enum ordinals stable for old saves.
     public static class ArenaCodex
     {
-        public const int EnemyCount=20,AchievementCount=12;
-        static readonly string[] enemyNames={"Ośmiornica","Czaszka I","Czaszka II","Stonoga","Pająk","Jajo pająka","Pajączek","Strażnik Zasłony","Wyrocznia Głębin","Widmo","Paszcza","Ćma otchłani","Kapłan dzwonu","Pękacz","Rycerz Otchłani","Topielec","Dzwonnik przypływu","Lewiatan bez dna","Latarnik Echa","Mi-Go / Zwiadowca"};
-        static readonly string[] tactics={"Celuj w kryształ; przerwij przyzywanie.","Utrzymuj ruch; groźne w grupach.","Zmień kierunek po zapowiedzi szarży.","Trafiaj w widoczne segmenty.","Uskocz podczas przygotowania skoku.","Zniszcz przed wykluciem małych.","Nie pozwól otoczyć się rojowi.","Uskok w bok; w furii dwie szarże. Trafiaj w oko.","Poczekaj na otwarcie oka; w furii dwa ostrzeżenia i pociski.","Niszcz z dystansu, unikaj magicznych pocisków.","Atakuj rdzeń, gdy otwiera osłonę.","Omiń kierunek rzutu po zapowiedzi.","Najpierw kapłan; fioletowy krąg chroni innych.","Opuść czerwony krąg albo zniszcz rdzeń przed wybuchem.","Obejdź gardę; celuj w rdzeń na plecach.","Zejdź z turkusowej pieczęci, zanim się zamknie.","Miniboss: strzał w oko przerywa rytuał. Opuść dwa szerokie kręgi.","Olbrzym: traf w oko podczas inkantacji lub opuść trzy szerokie kręgi.","Oko rozbłyska przed strzałem. Zestrzel pocisk lub zejdź z jego toru.","Gdy oko jaśnieje, zejdź z toru szarży. Po niej unikaj pocisku."};
+        public const int EnemyCount=22,AchievementCount=12;
+        static readonly string[] enemyNames={"Ośmiornica","Czaszka I","Czaszka II","Stonoga","Pająk","Jajo pająka","Pajączek","Strażnik Zasłony","Wyrocznia Głębin","Widmo","Paszcza","Ćma otchłani","Kapłan dzwonu","Pękacz","Rycerz Otchłani","Topielec","Dzwonnik przypływu","Lewiatan bez dna","Latarnik Echa","Mi-Go / Zwiadowca","Zszywacz Głębin","Rozszczepieniec"};
+        static readonly string[] tactics={"Celuj w kryształ; przerwij przyzywanie.","Utrzymuj ruch; groźne w grupach.","Zmień kierunek po zapowiedzi szarży.","Trafiaj w widoczne segmenty.","Uskocz podczas przygotowania skoku.","Zniszcz przed wykluciem małych.","Nie pozwól otoczyć się rojowi.","Uskok w bok; w furii dwie szarże. Trafiaj w oko.","Poczekaj na otwarcie oka; w furii dwa ostrzeżenia i pociski.","Niszcz z dystansu, unikaj magicznych pocisków.","Atakuj rdzeń, gdy otwiera osłonę.","Omiń kierunek rzutu po zapowiedzi.","Najpierw kapłan; fioletowy krąg chroni innych.","Opuść czerwony krąg albo zniszcz rdzeń przed wybuchem.","Obejdź gardę; celuj w rdzeń na plecach.","Zejdź z turkusowej pieczęci, zanim się zamknie.","Miniboss: strzał w oko przerywa rytuał. Opuść dwa szerokie kręgi.","Olbrzym: traf w oko podczas inkantacji lub opuść trzy szerokie kręgi.","Oko rozbłyska przed strzałem. Zestrzel pocisk lub zejdź z jego toru.","Gdy oko jaśnieje, zejdź z toru szarży. Po niej unikaj pocisku.","Przerwij zieloną wiązkę trafieniem w gardziel; nie pozwól mu zszyć innych.","Traf w gardziel przy ostatnim ciosie, aby powstrzymać rozdwojenie."};
         static readonly string[] achNames={"Pierwszy Zryw","Żniwiarz","Łamacz Koron","Płomienna Seria","Iskra","Podtrzymany Ogień","Złoty Żar","Nieugaszony","Wybraniec Darów","Wędrowiec Czasu","Kronikarz","Strażnik Iskry"};
-        static readonly string[] objectives={"Pokonaj 25 przeciwników łącznie.","Pokonaj 200 przeciwników łącznie.","Pokonaj pierwszego bossa.","Osiągnij serię 15.","Przetrwaj 30 sekund.","Przetrwaj 60 sekund.","Przetrwaj 120 sekund.","Przetrwaj 180 sekund.","Wybierz 3 dary w jednej próbie.","Wykonaj 3 idealne uniki w jednej próbie.","Pokonaj wszystkie 20 typów.","Osiągnij piąty etap."};
+        static readonly string[] objectives={"Pokonaj 25 przeciwników łącznie.","Pokonaj 200 przeciwników łącznie.","Pokonaj pierwszego bossa.","Osiągnij serię 15.","Przetrwaj 30 sekund.","Przetrwaj 60 sekund.","Przetrwaj 120 sekund.","Przetrwaj 180 sekund.","Wybierz 3 dary w jednej próbie.","Wykonaj 3 idealne uniki w jednej próbie.","Pokonaj wszystkie 22 typy.","Osiągnij piąty etap."};
         static readonly int[] rewards={10,24,16,18,8,12,22,32,14,16,35,28};
         public static string Name(EnemyKind kind)=>(uint)kind<EnemyCount?enemyNames[(int)kind]:"Nieznany";
         public static string Tactic(EnemyKind kind)=>(uint)kind<EnemyCount?tactics[(int)kind]:"";
