@@ -2,12 +2,12 @@
   {
     "name": "SM_Joanna",
     "file": "SM_Joanna/SM_Joanna.gltf",
-    "vertices": 34146,
-    "triangles": 11382,
-    "sourceSha": "cda1b4381f9dadc6acaa6e0a6cd3c9f1d27abc230b1576991edbbd89380ddffc",
+    "vertices": 38682,
+    "triangles": 12894,
+    "sourceSha": "3c16f707050482c90c61703fbc18e8527ab9348c95f66ac695783c6bbcd58b35",
     "reordered": 0,
     "degenerate": 0,
-    "bufferSha": "50c12e3af2289f3ae48368bf0cb3006d75e0f0270e8f954c2c75f4f3248f9894",
+    "bufferSha": "37abf96c5deafab653e1361b958e32a3d7076505d0bab40b79f50233a7253870",
     "images": [
       {
         "role": "base",
@@ -42,12 +42,12 @@
   {
     "name": "SM_Kluska",
     "file": "SM_Kluska/SM_Kluska.gltf",
-    "vertices": 22188,
-    "triangles": 7396,
-    "sourceSha": "b7397656e35ed1eb72c7975b10d34bc277e081b65f9c3fb33447009de165ed08",
+    "vertices": 21792,
+    "triangles": 7264,
+    "sourceSha": "b2019f25eaf14adfd94ad58152f8d76ff6001dc95f148e650312d8ed5e167a4e",
     "reordered": 0,
     "degenerate": 0,
-    "bufferSha": "f48ed53c522b57e0599874a76dcf875101916c001b893a01453ec6c5886ac6d1",
+    "bufferSha": "621b1d52d2e0074c6b3879734827407a2efce1b4337e617602edb0cfb073b632",
     "images": [
       {
         "role": "base",
@@ -66,8 +66,8 @@
     ],
     "bounds": [
       [
-        -0.3225,
-        0.3225
+        -0.2882,
+        0.2882
       ],
       [
         0.003,
@@ -84,10 +84,10 @@
     "file": "SM_DarkCrossbow/SM_DarkCrossbow.gltf",
     "vertices": 4848,
     "triangles": 1616,
-    "sourceSha": "988ad5f96e8bfbd36c0a75c75e0efcc28ff4e9f267f7ca4be380208d7ef59d9b",
+    "sourceSha": "6b5ebfb683794033865646238704cfbefdb54d2e4faebec19312a19386a25b22",
     "reordered": 0,
     "degenerate": 0,
-    "bufferSha": "dd7397491a686059f1ed9ed0a4de51630c7c25cb43817faaaaecc655d4d4a005",
+    "bufferSha": "cfdb8abe49d037c0c31ea24e14c94658485cbbf999fab9a489558bc2d4ba0267",
     "images": [
       {
         "role": "base",

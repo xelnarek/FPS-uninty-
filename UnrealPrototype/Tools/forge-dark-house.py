@@ -127,13 +127,13 @@ oval((0,-.038,1.603),(.124,.124,.155),skin,n=20)
 oval((0,-.158,1.58),(.014,.019,.021),skin,n=8)
 oval((0,-.149,1.546),(.038,.009,.009),rose,n=10)
 for side in (-1,1):
-    oval((side*.049,-.151,1.624),(.031,.014,.017),cream,n=10)
-    oval((side*.05,-.163,1.624),(.014,.006,.015),hide,n=10)
-    oval((side*.05,-.167,1.624),(.008,.005,.01),coal,n=8)
+    oval((side*.049,-.151,1.624),(.026,.010,.012),cream,n=12)
+    oval((side*.05,-.163,1.624),(.011,.005,.011),hide,n=12)
+    oval((side*.05,-.167,1.624),(.006,.004,.008),coal,n=10)
     bar((.017*side,-.158,1.654),(.078*side,-.141,1.667),.006,ink,.004)
     for k in range(3):
-        for j in range(6):
-            x=side*(.123+.013*j+.018*math.sin(1.7*j+k))
+        for j in range(8):
+            x=side*(.123+.009*j+.015*math.sin(1.7*j+k))
             oval((x,.054*k-.09,1.707-.069*j),(.043,.047,.093),coal if k!=1 else ink,
                  (0,.26*math.sin(j*1.7),0),8)
 # Tilted brim and crooked peak.
@@ -154,7 +154,7 @@ write('Joanna')
 
 # Kluska: black-and-tan hound with tan eyebrows, a brass collar and a heart tag.
 oval((0,.04,.47),(.17,.398,.209),coal)
-oval((0,-.176,.485),(.192,.197,.235),hide)
+oval((0,-.176,.485),(.192,.197,.235),coal)
 oval((0,-.293,.49),(.108,.103,.185),honey)
 for s in (-1,1):
     for rear in (False,True):
@@ -179,9 +179,10 @@ bar((0,-.393,.575),(0,-.395,.52),.039,gold,0,5)
 oval((0,-.287,.775),(.159,.164,.158),hide,n=16)
 oval((0,-.41,.72),(.099,.182,.082),hide)
 oval((0,-.574,.752),(.069,.048,.045),coal)
-oval((0,-.553,.662),(.043,.029,.045),red)
+# Closed mouth keeps the muzzle close to the reference photograph.
+bar((-.038,-.549,.681),(.038,-.549,.681),.006,ink)
 for s in (-1,1):
-    oval((s*.189,-.248,.784),(.064,.094,.156),coal,(.08,-s*.99,0))
+    oval((s*.189,-.248,.784),(.064,.094,.156),coal,(.08,-s*.58,0))
     oval((s*.085,-.414,.81),(.034,.024,.037),hide)
     oval((s*.086,-.435,.81),(.023,.014,.028),coal)
     oval((s*.08,-.447,.824),(.009,.006,.009),cream,n=8)
