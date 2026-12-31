@@ -13,6 +13,7 @@ class AEmberWraith;
 class UCameraComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
+class USceneComponent;
 class UStaticMesh;
 class UInstancedStaticMeshComponent;
 class UCapsuleComponent;
@@ -21,7 +22,18 @@ class USphereComponent;
 struct FEmberSpark
 {
     FVector Start=FVector::ZeroVector,Velocity=FVector::ZeroVector;
-    float Age=0,Duration=0;
+    float Age=0,Duration=0,Size=1.f;
+};
+struct FEmberBloodParticle
+{
+    FVector Position=FVector::ZeroVector,Velocity=FVector::ZeroVector;
+    float Age=0,Duration=0,Size=0;
+};
+struct FEmberBloodStain
+{
+    FVector Position=FVector::ZeroVector;
+    FQuat Rotation=FQuat::Identity;
+    float Age=0,Duration=0,Size=0;
 };
 class UMaterialInstanceDynamic;
 class USoundWave;
@@ -75,10 +87,24 @@ private:
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> ProjectileVisuals;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Witch;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Kluska;
+    UPROPERTY() TObjectPtr<USceneComponent> KluskaRoot;
+    UPROPERTY() TObjectPtr<USceneComponent> KluskaHeadRoot;
+    UPROPERTY() TObjectPtr<USceneComponent> KluskaTailRoot;
+    UPROPERTY() TObjectPtr<USceneComponent> KluskaTailTip;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> KluskaBodyPart;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> KluskaHeadPart;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> KluskaParts;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> KluskaLegRoots;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> KluskaKneeRoots;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> KluskaEars;
     UPROPERTY() TObjectPtr<UStaticMesh> Crossbow;
     void ShowHouse(EmberFlow::Screen Page);
     void SendHound();
     void TickHound(float Dt,float Age);
+    void BuildKluskaRig();
+    void TickKluskaRig(float Dt,float Age,float Speed,bool bAttacking,const FVector& LookDirection);
+    float KluskaStride=0.f,KluskaAttackLeft=0.f;
+    friend class AEmberWraith;
     void OpenTree();
     void SwitchFocus();
     void Equip(EmberRun::Focus Next);
@@ -88,12 +114,25 @@ private:
     void RiftStep();
     void TickBolts(float Dt);
     void SetupMagic();
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Sparks;
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> SparkSystems;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ImpactFlashes;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BloodDrops;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BloodStains;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BloodInk;
     static constexpr int32 SparkCount=48;
-    FEmberSpark Particles[SparkCount];
-    int32 SparkIndex=0;
+    FEmberSpark Particles[3][SparkCount];
+    int32 SparkIndex[3]={0,0,0};
+    static constexpr int32 BloodParticleCount=72;
+    static constexpr int32 BloodStainCount=32;
+    FEmberBloodParticle BloodParticles[BloodParticleCount];
+    FEmberBloodStain BloodMarks[BloodStainCount];
+    int32 BloodIndex=0,BloodMarkIndex=0;
+    float ImpactFlashLeft[3]={0,0,0},ImpactFlashDuration[3]={0,0,0};
     float Kickback=0,BaseFov=95.f;
-    void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed);
+    void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed,EmberRun::Focus Kind);
+    void SpawnImpactFX(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind);
+    void SpawnBloodBurst(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind,bool bHeavy=false);
+    void TickBlood(float Dt);
     void TickSparks(float Dt);
     float NextPulse=0.f, GlowUntil=0.f;
     bool bFallen=false; bool bPulseHeld=false; bool bFlowActive=true;
@@ -118,7 +157,7 @@ public:
     AEmberWraith();
     virtual void Tick(float DeltaSeconds) override;
     void Configure(UStaticMesh* Mesh,int32 Kind,bool bEffects=true);
-    void ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force);
+    void ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force,EmberRun::Focus Form=EmberRun::Focus::Orb,const FVector& HitPoint=FVector::ZeroVector);
     bool Alive()const{return !bDying;}
     bool IsWeakPoint(const FHitResult& Hit)const;
 private:
