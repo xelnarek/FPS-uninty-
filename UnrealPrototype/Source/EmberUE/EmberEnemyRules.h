@@ -9,13 +9,13 @@ namespace EmberEnemyRules {
     };
     constexpr Spec Get(int Id){
         switch(Id){
-        case 1:return {3,265,220,88,.45f,.34f,.95f,105,115,10,650,false};
-        case 2:return {5,135,1050,720,1.05f,.12f,2.1f,180,115,11,0,false};
-        case 3:return {4,145,340,235,1.20f,.12f,2.8f,330,115,12,0,false};
-        case 4:return {2,275,175,92,.95f,.10f,1.4f,260,115,18,0,true};
-        case 5:return {8,105,260,128,1.35f,.20f,2.25f,230,150,18,0,false};
-        case 6:return {4,125,1320,890,1.28f,.16f,2.35f,240,180,13,0,false};
-        default:return {3,185,165,84,.68f,.12f,1.15f,100,115,11,0,false};
+        case 1:return {5.2f,290,220,88,.55f,.42f,1.05f,112,115,14,730,false};
+        case 2:return {7.f,145,1050,720,1.10f,.12f,2.05f,190,115,14,0,false};
+        case 3:return {6.f,150,340,235,1.15f,.12f,2.45f,340,115,15,0,false};
+        case 4:return {3.8f,300,175,92,.98f,.12f,1.25f,270,115,20,0,true};
+        case 5:return {15.f,110,260,128,1.30f,.24f,2.05f,250,150,22,0,false};
+        case 6:return {6.f,135,1320,890,1.18f,.18f,2.10f,245,180,16,0,false};
+        default:return {4.5f,200,165,84,.82f,.14f,1.15f,108,115,13,0,false};
         }
     }
     inline bool Within(float HorizontalSq,float DeltaZ,float Radius,float Height){
