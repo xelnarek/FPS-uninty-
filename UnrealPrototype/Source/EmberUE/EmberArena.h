@@ -134,6 +134,7 @@ private:
     int32 BloodIndex=0,BloodMarkIndex=0;
     float ImpactFlashLeft[3]={0,0,0},ImpactFlashDuration[3]={0,0,0};
     float Kickback=0,BaseFov=95.f;
+    float CameraRecoilPitch=0.f,CameraRecoilYaw=0.f;
     void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed,EmberRun::Focus Kind);
     void SpawnImpactFX(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind);
     void SpawnBloodBurst(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind,bool bHeavy=false);
