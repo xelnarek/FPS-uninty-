@@ -1045,6 +1045,7 @@ namespace EmberArena
             OpenCodex();codexTab=2;codexPage=1;RefreshCodex();
             return codexCard.activeSelf&&codexStatus[0].text=="ODKRYTO"&&codexStatus[1].text=="NIEZNANE"&&VerifySmokeMenuBounds();
         }
+        public bool VerifySmokeBestiaryPixels()=>specimenPreview&&specimenPreview.VerifyRenderedPixels();
         public bool VerifySmokeCodex(bool achievement){
             if(!game.SmokeMode)return false;OpenCodex();codexTab=achievement?1:0;int found=-1;var p=game.Profile;
             if(achievement){for(int i=0;i<ArenaCodex.AchievementCount;i++)if(p.HasAchievement(i)){found=i;break;}if(found<0||!game.SelectTitle(found))return false;}
