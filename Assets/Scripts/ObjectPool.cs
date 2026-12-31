@@ -98,6 +98,8 @@ namespace EmberArena
                 }
                 if(stopped){game.Pool.ReturnDagger(this);return;}
             }
+            // Only observe the segment before a real collision; illusions never stop or redirect a spell.
+            if(!Spectral)game.Renderer.DispelPhantomsAlong(source,source+Direction*Mathf.Min(extent,best),radius);
             if(chosen||floor){
                 EnemyBase direct=chosen?chosen.Owner:null;
                 if(chosen){
@@ -128,9 +130,9 @@ namespace EmberArena
     }
     public sealed class SparkFX:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets style;Renderer shard;Vector3 velocity,spin;float left,lifetime,scale;public int PoolIndex {get;set;}=-1;
+        GameLoopManager game;RetroAssets style;Renderer shard;MeshFilter shardMesh;Vector3 velocity,spin;float left,lifetime,scale;bool debris,settled;public int PoolIndex {get;set;}=-1;
         public void Setup(GameLoopManager owner,RetroAssets assets){
-            game=owner;style=assets;var mesh=assets.MeshObject(transform,"Spark",assets.Gem,assets.Amber,Vector3.zero);mesh.transform.localScale=Vector3.one*.20f;shard=mesh.GetComponent<Renderer>();shard.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;gameObject.SetActive(false);
+            game=owner;style=assets;var mesh=assets.MeshObject(transform,"Spark",assets.Gem,assets.Amber,Vector3.zero);mesh.transform.localScale=Vector3.one*.20f;shard=mesh.GetComponent<Renderer>();shardMesh=mesh.GetComponent<MeshFilter>();shard.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;gameObject.SetActive(false);
         }
         public void Fracture(FocusMode mode,int index,int count,Vector3 forward){
             float a=index*2*Mathf.PI/count;
@@ -142,15 +144,45 @@ namespace EmberArena
                 case FocusMode.StormOrb:transform.position+=ring*1.25f;velocity=-ring*4+Vector3.up*4.8f;break;
                 default:velocity+=forward.normalized*2.6f;break;
             }
+            if(debris)velocity=Vector3.ClampMagnitude(velocity,8f);
         }
         public void Spawn(Vector3 p,Material tint=null,bool death=false){
+            debris=death;settled=false;
             transform.SetPositionAndRotation(p,Quaternion.identity);shard.sharedMaterial=tint?tint:style.Amber;
+            shardMesh.sharedMesh=death?style.Dagger:style.Gem;
+            shard.transform.localScale=death?new Vector3(.20f,.22f,.13f):Vector3.one*.20f;
             velocity=Random.insideUnitSphere*(death?6.7f:5f)+Vector3.up*(death?2.3f:1.6f);
-            lifetime=left=death?.48f+Random.value*.22f:.34f+Random.value*.2f;
-            scale=death?1.2f:1;spin=death?Random.insideUnitSphere*280:Vector3.zero;
+            lifetime=left=death?(game.Player.ReduceMotion?.65f:.88f+Random.value*.28f):.34f+Random.value*.2f;
+            scale=death?(.75f+Random.value*.52f):1;spin=death&&!game.Player.ReduceMotion?Random.insideUnitSphere*280:Vector3.zero;
+            if(death&&game.Player.ReduceMotion)velocity*=.45f;
             transform.localScale=Vector3.one*scale;gameObject.SetActive(true);
         }
-        public void Tick(float dt){left-=dt;if(left<=0){game.Pool.ReturnSpark(this);return;}velocity.y-=12*dt;transform.position+=velocity*dt;transform.Rotate(spin*dt);transform.localScale=Vector3.one*(scale*Mathf.Clamp01(left/lifetime*1.6f));}
+        public void Tick(float dt){
+            left-=dt;if(left<=0){game.Pool.ReturnSpark(this);return;}
+            if(debris&&!settled){
+                velocity.y-=ImpactDebrisRules.Gravity*dt;
+                var p=transform.position+velocity*dt;
+                if(p.y<ImpactDebrisRules.Floor){
+                    p.y=ImpactDebrisRules.Floor;
+                    velocity.y=ImpactDebrisRules.Rebound(velocity.y);
+                    velocity.x*=ImpactDebrisRules.Friction;velocity.z*=ImpactDebrisRules.Friction;
+                    spin*=.6f;
+                    if(velocity.y==0){velocity=Vector3.zero;spin=Vector3.zero;settled=true;}
+                }
+                transform.position=p;
+            }else if(!debris){velocity.y-=12*dt;transform.position+=velocity*dt;}
+            transform.Rotate(spin*dt);
+            transform.localScale=Vector3.one*(scale*Mathf.Clamp01(left/lifetime*1.6f));
+        }
+        internal bool SmokeBounce(){
+            if(!game.SmokeMode||!debris)return false;
+            transform.position=new Vector3(0,ImpactDebrisRules.Floor+.04f,0);velocity=new Vector3(1,-1,0);
+            Tick(.05f);
+            bool pass=Mathf.Abs(transform.position.y-ImpactDebrisRules.Floor)<.001f&&velocity.y>0&&velocity.x<1&&!settled;
+            velocity=new Vector3(.1f,-.1f,0);Tick(.02f);
+            pass&=settled&&velocity.sqrMagnitude==0f;
+            Tick(.10f);return pass&&settled&&Mathf.Abs(transform.position.y-ImpactDebrisRules.Floor)<.001f;
+        }
     }
     // A warning stays on the marked trajectory. The projectile cannot retarget
     // after the player reacts, and killing the caster during wind-up cancels it.
@@ -251,7 +283,7 @@ namespace EmberArena
         {
             public Transform root,ring,star;
             public Renderer ink,starInk;
-            public float remaining,size;
+            public float remaining,size,hold;
         }
         readonly Flash[] flashes=new Flash[18];
         public int DeathBurstCount{get;private set;}
@@ -259,16 +291,17 @@ namespace EmberArena
         GameObject skillSigil;Transform skillRing;readonly Transform[] skillMarks=new Transform[8];float skillLeft;int skillHero;
         Transform bellRing;float bellRingLeft;Light impactLight;readonly Transform[] expeditionPortals=new Transform[3];
         float impactLightLeft,impactLightStart;
-        public void Impact(Vector3 where,Material tint,float size){
+        Material boneDebris,rustDebris,voidDebris;
+        public void Impact(Vector3 where,Material tint,float size,bool hit=false,bool dark=false){
             var fx=flashes[flashIndex++%flashes.Length];
-            fx.remaining=.19f;fx.size=size*(game.Player.ReduceMotion?.58f:1f);
+            fx.remaining=.19f;fx.hold=hit?ImpactDebrisRules.HoldSeconds(size>.62f,game.Player.ReduceMotion):0;fx.size=size*(game.Player.ReduceMotion?.58f:1f);
             var toward=where-game.Player.View.transform.position;
             fx.root.SetPositionAndRotation(where-(toward.normalized*.14f),toward.sqrMagnitude>.0001f?Quaternion.LookRotation(toward):Quaternion.identity);
-            fx.ink.sharedMaterial=tint;fx.starInk.sharedMaterial=assets.ProjectileCore;
+            fx.ink.sharedMaterial=tint;fx.starInk.sharedMaterial=dark?tint:assets.ProjectileCore;
             fx.star.localScale=Vector3.one*fx.size;
             fx.ring.localScale=Vector3.one*(fx.size*.12f);
             fx.root.gameObject.SetActive(true);
-            if(impactLight&&ImpactLightRules.Enabled(game.Renderer.Quality,game.Player.ReduceMotion,size)){
+            if(!dark&&impactLight&&ImpactLightRules.Enabled(game.Renderer.Quality,game.Player.ReduceMotion,size)){
                 var color=tint&&tint.HasProperty("_BaseColor")?tint.GetColor("_BaseColor"):tint&&tint.HasProperty("_Color")?tint.GetColor("_Color"):Color.white;
                 impactLight.transform.position=where;
                 impactLight.color=color;
@@ -320,7 +353,8 @@ namespace EmberArena
             }
             foreach(var fx in flashes){
                 if(fx.remaining<=0)continue;
-                fx.remaining-=dt;
+                float held=game.Player.ReduceMotion?0:Mathf.Min(fx.hold,dt);
+                fx.hold-=held;fx.remaining-=dt-held;
                 if(fx.remaining<=0){fx.root.gameObject.SetActive(false);continue;}
                 float t=fx.remaining/.19f;
                 fx.ring.localScale=Vector3.one*(fx.size*(.12f+.64f*(1-t*t)));
@@ -339,6 +373,17 @@ namespace EmberArena
             AnimateImpacts(.2f);pass&=!impactLight.enabled;
             game.Player.SetReduceMotion(true);Impact(position,assets.ProjectileAmber,1.1f);pass&=!impactLight.enabled;
             game.Player.SetReduceMotion(false);game.Renderer.SetQuality(0);Impact(position,assets.ProjectileAmber,1.1f);pass&=!impactLight.enabled;
+            game.Player.SetReduceMotion(false);game.Renderer.SetQuality(2);
+            Impact(position,assets.ProjectileAmber,1.04f,true);
+            var held=flashes[(flashIndex-1)%flashes.Length];
+            AnimateImpacts(.02f);pass&=held.remaining>=.189f&&held.hold>0;
+            AnimateImpacts(.08f);pass&=held.remaining<.14f;
+            AnimateImpacts(.2f);Impact(position,voidDebris,.66f,false,true);
+            pass&=!impactLight.enabled&&flashes[(flashIndex-1)%flashes.Length].starInk.sharedMaterial==voidDebris;
+            if(freeSparks.Count>0){
+                var shard=freeSparks.Pop();shard.PoolIndex=sparks.Count;sparks.Add(shard);shard.Spawn(position,boneDebris,true);
+                pass&=shard.SmokeBounce();ReturnSpark(shard);
+            }else pass=false;
             game.Player.SetReduceMotion(reduced);game.Renderer.SetQuality(quality);return pass;
         }
         readonly RiftBolt[] bolts=new RiftBolt[4];
@@ -407,6 +452,9 @@ namespace EmberArena
             }
             impactLight=RetroAssets.Glow(New("Combat impact light").transform,Color.white,3f,0f);
             impactLight.enabled=false;
+            boneDebris=assets.Surface(new Color(.65f,.52f,.37f),Color.black);
+            rustDebris=assets.Surface(new Color(.33f,.125f,.065f),Color.black);
+            voidDebris=assets.Surface(new Color(.18f,.035f,.055f),Color.black);
             for(int i=0;i<flashes.Length;i++){
                 var fx=flashes[i]=new Flash{root=New("Powidok zaklęcia").transform};
                 fx.star=assets.MeshObject(fx.root,"Odpryski",assets.ImpactStar,assets.ProjectileCore,Vector3.zero).transform;
@@ -532,15 +580,18 @@ namespace EmberArena
         // Cosmetic only: no extra colliders, lights, actors or allocations during combat.
         public void DeathBurst(Vector3 p,EnemyKind kind,bool boss,FocusMode? weapon=null){
             DeathBurstCount++;
-            Material tint=boss?assets.ProjectileViolet:kind==EnemyKind.BellPriest?assets.ProjectileViolet:kind==EnemyKind.Wraith?assets.ProjectileCyan:kind==EnemyKind.RiftMoth?assets.ProjectileGreen:kind==EnemyKind.Maw?assets.ProjectileAmber:kind==EnemyKind.Spider||kind==EnemyKind.Spiderling||kind==EnemyKind.Centipede?assets.ProjectileGreen:assets.ProjectileEmber;
+            int family=ImpactDebrisRules.MaterialFamily(kind);
+            Material primary=family==0?boneDebris:family==1?rustDebris:voidDebris;
             bool reduced=Application.isMobilePlatform||game.Player.ReduceMotion;
-            if(weapon.HasValue&&!boss){
-                tint=weapon==FocusMode.Lance?assets.ProjectileCyan:weapon==FocusMode.Scythe?assets.ProjectileGreen:
-                    weapon==FocusMode.StormOrb?assets.ProjectileViolet:weapon==FocusMode.EmberStar?assets.ProjectileAmber:assets.ProjectileEmber;
+            // Keep the readable impact silhouette, but death no longer lights the arena.
+            Impact(p,primary,boss?1.5f:kind==EnemyKind.Maw?.95f:.66f,false,true);
+            int count=ImpactDebrisRules.Count(boss,reduced,freeSparks.Count);
+            for(int i=0;i<count;i++){
+                var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);
+                var material=i%3==0?voidDebris:i%5==0?boneDebris:primary;
+                b.Spawn(p+Vector3.up*.12f,material,true);
+                if(weapon.HasValue&&!game.Player.ReduceMotion)b.Fracture(weapon.Value,i,count,p-game.Player.View.transform.position);
             }
-            Impact(p,tint,boss?2.8f:kind==EnemyKind.Maw?1.6f:1.05f);
-            int count=boss?(reduced?14:22):(reduced?6:11);
-            for(int i=0;i<count&&freeSparks.Count>0;i++){var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);b.Spawn(p,tint,true);if(weapon.HasValue&&!game.Player.ReduceMotion)b.Fracture(weapon.Value,i,count,p-game.Player.View.transform.position);}
         }
         // Cosmetic pickup feedback uses the existing capped flash and shard pools.
         public void RelicBurst(Vector3 position,RelicKind kind){

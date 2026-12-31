@@ -61,16 +61,25 @@ namespace EmberArena
         float heat,ambientBase=1f,fogBase=.022f;Color moodFog=new Color(.014f,.010f,.025f); Light[] arenaLights;float[] arenaIntensities; bool nightContext; public int Darkness{get;private set;}=1;public int ActiveDarkness=>nightContext?Darkness:0; static readonly int AbyssId=Shader.PropertyToID("_Abyss");
         public bool SanityEffects{get;private set;}=true;
         readonly GameObject[] phantoms=new GameObject[2];
-        Material phantomMaterial;float sanityTint;bool phantomShown;
+        readonly SanityIllusionFocus illusionFocus=new SanityIllusionFocus();
+        readonly GameObject[,] inkMotes=new GameObject[2,6];readonly float[] inkTime=new float[2];readonly Vector3[] inkOrigin=new Vector3[2];
+        readonly RaycastHit[] illusionSight=new RaycastHit[24];
+        static readonly int SanityVeilId=Shader.PropertyToID("_SanityVeil");
+        Material phantomMaterial,inkMaterial;float sanityTint;bool phantomShown;
         public int VisiblePhantoms{get{int n=0;foreach(var ghost in phantoms)if(ghost&&ghost.activeSelf)n++;return n;}}
         void BuildPhantoms(){
             var shader=Resources.Load<Shader>("PhantomVeil");
             if(!shader||!shader.isSupported)return;
-            phantomMaterial=new Material(shader);
+            phantomMaterial=new Material(shader);inkMaterial=new Material(shader);inkMaterial.SetFloat("_Ink",1);inkMaterial.SetFloat("_Fade",1);
             for(int i=0;i<phantoms.Length;i++){
                 var ghost=game.Assets.MeshObject(transform,"Powidok Otchłani "+i,game.Assets.SkullShell,phantomMaterial,Vector3.zero);
                 var mesh=ghost.GetComponent<MeshRenderer>();mesh.shadowCastingMode=ShadowCastingMode.Off;mesh.receiveShadows=false;
                 ghost.transform.localScale=Vector3.one*(1.9f-i*.3f);ghost.SetActive(false);phantoms[i]=ghost;
+                for(int j=0;j<inkMotes.GetLength(1);j++){
+                    var mote=game.Assets.MeshObject(transform,"Atrament "+i+" / "+j,game.Assets.Gem,inkMaterial,Vector3.zero);
+                    var r=mote.GetComponent<MeshRenderer>();r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
+                    mote.SetActive(false);inkMotes[i,j]=mote;
+                }
             }
         }
         public void SetSanityEffects(bool value){
@@ -81,15 +90,20 @@ namespace EmberArena
         public void ClearSanityEffects(){
             foreach(var ghost in phantoms)if(ghost&&ghost.activeSelf)ghost.SetActive(false);
             if(phantomShown&&game&&game.Audio)game.Audio.StopWhisper();
-            phantomShown=false;sanityTint=0;
+            phantomShown=false;sanityTint=0;illusionFocus.Reset();
+            for(int i=0;i<inkTime.Length;i++){inkTime[i]=0;for(int j=0;j<inkMotes.GetLength(1);j++)if(inkMotes[i,j])inkMotes[i,j].SetActive(false);}
+            if(gradeMaterial)gradeMaterial.SetFloat(SanityVeilId,0);
             if(output)output.color=Color.white;
         }
         public void UpdateSanity(float dt,bool pulse){
             if(!SanityEffects||game.Player.ReduceMotion||!game.Playing){ClearSanityEffects();return;}
             var sanity=game.Sanity;
             sanityTint=Mathf.MoveTowards(sanityTint,sanity.Stage==2?1f:sanity.Stage==1?.3f:0f,dt*1.8f);
-            output.color=Color.Lerp(Color.white,new Color(.84f,.77f,1f),sanityTint);
+            output.color=Color.Lerp(Color.white,new Color(.94f,.90f,1f),sanityTint);
+            if(gradeMaterial)gradeMaterial.SetFloat(SanityVeilId,sanityTint);
+            TickInk(dt);
             if(pulse&&phantomMaterial){
+                illusionFocus.Reset();
                 var p=game.Player.transform;var forward=p.forward;
                 for(int i=0;i<phantoms.Length;i++){
                     var ghost=phantoms[i];if(!ghost)continue;
@@ -99,14 +113,88 @@ namespace EmberArena
                     ghost.transform.position=new Vector3(flat.x,1.65f+i*.55f,flat.y);
                     var face=p.position-ghost.transform.position;face.y=0;
                     if(face.sqrMagnitude>.01f)ghost.transform.rotation=Quaternion.LookRotation(face);
-                    ghost.SetActive(true);
+                    ghost.SetActive(sanity.PhantomAvailable(i));
                 }
                 phantomShown=true;game.Audio.Play(Sfx.AbyssWhisper,p.position,.42f,1f,true);
             }
             if(phantomShown){
                 if(sanity.PhantomRemaining<=0f){foreach(var ghost in phantoms)if(ghost)ghost.SetActive(false);phantomShown=false;game.Audio.StopWhisper();}
-                else phantomMaterial.SetFloat("_Fade",Mathf.Min(1,Mathf.Min(sanity.PhantomRemaining/.45f,(2.4f-sanity.PhantomRemaining)/.35f)));
+                else{
+                    phantomMaterial.SetFloat("_Fade",Mathf.Clamp01(Mathf.Min(sanity.PhantomRemaining/.45f,(2.4f-sanity.PhantomRemaining)/.35f)));
+                    FocusPhantom(dt);
+                }
             }
+        }
+        bool CanDispel(int i)=>SanityEffects&&game.Playing&&!game.Player.ReduceMotion&&phantoms[i]&&phantoms[i].activeSelf&&game.Sanity.PhantomAvailable(i);
+        void FocusPhantom(float dt){
+            var view=game.Player.View.transform;int best=-1;float bestDot=SanityIllusionRules.FocusDot;
+            for(int i=0;i<phantoms.Length;i++){
+                if(!CanDispel(i))continue;
+                Vector3 delta=phantoms[i].transform.position-view.position;float range=delta.magnitude;
+                float dot=range>.001f?Vector3.Dot(view.forward,delta/range):0;
+                if(dot<bestDot||!SanityIllusionRules.CanFocus(dot,range))continue;
+                // Actual combat bodies and terrain in the line of sight obscure the illusion.
+                int count=Physics.RaycastNonAlloc(view.position,delta/range,illusionSight,Mathf.Max(0,range-.5f),~0,QueryTriggerInteraction.Collide);
+                bool blocked=count==illusionSight.Length;
+                for(int j=0;j<count&&!blocked;j++){
+                    var c=illusionSight[j].collider;if(!c||c.transform.IsChildOf(game.Player.transform))continue;
+                    if(!c.isTrigger||c.TryGetComponent<EnemyHitbox>(out var box)&&box.Owner.Active)blocked=true;
+                }
+                if(!blocked){best=i;bestDot=dot;}
+            }
+            if(illusionFocus.Advance(best,dt))DispelPhantom(best);
+        }
+        // Observe traversed projectiles without owning a collider or blocking flight.
+        public bool DispelPhantomsAlong(Vector3 from,Vector3 to,float shotRadius){
+            if(!phantomShown)return false;bool changed=false;
+            for(int i=0;i<phantoms.Length;i++){
+                if(!CanDispel(i))continue;
+                var center=phantoms[i].transform.position;float r=.56f-i*.09f+Mathf.Clamp(shotRadius,0,.24f);
+                if(SanityIllusionRules.HitsSphere(from.x,from.y,from.z,to.x,to.y,to.z,center.x,center.y,center.z,r))changed|=DispelPhantom(i);
+            }
+            return changed;
+        }
+        bool DispelPhantom(int index){
+            if(!CanDispel(index)||!game.Sanity.TryDispelPhantom(index))return false;
+            inkOrigin[index]=phantoms[index].transform.position;inkTime[index]=.56f;
+            for(int j=0;j<inkMotes.GetLength(1);j++){var mote=inkMotes[index,j];if(!mote)continue;mote.transform.position=inkOrigin[index];mote.transform.localScale=Vector3.one*.01f;mote.SetActive(true);}
+            phantoms[index].SetActive(false);illusionFocus.Reset();
+            // No score, loot, hit feedback, combat callbacks, or RNG draws.
+            if(game.Sanity.Stage!=2){foreach(var ghost in phantoms)if(ghost)ghost.SetActive(false);}
+            if(VisiblePhantoms==0){phantomShown=false;game.Audio.StopWhisper();}
+            return true;
+        }
+        void TickInk(float dt){
+            if(!phantomMaterial)return;
+            for(int i=0;i<inkTime.Length;i++){
+                if(inkTime[i]<=0)continue;inkTime[i]=Mathf.Max(0,inkTime[i]-dt);float t=1-inkTime[i]/.56f;
+                for(int j=0;j<inkMotes.GetLength(1);j++){
+                    var mote=inkMotes[i,j];if(!mote)continue;
+                    if(inkTime[i]<=0){mote.SetActive(false);continue;}
+                    float angle=j*2.399963f+i*.73f;
+                    mote.transform.position=inkOrigin[i]+new Vector3(Mathf.Cos(angle),.5f+j*.14f,Mathf.Sin(angle))*t*1.35f;
+                    mote.transform.localScale=Vector3.one*Mathf.Sin(t*Mathf.PI)*(.38f+j*.025f);
+                    mote.transform.localRotation=Quaternion.Euler(30+j*42,angle*57.3f+t*80,14+j*27);
+                }
+            }
+        }
+        // Called only by the scripted native smoke. Its setup contains no active enemies.
+        public bool VerifySmokePhantomInteractions(){
+            if(!game.SmokeMode||!VerifySmokePhantoms())return false;
+            game.Sanity.Hit(100);game.Sanity.Hit(100);
+            float before=game.Sanity.Value;int kills=game.Score.Kills,gems=game.Rules.Gems,xp=game.Rewards.Earned;
+            Vector3 center=phantoms[0].transform.position;
+            Vector3 direction=(center-game.Player.View.transform.position).normalized;
+            game.Pool.SpawnDagger(center-direction*1.1f,direction,false,1,false);
+            for(int i=0;i<5&&phantoms[0].activeSelf;i++)game.Pool.Tick(.05f);
+            if(phantoms[0].activeSelf||VisiblePhantoms!=1||inkTime[0]<=0||Mathf.Abs(game.Sanity.Value-before-SanityIllusionRules.Recovery)>.001f)return false;
+            var view=game.Player.View.transform;var saved=view.rotation;
+            view.rotation=Quaternion.LookRotation(phantoms[1].transform.position-view.position);
+            for(int i=0;i<8;i++)FocusPhantom(.05f);
+            bool early=phantoms[1].activeSelf;
+            for(int i=0;i<8;i++)FocusPhantom(.05f);
+            view.rotation=saved;
+            return early&&VisiblePhantoms==0&&inkTime[1]>0&&Mathf.Abs(game.Sanity.Value-before-2*SanityIllusionRules.Recovery)<.001f&&game.Score.Kills==kills&&game.Rules.Gems==gems&&game.Rewards.Earned==xp&&game.Pool.ActiveEnemies==0;
         }
         public bool VerifySmokePhantoms(){
             if(!game.SmokeMode||!phantomMaterial||VisiblePhantoms!=2||!game.Audio.Clip(Sfx.AbyssWhisper))return false;
@@ -500,7 +588,7 @@ namespace EmberArena
         }
         public bool VerifyArt()=>sky&&sky.shader.isSupported&&Width>=1280&&Height>=720;public static void Stretch(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
         void OnDestroy(){
-            if(phantomMaterial)Destroy(phantomMaterial);
+            if(phantomMaterial)Destroy(phantomMaterial);if(inkMaterial)Destroy(inkMaterial);
             if(curtain)Destroy(curtain.gameObject);
             if(veilMesh)Destroy(veilMesh);
             if(veil)Destroy(veil);

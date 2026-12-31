@@ -377,6 +377,17 @@ static class RulesTests
         Check(CombatBellRules.Stagger(false,false)==.6f&&CombatBellRules.Stagger(true,false)==0&&CombatBellRules.Stagger(false,true)==0,"armored foes are not stunlocked");
         Check(CombatBellRules.Mark(true,false)==4&&CombatBellRules.Mark(false,true)==4&&CombatBellRules.Mark(false,false)==0,"boss and elite mark only");
         Check(CombatBellRules.Amplify(.5f,4)==.625f&&CombatBellRules.Amplify(.5f,0)==.5f&&CombatBellRules.Amplify(0,4)==0,"mark amplifies accepted damage only");
+        var illusion=new SanityClock();for(int i=0;i<8;i++)illusion.Hit(100);
+        illusion.Advance(.05f,1f,true);Check(illusion.TakePulse()&&illusion.PhantomAvailable(0)&&illusion.PhantomAvailable(1),"pulse enables two bounded illusions");
+        float preDispel=illusion.Value;
+        Check(illusion.TryDispelPhantom(0)&&!illusion.TryDispelPhantom(0)&&!illusion.TryDispelPhantom(-1)&&!illusion.TryDispelPhantom(2)&&illusion.PhantomAvailable(1)&&Math.Abs(illusion.Value-preDispel-SanityIllusionRules.Recovery)<.001f,"one recovery per illusion");
+        var focus=new SanityIllusionFocus();for(int i=0;i<12;i++)Check(!focus.Advance(0,.05f),"focus requires duration");
+        Check(!focus.Advance(-1,.05f)&&!focus.Advance(0,.05f),"losing sight resets focus");
+        for(int i=0;i<13;i++)Check(!focus.Advance(0,.05f),"hold duration still bounded");
+        Check(focus.Advance(0,.05f),"focused look succeeds");
+        Check(SanityIllusionRules.CanFocus(.999f,8)&&!SanityIllusionRules.CanFocus(.999f,14)&&!SanityIllusionRules.CanFocus(.95f,8)&&!SanityIllusionRules.CanFocus(float.NaN,8),"gaze cone and range");
+        Check(SanityIllusionRules.HitsSphere(0,0,0,0,0,10,0,0,4,.7f)&&!SanityIllusionRules.HitsSphere(0,0,0,0,0,3,0,0,4,.7f)&&!SanityIllusionRules.HitsSphere(0,0,0,0,0,10,2,0,4,.7f),"actual segment not infinite ray or near miss");
+        Check(illusion.TryDispelPhantom(1)&&!illusion.TryDispelPhantom(1),"second phantom spends once");illusion.Reset();Check(!illusion.TryDispelPhantom(0),"reset clears phantom eligibility");
         var bellSanity=new SanityClock();bellSanity.SpendResonance();Check(bellSanity.Value==92,"ring has real sanity cost");
         for(int i=0;i<5;i++)combatBell.Kill(false);combatBell.Reset();Check(combatBell.Charge==0&&combatBell.Affected==0&&!combatBell.FeedbackActive(0),"bell reset");
         var expedition=new ExpeditionFlow();
@@ -687,6 +698,10 @@ static class RulesTests
         Check(!cleaned.Contains("android.permission.INTERNET")&&cleaned.Contains("android.permission.VIBRATE"),"offline manifest removes only internet permission");
         Check(System.Linq.Enumerable.Count(mx.Root.Elements("uses-permission"),x=>(string)x.Attribute(an+"name")=="android.permission.INTERNET"&&(string)x.Attribute(tools+"node")=="remove")==1&&mx.Root.Element("application").Element("activity")!=null,"launcher explicitly excludes lower-priority internet while preserving entry point");
         Check(EmberArena.Editor.OfflineAndroidManifest.Enforce(policy,true)==policy,"offline launcher enforcement is idempotent");
+        Check(ImpactDebrisRules.HoldSeconds(true,false)>.04f&&ImpactDebrisRules.HoldSeconds(false,true)==0f,"impact hold is visual and disabled in reduced motion");
+        Check(ImpactDebrisRules.Count(true,false,192)==19&&ImpactDebrisRules.Count(true,true,192)==12&&ImpactDebrisRules.Count(false,true,43)==3&&ImpactDebrisRules.Count(true,false,40)==0,"debris caps and spark reserve");
+        Check(ImpactDebrisRules.Rebound(-10f)>0&&ImpactDebrisRules.Rebound(-10f)<=2.4f&&ImpactDebrisRules.Rebound(-.3f)==0f,"debris rebounds and settles");
+        Check(ImpactDebrisRules.MaterialFamily(EnemyKind.SkullI)==0&&ImpactDebrisRules.MaterialFamily(EnemyKind.AbyssKnight)==1&&ImpactDebrisRules.MaterialFamily(EnemyKind.Wraith)==2,"debris families");
         Console.WriteLine("Echo transfer integrity, bounds and record validation PASS");
         Console.WriteLine("Bell timings, choices, charges and chronicle PASS");
         Console.WriteLine("Arena, events, relic, RNG, boss queue, controls, shop, stages, vitality, encounters, focus, evolutions, pacts, ultimates, elites, sanity, watchers, run diagnostics, living architecture and cathedral dressing PASS");

@@ -18,6 +18,7 @@ Shader "UI/EmberAbyss/CinematicGrade"
         _EmberHeat ("Ember Heat", Range(0,1)) = 0
         _OpenArena ("Open Arena", Float) = 0
         _OpenShadowGrade ("Open arena shadow strength", Range(0,1)) = 1
+        _SanityVeil ("Sanity veil",Range(0,1))=0
     }
 
     // URP pass port; retain the original Built-in subshader exactly for rollback.
@@ -55,7 +56,7 @@ Shader "UI/EmberAbyss/CinematicGrade"
 
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
-            float4 _MainTex_TexelSize; float4 _Color; float _HdrEnabled, _GradeStrength, _VignetteStrength, _BloomStrength, _AbyssTone, _EmberHeat, _OpenArena, _OpenShadowGrade;
+            float4 _MainTex_TexelSize; float4 _Color; float _HdrEnabled, _GradeStrength, _VignetteStrength, _BloomStrength, _AbyssTone, _EmberHeat, _OpenArena, _OpenShadowGrade, _SanityVeil;
             CBUFFER_END
 
             struct appdata_t
@@ -140,6 +141,10 @@ Shader "UI/EmberAbyss/CinematicGrade"
                 float2 centered = (i.uv - 0.5) * float2(min(aspect, 2.4), 1.0);
                 float edge = smoothstep(0.28, 0.92, dot(centered, centered));
                 color *= 1.0 - edge * _VignetteStrength * grade;
+                // Organic uneven peripheral shadow, no additional texture samples or camera distortion.
+                float ripple=0.035*sin(centered.x*13.0+centered.y*11.0+_Time.y*1.4);
+                float sanityEdge=smoothstep(.48,.95,dot(centered,centered)+ripple);
+                color*=1.0-sanityEdge*saturate(_SanityVeil)*.13;
 
                 return float4(saturate(color*i.color.rgb),i.color.a);
             }
@@ -191,7 +196,7 @@ Shader "UI/EmberAbyss/CinematicGrade"
             float _AbyssTone;
             float _EmberHeat;
             float _OpenArena;
-            float _OpenShadowGrade;
+            float _OpenShadowGrade, _SanityVeil;
 
             struct appdata_t
             {
@@ -275,6 +280,10 @@ Shader "UI/EmberAbyss/CinematicGrade"
                 float2 centered = (i.uv - 0.5) * float2(min(aspect, 2.4), 1.0);
                 float edge = smoothstep(0.28, 0.92, dot(centered, centered));
                 color *= 1.0 - edge * _VignetteStrength * grade;
+                // Organic uneven peripheral shadow, no additional texture samples or camera distortion.
+                float ripple=0.035*sin(centered.x*13.0+centered.y*11.0+_Time.y*1.4);
+                float sanityEdge=smoothstep(.48,.95,dot(centered,centered)+ripple);
+                color*=1.0-sanityEdge*saturate(_SanityVeil)*.13;
 
                 return float4(saturate(color*i.color.rgb),i.color.a);
             }

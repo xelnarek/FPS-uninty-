@@ -1155,6 +1155,16 @@ namespace EmberArena
     }
     // One recycled, unshadowed light for large impacts. Ordinary rapid hits do
     // not repeatedly illuminate the scene and reduced motion disables flashes.
+    // Cosmetic rigid-fragment budget: independent of combat clock and hitboxes.
+    public static class ImpactDebrisRules
+    {
+        public const float Floor=.09f,Gravity=15f,Restitution=.35f,Friction=.56f;
+        public static float HoldSeconds(bool heavy,bool reduced)=>reduced?0f:heavy?.045f:.025f;
+        public static int Count(bool boss,bool reduced,int free)=>Math.Min(Math.Max(0,free-40),boss?(reduced?12:19):(reduced?5:9));
+        public static float Rebound(float downward)=>downward<-.55f?Math.Min(2.4f,-downward*Restitution):0f;
+        public static int MaterialFamily(EnemyKind kind)=>kind==EnemyKind.SkullI||kind==EnemyKind.SkullII||kind==EnemyKind.Shatterling||kind==EnemyKind.BellPriest?0:
+            kind==EnemyKind.AbyssKnight||kind==EnemyKind.RuinHarbinger||kind==EnemyKind.Maw?1:2;
+    }
     public static class ImpactLightRules
     {
         public const float Duration=.16f;
@@ -1218,16 +1228,16 @@ namespace EmberArena
             var bytes=new byte[lengths[index]];Buffer.BlockCopy(data,offsets[index],bytes,0,bytes.Length);return bytes;
         }
     }
-    // Run-local pressure; phantoms are a visual cue, never targets or damage.
+    // Run-local pressure; phantoms are never combat targets or score sources.
     public sealed class SanityClock
     {
         public float Value {get;private set;}=100f;
         public int Stage=>Value<35f?2:Value<65f?1:0;
         public float MagnetScale=>Stage==2?.85f:1f;
         public float PhantomRemaining {get;private set;}
-        float untilPulse;bool pulse;
+        float untilPulse;bool pulse;int phantomMask;
         public void Reset(){Value=100f;ClearPhantoms();}
-        void ClearPhantoms(){PhantomRemaining=untilPulse=0;pulse=false;}
+        void ClearPhantoms(){PhantomRemaining=untilPulse=0;pulse=false;phantomMask=0;}
         void Change(float amount){
             Value=Math.Max(0f,Math.Min(100f,Value+amount));
             if(Stage!=2)ClearPhantoms();
@@ -1249,11 +1259,48 @@ namespace EmberArena
             if(Stage!=2)return;
             PhantomRemaining=Math.Max(0f,PhantomRemaining-dt);
             untilPulse-=dt;
-            if(untilPulse<=0f){untilPulse=6.5f;PhantomRemaining=2.4f;pulse=true;}
+            if(untilPulse<=0f){untilPulse=6.5f;PhantomRemaining=2.4f;pulse=true;phantomMask=3;}
+        }
+        public bool PhantomAvailable(int index)=>Stage==2&&PhantomRemaining>0&&index>=0&&index<SanityIllusionRules.Count&&(phantomMask&(1<<index))!=0;
+        public bool TryDispelPhantom(int index){
+            if(!PhantomAvailable(index))return false;
+            phantomMask&=~(1<<index);
+            Change(SanityIllusionRules.Recovery);return true;
         }
         public bool TakePulse(){bool result=pulse;pulse=false;return result;}
     }
 
+    // Fixed interaction budget; no RNG, profile, enemies, damage or score dependencies.
+    public static class SanityIllusionRules
+    {
+        public const int Count=2;
+        public const float Recovery=4f, FocusSeconds=.75f, FocusRange=12f, FocusDot=.989f;
+        static bool Finite(float value)=>!float.IsNaN(value)&&!float.IsInfinity(value);
+        public static bool CanFocus(float dot,float range)=>Finite(dot)&&Finite(range)&&range>0&&range<=FocusRange&&dot>=FocusDot;
+        // Closest point on the traveled segment, including the endpoints.
+        public static bool HitsSphere(float ax,float ay,float az,float bx,float by,float bz,float cx,float cy,float cz,float radius){
+            if(!Finite(radius)||radius<=0)return false;
+            float dx=bx-ax,dy=by-ay,dz=bz-az;
+            float len=dx*dx+dy*dy+dz*dz;
+            if(!Finite(len))return false;
+            float t=len>1e-8f?Math.Max(0,Math.Min(1,((cx-ax)*dx+(cy-ay)*dy+(cz-az)*dz)/len)):0;
+            float x=ax+dx*t-cx,y=ay+dy*t-cy,z=az+dz*t-cz;
+            return x*x+y*y+z*z<=radius*radius;
+        }
+    }
+    public sealed class SanityIllusionFocus
+    {
+        int target=-1;float held;
+        public void Reset(){target=-1;held=0;}
+        public bool Advance(int index,float dt){
+            if(index<0||index>=SanityIllusionRules.Count){Reset();return false;}
+            if(index!=target){target=index;held=0;}
+            if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return false;
+            held+=Math.Min(.05f,dt);
+            if(held+1e-5f<SanityIllusionRules.FocusSeconds)return false;
+            Reset();return true;
+        }
+    }
     // Visual progression of the beings beyond the arena; no combat or RNG dependencies.
     public static class WatcherRules
     {
