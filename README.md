@@ -1,5 +1,9 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.50.0 - Powtarzalny benchmark grafiki
+
+- Opcjonalny argument Windows -arena-benchmark <katalog> uruchamia kontrolowaną scenę renderowania z 22 uzbrojonymi bestiami i ruchomą kamerą, bez zapisu profilu. Trzy presety: High native, Ultra native i Ultra 2x. Cztery sekundy nagrzewania, osiem sekund próby, średni FPS, średni/p95/p99 czas klatki i opcjonalne pomiary GPU, JSON wraz z rzeczywistą rozdzielczością i urządzeniem. Wynik nie jest pomiarem całej gry.
+
 ## 1.49.0 - Głębia minerałów i oszczędniejsze światło
 
 - Materiał Ossified Stone: oryginalne mapy 2K albedo, normal i pakowane metal/AO/smoothness na gruzie katedry oraz zatopionych bramach. Android używa ograniczonego formatu ASTC. Makrozróżnicowanie bazaltu w światowej przestrzeni działa tylko w PC Ultra POM.

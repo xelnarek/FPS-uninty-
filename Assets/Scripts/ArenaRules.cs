@@ -115,6 +115,20 @@ namespace EmberArena
             return Tier==2?Math.Min(requested,30):Tier==1?Math.Min(requested,60):requested;
         }
     }
+    // Independent render benchmark statistics. No sorting/allocations during
+    // capture; sorting happens once after the measured interval.
+    public static class RenderBenchmarkRules {
+        public static bool Valid(double milliseconds)=>!double.IsNaN(milliseconds)&&!double.IsInfinity(milliseconds)&&milliseconds>0&&milliseconds<=10000;
+        public static double Percentile(double[] sorted,int count,double p){
+            if(sorted==null||count<1||count>sorted.Length||double.IsNaN(p)||p<0||p>1)return 0;
+            return sorted[Math.Max(0,Math.Min(count-1,(int)Math.Ceiling(count*p)-1))];
+        }
+        public static bool Summarize(double[] samples,int count,out double mean,out double p95,out double p99){
+            mean=p95=p99=0;if(samples==null||count<1||count>samples.Length)return false;
+            double sum=0;for(int i=0;i<count;i++){if(!Valid(samples[i]))return false;sum+=samples[i];}
+            Array.Sort(samples,0,count);mean=sum/count;p95=Percentile(samples,count,.95);p99=Percentile(samples,count,.99);return true;
+        }
+    }
     public enum ExpeditionPhase { Hunt,Boss,Portal,Complete }
     public enum ExpeditionRoute { Safe,Peril,Extract }
     // Run-local act controller; monotonic counters, one portal decision per boss.

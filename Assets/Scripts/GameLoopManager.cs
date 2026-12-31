@@ -134,7 +134,7 @@ namespace EmberArena
         void Awake()
         {
             Time.timeScale=1;state=State.Ready;Application.targetFrameRate=Application.isMobilePlatform?60:120;Rules=new ArenaRules();Relics=new RelicRules();Score=new RunScore();best=PlayerPrefs.GetFloat(BestKey,0);classicBest=PlayerPrefs.GetFloat(ClassicBestKey,0);
-            SmokeMode=Array.IndexOf(System.Environment.GetCommandLineArgs(),"-arena-smoke")>=0;
+            var launch=System.Environment.GetCommandLineArgs();SmokeMode=Array.IndexOf(launch,"-arena-smoke")>=0||Array.IndexOf(launch,"-arena-benchmark")>=0;
             Random=new ArenaRandom(NewRunSeed());PerkRandom=new ArenaRandom(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);
             if(!SmokeMode)LoadProfile();
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
@@ -151,7 +151,7 @@ namespace EmberArena
             Pool.PrewarmAll();initialized=true;Showcase.SetVisible(true);Showcase.Tick(0);Player.Hand.gameObject.SetActive(false);hud.Tick(0,best);Debug.Log("EMBER READY: arena + pools + HUD");
             var arguments=System.Environment.GetCommandLineArgs();int flag=Array.IndexOf(arguments,"-arena-smoke");
             if(flag>=0&&flag+1<arguments.Length){SmokeMode=true;Application.runInBackground=true;StartCoroutine(Smoke(arguments[flag+1]));}
-            else if(Array.IndexOf(arguments,"-skip-startup")<0)startup.Begin();
+            else {int benchmark=Array.IndexOf(arguments,"-arena-benchmark");if(benchmark>=0&&benchmark+1<arguments.Length){benchmarkActive=true;Application.runInBackground=true;StartCoroutine(RenderBenchmark(arguments[benchmark+1]));}else if(Array.IndexOf(arguments,"-skip-startup")<0)startup.Begin();}
         }
         // Gameplay clamps each frame to 50 ms. Slow software GPUs can take several
         // real seconds to advance a one-second spawn or cooldown.
@@ -162,6 +162,44 @@ namespace EmberArena
                 Debug.LogError("EMBER SMOKE FAIL: simulation stalled at "+GameTime+" before "+until+" state="+state);
                 Application.Quit(130);
             }
+        }
+        bool benchmarkActive;
+        [Serializable] sealed class RenderBenchRow {public string preset;public int width,height,frames,gpuSamples,enemyCount;public double meanMs,p95Ms,p99Ms,meanFps,gpuMeanMs;}
+        [Serializable] sealed class RenderBenchReport {public string version,gpu,graphicsApi;public int vramMB,displayWidth,displayHeight;public string scope="Scripted camera / 22 armed pooled enemies / render-only; not whole-game or mobile FPS";public RenderBenchRow[] rows;}
+        IEnumerator RenderBenchmark(string directory){
+            Directory.CreateDirectory(directory);Restart();Pool.ResetAll();director.Reset();GameTime=180;
+            Presentation.SetMode(0);Renderer.SetNightContext(true);Renderer.SetDarkness(1);Renderer.SetHdr(true);Player.ResetPlayer();Player.Hand.gameObject.SetActive(true);
+            Cursor.lockState=CursorLockMode.None;Cursor.visible=true;QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;
+
+            int expected=WaveBudget.Cap(180);var positions=new Vector3[expected];
+            // Fixed ring geometry: identical count and scene every run.
+            for(int i=0;i<expected;i++){
+                float angle=-1.24f+i*2.48f/(expected-1),radius=8.5f+(i%3)*3.2f;
+                positions[i]=new Vector3(Mathf.Sin(angle)*radius,1.3f+(i%2)*.3f,Mathf.Cos(angle)*radius);
+                var type=i%11==0?EnemyKind.AbyssStitcher:i%11==5?EnemyKind.RiftFission:i%3==0?EnemyKind.SkullII:EnemyKind.SkullI;if(!Pool.SpawnEnemy(type,positions[i])){Debug.LogError("EMBER BENCHMARK FAIL: spawn "+i);Application.Quit(62);yield break;}
+                var actor=Pool.EnemyForTacticalMap(i);for(int k=0;k<48&&!actor.Armed;k++)actor.Tick(.05f);actor.transform.position=positions[i];
+                if(!actor.Armed){Debug.LogError("EMBER BENCHMARK FAIL: materialization");Application.Quit(62);yield break;}
+            }
+            Physics.SyncTransforms();var report=new RenderBenchReport{version=Application.version,gpu=SystemInfo.graphicsDeviceName,graphicsApi=SystemInfo.graphicsDeviceType.ToString(),vramMB=SystemInfo.graphicsMemorySize,displayWidth=Screen.width,displayHeight=Screen.height,rows=new RenderBenchRow[3]};
+            var names=new[]{"High native","Ultra native","Ultra 2x supersampling"};var frame=new double[8192];var gpuTiming=new FrameTiming[1];
+            for(int preset=0;preset<3;preset++){
+                Renderer.SetQuality(preset==0?2:3);Renderer.SetDesktopResolution(preset==2?4:1);hud.Tick(GameTime,CurrentRecord);
+                float start=Time.realtimeSinceStartup,warmup=4f,measure=8f;int samples=0,gpuSamples=0;double gpuSum=0;
+                while(Time.realtimeSinceStartup-start<warmup+measure){
+                    float t=Time.realtimeSinceStartup-start;float phase=t*2*Mathf.PI/4f;
+                    Player.View.transform.position=new Vector3(Mathf.Sin(phase)*2.1f,1.8f+Mathf.Sin(phase*2)*.12f,0);
+                    Player.View.transform.rotation=Quaternion.Euler(-2,Mathf.Sin(phase)*26,0);
+                    FrameTimingManager.CaptureFrameTimings();yield return null;
+                    if(t<warmup)continue;double ms=Time.unscaledDeltaTime*1000d;
+                    if(samples>=frame.Length||!RenderBenchmarkRules.Valid(ms)){Debug.LogError("EMBER BENCHMARK FAIL: sample bounds");Application.Quit(63);yield break;}
+                    frame[samples++]=ms;
+                    if(FrameTimingManager.GetLatestTimings(1,gpuTiming)>0&&RenderBenchmarkRules.Valid(gpuTiming[0].gpuFrameTime)){gpuSum+=gpuTiming[0].gpuFrameTime;gpuSamples++;}
+                }
+                if(Pool.ActiveEnemies!=expected||!RenderBenchmarkRules.Summarize(frame,samples,out double mean,out double p95,out double p99)){Debug.LogError("EMBER BENCHMARK FAIL: sample set");Application.Quit(63);yield break;}
+                report.rows[preset]=new RenderBenchRow{preset=names[preset],width=Renderer.Width,height=Renderer.Height,frames=samples,enemyCount=expected,meanMs=mean,p95Ms=p95,p99Ms=p99,meanFps=1000/mean,gpuSamples=gpuSamples,gpuMeanMs=gpuSamples>0?gpuSum/gpuSamples:0};
+                Debug.Log("EMBER BENCHMARK ROW: "+JsonUtility.ToJson(report.rows[preset]));
+            }
+            File.WriteAllText(Path.Combine(directory,"render-benchmark.json"),JsonUtility.ToJson(report,true));Debug.Log("EMBER BENCHMARK PASS: 3 presets, 22 armed entities, no gameplay or profile changes");Application.Quit(0);
         }
         IEnumerator Smoke(string directory)
         {
@@ -1095,7 +1133,7 @@ namespace EmberArena
         }
         void Update()
         {
-            if(!initialized)return;
+            if(!initialized||benchmarkActive)return;
             if(!Playing&&Campaign!=null)ClearCampaignInput();
             if(startup.Active){startup.Tick(Time.unscaledDeltaTime);return;}
             Presentation.Refresh();
