@@ -168,8 +168,8 @@ namespace EmberArena
             }
         }
         bool benchmarkActive;
-        [Serializable] sealed class RenderBenchRow {public string preset;public int width,height,frames,gpuSamples,enemyCount;public double meanMs,p95Ms,p99Ms,meanFps,gpuMeanMs;}
-        [Serializable] sealed class RenderBenchReport {public string version,gpu,graphicsApi;public int vramMB,displayWidth,displayHeight,benchmarkCap=240;public string scope="Scripted camera / 22 armed pooled enemies / render-only; not whole-game or mobile FPS";public RenderBenchRow[] rows;}
+        [Serializable] sealed class RenderBenchRow {public string preset;public int width,height,frames,gpuSamples,enemyCount,renderedFrames;public double meanMs,p95Ms,p99Ms,meanFps,gpuMeanMs;}
+        [Serializable] sealed class RenderBenchReport {public string version,gpu,graphicsApi;public int vramMB,displayWidth,displayHeight,benchmarkCap=240;public string scope="Explicit camera render and one-pixel GPU readback / 22 armed pooled enemies / render-only, serialized GPU completion; not whole-game or mobile FPS";public RenderBenchRow[] rows;}
         IEnumerator RenderBenchmark(string directory){
             Directory.CreateDirectory(directory);Restart();Pool.ResetAll();director.Reset();GameTime=180;
             Presentation.SetMode(0);Renderer.SetNightContext(true);Renderer.SetDarkness(1);Renderer.SetHdr(true);Player.ResetPlayer();Player.Hand.gameObject.SetActive(true);
@@ -185,22 +185,22 @@ namespace EmberArena
                 if(!actor.Armed){Debug.LogError("EMBER BENCHMARK FAIL: materialization");Application.Quit(62);yield break;}
             }
             Physics.SyncTransforms();var report=new RenderBenchReport{version=Application.version,gpu=SystemInfo.graphicsDeviceName,graphicsApi=SystemInfo.graphicsDeviceType.ToString(),vramMB=SystemInfo.graphicsMemorySize,displayWidth=Screen.width,displayHeight=Screen.height,rows=new RenderBenchRow[3]};
-            var names=new[]{"High native","Ultra native","Ultra 2x supersampling"};var frame=new double[8192];var gpuTiming=new FrameTiming[1];
+            var names=new[]{"High native","Ultra native","Ultra 2x supersampling"};var frame=new double[8192];var gpuTiming=new FrameTiming[1];Player.View.enabled=false;
             for(int preset=0;preset<3;preset++){
-                Renderer.SetQuality(preset==0?2:3);Renderer.SetDesktopResolution(preset==2?4:1);hud.Tick(GameTime,CurrentRecord);
+                Renderer.SetQuality(preset==0?2:3);Renderer.SetDesktopResolution(preset==2?4:1);hud.Tick(GameTime,CurrentRecord);var activeTarget=Player.View.targetTexture;if(!activeTarget||!activeTarget.IsCreated()){Debug.LogError("EMBER BENCHMARK FAIL: target unavailable");Application.Quit(63);yield break;}var probe=new Texture2D(1,1,activeTarget.format==RenderTextureFormat.ARGBHalf?TextureFormat.RGBAHalf:TextureFormat.RGBA32,false,true);
                 var timer=System.Diagnostics.Stopwatch.StartNew();double previous=timer.Elapsed.TotalMilliseconds,captureStart=-1;int samples=0,gpuSamples=0;double gpuSum=0;
                 while(captureStart<0||timer.Elapsed.TotalMilliseconds-captureStart<8000){
                     float t=(float)timer.Elapsed.TotalSeconds;float phase=t*2*Mathf.PI/4f;
                     Player.View.transform.position=new Vector3(Mathf.Sin(phase)*2.1f,1.8f+Mathf.Sin(phase*2)*.12f,0);
                     Player.View.transform.rotation=Quaternion.Euler(-2,Mathf.Sin(phase)*26,0);
-                    FrameTimingManager.CaptureFrameTimings();yield return new WaitForEndOfFrame();
+                    if(Player.View.targetTexture!=activeTarget||!activeTarget.IsCreated()){Debug.LogError("EMBER BENCHMARK FAIL: target changed during sample");Application.Quit(63);yield break;}FrameTimingManager.CaptureFrameTimings();Player.View.Render();var priorTarget=RenderTexture.active;try{RenderTexture.active=activeTarget;probe.ReadPixels(new Rect(activeTarget.width/2,activeTarget.height/2,1,1),0,0,false);}finally{RenderTexture.active=priorTarget;}yield return new WaitForEndOfFrame();
                     double now=timer.Elapsed.TotalMilliseconds,ms=now-previous;previous=now;if(captureStart<0){if(now>=4000)captureStart=now;continue;}
                     if(!RenderBenchmarkRules.Valid(ms))continue;if(samples>=frame.Length){Debug.LogError("EMBER BENCHMARK FAIL: sample count "+samples+" ms="+ms);Application.Quit(63);yield break;}
                     frame[samples++]=ms;
                     if(FrameTimingManager.GetLatestTimings(1,gpuTiming)>0&&RenderBenchmarkRules.Valid(gpuTiming[0].gpuFrameTime)){gpuSum+=gpuTiming[0].gpuFrameTime;gpuSamples++;}
                 }
                 if(Pool.ActiveEnemies!=expected||!RenderBenchmarkRules.Summarize(frame,samples,out double mean,out double p95,out double p99)){Debug.LogError("EMBER BENCHMARK FAIL: sample set");Application.Quit(63);yield break;}
-                report.rows[preset]=new RenderBenchRow{preset=names[preset],width=Renderer.Width,height=Renderer.Height,frames=samples,enemyCount=expected,meanMs=mean,p95Ms=p95,p99Ms=p99,meanFps=1000/mean,gpuSamples=gpuSamples,gpuMeanMs=gpuSamples>0?gpuSum/gpuSamples:0};
+                Destroy(probe);report.rows[preset]=new RenderBenchRow{preset=names[preset],width=Renderer.Width,height=Renderer.Height,frames=samples,renderedFrames=samples,enemyCount=expected,meanMs=mean,p95Ms=p95,p99Ms=p99,meanFps=1000/mean,gpuSamples=gpuSamples,gpuMeanMs=gpuSamples>0?gpuSum/gpuSamples:0};
                 Debug.Log("EMBER BENCHMARK ROW: "+JsonUtility.ToJson(report.rows[preset]));
             }
             File.WriteAllText(Path.Combine(directory,"render-benchmark.json"),JsonUtility.ToJson(report,true));Debug.Log("EMBER BENCHMARK PASS: 3 presets, 22 armed entities, no gameplay or profile changes");Application.Quit(0);
