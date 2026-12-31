@@ -259,6 +259,25 @@ def build_cinder_golem():
         cube("Chest rune rail", (side * .50, -.44, 1.73), (.10, .09, .66), .025, (0, 0, side * .18))
     cylinder("Back furnace vent", (0, .47, 1.68), .34, .25, 12, (math.pi / 2, 0, 0))
 
+    # Layered impact armor, a visible furnace retainer and segmented feet.
+    cube("Cinder overlapping breastplate", (0, -.475, 1.98), (1.08, .14, .58), .08)
+    cube("Cinder throat gorget", (0, -.43, 2.37), (.82, .15, .22), .06)
+    cube("Cinder jaw guard", (0, -.43, 2.40), (.62, .14, .19), .045)
+    torus("Cinder furnace front retainer", (0, -.565, 1.56), .40, .045, (math.pi / 2, 0, 0))
+    for side in (-1, 1):
+        cube("Cinder shoulder facing", (side * .97, -.55, 2.13), (.58, .13, .43), .06,
+             (0, side * .10, side * .13))
+        cube("Cinder forearm shield", (side * 1.25, -.36, 1.30), (.50, .14, .36), .07,
+             (0, side * .08, 0))
+        torus("Cinder elbow seal", (side * 1.24, 0, 1.51), .34, .035)
+        cube("Cinder knee guard", (side * .43, -.36, .50), (.54, .13, .34), .06)
+        for toe in (-1, 0, 1):
+            cube("Cinder segmented toe", (side * .46 + toe * .19, -.30, .12),
+                 (.18, .22, .20), .03)
+    for index in range(5):
+        x = (index - 2) * .17
+        cube("Cinder chest rivet", (x, -.565, 1.98), (.055, .045, .075), .018)
+
 def build_ash_wisp():
     cone("Tattered lower shroud", (0, 0, .54), .24, .69, 1.02, 12)
     sphere("Spectral torso", (0, 0, 1.25), (.53, .42, .73), 18, 12)
@@ -276,6 +295,27 @@ def build_ash_wisp():
     for side in (-1, 1):
         poly_curve("Trailing wisp", [(side * .28, .10, .55), (side * .52, .12, .10), (side * .72, .05, -.34), (side * .95, -.04, -.58)], .055)
 
+    # A ribbed shroud, raised brow and layered cloth vanes give the wisp a
+    # stronger silhouette without adding skeletons or runtime components.
+    cube("Ash hood brow ridge", (0, -.51, 2.20), (.54, .10, .15), .035)
+    cone("Ash tapered chin", (0, -.47, 1.77), .19, .035, .34, 8)
+    torus("Ash reliquary collar", (0, -.03, 1.62), .47, .045, (math.pi / 2, 0, 0))
+    for index, z in enumerate((1.08, 1.30, 1.52)):
+        width = .30 + index * .035
+        poly_curve("Ash rib arch", [(-width, -.375, z), (-width * .65, -.425, z + .10),
+                                    (0, -.45, z + .14), (width * .65, -.425, z + .10),
+                                    (width, -.375, z)], .025)
+    for side in (-1, 1):
+        for index in range(3):
+            cone("Ash layered shroud vane",
+                 (side * (.28 + index * .12), .05 + index * .06, .48 - index * .18),
+                 .23 - index * .035, .018, .74 - index * .08, 8,
+                 (side * .20, side * (.28 + index * .08), side * .18))
+        cube("Ash wrist bracer", (side * .78, -.13, 1.08), (.27, .16, .20), .035,
+             (0, side * .16, side * .18))
+        cone("Ash outer talon", (side * 1.02, -.08, .69), .10, .008, .42, 8,
+             (0, side * .34, 0))
+
 def build_crossbow():
     cube("Crossbow central stock", (0, 0, .08), (.46, .58, 2.0), .13)
     cube("Upper rail", (0, -.03, .68), (.30, .44, 1.34), .055)
@@ -292,6 +332,20 @@ def build_crossbow():
         cube("Engraved stock band", (0, -.31, z), (.48, .045, .055), .012)
     sphere("Back sight", (0, .04, 1.14), (.14, .12, .18), 12, 8)
 
+    # A machined upper bridge, twin side rails and exposed adjustment hardware.
+    cube("Crossbow upper bridge", (0, -.30, 1.12), (.56, .13, .18), .035)
+    cube("Crossbow lower rail", (0, -.34, -.16), (.20, .10, .78), .03)
+    for side in (-1, 1):
+        cube("Crossbow side cheek", (side * .235, -.12, .25), (.11, .26, .86), .035,
+             (0, 0, side * .045))
+        cylinder("Crossbow bow axle", (side * 1.16, -.04, .88), .105, .32, 10,
+                 (math.pi / 2, 0, 0))
+        sphere("Crossbow axle cap", (side * 1.16, -.225, .88), (.105, .035, .105), 12, 8)
+        for z in (-.72, -.42, -.12, .18, .48):
+            sphere("Crossbow stock rivet", (side * .245, -.34, z), (.028, .025, .028), 8, 6)
+    for z in (.12, .28, .44, .60):
+        cube("Crossbow top rail tooth", (0, -.255, z), (.19, .09, .045), .012)
+
 def build_orb_focus():
     sphere("Focus core", (0, 0, 0), (.58, .58, .58), 24, 16)
     for rot in ((0, 0, 0), (math.pi / 2, 0, 0), (0, math.pi / 2, 0)):
@@ -301,6 +355,12 @@ def build_orb_focus():
         cone("Orb thorn", (.98 * math.cos(a), .98 * math.sin(a), .0), .14, .015, .40, 8,
              (0, .25 * math.sin(a), -a))
     cylinder("Orb pommel", (0, 0, -1.02), .25, .36, 10)
+    for i in range(8):
+        a = i * math.tau / 8
+        sphere("Orb cage jewel", (1.02 * math.cos(a), 1.02 * math.sin(a), .10),
+               (.095, .095, .095), 12, 8)
+        cone("Orb cage locking tooth", (.72 * math.cos(a), .72 * math.sin(a), .0),
+             .095, .018, .24, 8, (0, .18 * math.sin(a), -a))
 
 def build_lance_focus():
     cylinder("Lance haft", (0, 0, 0), .12, 3.10, 12)
@@ -311,6 +371,12 @@ def build_lance_focus():
     for side in (-1, 1):
         cone("Lance wing", (side * .28, 0, 1.42), .20, .015, .68, 8, (0, side * .65, 0))
     torus("Lance socket", (0, 0, 1.29), .24, .045)
+    sphere("Lance crown jewel", (0, -.035, 1.50), (.16, .12, .20), 14, 10)
+    for side in (-1, 1):
+        cube("Lance haft inlay", (side * .075, -.105, -.10), (.045, .025, 1.12), .012,
+             (0, side * .035, side * .035))
+        cone("Lance guard thorn", (side * .37, 0, 1.50), .105, .012, .40, 8,
+             (0, side * .65, side * .12))
 
 def build_star_focus():
     sphere("Star heart", (0, 0, 0), (.43, .43, .43), 20, 12)
@@ -321,6 +387,12 @@ def build_star_focus():
              (0, .15 * math.sin(a), -a))
         sphere("Star rivet", (.57 * math.cos(a), .57 * math.sin(a), .08), (.11, .11, .11), 10, 6)
     cylinder("Star pommel", (0, 0, -.80), .23, .30, 10)
+    for i in range(5):
+        a = i * math.tau / 5
+        sphere("Star halo jewel", (.78 * math.cos(a), .78 * math.sin(a), .04),
+               (.085, .085, .085), 12, 8)
+        cone("Star inner barb", (.57 * math.cos(a), .57 * math.sin(a), .06),
+             .085, .008, .30, 8, (0, .15 * math.sin(a), -a))
 
 def build_gate():
     cube("Gate left pier", (-3.65, 0, 2.0), (.98, 1.5, 4.0), .15)
