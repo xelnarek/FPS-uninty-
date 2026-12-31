@@ -41,7 +41,7 @@ function floor(){
  for(let i=0;i<N;i++)idx.push(0,1+(i+1)%N,1+i);
  return {p,norm,uv,idx,sourceSha:'procedural matching 36m radius',reordered:0,degenerate:0};
 }
-function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
+function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null,emission=null){
  const dir=path.join(out,name);fs.mkdirSync(dir,{recursive:true});
  const parts=[],views=[],accessors=[];let offset=0;
  const add=(arr,type,target,component,components)=>{
@@ -84,6 +84,13 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
   mat.normalTexture.scale=.65;
   imageInfo.push({role:'ao',filename,source:ao,sourceSha:sha(payload),sha:sha(payload)});
  }
+ if(emission){
+  const payload=fs.readFileSync(source(emission)),filename='emission.png';
+  fs.writeFileSync(path.join(dir,filename),payload);
+  const image=images.push({uri:filename})-1,tex=textures.push({sampler:0,source:image})-1;
+  mat.emissiveTexture={index:tex,texCoord:0};mat.emissiveFactor=[.85,.85,.85];
+  imageInfo.push({role:'emission',filename,source:emission,sourceSha:sha(payload),sha:sha(payload)});
+ }
  const binary=Buffer.concat(parts);fs.writeFileSync(path.join(dir,name+'.bin'),binary);
  const gltf={asset:{version:'2.0',generator:'Ember Abyss Unity source converter'},scene:0,scenes:[{nodes:[0]}],nodes:[{name,mesh:0}],meshes:[{name,primitives:[{attributes:{POSITION:position,NORMAL:n,TEXCOORD_0:u},indices:i,material:0}]}],materials:[mat],buffers:[{uri:name+'.bin',byteLength:binary.length}],bufferViews:views,accessors};
  if(images.length){gltf.images=images;gltf.textures=textures;gltf.samplers=[{wrapS:10497,wrapT:10497,minFilter:9987,magFilter:9729}];}
@@ -92,6 +99,7 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
 }
 const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/',threats='UnrealPrototype/SourceAssets/Threats159/';
 const focus=r+'BlenderFocus/';
+const organic='UnrealPrototype/SourceAssets/OrganicThreats/';
 const house='UnrealPrototype/SourceAssets/DarkHouse/';
 const specs=[
  ...['Joanna','Kluska','DarkCrossbow'].map(name=>['SM_'+name,decode(source(house+name+'.bytes')),
@@ -101,7 +109,8 @@ const specs=[
  ['SM_AbyssRimInlay',inlays(),pbr+'PatinatedBronze_Albedo.png',pbr+'PatinatedBronze_Normal.png',.55,.55,pbr+'PatinatedBronze_MetalAO_Smooth.png'],
  ['SM_AbyssArches',arches(),pbr+'OssifiedStone_Albedo.png',pbr+'OssifiedStone_Normal.png',.04,.78,pbr+'OssifiedStone_MetalAO_Smooth.png'],
  ['SM_RivenColumn',decode(source(world+'RivenColumn.bytes')),world+'RivenColumnAlbedo.jpg',world+'RivenColumnNormal.png',.08,.79],
- ...['Knight','Maw','Oracle'].map(name=>['SM_'+name,decode(source(enemies+name+'.bytes')),enemies+name+'Plating.jpg',enemies+name+'Normal.png',.18,.74]),
+ ...['Knight'].map(name=>['SM_'+name,decode(source(enemies+name+'.bytes')),enemies+name+'Plating.jpg',enemies+name+'Normal.png',.18,.74]),
+ ...['Maw','Oracle'].map(name=>['SM_'+name,decode(source(organic+name+'.bytes')),organic+name+'Albedo.jpg',organic+name+'Normal.png',.18,.65,organic+name+'Packed.png',null,organic+name+'Emission.png']),
  ...['BellPriest','Shatterling'].map(name=>['SM_'+name,decode(source(threats+name+'High.bytes')),threats+name+'Plating.jpg',threats+name+'Normal.png',.32,.56,threats+name+'Packed.png']),
  ...['Orb','Lance','Star'].map(name=>['SM_'+name,decode(source(focus+name+'High.bytes')),
      focus+'FocusAlbedo.png',focus+'FocusNormal.png',.64,.64,null,focus+'FocusAO.png'])

@@ -65,6 +65,7 @@ def verify_mesh(mesh, name, images):
             raise RuntimeError(f"{name}: missing material shader permutation {usage}")
     # Inspect the actual material interface (Interchange may create instances).
     roles = set()
+    srgb_textures = set()
     for texture in editing.get_material_used_textures(material):
         if not texture or not texture.get_path_name().startswith("/Game/Ember/"):
             continue
@@ -76,6 +77,7 @@ def verify_mesh(mesh, name, images):
             roles.add("normal")
         elif srgb:
             roles.add("base")
+            srgb_textures.add(texture.get_path_name())
         else:
             roles.add("mask")
             if compression != unreal.TextureCompressionSettings.TC_MASKS:
@@ -83,6 +85,8 @@ def verify_mesh(mesh, name, images):
     required = {"base", "normal"}
     if any(i["role"] in ("orm", "ao") for i in images):
         required.add("mask")
+    if any(i["role"] == "emission" for i in images) and len(srgb_textures) < 2:
+        raise RuntimeError(f"{name}: distinct emissive texture missing from imported material")
     if required - roles:
         raise RuntimeError(f"{name}: missing material inputs or wrong color space {sorted(required - roles)}")
     unreal.log(f"EMBER MATERIAL READY {name} roles={sorted(roles)} nanite={name in architecture}")

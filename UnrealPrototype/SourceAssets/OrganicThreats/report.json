@@ -1,0 +1,46 @@
+{
+  "Maw": {
+    "vertices": 8647,
+    "triangles": 14352,
+    "closed_edges": 21528,
+    "components": 39,
+    "volume": 0.262501,
+    "unityBounds": [
+      [
+        -0.54,
+        0.54
+      ],
+      [
+        -0.34,
+        0.35
+      ],
+      [
+        -0.455,
+        0.3671
+      ]
+    ],
+    "sha256": "4edb7d4a7d3fc7dcb1f80b7a9418b5b1c660d697cb4d67b329449ef5c31f79c4"
+  },
+  "Oracle": {
+    "vertices": 9229,
+    "triangles": 15636,
+    "closed_edges": 23454,
+    "components": 29,
+    "volume": 1.012289,
+    "unityBounds": [
+      [
+        -0.95,
+        0.8991
+      ],
+      [
+        -0.95,
+        0.93
+      ],
+      [
+        -0.8,
+        0.6139
+      ]
+    ],
+    "sha256": "cb28d0719d0248fa8b969ff8f3404fc20ac33929d40e09f06d3b51f1a2ccca83"
+  }
+}

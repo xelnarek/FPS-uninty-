@@ -5,12 +5,12 @@
 // for mouse hit tests, so scaling cannot diverge from interactive controls.
 namespace EmberFlow
 {
-enum class Screen { Intro, Main, Calling, Draft, Talents, Running, Paused, Results, Settings, Benchmark };
-enum class Command { None, Start, Choose, LevelUp, Tree, Resume, Retry, Settings, MainMenu, Quit, Back, Escape, Finish, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo };
-enum class Effect { None, Learn, AcceptGift, ResetRun, ResetMenu, RecordResult, Quit, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo };
+enum class Screen { Intro, Main, Calling, Draft, Talents, Running, Paused, Results, Settings, Benchmark, VideoConfirm };
+enum class Command { None, Start, Choose, LevelUp, Tree, Resume, Retry, Settings, MainMenu, Quit, Back, Escape, Finish, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo, WindowMode, ApplyVideo, ConfirmVideo, RevertVideo, AntiAliasing, HDROutput };
+enum class Effect { None, Learn, AcceptGift, ResetRun, ResetMenu, RecordResult, Quit, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo, WindowMode, ApplyVideo, ConfirmVideo, RevertVideo, AntiAliasing, HDROutput };
 
 constexpr int MenuCount(Screen P){
-    return P==Screen::Calling?4:P==Screen::Talents||P==Screen::Draft?3:P==Screen::Main?3:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?10:0;
+    return P==Screen::Calling?4:P==Screen::Talents||P==Screen::Draft?3:P==Screen::Main?3:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?14:P==Screen::VideoConfirm?2:0;
 }
 constexpr Command Item(Screen P,int I){
     if(I<0||I>=MenuCount(P))return Command::None;
@@ -19,7 +19,8 @@ constexpr Command Item(Screen P,int I){
         case Screen::Main: return I==0?Command::Start:I==1?Command::Settings:Command::Quit;
         case Screen::Paused: return I==0?Command::Resume:I==1?Command::Retry:I==2?Command::Settings:Command::MainMenu;
         case Screen::Results:return I==0?Command::Retry:I==1?Command::MainMenu:Command::Settings;
-        case Screen::Settings:return I==0?Command::Quality:I==1?Command::Sensitivity:I==2?Command::Fov:I==3?Command::FrameCap:I==4?Command::VSync:I==5?Command::Volume:I==6?Command::Resolution:I==7?Command::RenderScale:I==8?Command::Tempo:Command::Back;
+        case Screen::Settings:return I==0?Command::Quality:I==1?Command::Sensitivity:I==2?Command::Fov:I==3?Command::FrameCap:I==4?Command::VSync:I==5?Command::Volume:I==6?Command::WindowMode:I==7?Command::Resolution:I==8?Command::ApplyVideo:I==9?Command::RenderScale:I==10?Command::Tempo:I==11?Command::AntiAliasing:I==12?Command::HDROutput:Command::Back;
+        case Screen::VideoConfirm:return I==0?Command::ConfirmVideo:Command::RevertVideo;
         default:return Command::None;
     }
 }
@@ -42,6 +43,10 @@ constexpr float NextScale(float Current,float Minimum,float Maximum){
         if(Value>=Minimum&&Value<=Maximum&&Value>Current+.5f)return Value;
     return Maximum<67.f?Maximum:Minimum>67.f?Minimum:67.f;
 }
+constexpr float NextDisplayScale(float Current,float Minimum,float Maximum,bool SupportsSuper){
+    return SupportsSuper&&Current>=99.5f&&Current<124.5f?125.f:Current>=124.5f?NextScale(100.f,Minimum,Maximum):NextScale(Current,Minimum,Maximum);
+}
+constexpr int NextAA(int Current){return Current==2?3:2;}
 constexpr int NextQuality(int Current){return Current>=0&&Current<=3?NextIndex(Current,4,1):2;}
 struct State
 {
@@ -54,6 +59,7 @@ struct State
     constexpr Command Current()const{return Item(Page,Selected);}
     constexpr Effect Apply(Command C){
         if(Page==Screen::Benchmark)return Effect::None;
+        if(Page==Screen::VideoConfirm){if(C==Command::ConfirmVideo)return Effect::ConfirmVideo;if(C==Command::RevertVideo||C==Command::Escape)return Effect::RevertVideo;return Effect::None;}
         if(Page==Screen::Intro){
             if(C==Command::Escape)Page=Screen::Main;
             return Effect::None;
@@ -97,6 +103,10 @@ struct State
                 case Command::VSync:return Effect::VSync;
                 case Command::Volume:return Effect::Volume;
                 case Command::Resolution:return Effect::Resolution;
+                case Command::WindowMode:return Effect::WindowMode;
+                case Command::ApplyVideo:return Effect::ApplyVideo;
+                case Command::AntiAliasing:return Effect::AntiAliasing;
+                case Command::HDROutput:return Effect::HDROutput;
                 case Command::RenderScale:return Effect::RenderScale;
                 case Command::Tempo:return Effect::Tempo;
                 default:break;
@@ -126,7 +136,7 @@ constexpr Rect MenuRect(Screen P,int Index){
     if(P==Screen::Calling)return {26.f+Index*230.f,148.f,218.f,265.f};
     if(P==Screen::Talents||P==Screen::Draft)return {54.f+Index*292.f,148.f,268.f,265.f};
     if(P==Screen::Main)return {68.f,232.f+Index*58.f,310.f,45.f};
-    if(P==Screen::Settings)return {56.f,141.f+Index*32.f,368.f,29.f};
+    if(P==Screen::Settings){if(Index==11||Index==12)return {510.f,141.f+(Index-11)*35.f,394.f,29.f};return {56.f,139.f+(Index==13?11:Index)*27.f,368.f,25.f};}
     return {56.f,178.f+Index*56.f,368.f,48.f};
 }
 constexpr int Hit(Screen P,Viewport V,float MouseX,float MouseY){

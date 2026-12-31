@@ -2,7 +2,11 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "GenericPlatform/GenericApplication.h"
+#include "Widgets/SWindow.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/IConsoleManager.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -12,6 +16,48 @@
 
 namespace
 {
+EmberVideo::Size VideoSize(FIntPoint P){return {P.X,P.Y};}
+FIntPoint EngineSize(EmberVideo::Size P){return {P.X,P.Y};}
+EmberVideo::Mode VideoMode(EWindowMode::Type M){return M==EWindowMode::Fullscreen?EmberVideo::Mode::Exclusive:M==EWindowMode::Windowed?EmberVideo::Mode::Windowed:EmberVideo::Mode::Borderless;}
+EWindowMode::Type EngineMode(EmberVideo::Mode M){return M==EmberVideo::Mode::Exclusive?EWindowMode::Fullscreen:M==EmberVideo::Mode::Windowed?EWindowMode::Windowed:EWindowMode::WindowedFullscreen;}
+const TCHAR* ModeName(EmberVideo::Mode M){return M==EmberVideo::Mode::Exclusive?TEXT("PEŁNY EKRAN"):M==EmberVideo::Mode::Windowed?TEXT("OKNO"):TEXT("BEZ RAMEK");}
+struct VideoOptions{EmberVideo::Size Native;EmberVideo::Catalog Window,Exclusive;};
+VideoOptions FindVideoOptions(UGameUserSettings* Settings){
+    using namespace EmberVideo;
+    Catalog Raw;TArray<FIntPoint> Supported;
+    if(UKismetSystemLibrary::GetSupportedFullscreenResolutions(Supported))for(const auto& P:Supported)Raw.Add(VideoSize(P));
+    FDisplayMetrics Metrics;FDisplayMetrics::RebuildDisplayMetrics(Metrics);
+    const FMonitorInfo* Monitor=nullptr;
+    for(const auto& M:Metrics.MonitorInfo)if(M.bIsPrimary){Monitor=&M;break;}
+    if(!Monitor&&Metrics.MonitorInfo.Num())Monitor=&Metrics.MonitorInfo[0];
+    if(GEngine&&GEngine->GameViewport){
+        if(const auto Window=GEngine->GameViewport->GetWindow()){
+            const FVector2D Position=Window->GetPositionInScreen();const FVector2D WindowSize=Window->GetSizeInScreen();
+            const FVector2D Center=Position+WindowSize*.5;
+            for(const auto& M:Metrics.MonitorInfo){const auto& R=M.DisplayRect;
+                if(Center.X>=R.Left&&Center.X<R.Right&&Center.Y>=R.Top&&Center.Y<R.Bottom){Monitor=&M;break;}}
+        }
+    }
+    const Size Native=Monitor?Size{Monitor->NativeWidth,Monitor->NativeHeight}:Size{};
+    const Size Maximum=Monitor?VideoSize(Monitor->MaxResolution):Size{};
+    const Size Desktop{Metrics.PrimaryDisplayWidth,Metrics.PrimaryDisplayHeight};
+    const Size Limit=NativeLimit(Native,Maximum,Desktop,Raw);
+    VideoOptions Result;Result.Native=Valid(Native)?Native:Limit;
+    for(int I=0;I<Raw.Count;++I)Result.Exclusive.Add(Raw.Items[I],Limit);
+    // In exclusive mode Windows' current work area may shrink to the selected
+    // low mode. The monitor native dimensions remain the recovery bound.
+    Size WindowLimit={Result.Native.X-16,Result.Native.Y-72};
+    if(Monitor&&Settings&&VideoMode(Settings->GetFullscreenMode())!=Mode::Exclusive){
+        const auto& R=Monitor->WorkArea;const Size Work{R.Right-R.Left-16,R.Bottom-R.Top-48};
+        if(Valid(Work))WindowLimit=Work;
+    }
+    if(!Valid(WindowLimit))WindowLimit=Result.Native;
+    constexpr Size Common[]={{640,480},{800,600},{960,540},{1024,768},{1280,720},{1366,768},{1600,900},{1920,1080},{1920,1200},{2560,1080},{2560,1440},{3440,1440},{3840,2160}};
+    for(const auto P:Common)Result.Window.Add(P,WindowLimit);
+    for(int I=0;I<Raw.Count;++I)Result.Window.Add(Raw.Items[I],WindowLimit);
+    Result.Window.Add(WindowLimit,WindowLimit);
+    return Result;
+}
 const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek")};
 const TCHAR* Callings[]={TEXT("STRAŻNIK DZWONU"),TEXT("WIDZĄCA"),TEXT("POWRACAJĄCY"),TEXT("JOANNA Z RODU DARK")};
 const TCHAR* Gifts[]={TEXT("DANINA KRWI"),TEXT("GORĄCZKA"),TEXT("SKÓRA KATEDRY"),
@@ -38,10 +84,12 @@ void AEmberArenaMode::LoadControls()
     GConfig->GetFloat(TEXT("EmberInput"),TEXT("HorizontalFov"),CameraFov,GGameUserSettingsIni);
     GConfig->GetFloat(TEXT("EmberInput"),TEXT("Volume"),Volume,GGameUserSettingsIni);
     GConfig->GetFloat(TEXT("EmberInput"),TEXT("Tempo"),Tempo,GGameUserSettingsIni);
+    GConfig->GetBool(TEXT("EmberInput"),TEXT("SuperSample125"),bSuperSampleRequested,GGameUserSettingsIni);
     if(bNativeSmoke||(Tempo!=1.f&&Tempo!=1.1f&&Tempo!=1.2f))Tempo=1.f;
     Volume=FMath::IsFinite(Volume)?FMath::Clamp(Volume,0.f,1.f):.7f;
     Sensitivity=FMath::IsFinite(Sensitivity)?FMath::Clamp(Sensitivity,.6f,1.8f):1.f;
     CameraFov=FMath::IsFinite(CameraFov)?FMath::Clamp(CameraFov,85.f,115.f):95.f;
+    ApplyUserRenderScale();
 }
 void AEmberArenaMode::SaveControls()const
 {
@@ -50,6 +98,7 @@ void AEmberArenaMode::SaveControls()const
     GConfig->SetFloat(TEXT("EmberInput"),TEXT("HorizontalFov"),CameraFov,GGameUserSettingsIni);
     GConfig->SetFloat(TEXT("EmberInput"),TEXT("Volume"),Volume,GGameUserSettingsIni);
     GConfig->SetFloat(TEXT("EmberInput"),TEXT("Tempo"),Tempo,GGameUserSettingsIni);
+    GConfig->SetBool(TEXT("EmberInput"),TEXT("SuperSample125"),bSuperSampleRequested,GGameUserSettingsIni);
     GConfig->Flush(false,GGameUserSettingsIni);
 }
 void AEmberArenaMode::ApplyFlowInput(AEmberRunner* Runner)
@@ -103,57 +152,159 @@ void AEmberArenaMode::MenuClick()
     const int32 Hit=EmberFlow::Hit(Flow.Page,EmberFlow::Viewport(float(W),float(H)),X,Y);
     if(Hit>=0){Flow.Selected=Hit;HandleMenu(Flow.Current());}
 }
+float AEmberArenaMode::ActualRenderScale()const
+{
+    if(auto* C=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))){const float V=C->GetFloat();if(V>0.f)return V;}
+    if(auto* Settings=UGameUserSettings::GetGameUserSettings()){float N=0,Scale=100,Low=0,High=0;Settings->GetResolutionScaleInformationEx(N,Scale,Low,High);return Scale;}
+    return 100.f;
+}
+void AEmberArenaMode::ApplyUserRenderScale()
+{
+    auto* Settings=UGameUserSettings::GetGameUserSettings();auto* ScaleCVar=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
+    if(!Settings||!ScaleCVar)return;
+    if(bSuperSampleRequested&&Method&&Method->GetInt()==4&&!Settings->IsDynamicResolutionEnabled()){
+        // UGameUserSettings caps its normal scale. UE TSR separately accepts
+        // r.ScreenPercentage >100 for real supersampled scene rendering.
+        Settings->SetResolutionScaleValueEx(100.f);Settings->ApplyNonResolutionSettings();
+        ScaleCVar->Set(125.f,ECVF_SetByGameSetting);bOwnScreenPercentage=true;
+    }else if(bOwnScreenPercentage){
+        float N=0,Value=100,Low=0,High=0;Settings->GetResolutionScaleInformationEx(N,Value,Low,High);
+        ScaleCVar->Set(Value,ECVF_SetByGameSetting);
+    }
+}
+void AEmberArenaMode::CycleRenderScale()
+{
+    auto* Settings=UGameUserSettings::GetGameUserSettings();if(!Settings)return;
+    const auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
+    const bool Supported=Method&&Method->GetInt()==4&&!Settings->IsDynamicResolutionEnabled()&&IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+    float N=0,Value=100,Low=0,High=100;Settings->GetResolutionScaleInformationEx(N,Value,Low,High);
+    const float Current=bSuperSampleRequested?125.f:ActualRenderScale();
+    const float Next=EmberFlow::NextDisplayScale(Current,Low,High,Supported);
+    bSuperSampleRequested=Next>100.f;
+    Settings->SetResolutionScaleValueEx(bSuperSampleRequested?100.f:Next);Settings->ApplyNonResolutionSettings();
+    ApplyUserRenderScale();Settings->SaveSettings();SaveControls();
+}
+void AEmberArenaMode::SyncVideoDraft()
+{
+    auto* Settings=UGameUserSettings::GetGameUserSettings();if(!Settings){bVideoDraft=false;return;}
+    const auto Options=FindVideoOptions(Settings);
+    VideoDraft=EmberVideo::ForMode(VideoMode(Settings->GetFullscreenMode()),VideoSize(Settings->GetScreenResolution()),Options.Native,Options.Window,Options.Exclusive);
+    bVideoDraft=true;
+}
 void AEmberArenaMode::CancelResolution()
 {
     if(ConfirmUntil==0)return;
     ConfirmUntil=0;
     if(auto* Settings=UGameUserSettings::GetGameUserSettings()){
         Settings->RevertVideoMode();
+        // UE/window callbacks may change the confirmed settings while a mode
+        // is being applied. Restore our own prior *actual* viewport snapshot.
+        if(EmberVideo::Valid(VideoPrevious.Resolution)){
+            Settings->SetScreenResolution(EngineSize(VideoPrevious.Resolution));Settings->SetFullscreenMode(EngineMode(VideoPrevious.WindowMode));
+        }
         Settings->ApplyResolutionSettings(false);
+        Settings->SetResolutionScaleValueEx(VideoPriorScale);Settings->ApplyNonResolutionSettings();ApplyUserRenderScale();
     }
+    SyncVideoDraft();Flow.Page=EmberFlow::Screen::Settings;Flow.Selected=8;
 }
-
+void AEmberArenaMode::ConfirmResolution()
+{
+    if(ConfirmUntil<=0)return;
+    if(FPlatformTime::Seconds()>=ConfirmUntil){CancelResolution();return;}
+    if(auto* Settings=UGameUserSettings::GetGameUserSettings()){
+        int32 W=0,H=0;if(auto* PC=GetWorld()->GetFirstPlayerController())PC->GetViewportSize(W,H);
+        const EmberVideo::Size Actual{W,H};
+        if(!EmberVideo::Valid(Actual)||VideoMode(Settings->GetFullscreenMode())!=VideoDraft.WindowMode||
+            (VideoDraft.WindowMode!=EmberVideo::Mode::Borderless&&!(Actual==VideoDraft.Resolution))){CancelResolution();return;}
+        // Borderless always follows the true OS desktop viewport, not a stale request.
+        if(VideoDraft.WindowMode==EmberVideo::Mode::Borderless)Settings->SetScreenResolution(EngineSize(Actual));
+        Settings->ConfirmVideoMode();Settings->SaveSettings();
+    }
+    ConfirmUntil=0;SyncVideoDraft();Flow.Page=EmberFlow::Screen::Settings;Flow.Selected=8;
+}
+void AEmberArenaMode::SwitchWindowMode()
+{
+    auto* Settings=UGameUserSettings::GetGameUserSettings();if(!Settings)return;
+    if(!bVideoDraft)SyncVideoDraft();const auto Options=FindVideoOptions(Settings);
+    VideoDraft=EmberVideo::ForMode(EmberVideo::NextMode(VideoDraft.WindowMode,Options.Exclusive.Count>0),VideoDraft.Resolution,Options.Native,Options.Window,Options.Exclusive);
+}
 void AEmberArenaMode::SwitchResolution()
 {
-    auto* Settings=UGameUserSettings::GetGameUserSettings();
-    if(!Settings)return;
-    if(ConfirmUntil>0){
-        Settings->ConfirmVideoMode();
-        Settings->SaveSettings();
-        ConfirmUntil=0;
+    auto* Settings=UGameUserSettings::GetGameUserSettings();if(!Settings)return;
+    if(!bVideoDraft)SyncVideoDraft();const auto Options=FindVideoOptions(Settings);
+    if(VideoDraft.WindowMode==EmberVideo::Mode::Borderless){
+        VideoDraft=EmberVideo::ForMode(EmberVideo::Mode::Windowed,VideoDraft.Resolution,Options.Native,Options.Window,Options.Exclusive);
         return;
     }
-    const FIntPoint Current=Settings->GetScreenResolution();
-    const FIntPoint Desktop=Settings->GetDesktopResolution();
-    if(Desktop.X<=0||Desktop.Y<=0)return;
-    TArray<FIntPoint> Modes;
-    UKismetSystemLibrary::GetSupportedFullscreenResolutions(Modes);
-    Modes.RemoveAll([Desktop](const FIntPoint& Size){
-        if(Size.X<1280||Size.Y<720||Size.X>Desktop.X||Size.Y>Desktop.Y)return true;
-        return FMath::Abs(float(Size.X)/Size.Y-float(Desktop.X)/Desktop.Y)>.02f;
-    });
-    Modes.AddUnique(Desktop);
-    Modes.Sort([](const FIntPoint& A,const FIntPoint& B){return A.X==B.X?A.Y<B.Y:A.X<B.X;});
-    const int32 At=Modes.IndexOfByKey(Current);
-    const auto Next=At==INDEX_NONE?Desktop:Modes[(At+1)%Modes.Num()];
-    if(Next.X<=0||Next.Y<=0||Next==Current)return;
-    Settings->ConfirmVideoMode();
-    Settings->SetScreenResolution(Next);
-    Settings->SetFullscreenMode(Next==Desktop?EWindowMode::WindowedFullscreen:EWindowMode::Fullscreen);
-    Settings->ApplyResolutionSettings(false);
-    ConfirmUntil=FPlatformTime::Seconds()+15.;
+    VideoDraft=EmberVideo::CycleResolution(VideoDraft,Options.Native,Options.Window,Options.Exclusive);
 }
-
+void AEmberArenaMode::ApplyVideoDraft()
+{
+    auto* Settings=UGameUserSettings::GetGameUserSettings();if(!Settings||!bVideoDraft||ConfirmUntil>0)return;
+    const auto Options=FindVideoOptions(Settings);
+    VideoDraft=EmberVideo::ForMode(VideoDraft.WindowMode,VideoDraft.Resolution,Options.Native,Options.Window,Options.Exclusive);
+    if(!EmberVideo::Valid(VideoDraft.Resolution))return;
+    const FIntPoint Next=EngineSize(VideoDraft.Resolution);const EWindowMode::Type NextMode=EngineMode(VideoDraft.WindowMode);
+    if(Settings->GetScreenResolution()==Next&&Settings->GetFullscreenMode()==NextMode)return;
+    float Normalized=0,Low=0,High=0;
+    Settings->GetResolutionScaleInformationEx(Normalized,VideoPriorScale,Low,High);
+    int32 PreviousW=0,PreviousH=0;if(auto* PC=GetWorld()->GetFirstPlayerController())PC->GetViewportSize(PreviousW,PreviousH);
+    EWindowMode::Type PreviousMode=Settings->GetFullscreenMode();
+    if(GEngine&&GEngine->GameViewport){if(const auto Window=GEngine->GameViewport->GetWindow())PreviousMode=Window->GetWindowMode();}
+    VideoPrevious={VideoMode(PreviousMode),{PreviousW,PreviousH}};
+    if(!EmberVideo::Valid(VideoPrevious.Resolution))VideoPrevious.Resolution=VideoSize(Settings->GetScreenResolution());
+    if(!EmberVideo::Valid(VideoPrevious.Resolution))return;
+    Settings->SetScreenResolution(EngineSize(VideoPrevious.Resolution));Settings->SetFullscreenMode(EngineMode(VideoPrevious.WindowMode));
+    Settings->ConfirmVideoMode(); // Snapshot the actually active previous mode.
+    Settings->SetScreenResolution(Next);Settings->SetFullscreenMode(NextMode);
+    Settings->ApplyResolutionSettings(false);
+    Settings->SetResolutionScaleValueEx(VideoPriorScale);Settings->ApplyNonResolutionSettings();ApplyUserRenderScale();
+    ConfirmUntil=FPlatformTime::Seconds()+15.;Flow.Page=EmberFlow::Screen::VideoConfirm;Flow.Selected=1; // default to safe revert
+}
+// Explicit Development-only smoke, never called in an ordinary run. Test
+// windowed modes only so hardware desktop/exclusive settings aren't altered.
+bool AEmberArenaMode::PrepareVideoSmoke()
+{
+    auto* Settings=UGameUserSettings::GetGameUserSettings();auto* PC=GetWorld()->GetFirstPlayerController();if(!Settings||!PC||!GEngine||!GEngine->GameViewport)return false;
+    const auto Window=GEngine->GameViewport->GetWindow();if(!Window||Window->GetWindowMode()!=EWindowMode::Windowed)return false;
+    int32 W=0,H=0;PC->GetViewportSize(W,H);VideoSmokeOriginal={EmberVideo::Mode::Windowed,{W,H}};
+    if(!EmberVideo::Valid(VideoSmokeOriginal.Resolution))return false;
+    Settings->SetFullscreenMode(EWindowMode::Windowed);Settings->SetScreenResolution(EngineSize(VideoSmokeOriginal.Resolution));
+    float Normal=0,Low=0,High=0;Settings->GetResolutionScaleInformationEx(Normal,VideoSmokeScale,Low,High);VideoSmokeScale=ActualRenderScale();
+    // Explicit test-only settings snapshot. Never toggle HDR output automatically.
+    const bool PriorSuper=bSuperSampleRequested;const float OldNormalScale=Settings->GetResolutionScaleNormalized();
+    const auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
+    if(Method&&Method->GetInt()==4&&!Settings->IsDynamicResolutionEnabled()){
+        bSuperSampleRequested=true;ApplyUserRenderScale();
+        if(FMath::Abs(ActualRenderScale()-125.f)>.5f){bSuperSampleRequested=PriorSuper;Settings->SetResolutionScaleNormalized(OldNormalScale);Settings->ApplyNonResolutionSettings();ApplyUserRenderScale();return false;}
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE TSR PASS: output=%dx%d r.ScreenPercentage=%.0f requested_scene=%dx%d"),W,H,ActualRenderScale(),FMath::RoundToInt(W*1.25f),FMath::RoundToInt(H*1.25f));
+    }
+    bSuperSampleRequested=PriorSuper;Settings->SetResolutionScaleNormalized(OldNormalScale);Settings->ApplyNonResolutionSettings();ApplyUserRenderScale();
+    if(FMath::Abs(ActualRenderScale()-VideoSmokeScale)>.5f)return false;
+    UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE HDR STATUS supported=%d enabled=%d"),Settings->SupportsHDRDisplayOutput(),Settings->IsHDREnabled());
+    const auto Options=FindVideoOptions(Settings);if(Options.Window.Count<2)return false;
+    VideoSmokeTarget=EmberVideo::ForMode(EmberVideo::Mode::Windowed,VideoSmokeOriginal.Resolution,Options.Native,Options.Window,Options.Exclusive);
+    if(VideoSmokeTarget==VideoSmokeOriginal)VideoSmokeTarget=EmberVideo::CycleResolution(VideoSmokeTarget,Options.Native,Options.Window,Options.Exclusive);
+    if(VideoSmokeTarget==VideoSmokeOriginal||VideoSmokeTarget.WindowMode!=EmberVideo::Mode::Windowed)return false;
+    VideoDraft=VideoSmokeTarget;bVideoDraft=true;HandleMenu(EmberFlow::Command::ApplyVideo);
+    return Flow.Page==EmberFlow::Screen::VideoConfirm&&ConfirmUntil>FPlatformTime::Seconds();
+}
+bool AEmberArenaMode::VerifyVideoSmoke(bool bTarget)const
+{
+    auto* Settings=UGameUserSettings::GetGameUserSettings();auto* PC=GetWorld()->GetFirstPlayerController();if(!Settings||!PC)return false;
+    int32 W=0,H=0;PC->GetViewportSize(W,H);float N=0,Scale=0,L=0,U=0;Settings->GetResolutionScaleInformationEx(N,Scale,L,U);
+    const auto Expected=bTarget?VideoSmokeTarget:VideoSmokeOriginal;
+    const bool Matches=EmberVideo::Selection{VideoMode(Settings->GetFullscreenMode()),{W,H}}==Expected&&FMath::Abs(ActualRenderScale()-VideoSmokeScale)<.5f;
+    UE_LOG(LogTemp,Display,TEXT("EMBER VIDEO CHECK target=%d actual=%dx%d mode=%d scale=%.2f expected=%dx%d mode=%d scale=%.2f settings=%dx%d confirmed=%dx%d"),int32(bTarget),W,H,int32(VideoMode(Settings->GetFullscreenMode())),ActualRenderScale(),Expected.Resolution.X,Expected.Resolution.Y,int32(Expected.WindowMode),VideoSmokeScale,Settings->GetScreenResolution().X,Settings->GetScreenResolution().Y,Settings->GetLastConfirmedScreenResolution().X,Settings->GetLastConfirmedScreenResolution().Y);
+    return Matches;
+}
+void AEmberArenaMode::RestoreVideoSmokeDraft(){VideoDraft=VideoSmokeOriginal;bVideoDraft=true;HandleMenu(EmberFlow::Command::ApplyVideo);}
 void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
 {
     if(BenchmarkCount)return;
     auto* PC=GetWorld()->GetFirstPlayerController();
     auto* Runner=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Runner)return;
-    if(ConfirmUntil>0&&Command!=EmberFlow::Command::Resolution){
-        CancelResolution();
-        if(Command==EmberFlow::Command::Escape)return;
-    }
     const auto Before=Flow.Page;
     const int32 Pick=Flow.Selected;
     const auto Effect=Flow.Apply(Command);
@@ -163,14 +314,17 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
     auto* Settings=UGameUserSettings::GetGameUserSettings();
     switch(Effect){
         case EmberFlow::Effect::Resolution:SwitchResolution();break;
-        case EmberFlow::Effect::RenderScale:
-            if(Settings){
-                float Normalized=0,Value=0,Low=0,High=0;
-                Settings->GetResolutionScaleInformationEx(Normalized,Value,Low,High);
-                Settings->SetResolutionScaleValueEx(EmberFlow::NextScale(Value,Low,High));
-                Settings->ApplyNonResolutionSettings();Settings->SaveSettings();
-            }
-            break;
+        case EmberFlow::Effect::WindowMode:SwitchWindowMode();break;
+        case EmberFlow::Effect::ApplyVideo:ApplyVideoDraft();break;
+        case EmberFlow::Effect::ConfirmVideo:ConfirmResolution();break;
+        case EmberFlow::Effect::RevertVideo:CancelResolution();break;
+        case EmberFlow::Effect::RenderScale:CycleRenderScale();break;
+        case EmberFlow::Effect::AntiAliasing:
+            if(Settings){Settings->SetAntiAliasingQuality(EmberFlow::NextAA(Settings->GetAntiAliasingQuality()));Settings->ApplyNonResolutionSettings();ApplyUserRenderScale();Settings->SaveSettings();}break;
+        case EmberFlow::Effect::HDROutput:
+            if(Settings&&Settings->SupportsHDRDisplayOutput()){
+                Settings->EnableHDRDisplayOutput(!Settings->IsHDREnabled(),FMath::Clamp(Settings->GetMaximumHDRDisplayNits(),400,2000));Settings->SaveSettings();
+            }break;
         case EmberFlow::Effect::Tempo:
             Tempo=Tempo<1.05f?1.1f:Tempo<1.15f?1.2f:1.f;SaveControls();break;
         case EmberFlow::Effect::Volume:
@@ -198,7 +352,9 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
         case EmberFlow::Effect::Sensitivity:Sensitivity=EmberFlow::CycleValue(Sensitivity,EmberFlow::Sensitivities,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
         case EmberFlow::Effect::Fov:CameraFov=EmberFlow::CycleValue(CameraFov,EmberFlow::Fovs,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
         case EmberFlow::Effect::Quality:
-            if(Settings){const int32 Q=Settings->GetOverallScalabilityLevel();Settings->SetOverallScalabilityLevel(EmberFlow::NextQuality(Q));Settings->ApplySettings(false);Settings->SaveSettings();}
+            if(Settings){const float PriorScale=ActualRenderScale();const int32 Q=Settings->GetOverallScalabilityLevel();Settings->SetOverallScalabilityLevel(EmberFlow::NextQuality(Q));
+                // Quality presets must not silently lower the independently chosen render resolution.
+                Settings->SetResolutionScaleValueEx(FMath::Min(PriorScale,100.f));Settings->ApplySettings(false);ApplyUserRenderScale();Settings->SaveSettings();}
             break;
         case EmberFlow::Effect::FrameCap:
             if(Settings){Settings->SetFrameRateLimit(EmberFlow::CycleValue(Settings->GetFrameRateLimit(),EmberFlow::FrameCaps,1));Settings->ApplyNonResolutionSettings();Settings->SaveSettings();}
@@ -208,24 +364,34 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
             break;
         default:break;
     }
+    if(Before!=Flow.Page&&Flow.Page==EmberFlow::Screen::Settings)SyncVideoDraft();
     if(Before!=Flow.Page||Effect==EmberFlow::Effect::ResetRun||Effect==EmberFlow::Effect::ResetMenu||Effect==EmberFlow::Effect::Quality||Effect==EmberFlow::Effect::FrameCap||Effect==EmberFlow::Effect::VSync)ApplyFlowInput(Runner);
 }
 FString AEmberArenaMode::MenuLabel(EmberFlow::Command Command,int32 Index)const
 {
     auto* Settings=UGameUserSettings::GetGameUserSettings();
     switch(Command){
-        case EmberFlow::Command::Resolution:{
-            if(!Settings)return TEXT("ROZDZIELCZOŚĆ / N/D");
-            const FIntPoint Size=Settings->GetScreenResolution();
-            if(ConfirmUntil>0)return FString::Printf(TEXT("ZACHOWAJ %d x %d ?  [%d s]"),Size.X,Size.Y,FMath::CeilToInt32(ConfirmUntil-FPlatformTime::Seconds()));
-            return FString::Printf(TEXT("ROZDZIELCZOŚĆ / %d x %d"),Size.X,Size.Y);
-        }
+        case EmberFlow::Command::WindowMode:return bVideoDraft?FString::Printf(TEXT("TRYB / %s"),ModeName(VideoDraft.WindowMode)):TEXT("TRYB / N/D");
+        case EmberFlow::Command::Resolution:
+            if(!bVideoDraft)return TEXT("ROZDZIELCZOŚĆ / N/D");
+            if(VideoDraft.WindowMode==EmberVideo::Mode::Borderless)return TEXT("ROZDZIELCZOŚĆ / AUTO (PULPIT)");
+            return FString::Printf(TEXT("ROZDZIELCZOŚĆ / %d x %d"),VideoDraft.Resolution.X,VideoDraft.Resolution.Y);
+        case EmberFlow::Command::ApplyVideo:return TEXT("ZASTOSUJ TRYB I ROZDZIELCZOŚĆ");
+        case EmberFlow::Command::ConfirmVideo:return FString::Printf(TEXT("ZACHOWAJ [%d s]"),FMath::Max(0,FMath::CeilToInt32(ConfirmUntil-FPlatformTime::Seconds())));
+        case EmberFlow::Command::RevertVideo:return TEXT("COFNIJ ZMIANY");
         case EmberFlow::Command::RenderScale:{
             if(!Settings)return TEXT("SKALA TSR / N/D");
-            float Normalized=0,Value=0,Low=0,High=0;
-            Settings->GetResolutionScaleInformationEx(Normalized,Value,Low,High);
-            return FString::Printf(TEXT("SKALA TSR / %.0f%%"),Value);
+            const float Actual=ActualRenderScale();
+            if(bSuperSampleRequested&&Actual<124.f)return FString::Printf(TEXT("TSR / %.0f%% (125 NIEAKTYWNE)"),Actual);
+            return FString::Printf(TEXT("SKALA TSR / %.0f%%%s"),Actual,Actual>100.f?TEXT(" SUPERSAMPLING"):TEXT(""));
         }
+        case EmberFlow::Command::AntiAliasing:{
+            if(!Settings)return TEXT("AA / N/D");const auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
+            const auto* Quality=IConsoleManager::Get().FindConsoleVariable(TEXT("sg.AntiAliasingQuality"));const int32 Q=Quality?Quality->GetInt():Settings->GetAntiAliasingQuality();
+            return FString::Printf(TEXT("%s / %s"),Method&&Method->GetInt()==4?TEXT("TSR AA"):TEXT("AA"),GraphicsName(Q));
+        }
+        case EmberFlow::Command::HDROutput:
+            return !Settings||!Settings->SupportsHDRDisplayOutput()?TEXT("HDR / NIEDOSTĘPNY (SDR ACES)"):Settings->IsHDREnabled()?TEXT("HDR / WŁ."):TEXT("HDR / WYŁ. (SDR ACES)");
         case EmberFlow::Command::Tempo:return FString::Printf(TEXT("TEMPO WALKI / %.0f%%"),100.f*Tempo);
         case EmberFlow::Command::Volume:return FString::Printf(TEXT("DŹWIĘK / %.0f%%"),100.f*Volume);
         case EmberFlow::Command::Choose:
@@ -479,7 +645,7 @@ void AEmberArenaHud::DrawHUD()
     }
     Plate(32,32,418,476,Ink);Rule(56,62,368,Gold);
     Center(TEXT("EMBER ABYSS"),{56.f,71.f,368.f,42.f},1.6f,Gold,Large);
-    const TCHAR* Subtitle=Flow.Page==EmberFlow::Screen::Paused?TEXT("PRÓBA WSTRZYMANA"):
+    const TCHAR* Subtitle=Flow.Page==EmberFlow::Screen::VideoConfirm?TEXT("POTWIERDŹ OBRAZ"):Flow.Page==EmberFlow::Screen::Paused?TEXT("PRÓBA WSTRZYMANA"):
         Flow.Page==EmberFlow::Screen::Results?TEXT("OTCHŁAŃ CIĘ POCHŁONĘŁA"):TEXT("USTAWIENIA PC");
     Text(Subtitle,56,117,.85f,Ivory,368);
     float MouseX=0,MouseY=0;const int32 Hover=PC->GetMousePosition(MouseX,MouseY)?EmberFlow::Hit(Flow.Page,V,MouseX,MouseY):-1;
@@ -493,10 +659,16 @@ void AEmberArenaHud::DrawHUD()
     // A real stage and live session data, not a feature list over a render lab.
     Plate(488,322,438,154,Ink);Rule(510,349,394,Gold);
     Text(Flow.Page==EmberFlow::Screen::Results?TEXT("WYNIK PRÓBY"):TEXT("ARENA OTCHŁANI"),510,329,.9f,Gold,394);
-    if(Flow.Page==EmberFlow::Screen::Settings){
-        Text(TEXT("TSR 100% renderuje w pełnej rozdzielczości."),510,360,.9f,Ivory,394);
-        Text(TEXT("Niższa skala zmniejsza obciążenie GPU."),510,393,.9f,Ice,394);
-        Text(TEXT("Rozdzielczość zatwierdź ponownie w 15 s."),510,427,.8f,Muted,394);
+    if(Flow.Page==EmberFlow::Screen::Settings||Flow.Page==EmberFlow::Screen::VideoConfirm){
+        int32 ActualW=0,ActualH=0;PC->GetViewportSize(ActualW,ActualH);
+        Text(FString::Printf(TEXT("AKTYWNY WIDOK / %d x %d"),ActualW,ActualH),510,360,.9f,Ivory,394);
+        if(Flow.Page==EmberFlow::Screen::VideoConfirm){
+            Text(TEXT("Brak potwierdzenia cofnie zmiany."),510,393,.95f,Gold,394);
+            Text(TEXT("Zachowaj lub ESC, aby cofnac."),510,427,.8f,Muted,394);
+        }else{
+            Text(TEXT("Wybierz tryb, rozmiar i ZASTOSUJ."),510,393,.9f,Ice,394);
+            Text(TEXT("TSR to skala renderowania, nie ekranu."),510,427,.8f,Muted,394);
+        }
     }else{
         Text(FString::Printf(TEXT("CZAS %.1f s   /   FALA %d"),G->Age,G->Wave),510,358,1.0f,Ivory,394);
         Text(FString::Printf(TEXT("POKONANI %d   /   ŻYCIE %.0f"),R->Kills,R->Health),510,391,.95f,Ice,394);

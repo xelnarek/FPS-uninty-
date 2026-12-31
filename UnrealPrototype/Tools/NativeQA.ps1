@@ -15,6 +15,7 @@ param(
     [string]$SharedDdcPath,
     [string]$QaPolicyParentDir,
     [switch]$UseStagedAssets,
+    [switch]$VideoSmoke,
     [switch]$DevelopmentPreview,
     [switch]$Execute
 )
@@ -269,14 +270,17 @@ try{
         'Smoke'{
             $null=Read-Evidence 'import';Assert-Imported
             $log=New-Log 'smoke'
-            Run-Editor @($project,$map,'-game','-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=120','-nosplash') $log
+            $smokeArgs=@($project,$map,'-game','-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=120','-nosplash')
+            if($VideoSmoke){$smokeArgs+='-EmberVideoSmoke'}
+            Run-Editor $smokeArgs $log
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
             if($contents -notmatch 'EMBER ABYSS ART READY' -or $contents -notmatch 'EMBER ENEMY ASSETS READY'){throw 'Missing imported-art runtime markers'}
             foreach($marker in @('EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19')){
                 if(!$contents.Contains($marker)){throw "Missing smoke marker: $marker"}
             }
             foreach($marker in @('EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS')){if($contents -notmatch $marker){throw "Missing native check: $marker"}}
-            Save-Evidence 'smoke' @{pass=$true;log=$log;resolution="$ResX x $ResY"}
+            if($VideoSmoke){foreach($marker in @('EMBER NATIVE VIDEO PASS','EMBER NATIVE TSR PASS','EMBER NATIVE HDR STATUS')){if(!$contents.Contains($marker)){throw "Missing native video marker: $marker"}}}
+            Save-Evidence 'smoke' @{pass=$true;log=$log;resolution="$ResX x $ResY";videoSmoke=[bool]$VideoSmoke}
         }
         'Benchmark'{
             $null=Read-Evidence 'smoke';Assert-Imported

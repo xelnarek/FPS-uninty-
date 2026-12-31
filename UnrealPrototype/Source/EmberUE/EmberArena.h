@@ -1,9 +1,11 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Math/RandomStream.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "EmberFlow.h"
+#include "EmberVideoModes.h"
 #include "EmberRun.h"
 #include "EmberPressure.h"
 #include "EmberEnemyRules.h"
@@ -22,6 +24,7 @@ struct FEmberSpark
 {
     FVector Start=FVector::ZeroVector,Velocity=FVector::ZeroVector;
     float Age=0,Duration=0;
+    bool bDeath=false;
 };
 class UMaterialInstanceDynamic;
 class USoundWave;
@@ -69,6 +72,9 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Relic;
     UPROPERTY() TObjectPtr<UPointLightComponent> PulseGlow;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BoltMeshes;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> TrailMeshes;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ImpactMeshes;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> TrailInks;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Core;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Flames;
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Weapons;
@@ -88,11 +94,18 @@ private:
     void TickBolts(float Dt);
     void SetupMagic();
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Sparks;
+    struct FImpactVisual { float Age=0,Duration=0,Radius=0; };
+    static constexpr int32 ImpactCount=8;
+    FImpactVisual ImpactVisuals[ImpactCount];
+    int32 ImpactIndex=0;
+    FRandomStream VisualRandom{94107};
+    void ShowImpact(const FVector& Point,const FVector& Normal,EmberRun::Focus Kind,bool Enemy,bool Death);
+    void ResetMagicVisuals();
     static constexpr int32 SparkCount=48;
     FEmberSpark Particles[SparkCount];
     int32 SparkIndex=0;
     float Kickback=0,BaseFov=95.f;
-    void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed);
+    void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed,bool bDeath=false);
     void TickSparks(float Dt);
     float NextPulse=0.f, GlowUntil=0.f;
     bool bFallen=false; bool bPulseHeld=false; bool bFlowActive=true;
@@ -186,7 +199,18 @@ private:
     void MixAudio(AEmberRunner* Runner);
     float Sensitivity=1.f, CameraFov=95.f;
     double ConfirmUntil=0;
+    EmberVideo::Selection VideoDraft{},VideoPrevious{};
+    bool bVideoDraft=false;
+    float VideoPriorScale=100.f;
+    bool bSuperSampleRequested=false,bOwnScreenPercentage=false;
+    void ApplyUserRenderScale();
+    void CycleRenderScale();
+    float ActualRenderScale()const;
+    void SyncVideoDraft();
     void SwitchResolution();
+    void SwitchWindowMode();
+    void ApplyVideoDraft();
+    void ConfirmResolution();
     void CancelResolution();
     FVector2D LastCursor=FVector2D(-1,-1);
     void TrackCursor(APlayerController* PC);
@@ -222,6 +246,11 @@ private:
     bool bSmokeCastAudio=false,bSmokeHitAudio=false;
     bool CheckSmokeAudio()const;
     bool TickNativeSmoke(AEmberRunner* Runner);
+    EmberVideo::Selection VideoSmokeOriginal{},VideoSmokeTarget{};
+    float VideoSmokeScale=100.f;
+    bool PrepareVideoSmoke();
+    bool VerifyVideoSmoke(bool bTarget)const;
+    void RestoreVideoSmokeDraft();
 };
 
 UCLASS()

@@ -5,7 +5,7 @@ constexpr bool Flow(){
     if(S.Page!=Screen::Main||S.CanSimulate()||MenuCount(S.Page)!=3)return false;
     if(S.Apply(Command::Resume)!=Effect::None||S.Page!=Screen::Main)return false;
     if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Main)return false;
-    if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=10)return false;
+    if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=14)return false;
     if(S.Apply(Command::Quality)!=Effect::Quality||S.Apply(Command::Sensitivity)!=Effect::Sensitivity)return false;
     if(S.Apply(Command::Start)!=Effect::None||S.Page!=Screen::Settings)return false;
     if(S.Apply(Command::Back)!=Effect::None||S.Page!=Screen::Main)return false;
@@ -40,11 +40,11 @@ constexpr bool Navigation(){
     State S;
     S.Move(-1);if(S.Selected!=MenuCount(Screen::Main)-1||S.Current()!=Command::Quit)return false;
     S.Move(1);if(S.Selected!=0||S.Current()!=Command::Start)return false;
-    S.Apply(Command::Settings);S.Move(9);if(S.Current()!=Command::Back)return false;
+    S.Apply(Command::Settings);S.Move(13);if(S.Current()!=Command::Back)return false;
     S.Apply(S.Current());return S.Page==Screen::Main;
 }
 constexpr bool Layout(){
-    constexpr Screen Pages[]={Screen::Main,Screen::Calling,Screen::Draft,Screen::Talents,Screen::Paused,Screen::Results,Screen::Settings};
+    constexpr Screen Pages[]={Screen::Main,Screen::Calling,Screen::Draft,Screen::Talents,Screen::Paused,Screen::Results,Screen::Settings,Screen::VideoConfirm};
     for(auto P:Pages){
         int Count=MenuCount(P);
         for(int I=0;I<Count;++I){
@@ -95,7 +95,7 @@ constexpr bool Intro(){
 }
 static_assert(Intro());
 
-static_assert(Item(Screen::Settings,6)==Command::Resolution&&Item(Screen::Settings,7)==Command::RenderScale);
+static_assert(Item(Screen::Settings,6)==Command::WindowMode&&Item(Screen::Settings,7)==Command::Resolution&&Item(Screen::Settings,8)==Command::ApplyVideo&&Item(Screen::Settings,9)==Command::RenderScale);
 static_assert(NextScale(75,50,100)==85&&NextScale(85,50,100)==100);
 static_assert(NextScale(100,50,100)==67&&NextScale(100,80,100)==80);
 constexpr bool TreeFlow(){
@@ -117,3 +117,10 @@ constexpr bool DarkHouseSelection(){
     return MenuCount(S.Page)==3&&Item(S.Page,3)==Command::None;
 }
 static_assert(DarkHouseSelection());
+
+constexpr bool VideoConfirmation(){State S; S.Page=Screen::Settings; if(S.Apply(Command::WindowMode)!=Effect::WindowMode||S.Apply(Command::Resolution)!=Effect::Resolution||S.Apply(Command::ApplyVideo)!=Effect::ApplyVideo)return false; S.Page=Screen::VideoConfirm; if(S.Apply(Command::Start)!=Effect::None||S.Apply(Command::Escape)!=Effect::RevertVideo||S.Apply(Command::ConfirmVideo)!=Effect::ConfirmVideo)return false;return !S.CanSimulate();}
+static_assert(VideoConfirmation());
+
+static_assert(Item(Screen::Settings,11)==Command::AntiAliasing&&Item(Screen::Settings,12)==Command::HDROutput);
+static_assert(NextDisplayScale(100,50,100,true)==125&&NextDisplayScale(125,50,100,true)==67&&NextDisplayScale(100,50,100,false)==67);
+static_assert(NextAA(2)==3&&NextAA(3)==2);

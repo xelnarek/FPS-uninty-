@@ -1,5 +1,6 @@
 #include "EmberArena.h"
 #include "EmberPressure.h"
+#include "EmberLighting.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "HAL/PlatformTime.h"
@@ -15,11 +16,13 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InputComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/PointLight.h"
+#include "Engine/SpotLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
@@ -106,8 +109,26 @@ void AEmberRunner::BeginPlay(){
     Kluska->SetWorldScale3D(FVector(.81f));
     UE_LOG(LogTemp,Display,TEXT("EMBER DARK HOUSE %s"),Witch->GetStaticMesh()&&Kluska->GetStaticMesh()&&Crossbow?TEXT("READY"):TEXT("IMPORT REQUIRED"));
     Equip(EmberRun::Focus::Orb);
-    Eyes->PostProcessSettings.bOverride_BloomIntensity=true;
-    Eyes->PostProcessSettings.BloomIntensity=.42f;
+    // Filmic ACES output: restrained highlight rolloff, readable midtones and
+    // less cyan contamination. Keep eye adaptation disabled (project setting).
+    auto& Grade=Eyes->PostProcessSettings;
+    Grade.bOverride_AutoExposureBias=true;
+    Grade.AutoExposureBias=EmberLighting::ExposureBias;
+    Grade.bOverride_BloomIntensity=true;
+    Grade.BloomIntensity=EmberLighting::Bloom;
+    Grade.bOverride_BloomThreshold=true;
+    Grade.BloomThreshold=EmberLighting::BloomThreshold;
+    Grade.bOverride_ColorSaturation=true;
+    Grade.ColorSaturation=FVector4(1.f,.94f,.87f,.88f);
+    Grade.bOverride_ColorGammaShadows=true;
+    Grade.ColorGammaShadows=FVector4(1.02f,1.04f,1.06f,1.04f);
+    Grade.bOverride_ColorGainShadows=true;
+    Grade.ColorGainShadows=FVector4(.91f,.95f,1.f,1.f);
+    Grade.bOverride_FilmSlope=true;Grade.FilmSlope=.86f;
+    Grade.bOverride_FilmToe=true;Grade.FilmToe=.52f;
+    Grade.bOverride_FilmShoulder=true;Grade.FilmShoulder=.30f;
+    Grade.bOverride_FilmBlackClip=true;Grade.FilmBlackClip=0.f;
+    Grade.bOverride_FilmWhiteClip=true;Grade.FilmWhiteClip=.035f;
     Eyes->PostProcessSettings.bOverride_VignetteIntensity=true;
     Eyes->PostProcessSettings.VignetteIntensity=.24f;
 }
@@ -179,9 +200,7 @@ void AEmberRunner::ResetRunState(){
     Kluska->SetWorldLocationAndRotation(FVector(175,-110,1),FRotator::ZeroRotator);
     LastThreat=-1;LastDamage=DamageBearing=0.f;
     Health=Trial.MaxHP();HitMarker=CriticalMarker=DamageFlash=Kickback=0;
-    TickSparks(1.f);
-    for(auto& Bolt:Bolts)Bolt=FEmberBolt{};
-    for(auto& Part:BoltMeshes)Part->SetVisibility(false);
+    ResetMagicVisuals();
     Relic->SetRelativeLocation(FVector(52,24,-22));
     Relic->SetRelativeRotation(FRotator::ZeroRotator);
     Eyes->PostProcessSettings.VignetteIntensity=.24f;
@@ -564,40 +583,66 @@ void AEmberArenaMode::BuildArena()
         const FVector Location=Radial*4100.f;
         Place(W,Column?Column:Cylinder,Location,Column?FVector(1):FVector(1.7f,1.7f,12.f),false);
         if(I%2==0){
-            auto* Light=W->SpawnActor<APointLight>(Radial*3370.f+FVector(0,0,280),FRotator::ZeroRotator);
+            auto* Light=W->SpawnActor<APointLight>(Radial*3290.f+FVector(0,0,220),FRotator::ZeroRotator);
             if(Light){auto* C=Cast<UPointLightComponent>(Light->GetLightComponent());if(C){
                 C->SetMobility(EComponentMobility::Movable);
-                C->SetLightColor(I%4==0?FLinearColor(1.f,.32f,.11f):FLinearColor(.23f,.58f,1.f));
+                const bool bWarm=I%4==0;
+                C->SetLightColor(bWarm?FLinearColor(1.f,.43f,.19f):FLinearColor(.66f,.74f,.85f));
                 C->SetIntensityUnits(ELightUnits::Lumens);
-                C->SetIntensity(7400.f);C->SetAttenuationRadius(1450.f);
-                C->SetSourceRadius(42.f);C->SetSoftSourceRadius(90.f);
-                C->SetCastShadows(false);C->SetVolumetricScatteringIntensity(.42f);
+                C->SetIntensity(bWarm?EmberLighting::WarmLumens:EmberLighting::ColdLumens);
+                C->SetAttenuationRadius(EmberLighting::PracticalRadius);
+                C->SetSourceRadius(58.f);C->SetSoftSourceRadius(115.f);
+                C->SetCastShadows(false);C->SetVolumetricScatteringIntensity(bWarm?.32f:.12f);
             }}
+        }
+    }
+    // Two diagonal shafts from the exterior arches, not an array of extra
+    // shadow maps. They illuminate short, bounded cones and the local fog,
+    // creating alternating dark/open space without saturating the whole arena.
+    for(int32 I=0;I<EmberLighting::ShaftCount;++I){
+        const float A=(I*180.f+45.f)*PI/180.f;
+        const FVector Axis(FMath::Cos(A),FMath::Sin(A),0);
+        const FVector Origin=Axis*3980.f+FVector(0,0,1250);
+        const FVector Target=Axis*2300.f+FVector(0,0,65);
+        if(auto* Shaft=W->SpawnActor<ASpotLight>(Origin,(Target-Origin).Rotation())){
+            auto* C=Cast<USpotLightComponent>(Shaft->GetLightComponent());
+            if(C){
+                C->SetMobility(EComponentMobility::Movable);
+                C->SetLightColor(FLinearColor(.77f,.81f,.86f));
+                C->SetIntensityUnits(ELightUnits::Lumens);
+                C->SetIntensity(EmberLighting::ShaftLumens);
+                C->SetAttenuationRadius(EmberLighting::ShaftRadius);
+                C->SetInnerConeAngle(9.f);C->SetOuterConeAngle(17.f);
+                C->SetCastShadows(false);
+                C->SetVolumetricScatteringIntensity(.65f);
+            }
         }
     }
     // One shadowed directional moon key, plus a restrained unshadowed backfill.
     auto* Sun=W->SpawnActor<ADirectionalLight>(FVector(0),FRotator(-42,-45,0));
     if(Sun){auto* C=Sun->GetLightComponent();C->SetMobility(EComponentMobility::Movable);
-        C->SetIntensity(4.2f);C->SetLightColor(FLinearColor(.59f,.72f,1.f));
-        C->SetVolumetricScatteringIntensity(.55f);C->SetCastShadows(true);
+        C->SetIntensity(EmberLighting::KeyLux);C->SetLightColor(FLinearColor(.78f,.84f,.94f));
+        C->SetVolumetricScatteringIntensity(.34f);C->SetCastShadows(true);
         if(auto* D=Cast<UDirectionalLightComponent>(C))D->SetForwardShadingPriority(1);}
     auto* Fill=W->SpawnActor<ADirectionalLight>(FVector(0),FRotator(-16,130,0));
     if(Fill){auto* C=Fill->GetLightComponent();C->SetMobility(EComponentMobility::Movable);
-        C->SetIntensity(.75f);C->SetLightColor(FLinearColor(.30f,.39f,.64f));
+        C->SetIntensity(EmberLighting::FillLux);C->SetLightColor(FLinearColor(.60f,.64f,.70f));
         C->SetCastShadows(false);C->SetVolumetricScatteringIntensity(.08f);
         if(auto* D=Cast<UDirectionalLightComponent>(C))D->SetForwardShadingPriority(0);}
     auto* Fog=W->SpawnActor<AExponentialHeightFog>(FVector(0,0,30),FRotator::ZeroRotator);
     if(Fog){auto* C=Fog->GetComponent();
-        C->SetFogDensity(.028f);C->SetFogHeightFalloff(.94f);
-        C->SetFogInscatteringColor(FLinearColor(.010f,.014f,.024f));C->SetStartDistance(160.f);
-        C->SetDirectionalInscatteringColor(FLinearColor(.12f,.048f,.025f));
+        C->SetFogDensity(EmberLighting::FogDensity);C->SetFogHeightFalloff(EmberLighting::FogFalloff);
+        C->SetSecondFogDensity(EmberLighting::FloorFogDensity);C->SetSecondFogHeightFalloff(EmberLighting::FloorFogFalloff);
+        C->SetSecondFogHeightOffset(-40.f);C->SetFogMaxOpacity(.87f);
+        C->SetFogInscatteringColor(FLinearColor(.012f,.014f,.017f));C->SetStartDistance(EmberLighting::FogStart);
+        C->SetDirectionalInscatteringColor(FLinearColor(.045f,.036f,.029f));
         C->SetDirectionalInscatteringExponent(12.f);
-        C->SetVolumetricFog(true);C->SetVolumetricFogDistance(7600.f);
-        C->SetVolumetricFogStartDistance(160.f);C->SetVolumetricFogNearFadeInDistance(240.f);
-        C->SetVolumetricFogAlbedo(FColor(125,154,184));C->SetVolumetricFogScatteringDistribution(.25f);
-        C->SetVolumetricFogExtinctionScale(1.05f);
+        C->SetVolumetricFog(true);C->SetVolumetricFogDistance(EmberLighting::FogDistance);
+        C->SetVolumetricFogStartDistance(EmberLighting::FogStart);C->SetVolumetricFogNearFadeInDistance(300.f);
+        C->SetVolumetricFogAlbedo(FColor(140,145,151));C->SetVolumetricFogScatteringDistribution(.42f);
+        C->SetVolumetricFogExtinctionScale(.88f);
     }
-    UE_LOG(LogTemp,Display,TEXT("EMBER ABYSS ART %s: open 36m floor, exterior arches, static Nanite assets, six shadowless practical lights"),
+    UE_LOG(LogTemp,Display,TEXT("EMBER ABYSS ART %s: open 36m floor, exterior arches, static Nanite assets, six practical lights, two bounded shafts, layered fog"),
         Floor&&Foundation&&Inlay&&Arches&&Column&&Eclipse?TEXT("READY"):TEXT("IMPORT REQUIRED"));
 }
 void AEmberArenaMode::Tick(float Dt)
@@ -657,6 +702,46 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
         HandleMenu(Command::Escape);
         UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE INTRO PASS: natural completion and early skip"));
         if(Flow.Page!=Screen::Main||Age!=0||ActiveWraiths!=0||Runner->Health!=100.f)return Fail(TEXT("menu freeze"));
+        if(FParse::Param(FCommandLine::Get(),TEXT("EmberVideoSmoke"))){
+            HandleMenu(Command::Settings);
+            if(!PrepareVideoSmoke())return Fail(TEXT("video preview setup (use windowed test)"));
+            SmokeStage=-2;SmokeWall=Now;return true;
+        }
+        SmokeStage=-6;
+    }
+    if(SmokeStage==-2){
+        if(Now-SmokeWall<.8)return true;
+        if(!VerifyVideoSmoke(true)||Flow.Page!=Screen::VideoConfirm)return Fail(TEXT("video preview viewport/scale"));
+        HandleMenu(Command::Escape);SmokeStage=-3;SmokeWall=Now;return true;
+    }
+    if(SmokeStage==-3){
+        if(Now-SmokeWall<.8)return true;
+        if(!VerifyVideoSmoke(false)||Flow.Page!=Screen::Settings||ConfirmUntil!=0)return Fail(TEXT("video revert viewport/scale"));
+        if(!PrepareVideoSmoke())return Fail(TEXT("video timeout setup"));
+        SmokeStage=-7;SmokeWall=Now;return true;
+    }
+    if(SmokeStage==-7){
+        if(Now-SmokeWall<15.7)return true;
+        if(!VerifyVideoSmoke(false)||Flow.Page!=Screen::Settings||ConfirmUntil!=0)return Fail(TEXT("video 15-second timeout revert"));
+        if(!PrepareVideoSmoke())return Fail(TEXT("video confirm setup"));
+        SmokeStage=-4;SmokeWall=Now;return true;
+    }
+    if(SmokeStage==-4){
+        if(Now-SmokeWall<.8)return true;
+        if(!VerifyVideoSmoke(true))return Fail(TEXT("video confirm viewport"));
+        HandleMenu(Command::ConfirmVideo);
+        if(Flow.Page!=Screen::Settings||ConfirmUntil!=0)return Fail(TEXT("video confirm state"));
+        RestoreVideoSmokeDraft();SmokeStage=-5;SmokeWall=Now;return true;
+    }
+    if(SmokeStage==-5){
+        if(Now-SmokeWall<.8)return true;
+        if(!VerifyVideoSmoke(false))return Fail(TEXT("video restoration"));
+        HandleMenu(Command::ConfirmVideo);HandleMenu(Command::Back);
+        if(Flow.Page!=Screen::Main||ConfirmUntil!=0)return Fail(TEXT("video restored main"));
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE VIDEO PASS: actual windowed viewport, retained TSR, ESC and 15-second timeout revert, confirm, restored prior mode"));
+        SmokeStage=-6;
+    }
+    if(SmokeStage==-6){
         HandleMenu(Command::Start);
         if(Flow.Page!=Screen::Calling)return Fail(TEXT("class selection"));
         MenuConfirm();

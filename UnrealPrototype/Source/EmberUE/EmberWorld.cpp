@@ -1,4 +1,5 @@
 #include "EmberArena.h"
+#include "EmberLighting.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -55,7 +56,7 @@ void AEmberArenaMode::UpdateHorizon(float Dt)
     if(HorizonClock<NextAshUpdate)return;
     NextAshUpdate=HorizonClock+1.f/30.f;
     const float Surge=CanPlay()&&Wave>1?FMath::Max(0.f,1.f-FMath::Fmod(Age,25.f)/3.f):0.f;
-    if(AshInk)AshInk->SetVectorParameterValue(TEXT("Color"),FLinearColor(5+11*Surge,1.3f+2*Surge,.19f));
+    if(AshInk)AshInk->SetVectorParameterValue(TEXT("Color"),FLinearColor(EmberLighting::AshRed+EmberLighting::AshRedSurge*Surge,.86f+1.4f*Surge,.12f));
     const int32 Count=Ash->GetInstanceCount();
     for(int32 I=0;I<Count;++I){
         const float Phase=FMath::Frac(I*.618034f+HorizonClock*(.082f+.012f*(I%6)));

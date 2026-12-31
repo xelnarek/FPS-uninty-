@@ -402,26 +402,43 @@
   {
     "name": "SM_Maw",
     "file": "SM_Maw/SM_Maw.gltf",
-    "vertices": 1562,
-    "triangles": 3000,
-    "sourceSha": "525a5b182dc6d6d66f1f1a12a481f83d23652797ca7158bf3dc9fca1c8e82ff0",
-    "reordered": 3000,
+    "vertices": 8647,
+    "triangles": 14352,
+    "sourceSha": "4edb7d4a7d3fc7dcb1f80b7a9418b5b1c660d697cb4d67b329449ef5c31f79c4",
+    "reordered": 14352,
     "degenerate": 0,
-    "bufferSha": "ef3e3bdb31b70c45e06b415d4d0c47724f405689b8a2b654f2870d13ff697a43",
+    "bufferSha": "2b120a0433b94f9ddc91170396ffde49e4648ecb43e48500fc0546fbb1e6b83b",
     "images": [
       {
         "role": "base",
         "filename": "base.jpg",
-        "source": "Assets/Resources/BlenderEnemies/MawPlating.jpg",
-        "sourceSha": "bcd4daa23ff2a4633cafe88c2548a96b9eca756b073d17dcf36f3fc1d464fbaf",
-        "sha": "bcd4daa23ff2a4633cafe88c2548a96b9eca756b073d17dcf36f3fc1d464fbaf"
+        "source": "UnrealPrototype/SourceAssets/OrganicThreats/MawAlbedo.jpg",
+        "sourceSha": "2bcb3d71ea0e03cd6fcb82dfb8b2b99d8da440bccc23ca795fcca27d2c7c52f7",
+        "sha": "2bcb3d71ea0e03cd6fcb82dfb8b2b99d8da440bccc23ca795fcca27d2c7c52f7"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "Assets/Resources/BlenderEnemies/MawNormal.png",
-        "sourceSha": "b43f44799b8759daaa39c3327b50da7a41177b118e8e78de822e9aa375e22a04",
-        "sha": "b43f44799b8759daaa39c3327b50da7a41177b118e8e78de822e9aa375e22a04"
+        "source": "UnrealPrototype/SourceAssets/OrganicThreats/MawNormal.png",
+        "sourceSha": "f67d381adc7fa75779ed7e2ba30203a2b9546d60fc49fb42c7cf5622b1333d12",
+        "sha": "f67d381adc7fa75779ed7e2ba30203a2b9546d60fc49fb42c7cf5622b1333d12"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/OrganicThreats/MawPacked.png",
+        "sourceSha": "714cc614b400d9c4f8b63fbfe5098d303e6771bcccb80df171c7d552d831d199",
+        "sha": "c3fde55041dab4506bdee5b8b05a1f33992c82f5aeeea5866de44973a00fae84",
+        "width": 512,
+        "height": 512,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      },
+      {
+        "role": "emission",
+        "filename": "emission.png",
+        "source": "UnrealPrototype/SourceAssets/OrganicThreats/MawEmission.png",
+        "sourceSha": "99b981842609629c2c80537eff7cb3c9374962b7ca11323e62dd14448a0d9fee",
+        "sha": "99b981842609629c2c80537eff7cb3c9374962b7ca11323e62dd14448a0d9fee"
       }
     ],
     "bounds": [
@@ -442,26 +459,43 @@
   {
     "name": "SM_Oracle",
     "file": "SM_Oracle/SM_Oracle.gltf",
-    "vertices": 1980,
-    "triangles": 3840,
-    "sourceSha": "177d4f5703a2908df7b67ecd69abc6620d40df9e072f360d464fae03b2825bef",
-    "reordered": 3839,
+    "vertices": 9229,
+    "triangles": 15636,
+    "sourceSha": "cb28d0719d0248fa8b969ff8f3404fc20ac33929d40e09f06d3b51f1a2ccca83",
+    "reordered": 15636,
     "degenerate": 0,
-    "bufferSha": "9552a2abaf41f2988d6151d247090e8f832dafa7cbe5af3fcef2a2b680f8793f",
+    "bufferSha": "2b734cec830340f421dd2783a1d7b1ea2b5a8c93b3daa7fbd512205dabdd6065",
     "images": [
       {
         "role": "base",
         "filename": "base.jpg",
-        "source": "Assets/Resources/BlenderEnemies/OraclePlating.jpg",
-        "sourceSha": "615641b82ad8f08abbb002c166c2c11a18418f87559146d7f36dcbd5cb6c998a",
-        "sha": "615641b82ad8f08abbb002c166c2c11a18418f87559146d7f36dcbd5cb6c998a"
+        "source": "UnrealPrototype/SourceAssets/OrganicThreats/OracleAlbedo.jpg",
+        "sourceSha": "f5fa36b6fbe4ffd31252f358997482c0a8ad6362c78a899bd4736c068c3bcb7a",
+        "sha": "f5fa36b6fbe4ffd31252f358997482c0a8ad6362c78a899bd4736c068c3bcb7a"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "Assets/Resources/BlenderEnemies/OracleNormal.png",
-        "sourceSha": "a4ccc3c085cbe40be1a7a6e158f5bffe91c322d37941b1f8b19b51f43fe097c9",
-        "sha": "a4ccc3c085cbe40be1a7a6e158f5bffe91c322d37941b1f8b19b51f43fe097c9"
+        "source": "UnrealPrototype/SourceAssets/OrganicThreats/OracleNormal.png",
+        "sourceSha": "f67d381adc7fa75779ed7e2ba30203a2b9546d60fc49fb42c7cf5622b1333d12",
+        "sha": "f67d381adc7fa75779ed7e2ba30203a2b9546d60fc49fb42c7cf5622b1333d12"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/OrganicThreats/OraclePacked.png",
+        "sourceSha": "714cc614b400d9c4f8b63fbfe5098d303e6771bcccb80df171c7d552d831d199",
+        "sha": "c3fde55041dab4506bdee5b8b05a1f33992c82f5aeeea5866de44973a00fae84",
+        "width": 512,
+        "height": 512,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      },
+      {
+        "role": "emission",
+        "filename": "emission.png",
+        "source": "UnrealPrototype/SourceAssets/OrganicThreats/OracleEmission.png",
+        "sourceSha": "35e9b5aa05c37eaf57242fb86ae0a04d296ce173b3ec8ce95de4941bfbe829fd",
+        "sha": "35e9b5aa05c37eaf57242fb86ae0a04d296ce173b3ec8ce95de4941bfbe829fd"
       }
     ],
     "bounds": [
