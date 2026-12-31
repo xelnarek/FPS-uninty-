@@ -89,6 +89,9 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Kluska;
     UPROPERTY() TObjectPtr<USceneComponent> KluskaRoot;
     UPROPERTY() TObjectPtr<USceneComponent> KluskaHeadRoot;
+    UPROPERTY() TObjectPtr<USceneComponent> KluskaJawRoot;
+    UPROPERTY() TObjectPtr<USceneComponent> KluskaTagRoot;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> KluskaEyes;
     UPROPERTY() TObjectPtr<USceneComponent> KluskaTailRoot;
     UPROPERTY() TObjectPtr<USceneComponent> KluskaTailTip;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> KluskaBodyPart;
@@ -104,6 +107,7 @@ private:
     void BuildKluskaRig();
     void TickKluskaRig(float Dt,float Age,float Speed,bool bAttacking,const FVector& LookDirection);
     float KluskaStride=0.f,KluskaAttackLeft=0.f;
+    float KluskaBlinkClock=0.f,KluskaBlinkLeft=0.f,KluskaNextBlink=3.4f;
     friend class AEmberWraith;
     void OpenTree();
     void SwitchFocus();
