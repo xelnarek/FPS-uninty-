@@ -15,3 +15,6 @@ Baza: natywna Unity 6 (6000.6.12f1), URP 17.6, uGUI, Windows offline i Android I
 Priorytet: mała partia, testy reguł C#, native Windows/Android, rzeczywisty smoke, brak regresji poprzednich funkcji. Fizyczna wydajność Androida wymaga rzeczywistego urządzenia. Funkcje wymienione w kolumnie „Kolejne partie” nie są deklarowane jako wdrożone.
 ## Etap 1.39 (kandydat)
 - HealthRally: ograniczona ostatnia rana, 2,5 s, realne trafienia, widoczny pasek; testowane niezależnie od 1.38. Kolejny etap: Dzwon bojowy; później przejścia między aktami.
+
+## Etap 1.40 (kandydat)
+- Dzwon bojowy: osobne ładowanie, 7 m, 8 pkt poczytalności, zatrzymanie zwykłych wrogów i znak elit/bossów, własny HUD, bez duplikacji BellHunt. Rozbudowa klasowych wariantów Dzwonu w późniejszym etapie.

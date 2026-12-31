@@ -20,7 +20,7 @@ namespace EmberArena
         Text account,skillLink,bankLabel,records,runXp,stepState,dashButton,phaseLabel;
         Image expFill,dashFill,comboBar,arrow,crest,healthFill,rallyFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1,lastCapacity=-1,lastRecoverable=-1;
         GameObject trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard;Text heroName,heroDetail,heroStatus,heroAction,heroMastery;int heroPage;Text codexSummary,codexPageText,codexTitleButton;int codexTab,codexPage;readonly Text[] codexName=new Text[5],codexDetail=new Text[5],codexStatus=new Text[5];readonly GameObject[] codexRows=new GameObject[5];Text modeSelect,difficultySelect,rankingBody,rankingHint,statsDary,statsRun,fpsLabel,fpsText;
-        Text ultimateStatus,ultimateCaption,heroPowerDetail;Image ultimateButton;int lastPowerKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil,checkpointUntil,loreUntil;int lastLore=-1;
+        Text ultimateStatus,ultimateCaption,heroPowerDetail,bellCaption,bellDesktop;Image ultimateButton,bellButton;int lastPowerKey=-1,lastBellKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil,checkpointUntil,loreUntil;int lastLore=-1;
         Text[][] settingsPages;
         readonly Text[] settingsTabs=new Text[5];
         Text echoSummary,echoStatus,echoCopy,echoPaste,echoUndo,echoConfirm,echoCancel;
@@ -243,6 +243,8 @@ namespace EmberArena
             ButtonZone(touch.transform,"UNIK",new Vector2(EditorialUi.TouchX(4,0),EditorialUi.TouchY(4)),new Vector2(EditorialUi.TouchWidth(4),EditorialUi.TouchHeight(4)),MobileHoldTrigger.Kind.Dash,player);
             ButtonZone(touch.transform,"II",new Vector2(EditorialUi.TouchX(5,0),EditorialUi.TouchY(5)),new Vector2(EditorialUi.TouchWidth(5),EditorialUi.TouchHeight(5)),MobileHoldTrigger.Kind.Pause,player);
             ButtonZone(touch.transform,"ULT",new Vector2(EditorialUi.TouchX(6,0),EditorialUi.TouchY(6)),new Vector2(EditorialUi.TouchWidth(6),EditorialUi.TouchHeight(6)),MobileHoldTrigger.Kind.Ultimate,player);
+            ButtonZone(touch.transform,"DZWON",new Vector2(EditorialUi.TouchX(7,0),EditorialUi.TouchY(7)),new Vector2(EditorialUi.TouchWidth(7),EditorialUi.TouchHeight(7)),MobileHoldTrigger.Kind.CombatBell,player);
+            bellDesktop=Label(safeRoot,"[B] DZWON 0%",14,Gold,Vector2.zero,new Vector2(206,34));bellDesktop.rectTransform.anchorMin=bellDesktop.rectTransform.anchorMax=Vector2.zero;bellDesktop.rectTransform.anchoredPosition=new Vector2(112,29);bellDesktop.raycastTarget=false;
             Canvas.ForceUpdateCanvases();ApplyTouchLayout();SetTouch(player.TouchMode);
             var safeMenu=new GameObject("Safe menus",typeof(RectTransform));safeMenu.transform.SetParent(transform,false);menuRoot=safeMenu.GetComponent<RectTransform>();SetSafeRoot(menuRoot,Screen.safeArea,new Vector2Int(Screen.width,Screen.height));
             overlay=new GameObject("State screen",typeof(RectTransform),typeof(Image));
@@ -423,8 +425,8 @@ namespace EmberArena
             "Pokonaj czterech bossów, żeby dojść do piątego etapu. Każde zwycięstwo skraca przerwę przed kolejnym starciem.\n\nNajpierw zrób sobie miejsce na unik. Gdy pojawi się boss, poruszaj się w bok i zachowaj moc na jego atak.",
             "Każdy dzień ma swój układ fal i ofert darów. Gra wybiera go według daty UTC. Zasady etapów są takie jak w Przetrwaniu.\n\nPowtórz próbę tą samą postacią na tej samej trudności. Zmień pierwszy dar i porównaj wyniki w rankingu.",
             "Normalny — podstawowe tempo i obrażenia kontaktowe.\nGroza — wrogowie są o 8% szybsi, a kontakt boli o 25% mocniej.\nKoszmar — tempo rośnie o 17%, obrażenia przy kontakcie o 50%.",
-            "Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK, by strzelać.\n\nMOC wystrzeliwuje pociski naprowadzane. ZMIANA przełącza broń. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu.",
-            "WASD — ruch     •     Mysz — celowanie     •     Spacja — skok\nLewy przycisk — strzał     •     Prawy lub E — naprowadzanie\nF lub lewy Ctrl — unik     •     U — moc bohatera\nQ lub 1–5 — wybór broni     •     Esc — pauza",
+            "Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK, by strzelać.\n\nMOC wystrzeliwuje pociski naprowadzane. ZMIANA przełącza broń. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu. DZWON ładuje się z pokonań; usuwa bliskie pociski i osłabia cele kosztem 8% poczytalności.",
+            "WASD — ruch     •     Mysz — celowanie     •     Spacja — skok\nLewy przycisk — strzał     •     Prawy lub E — naprowadzanie\nF lub lewy Ctrl — unik     •     U - moc bohatera, B - Dzwon\nQ lub 1–5 — wybór broni     •     Esc — pauza",
             "Dobieraj dary, by ulepszać odblokowane formy broni.\n\nSztylety — Skupienie II i Szybkostrzał (+20% mocy)\nLanca II — Skupienie i Sól Głębin (dwa promienie)\nSierp III — Wędrowiec i Danina (9 ostrzy)\nGwiazda III — Pogłos i Szybkostrzał (6 promieni)\nOko IV — Odwet i Rezonans II (wybuch w promieniu 3,2 m)",
             "Po 12 sekundach wypatruj fioletowego oka. Masz 14 sekund, by w nie wbiec, a potem 10 na wybór jednej pieczęci.\n\nTarcza leczy i daje osłonę. Ostrza szukają celów przez 8 sekund. Obie drogi dają 20 PD. Możesz ominąć oko bez kary.",
             "Po śmierci zdobyte PD rozwijają postać. Wydaj punkty na talenty, a walutę w Kuźni na ulepszenia. Dary z próby wygasają.\n\nPrzed reinstalacją otwórz Opcje → Profil → Kopiuj kod. Zapisz go poza grą. Po instalacji wybierz Wklej kod i sprawdź podgląd."
@@ -1153,7 +1155,7 @@ namespace EmberArena
             var caption=Label(btn.transform,label,label=="ATAK"?20:16,ivory,Vector2.zero,size-new Vector2(8,6));caption.resizeTextForBestFit=true;caption.resizeTextMinSize=11;caption.resizeTextMaxSize=label=="ATAK"?20:16;caption.fontStyle=FontStyle.Bold;var outline=caption.gameObject.AddComponent<Outline>();outline.effectColor=new Color(0,0,0,.92f);outline.effectDistance=new Vector2(1,-1);
             caption.raycastTarget=false;
             if(kind==MobileHoldTrigger.Kind.Dash){dashButton=caption;btn.color=new Color(.24f,.73f,.70f,.97f);}
-            if(kind==MobileHoldTrigger.Kind.Homing){homingButton=btn;homingLabel=caption;homingLabel.fontSize=13;}if(kind==MobileHoldTrigger.Kind.Ultimate){ultimateButton=btn;ultimateCaption=caption;ultimateCaption.fontSize=13;btn.gameObject.SetActive(false);}touchButtons.Add(btn.rectTransform);touchAnchors.Add(at);touchSizes.Add(size);
+            if(kind==MobileHoldTrigger.Kind.Homing){homingButton=btn;homingLabel=caption;homingLabel.fontSize=13;}if(kind==MobileHoldTrigger.Kind.Ultimate){ultimateButton=btn;ultimateCaption=caption;ultimateCaption.fontSize=13;btn.gameObject.SetActive(false);}if(kind==MobileHoldTrigger.Kind.CombatBell){bellButton=btn;bellCaption=caption;bellCaption.fontSize=13;}touchButtons.Add(btn.rectTransform);touchAnchors.Add(at);touchSizes.Add(size);
         }
         Sprite MakeActionDisc(){
             const int n=128;var tex=assets.Own(new Texture2D(n,n,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;
@@ -1383,7 +1385,7 @@ namespace EmberArena
         }
         void ReflowCombat(){
             if(!healthPanel||!timerNode||!powerNode||!touch)return;
-            bool mobile=touch.activeSelf;
+            bool mobile=touch.activeSelf;if(bellDesktop)bellDesktop.gameObject.SetActive(!mobile);
             // Keep the entire lower crosshair/weapon envelope clear. Persistent
             // stats occupy two thin upper rails; alerts stay transient in centre.
             timerNode.anchoredPosition=new Vector2(0,-23);bestNode.anchoredPosition=new Vector2(0,-54);
@@ -1433,6 +1435,21 @@ namespace EmberArena
             if(target)ExecuteEvents.Execute(target,data,ExecuteEvents.pointerUpHandler);
             return routed&&!game.Ultimate.Ready;
         }
+        void UpdateCombatBell(){
+            var bell=game.CombatBell;bool cue=bell.FeedbackActive(game.GameTime);
+            int key=bell.Charge+(cue?1000+bell.Affected:0);if(key==lastBellKey)return;lastBellKey=key;
+            string value=cue?"FALA "+bell.Affected:bell.Ready?"GOTOWY":bell.Charge+"%";
+            bellDesktop.text="[B] DZWON  "+value;bellDesktop.color=bell.Ready||cue?Gold:new Color(.65f,.49f,.31f);
+            bellCaption.text="DZWON\n"+value;bellButton.color=bell.Ready||cue?new Color(.97f,.71f,.27f,.98f):new Color(.48f,.36f,.20f,.82f);
+        }
+        public bool VerifySmokeBellPress(){
+            if(!game.SmokeMode||!game.CombatBell.Ready||!bellCaption.text.Contains("GOTOWY"))return false;
+            SetTouch(true);Canvas.ForceUpdateCanvases();
+            bool routed=RoutePointer(bellButton.rectTransform,207,MobileHoldTrigger.Kind.CombatBell,out var data,out var target);
+            if(target)ExecuteEvents.Execute(target,data,ExecuteEvents.pointerUpHandler);
+            return routed&&!game.CombatBell.Ready;
+        }
+        public bool VerifySmokeBellCue()=>game.SmokeMode&&bellCaption.text.Contains("FALA "+game.CombatBell.Affected)&&bellButton.color.r>bellButton.color.b;
         void UpdateUltimate(){
             var power=game.Ultimate;bool shown=power.Available;
             if(ultimateStatus.transform.parent.gameObject.activeSelf!=shown)ultimateStatus.transform.parent.gameObject.SetActive(shown);
@@ -1572,7 +1589,7 @@ namespace EmberArena
             SetTouch(prior);return valid;
         }
         public void Tick(float time,float record){UpdateSanityHud();
-            UpdateUltimate();UpdateArenaEvent();UpdateStage(time);if(assistLabel.gameObject.activeSelf!=game.Player.AssistLocked)assistLabel.gameObject.SetActive(game.Player.AssistLocked);
+            UpdateUltimate();UpdateCombatBell();UpdateArenaEvent();UpdateStage(time);if(assistLabel.gameObject.activeSelf!=game.Player.AssistLocked)assistLabel.gameObject.SetActive(game.Player.AssistLocked);
             var vitality=game.Vitality;
             if(lastHp!=vitality.Hp||lastCapacity!=vitality.Capacity||lastRecoverable!=vitality.RecoverableHp){
                 lastHp=vitality.Hp;lastCapacity=vitality.Capacity;lastRecoverable=vitality.RecoverableHp;

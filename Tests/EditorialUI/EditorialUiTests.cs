@@ -28,7 +28,7 @@ public static class EditorialUiTests
             Check(w*k<=s.Item1-15.99f&&h*k<=s.Item2-15.99f,"Responsive");
         }
         foreach(var s in new[]{(960f,540f),(890f,490f),(800f,430f),(960f,1500f),(520f,900f)}){
-            for(int layout=0;layout<ArenaControlRules.LayoutCount;layout++)for(int i=0;i<7;i++){
+            for(int layout=0;layout<ArenaControlRules.LayoutCount;layout++)for(int i=0;i<8;i++){
                 var cell=EditorialUi.TouchCell(i,layout,s.Item1,s.Item2);Check(cell.Inside(s.Item1,s.Item2),"Touch bounds "+i);
                 for(int j=0;j<i;j++)Check(!cell.Overlap(EditorialUi.TouchCell(j,layout,s.Item1,s.Item2)),"Touch overlap "+i+"/"+j);
             }

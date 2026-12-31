@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.40.0 - Dzwon bojowy: Rezonans Otchłani
+
+- Osobny złoty przycisk DZWON (B na PC), własny ładunek z pokonań: 10 za zwykłego przeciwnika, 30 za bossa. Ładuje się do 100%; nie zużywa się przy pustej fali ani na pauzie. Nie zmienia ULT ani fabularnego Dzwonu pod katedrą.
+- Fala w promieniu 7 m neutralizuje wrogie pociski; zwykłe cele zatrzymuje na 0,6 s i spowalnia na 1,8 s. Elity i bossowie otrzymują 4-sekundowy znak: następne skuteczne trafienie zadaje +25% obrażeń bez obchodzenia osłon. Koszt: 8 punktów poczytalności.
+- Jeden współdzielony złoty pierścień, oryginalny metaliczny dźwięk, czytelna liczba trafionych celów. Przytłumiona emisja błysku po trafieniu zachowuje szczegóły modelu. Obsługa czterech mobilnych układów, bez nowego światła ani collidera Dzwonu.
+
 ## 1.39.0 - Witalność: odzyskiwanie PŻ w walce
 
 - Po otrzymaniu obrażeń ostatnia rana (do 20 PŻ) pozostaje do odzyskania przez 2,5 s aktywnej rozgrywki. Trafienie realnego przeciwnika przywraca część rany, maksymalnie 4 PŻ co 0,16 s; słabe trafienia sumują ułamki. Nie leczy pustych ani zablokowanych trafień.

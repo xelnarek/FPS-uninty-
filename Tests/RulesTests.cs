@@ -364,6 +364,21 @@ static class RulesTests
         rally.Reset(135);rally.TakeHit(6);rally.Tick(float.NaN);Check(rally.RecoverableHp==6&&rally.RallyRemaining==2.5f,"invalid delta cannot change window");
         rally.Heal(1000);Check(rally.Hp==135&&rally.RecoverableHp==0,"external full heal clears rally");
         rally.Tick(1.1f);Check(rally.TakeHit(12)&&rally.RecoverableHp==12,"active wound before end");rally.End();Check(rally.RecoverableHp==0&&rally.RallyRemaining==0&&rally.Hp==0,"end clears rally");
+        var combatBell=new CombatBellRules();
+        Check(combatBell.Charge==0&&!combatBell.Ready&&!combatBell.TryCast(1,0),"bell cannot ring empty");
+        for(int i=0;i<9;i++)combatBell.Kill(false);
+        Check(combatBell.Charge==90&&!combatBell.Ready,"bell charges from enemy defeats");
+        combatBell.Kill(true);Check(combatBell.Charge==100&&combatBell.Ready,"boss charge capped");
+        Check(!combatBell.TryCast(0,1)&&combatBell.Ready,"empty pulse does not spend charge");
+        Check(!combatBell.TryCast(1,float.NaN)&&combatBell.Ready,"invalid clock rejects cast");
+        Check(combatBell.TryCast(3,10)&&combatBell.Charge==0&&combatBell.Affected==3&&combatBell.FeedbackActive(10.5f),"bell atomic spend and cue");
+        Check(!combatBell.TryCast(2,10.1f)&&!combatBell.FeedbackActive(12),"no double spend, cue expires");
+        Check(CombatBellRules.Within(49)&&!CombatBellRules.Within(49.1f)&&!CombatBellRules.Within(float.NaN)&&!CombatBellRules.Within(-1),"real radius bounded");
+        Check(CombatBellRules.Stagger(false,false)==.6f&&CombatBellRules.Stagger(true,false)==0&&CombatBellRules.Stagger(false,true)==0,"armored foes are not stunlocked");
+        Check(CombatBellRules.Mark(true,false)==4&&CombatBellRules.Mark(false,true)==4&&CombatBellRules.Mark(false,false)==0,"boss and elite mark only");
+        Check(CombatBellRules.Amplify(.5f,4)==.625f&&CombatBellRules.Amplify(.5f,0)==.5f&&CombatBellRules.Amplify(0,4)==0,"mark amplifies accepted damage only");
+        var bellSanity=new SanityClock();bellSanity.SpendResonance();Check(bellSanity.Value==92,"ring has real sanity cost");
+        for(int i=0;i<5;i++)combatBell.Kill(false);combatBell.Reset();Check(combatBell.Charge==0&&combatBell.Affected==0&&!combatBell.FeedbackActive(0),"bell reset");
         var rngA=new ArenaRandom(123456);
         var rngB=new ArenaRandom(123456);
         bool same=true;for(int i=0;i<64;i++){same&=rngA.Range(0,100000)==rngB.Range(0,100000);}

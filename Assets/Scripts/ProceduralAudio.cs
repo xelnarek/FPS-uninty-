@@ -2,11 +2,11 @@ using UnityEngine;
 
 namespace EmberArena
 {
-    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue,Enrage,CriticalHit,AbyssWhisper }
+    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue,Enrage,CriticalHit,AbyssWhisper,BellStrike }
     [DefaultExecutionOrder(-100)]
     public sealed class ProceduralAudio : MonoBehaviour
     {
-        readonly AudioClip[] clips=new AudioClip[19];
+        readonly AudioClip[] clips=new AudioClip[20];
         const int SampleRate=24000;
         AudioSource[] emitters;readonly float[] emitterGain=new float[32];AudioSource wind,heartbeat;AudioClip windClip,heartbeatClip;
         public float SfxVolume{get;private set;}=1;public float AmbientVolume{get;private set;}=.55f;public int EnrageCueCount{get;private set;}public int CriticalHitCueCount{get;private set;}
@@ -65,6 +65,16 @@ namespace EmberArena
         static AudioClip Generate(Sfx s)
         {
             if(s==Sfx.AbyssWhisper)return Whisper();
+            // Single inharmonic bell impact, not a song. Synthesized once at initialization.
+            if(s==Sfx.BellStrike){
+                int count=SampleRate*2;var tone=new float[count];var rngBell=new System.Random(140);
+                for(int i=0;i<count;i++){
+                    float t=i/(float)SampleRate,attack=Mathf.Min(1,t/.004f),tail=Mathf.Min(1,(count-1-i)/240f);
+                    float wave=.44f*Mathf.Sin(2*Mathf.PI*98*t)*Mathf.Exp(-2.2f*t)+.23f*Mathf.Sin(2*Mathf.PI*251*t)*Mathf.Exp(-3.1f*t)+.15f*Mathf.Sin(2*Mathf.PI*419*t)*Mathf.Exp(-4.3f*t)+.08f*(float)(rngBell.NextDouble()*2-1)*Mathf.Exp(-55*t);
+                    tone[i]=Mathf.Clamp(wave*attack*tail,-.9f,.9f);
+                }
+                var bell=AudioClip.Create("Bronze resonance strike",count,1,SampleRate,false);bell.SetData(tone,0);return bell;
+            }
             bool loop=s==Sfx.SkullLoop||s==Sfx.SquidLoop||s==Sfx.CentipedeLoop;
             float seconds=loop?1.2f:s==Sfx.LevelUpChord?.65f:s==Sfx.PlayerDeath?.8f:s==Sfx.BossCue?.78f:s==Sfx.Enrage?.92f:s==Sfx.SpawnBass?.5f:s==Sfx.ShotgunShot?.22f:s==Sfx.GemChime?.24f:s==Sfx.CriticalHit?.16f:.11f;
             int n=(int)(seconds*SampleRate);var data=new float[n];var rng=new System.Random(111+(int)s*913);
