@@ -1,0 +1,52 @@
+[
+  {
+    "name": "SM_CinderGolem",
+    "file": "CinderGolem.bytes",
+    "vertices": 6366,
+    "sourceTriangles": 9316,
+    "degenerateRemoved": 0,
+    "triangles": 9316,
+    "closed_edges": 13974,
+    "components": 55,
+    "sourceBounds": [
+      [
+        -0.9100000262260437,
+        0.9100000262260437
+      ],
+      [
+        -0.019999980926513672,
+        3.4700803756713867
+      ],
+      [
+        -1.769415259361267,
+        1.769415259361267
+      ]
+    ],
+    "sha256": "5d8652a3326a73374023c91eaa184e97592dd2f77e2d795cf3e217bb2acfbd67"
+  },
+  {
+    "name": "SM_AshWisp",
+    "file": "AshWisp.bytes",
+    "vertices": 9056,
+    "sourceTriangles": 14034,
+    "degenerateRemoved": 0,
+    "triangles": 14034,
+    "closed_edges": 21051,
+    "components": 58,
+    "sourceBounds": [
+      [
+        -0.6839120984077454,
+        0.6839120984077454
+      ],
+      [
+        -0.6193094849586487,
+        2.8550000190734863
+      ],
+      [
+        -1.0499999523162842,
+        1.0500000715255737
+      ]
+    ],
+    "sha256": "c3638d12e8b03b35851769f8d0f455337e4b94ba640ab686364bac54dfeee04c"
+  }
+]

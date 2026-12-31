@@ -1,0 +1,88 @@
+{
+  "schema": "ember.original-gothic-thralls.v1",
+  "baselineCommit": "4c67502f0e80ac629880942ca358ab7e48d61b3d",
+  "integrationBase": "a0153334184dc90127daade2607898e37265318a",
+  "rejectedCodexReference": "3a1cb190851ec95498962bfe11d7b2e7cb8e77e5",
+  "author": "Tools/author-expansion-thralls.py",
+  "authorSha256": "aed2b47536539d3774b27faf0aed15aaddde2779b5a42e2e8c2b3ec1b0c2113a",
+  "blender": "4.3.2",
+  "provenance": "Original project authored geometry and procedural source images. Prior internal ring/tube authoring helper adapted; no copied Codex mesh or external game/photographic asset, no public license claim.",
+  "meshes": [
+    {
+      "name": "SM_CinderGolem",
+      "file": "CinderGolem.bytes",
+      "vertices": 6366,
+      "sourceTriangles": 9316,
+      "degenerateRemoved": 0,
+      "triangles": 9316,
+      "closed_edges": 13974,
+      "components": 55,
+      "sourceBounds": [
+        [
+          -0.9100000262260437,
+          0.9100000262260437
+        ],
+        [
+          -0.019999980926513672,
+          3.4700803756713867
+        ],
+        [
+          -1.769415259361267,
+          1.769415259361267
+        ]
+      ],
+      "sha256": "5d8652a3326a73374023c91eaa184e97592dd2f77e2d795cf3e217bb2acfbd67"
+    },
+    {
+      "name": "SM_AshWisp",
+      "file": "AshWisp.bytes",
+      "vertices": 9056,
+      "sourceTriangles": 14034,
+      "degenerateRemoved": 0,
+      "triangles": 14034,
+      "closed_edges": 21051,
+      "components": 58,
+      "sourceBounds": [
+        [
+          -0.6839120984077454,
+          0.6839120984077454
+        ],
+        [
+          -0.6193094849586487,
+          2.8550000190734863
+        ],
+        [
+          -1.0499999523162842,
+          1.0500000715255737
+        ]
+      ],
+      "sha256": "c3638d12e8b03b35851769f8d0f455337e4b94ba640ab686364bac54dfeee04c"
+    }
+  ],
+  "textures": [
+    {
+      "role": "base",
+      "file": "ThrallAlbedo.jpg",
+      "width": 2048,
+      "height": 2048,
+      "sha256": "b2d51bb8bb1012c9a80786672d2a5811cb01a8cce300af70eac389dcbf116fa5",
+      "encoding": "sRGB JPEG"
+    },
+    {
+      "role": "normal",
+      "file": "ThrallNormal.png",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "7dd556e128261d10b365a442f2c0048f01bc1691d0f2c74e27499777d8cd0e6a",
+      "encoding": "linear RGB8 tangent normal"
+    },
+    {
+      "role": "orm",
+      "file": "ThrallPacked.png",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "9d3f7d4d4fdf9f463d12c7b0e225de0b96e52945e94090cc34e7a83a52714a8f",
+      "encoding": "linear RGBA8, R metal G AO B unused A smoothness"
+    }
+  ]
+}

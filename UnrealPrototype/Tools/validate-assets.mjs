@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {expansionRoot,expansionMeshes,expansionTextures,verifyEnemySources} from './enemy-expansion.mjs';
+import {verifyEnemySources,gothicThrallsRoot,gothicThrallsMeshes,gothicThrallsTextures,verifyGothicThralls} from './enemy-expansion.mjs';
 const project=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const root=path.join(project,'GeneratedImport');
 const staged=process.argv.includes('--staged');
@@ -12,7 +12,7 @@ const unityRoot=path.resolve(process.argv[2]&&!staged?process.argv[2]:path.join(
 const trusted=staged?new Map(JSON.parse(fs.readFileSync(path.join(project,'Docs/verified-export-manifest.json'))).map(x=>[x.name,x])):null;
 const originalSource=(p)=>p.startsWith("UnrealPrototype/SourceAssets/")?path.join(project,p.slice("UnrealPrototype/".length)):path.join(unityRoot,p);
 const report=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
-verifyEnemySources(originalSource);
+verifyEnemySources(originalSource);verifyGothicThralls(originalSource);
 
 const cc0Dir=path.join(project,'SourceAssets/CC0Materials');
 const cc0=JSON.parse(fs.readFileSync(path.join(cc0Dir,'provenance.json')));
@@ -46,7 +46,7 @@ for(const [mesh,asset] of [['SM_AbyssFloor','monastery_stone_floor'],['SM_AbyssF
 }
 console.log('EMBER CC0 SOURCE PASS: six provenance-bound 2048x2048 runtime textures, 3 unchanged source geometry bindings');
 
-const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[7276,12140],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[9568,14958],SM_Maw:[8647,14352],SM_Oracle:[9229,15636],SM_BellPriest:[7580,12884],SM_Shatterling:[4605,7400],SM_Orb:[9385,15680],SM_Lance:[7643,12744],SM_Star:[8991,15000],SM_CinderGolem:[5328,6689],SM_AshWisp:[4320,5349],SM_OrbBolt:[2773,3476],SM_LanceBolt:[1096,1328],SM_StarBolt:[2361,2876]};
+const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[7276,12140],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[9568,14958],SM_Maw:[8647,14352],SM_Oracle:[9229,15636],SM_BellPriest:[7580,12884],SM_Shatterling:[4605,7400],SM_Orb:[9385,15680],SM_Lance:[7643,12744],SM_Star:[8991,15000],SM_CinderGolem:[6366,9316],SM_AshWisp:[9056,14034],SM_OrbBolt:[2773,3476],SM_LanceBolt:[1096,1328],SM_StarBolt:[2361,2876]};
 assert.equal(report.length,Object.keys(expected).length);
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0,derivedFloorPixels=0; const seenNames=new Set();
 for(const item of report){
@@ -55,15 +55,15 @@ for(const item of report){
  if(staged){const known=trusted.get(item.name);assert.ok(known);assert.equal(item.sourceSha,known.sourceSha);assert.equal(item.bufferSha,known.bufferSha);assert.deepEqual(item.images,known.images);assert.deepEqual([item.vertices,item.triangles],[known.vertices,known.triangles]);}
  assert.deepEqual([item.vertices,item.triangles],expected[item.name]);
  assert.equal(item.degenerate,0);
- const expansion=expansionMeshes.find(x=>x.name===item.name);
+ const expansion=gothicThrallsMeshes.find(x=>x.name===item.name);
  if(expansion){
   assert.equal(item.sourceSha,expansion.sha256);
   assert.equal(item.degenerateRemoved,expansion.degenerateRemoved);
   assert.deepEqual([item.vertices,item.triangles],[expansion.vertices,expansion.triangles]);
-  assert.deepEqual(item.images.map(x=>x.role),expansionTextures.map(x=>x.role));
+  assert.deepEqual(item.images.map(x=>x.role),gothicThrallsTextures.map(x=>x.role));
   for(const entry of item.images){
-   const source=expansionTextures.find(x=>x.role===entry.role);
-   assert.equal(entry.source,expansionRoot+source.file);assert.equal(entry.sourceSha,source.sha256);
+   const source=gothicThrallsTextures.find(x=>x.role===entry.role);
+   assert.equal(entry.source,gothicThrallsRoot+source.file);assert.equal(entry.sourceSha,source.sha256);
   }
  }
  if(['SM_Joanna','SM_Kluska'].includes(item.name)){

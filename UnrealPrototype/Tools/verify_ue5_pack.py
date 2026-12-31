@@ -192,14 +192,6 @@ def verify_pack(generated, trusted_manifest, source_project=None):
             head=stream.read(12)
         require(head[:4]==b"RCW1" and int.from_bytes(head[4:8],"little")==v and int.from_bytes(head[8:12],"little")==source_t*3,
                 name+": source geometry header mismatch")
-        rec=actual[name]
-        require((rec["sourceSha"],rec["vertices"],rec["triangles"],rec.get("degenerateRemoved"))==(digest,v,t,removed),
-                name+": selective conversion contract mismatch")
-        require([i["role"] for i in rec["images"]]==["base","normal","orm"],name+": new enemy roles")
-        for entry in rec["images"]:
-            file,hash_value=textures[entry["role"]]
-            require(entry["source"]=="UnrealPrototype/SourceAssets/Expansion/"+file and entry["sourceSha"]==hash_value,
-                    name+": enemy source texture binding mismatch")
     for filename,digest in textures.values():
         f=confined(expansion,filename)
         require(sha(f)==digest,"Enemy expansion texture bytes changed")
@@ -208,6 +200,42 @@ def verify_pack(generated, trusted_manifest, source_project=None):
         require(head[:8]==b"\x89PNG\r\n\x1a\n" and head[12:16]==b"IHDR" and
                 int.from_bytes(head[16:20],"big")==1024 and int.from_bytes(head[20:24],"big")==1024 and head[24:29]==bytes([8,6,0,0,0]),
                 "Enemy expansion texture must be 1024 RGBA8")
+
+    # The original fc0 inputs above remain pinned. Only the two registered
+    # meshes are replaced by original Blender redesigns with exact envelope.
+    gothic = Path(source_project).resolve()/"SourceAssets/ExpansionDetail"
+    proof=read_json(confined(gothic,"provenance.json"))
+    require(proof.get("schema")=="ember.original-gothic-thralls.v1" and
+            proof.get("baselineCommit")=="4c67502f0e80ac629880942ca358ab7e48d61b3d" and
+            proof.get("rejectedCodexReference")=="3a1cb190851ec95498962bfe11d7b2e7cb8e77e5",
+            "Gothic thrall provenance invalid")
+    gothic_meshes={'SM_CinderGolem': ('CinderGolem.bytes', '5d8652a3326a73374023c91eaa184e97592dd2f77e2d795cf3e217bb2acfbd67', 6366, 9316, [[-0.9100000262260437, 0.9100000262260437], [-0.019999980926513672, 3.4700803756713867], [-1.769415259361267, 1.769415259361267]]), 'SM_AshWisp': ('AshWisp.bytes', 'c3638d12e8b03b35851769f8d0f455337e4b94ba640ab686364bac54dfeee04c', 9056, 14034, [[-0.6839120984077454, 0.6839120984077454], [-0.6193094849586487, 2.8550000190734863], [-1.0499999523162842, 1.0500000715255737]])}
+    gothic_textures={'base': ('ThrallAlbedo.jpg', 'b2d51bb8bb1012c9a80786672d2a5811cb01a8cce300af70eac389dcbf116fa5', 2048, 2048), 'normal': ('ThrallNormal.png', '7dd556e128261d10b365a442f2c0048f01bc1691d0f2c74e27499777d8cd0e6a', 1024, 1024), 'orm': ('ThrallPacked.png', '9d3f7d4d4fdf9f463d12c7b0e225de0b96e52945e94090cc34e7a83a52714a8f', 1024, 1024)}
+    require({e["name"]:(e["file"],e["sha256"],e["vertices"],e["triangles"],e["sourceBounds"]) for e in proof["meshes"]}==gothic_meshes,
+            "Gothic thrall geometry proof mismatch")
+    require({e["role"]:(e["file"],e["sha256"],e["width"],e["height"]) for e in proof["textures"]}==gothic_textures,
+            "Gothic thrall texture proof mismatch")
+    import struct
+    for name,(filename,digest,v,t,bounds) in gothic_meshes.items():
+        f=confined(gothic,filename);data=f.read_bytes()
+        require(sha(f)==digest and len(data)==12+32*v+6*t and struct.unpack_from("<4sII",data)==(b"RCW1",v,t*3),name+": gothic RCW1 geometry mismatch")
+        rec=actual[name]
+        require((rec["sourceSha"],rec["vertices"],rec["triangles"],rec.get("degenerateRemoved"))==(digest,v,t,0),name+": gothic geometry contract mismatch")
+        def rcw_bounds(buffer):
+            count=struct.unpack_from("<I",buffer,4)[0]
+            points=[struct.unpack_from("<3f",buffer,12+32*i) for i in range(count)]
+            return [[min(p[k] for p in points),max(p[k] for p in points)] for k in range(3)]
+        require(rcw_bounds(data)==bounds==rcw_bounds(confined(expansion,filename).read_bytes()),name+": gothic source envelope changed")
+        require([i["role"] for i in rec["images"]]==["base","normal","orm"],name+": gothic roles changed")
+        for entry in rec["images"]:
+            file,hash_value,width,height=gothic_textures[entry["role"]]
+            source=confined(gothic,file)
+            require(entry["source"]=="UnrealPrototype/SourceAssets/ExpansionDetail/"+file and entry["sourceSha"]==hash_value==sha(source),name+": gothic texture source changed")
+            if entry["role"]!="base":
+                head=source.read_bytes()[:29]
+                require(head[:8]==b"\x89PNG\r\n\x1a\n" and head[12:16]==b"IHDR" and
+                        int.from_bytes(head[16:20],"big")==width and int.from_bytes(head[20:24],"big")==height and
+                        head[24:29]==bytes([8,2 if entry["role"]=="normal" else 6,0,0,0]),name+": gothic PNG dimensions/format mismatch")
     magic={image["source"] for entry,_ in result for image in entry["images"] if image["source"].startswith("UnrealPrototype/SourceAssets/MagicBolts/")}
     if magic:
         require(source_project is not None, "Magic bolt source proof unavailable")

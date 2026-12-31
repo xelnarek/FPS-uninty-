@@ -38,7 +38,7 @@ class PipelineTests(unittest.TestCase):
         records=self.verify()
         self.assertEqual(len(records),23)
         self.assertEqual(sum(len(x["images"]) for x,_ in records),67)
-        self.assertEqual(sum(x["triangles"] for x,_ in records),201030)
+        self.assertEqual(sum(x["triangles"] for x,_ in records),212342)
     def test_duplicate_manifest_id(self):
         self.rejected_json("manifest.json",lambda x:x.__setitem__(1,x[0]),"duplicate mesh ID")
     def test_stale_manifest_image(self):
@@ -63,7 +63,7 @@ class PipelineTests(unittest.TestCase):
     def test_new_enemy_tamper(self):
         self.rejected_bytes("SM_CinderGolem/SM_CinderGolem.bin")
         self.rejected_bytes("SM_AshWisp/normal.png")
-        self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_AshWisp").__setitem__("degenerateRemoved",0),"stale manifest field degenerateRemoved")
+        self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_AshWisp").__setitem__("degenerateRemoved",1),"stale manifest field degenerateRemoved")
         self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_CinderGolem").__setitem__("sourceSha","bad"),"stale manifest field sourceSha")
     def test_forged_focus_contract(self):
         self.rejected_bytes("SM_Orb/SM_Orb.bin")

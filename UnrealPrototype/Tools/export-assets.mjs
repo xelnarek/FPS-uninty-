@@ -4,7 +4,7 @@ import {unityPackedToOrm,unityPackedToFloorOrm,readPng} from './png-orm.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {expansionRoot,expansionMeshes,expansionTextures,verifyEnemySources} from './enemy-expansion.mjs';
+import {verifyEnemySources,gothicThrallsRoot,gothicThrallsMeshes,gothicThrallsTextures,verifyGothicThralls} from './enemy-expansion.mjs';
 const project=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const root=path.resolve(process.argv[2]||path.join(project,'..'));
 const out=path.join(project,'GeneratedImport');
@@ -126,11 +126,11 @@ const specs=[
      lastFocus+'LastFocusAlbedo.jpg',forgedFocus+'RelicNormal.png',.64,.64,forgedFocus+'RelicPacked.png']:
      ['SM_'+name,decode(source(forgedFocus+name+'.bytes')),forgedFocus+'RelicAlbedo.jpg',forgedFocus+'RelicNormal.png',.64,.64,forgedFocus+'RelicPacked.png'])
 ];
-verifyEnemySources(source);
-for(const item of expansionMeshes){
- const mesh=decode(source(expansionRoot+item.file),true);
+verifyEnemySources(source);verifyGothicThralls(source);
+for(const item of gothicThrallsMeshes){
+ const mesh=decode(source(gothicThrallsRoot+item.file),true);
  if(mesh.degenerateRemoved!==item.degenerateRemoved||mesh.idx.length/3!==item.triangles||mesh.p.length/3!==item.vertices)throw Error('Enemy expansion geometry mismatch '+item.name);
- const [base,normal,packed]=expansionTextures.map(x=>expansionRoot+x.file);
+ const [base,normal,packed]=gothicThrallsTextures.map(x=>gothicThrallsRoot+x.file);
  specs.push([item.name,mesh,base,normal,.38,.55,packed]);
 }
 for(const name of ['OrbBolt','LanceBolt','StarBolt'])specs.push(['SM_'+name,decode(source(bolts+name+'.bytes')),bolts+'BoltAlbedo.png',bolts+'BoltNormal.png',.72,.38,bolts+'BoltPacked.png']);

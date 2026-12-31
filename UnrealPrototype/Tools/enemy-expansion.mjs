@@ -33,3 +33,31 @@ export function verifyEnemySources(source){
  }
  console.log('EMBER ENEMY EXPANSION SOURCE PASS: two pinned RCW1 blobs, three pinned RGBA8 maps');
 }
+
+// Original coherent Gothic redesign; original fc0 baseline preserved and separately validated.
+export const gothicThrallsRoot='UnrealPrototype/SourceAssets/ExpansionDetail/';
+export const gothicThrallsMeshes=[{"name":"SM_CinderGolem","file":"CinderGolem.bytes","vertices":6366,"sourceTriangles":9316,"degenerateRemoved":0,"triangles":9316,"closed_edges":13974,"components":55,"sourceBounds":[[-0.9100000262260437,0.9100000262260437],[-0.019999980926513672,3.4700803756713867],[-1.769415259361267,1.769415259361267]],"sha256":"5d8652a3326a73374023c91eaa184e97592dd2f77e2d795cf3e217bb2acfbd67"},{"name":"SM_AshWisp","file":"AshWisp.bytes","vertices":9056,"sourceTriangles":14034,"degenerateRemoved":0,"triangles":14034,"closed_edges":21051,"components":58,"sourceBounds":[[-0.6839120984077454,0.6839120984077454],[-0.6193094849586487,2.8550000190734863],[-1.0499999523162842,1.0500000715255737]],"sha256":"c3638d12e8b03b35851769f8d0f455337e4b94ba640ab686364bac54dfeee04c"}];
+export const gothicThrallsTextures=[{"role":"base","file":"ThrallAlbedo.jpg","width":2048,"height":2048,"sha256":"b2d51bb8bb1012c9a80786672d2a5811cb01a8cce300af70eac389dcbf116fa5","encoding":"sRGB JPEG"},{"role":"normal","file":"ThrallNormal.png","width":1024,"height":1024,"sha256":"7dd556e128261d10b365a442f2c0048f01bc1691d0f2c74e27499777d8cd0e6a","encoding":"linear RGB8 tangent normal"},{"role":"orm","file":"ThrallPacked.png","width":1024,"height":1024,"sha256":"9d3f7d4d4fdf9f463d12c7b0e225de0b96e52945e94090cc34e7a83a52714a8f","encoding":"linear RGBA8, R metal G AO B unused A smoothness"}];
+
+export function verifyGothicThralls(source){
+ const proof=JSON.parse(fs.readFileSync(source(gothicThrallsRoot+'provenance.json'),'utf8'));
+ assert.equal(proof.schema,'ember.original-gothic-thralls.v1');
+ assert.equal(proof.baselineCommit,'4c67502f0e80ac629880942ca358ab7e48d61b3d');
+ assert.equal(proof.rejectedCodexReference,'3a1cb190851ec95498962bfe11d7b2e7cb8e77e5');
+ assert.deepEqual(proof.meshes,gothicThrallsMeshes);assert.deepEqual(proof.textures,gothicThrallsTextures);
+ for(const item of gothicThrallsMeshes){
+  const b=fs.readFileSync(source(gothicThrallsRoot+item.file));
+  assert.equal(digest(b),item.sha256);assert.equal(b.subarray(0,4).toString('ascii'),'RCW1');
+  assert.equal(b.readUInt32LE(4),item.vertices);assert.equal(b.readUInt32LE(8),item.sourceTriangles*3);
+  assert.equal(b.length,12+item.vertices*32+item.sourceTriangles*6);
+  const old=fs.readFileSync(source(expansionRoot+item.file));
+  function bounds(bytes){const count=bytes.readUInt32LE(4),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<count;i++)for(let k=0;k<3;k++){const x=bytes.readFloatLE(12+i*32+k*4);lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);}return lo.map((x,k)=>[x,hi[k]]);}
+  assert.deepEqual(bounds(b),item.sourceBounds);assert.deepEqual(bounds(b),bounds(old));
+ }
+ for(const item of gothicThrallsTextures){
+  const b=fs.readFileSync(source(gothicThrallsRoot+item.file));assert.equal(digest(b),item.sha256);
+  if(item.role==='base'){assert.equal(b[0],255);assert.equal(b[1],216);}
+  else{const png=readPng(b);assert.deepEqual([png.width,png.height,png.channels],[item.width,item.height,item.role==='normal'?3:4]);assert.equal(png.colorChunks.length,0);}
+ }
+ console.log('EMBER GOTHIC THRALLS SOURCE PASS: exact original envelopes and original PBR maps');
+}

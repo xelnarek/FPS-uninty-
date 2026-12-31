@@ -876,34 +876,34 @@
   {
     "name": "SM_CinderGolem",
     "file": "SM_CinderGolem/SM_CinderGolem.gltf",
-    "vertices": 5328,
-    "triangles": 6689,
-    "sourceSha": "81d10f3a630f82ed24d73bf4d07fae19fca93d5b77a8c5c515fecd706b4ad0d3",
-    "reordered": 6679,
+    "vertices": 6366,
+    "triangles": 9316,
+    "sourceSha": "5d8652a3326a73374023c91eaa184e97592dd2f77e2d795cf3e217bb2acfbd67",
+    "reordered": 9316,
     "degenerate": 0,
-    "degenerateRemoved": 55,
-    "bufferSha": "14bbeb5b107596099be56480e7e7025f6df01302a3d6cc2652ab2ef330287b93",
+    "degenerateRemoved": 0,
+    "bufferSha": "2a58f02138769025c03bc25caea0cc061d1ef7c76fd5b55cfb5b9429730caada",
     "images": [
       {
         "role": "base",
-        "filename": "base.png",
-        "source": "UnrealPrototype/SourceAssets/Expansion/ExpansionEnemy_Albedo.png",
-        "sourceSha": "a7eabd539f298ac17639778c52c633f927c186fa50a46d5a5b2f866ea9d6c5a8",
-        "sha": "a7eabd539f298ac17639778c52c633f927c186fa50a46d5a5b2f866ea9d6c5a8"
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/ExpansionDetail/ThrallAlbedo.jpg",
+        "sourceSha": "b2d51bb8bb1012c9a80786672d2a5811cb01a8cce300af70eac389dcbf116fa5",
+        "sha": "b2d51bb8bb1012c9a80786672d2a5811cb01a8cce300af70eac389dcbf116fa5"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "UnrealPrototype/SourceAssets/Expansion/ExpansionEnemy_Normal.png",
-        "sourceSha": "0bc2645afb25841734744d2b3488cee56baa7e39dcd08eb6661a51c0b65dee18",
-        "sha": "0bc2645afb25841734744d2b3488cee56baa7e39dcd08eb6661a51c0b65dee18"
+        "source": "UnrealPrototype/SourceAssets/ExpansionDetail/ThrallNormal.png",
+        "sourceSha": "7dd556e128261d10b365a442f2c0048f01bc1691d0f2c74e27499777d8cd0e6a",
+        "sha": "7dd556e128261d10b365a442f2c0048f01bc1691d0f2c74e27499777d8cd0e6a"
       },
       {
         "role": "orm",
         "filename": "orm.png",
-        "source": "UnrealPrototype/SourceAssets/Expansion/ExpansionEnemy_Packed.png",
-        "sourceSha": "e8bf841fab29b242a4d4767cd8d5f247f0cf8bc4bd195d67ede82432ea4abc84",
-        "sha": "98445a996522d12af863caf38e0661fd5d0d45397acafedcf26fc1f0b7115349",
+        "source": "UnrealPrototype/SourceAssets/ExpansionDetail/ThrallPacked.png",
+        "sourceSha": "9d3f7d4d4fdf9f463d12c7b0e225de0b96e52945e94090cc34e7a83a52714a8f",
+        "sha": "0c0b43beabc80239dcdc3edf372d25788091f76157ec84196524b67a36c2ca2f",
         "width": 1024,
         "height": 1024,
         "channels": "R=AO,G=255-smoothness,B=metal"
@@ -927,34 +927,34 @@
   {
     "name": "SM_AshWisp",
     "file": "SM_AshWisp/SM_AshWisp.gltf",
-    "vertices": 4320,
-    "triangles": 5349,
-    "sourceSha": "7537ae848c9662e16d99ba42ec1de8ea1620c292be7141d696c9d28fcc08382d",
-    "reordered": 5347,
+    "vertices": 9056,
+    "triangles": 14034,
+    "sourceSha": "c3638d12e8b03b35851769f8d0f455337e4b94ba640ab686364bac54dfeee04c",
+    "reordered": 14034,
     "degenerate": 0,
-    "degenerateRemoved": 91,
-    "bufferSha": "b6b28dd212dacea08f45aff73165526edac954a4b7e1a40059d8699c6aa0d1ce",
+    "degenerateRemoved": 0,
+    "bufferSha": "14cc60698e3f71195639f6f20e706e345bafea00e996f22b982490f6b0690e75",
     "images": [
       {
         "role": "base",
-        "filename": "base.png",
-        "source": "UnrealPrototype/SourceAssets/Expansion/ExpansionEnemy_Albedo.png",
-        "sourceSha": "a7eabd539f298ac17639778c52c633f927c186fa50a46d5a5b2f866ea9d6c5a8",
-        "sha": "a7eabd539f298ac17639778c52c633f927c186fa50a46d5a5b2f866ea9d6c5a8"
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/ExpansionDetail/ThrallAlbedo.jpg",
+        "sourceSha": "b2d51bb8bb1012c9a80786672d2a5811cb01a8cce300af70eac389dcbf116fa5",
+        "sha": "b2d51bb8bb1012c9a80786672d2a5811cb01a8cce300af70eac389dcbf116fa5"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "UnrealPrototype/SourceAssets/Expansion/ExpansionEnemy_Normal.png",
-        "sourceSha": "0bc2645afb25841734744d2b3488cee56baa7e39dcd08eb6661a51c0b65dee18",
-        "sha": "0bc2645afb25841734744d2b3488cee56baa7e39dcd08eb6661a51c0b65dee18"
+        "source": "UnrealPrototype/SourceAssets/ExpansionDetail/ThrallNormal.png",
+        "sourceSha": "7dd556e128261d10b365a442f2c0048f01bc1691d0f2c74e27499777d8cd0e6a",
+        "sha": "7dd556e128261d10b365a442f2c0048f01bc1691d0f2c74e27499777d8cd0e6a"
       },
       {
         "role": "orm",
         "filename": "orm.png",
-        "source": "UnrealPrototype/SourceAssets/Expansion/ExpansionEnemy_Packed.png",
-        "sourceSha": "e8bf841fab29b242a4d4767cd8d5f247f0cf8bc4bd195d67ede82432ea4abc84",
-        "sha": "98445a996522d12af863caf38e0661fd5d0d45397acafedcf26fc1f0b7115349",
+        "source": "UnrealPrototype/SourceAssets/ExpansionDetail/ThrallPacked.png",
+        "sourceSha": "9d3f7d4d4fdf9f463d12c7b0e225de0b96e52945e94090cc34e7a83a52714a8f",
+        "sha": "0c0b43beabc80239dcdc3edf372d25788091f76157ec84196524b67a36c2ca2f",
         "width": 1024,
         "height": 1024,
         "channels": "R=AO,G=255-smoothness,B=metal"
