@@ -273,11 +273,11 @@ namespace EmberArena
             modeHeading=MainText(EditorialUi.ModeHeading,"TRYB PRÓBY",11,ivory,true);
             difficultyHeading=MainText(EditorialUi.DifficultyHeading,"TRUDNOŚĆ",11,ivory,true);
             modeSelect=MainButton(EditorialUi.Mode,"TRYB",Slate,Ice,()=>{if(game.SetRunOptions((game.SelectedMode+1)%RunOptions.ModeCount,game.SelectedDifficulty))RefreshRunOptions(true);},17,false);
-            difficultySelect=MainButton(EditorialUi.Difficulty,"TRUDNOŚĆ",Slate,Gold,()=>{if(game.SetRunOptions(game.SelectedMode,(game.SelectedDifficulty+1)%3))RefreshRunOptions(true);},17,false);
+            difficultySelect=MainButton(EditorialUi.Difficulty,"TRUDNOŚĆ",Slate,Gold,()=>{if(game.SelectedMode==RunOptions.Campaign){int count=Mathf.Min(CampaignCatalog.Count,game.Profile.campaign.Completed+1);if(game.SelectCampaignMission((game.SelectedCampaignMission+1)%count))RefreshRunOptions(true);}else if(game.SetRunOptions(game.SelectedMode,(game.SelectedDifficulty+1)%3))RefreshRunOptions(true);},17,false);
             skillLink=MainButton(EditorialUi.Shop,"KUŹNIA",Slate,ivory,()=>{if(game.AtRest)OpenWorkshop();else game.Retire();},16,true);
             heroShortcut=MainButton(EditorialUi.Heroes,"KULT BOHATERÓW",Slate,ivory,OpenHeroes,16,true);
             guideLink=MainButton(EditorialUi.Guide,"PORADNIK",Slate,ivory,()=>ShowDetails(1),15,true);
-            prologueButton=MainButton(EditorialUi.Prologue,"PROLOG",Slate,ivory,()=>{if(game.Paused)OpenRunStats();else if(game.MainMenu)game.ReplayPrologue();else OpenRanking();},16,true);
+            prologueButton=MainButton(EditorialUi.Prologue,"PROLOG",Slate,ivory,()=>{if(game.Paused)OpenRunStats();else if(game.MainMenu&&game.SelectedMode!=RunOptions.Campaign)game.ReplayPrologue();else OpenRanking();},16,true);
             optionsLink=MainButton(EditorialUi.Options,"USTAWIENIA",Slate,ivory,()=>ShowDetails(2),16,true);
             menuFooter=MainText(EditorialUi.Footer,"PRZETRWAJ / ZDOBYWAJ DARY / WRÓĆ SILNIEJSZY",12,new Color(.75f,.67f,.61f),true);
             menuFooter.alignment=TextAnchor.MiddleLeft;
@@ -423,7 +423,7 @@ namespace EmberArena
         Text guideTitle,guideBody,guideHint;
         readonly Text[] guideTabs=new Text[4];
         int guideIndex;
-        static readonly string[] guideNames={"Przetrwanie","Rytuał Strażników","Szept dnia","Trudność","Na telefonie","Na komputerze","Arsenał i ewolucje","Dzwon pod katedrą","Po śmierci","Pielgrzymka"};
+        static readonly string[] guideNames={"Przetrwanie","Rytuał Strażników","Szept dnia","Trudność","Na telefonie","Na komputerze","Arsenał i ewolucje","Dzwon pod katedrą","Po śmierci","Pielgrzymka","Kampania"};
         static readonly string[] guideCopy={
             "Przeżyj 30 sekund, potem pokonaj pierwszego i drugiego bossa. Wytrzymaj do 150. sekundy, by wejść w etap bez końca.\n\nKrąż po arenie. Strzelaj do najbliższych czaszek i puszczaj spust między seriami, by przyciągać klejnoty.",
             "Pokonaj czterech bossów, żeby dojść do piątego etapu. Każde zwycięstwo skraca przerwę przed kolejnym starciem.\n\nNajpierw zrób sobie miejsce na unik. Gdy pojawi się boss, poruszaj się w bok i zachowaj moc na jego atak.",
@@ -434,7 +434,8 @@ namespace EmberArena
             "Dobieraj dary, by ulepszać odblokowane formy broni.\n\nSztylety — Skupienie II i Szybkostrzał (+20% mocy)\nLanca II — Skupienie i Sól Głębin (dwa promienie)\nSierp III — Wędrowiec i Danina (9 ostrzy)\nGwiazda III — Pogłos i Szybkostrzał (6 promieni)\nOko IV — Odwet i Rezonans II (wybuch w promieniu 3,2 m)",
             "Po 12 sekundach wypatruj fioletowego oka. Masz 14 sekund, by w nie wbiec, a potem 10 na wybór jednej pieczęci.\n\nTarcza leczy i daje osłonę. Ostrza szukają celów przez 8 sekund. Obie drogi dają 20 PD. Możesz ominąć oko bez kary.",
             "Po śmierci zdobyte PD rozwijają postać. Wydaj punkty na talenty, a walutę w Kuźni na ulepszenia. Dary z próby wygasają.\n\nPrzed reinstalacją otwórz Opcje → Profil → Kopiuj kod. Zapisz go poza grą. Po instalacji wybierz Wklej kod i sprawdź podgląd.",
-            "Przetrwaj i pokonaj wrogów w trzech aktach. Po bossie pojawią się dwie bramy: turkusowa leczy, złota daje więcej PD, lecz wzmacnia obrażenia od wrogów w następnym akcie. Wejdź w bramę własną postacią; ostatnia prowadzi do zwycięstwa."
+            "Przetrwaj i pokonaj wrogów w trzech aktach. Po bossie pojawią się dwie bramy: turkusowa leczy, złota daje więcej PD, lecz wzmacnia obrażenia od wrogów w następnym akcie. Wejdź w bramę własną postacią; ostatnia prowadzi do zwycięstwa.",
+            "Wybierz odblokowaną misję. W kampanii cele zmieniają się: zbieraj klejnoty, unikaj i używaj Dzwonu. W trzech finałach pokonaj wskazanego bossa. Gwiazdki: ukończenie, czas i odporność na obrażenia."
         };
         static readonly string[] guideTips={
             "Na początek wybierz Przetrwanie i poziom Normalny.",
@@ -446,7 +447,8 @@ namespace EmberArena
             "Po dwóch darach możesz zamiast kolejnego wybrać pakt.",
             "W Kuźni otwórz Kodeks i zajrzyj do Kroniki.",
             "Opcja Poprzedni profil pozwala cofnąć ostatni import.",
-            "Przy portalach zegar staje. Zbierz klejnoty przed przejściem."
+            "Przy portalach zegar staje. Zbierz klejnoty przed przejściem.",
+            "Po ukończeniu misji odblokujesz następną. Powtórki dają premię tylko za poprawione gwiazdki."
         };
         void BuildGuide(){
             guideRoot=new GameObject("Field guide",typeof(RectTransform));
@@ -467,11 +469,11 @@ namespace EmberArena
             MenuButton(guideRoot.transform,"NASTĘPNA",new Vector2(216,-216),new Vector2(174,43),Gold,Ink,()=>ShowGuide(guideIndex+1)).fontSize=15;
             guideRoot.SetActive(false);
         }
-        static int ModeGuideIndex(int mode)=>mode==RunOptions.Expedition?9:mode;
+        static int ModeGuideIndex(int mode)=>mode==RunOptions.Campaign?10:mode==RunOptions.Expedition?9:mode;
         void ShowGuide(int index){
             int n=guideNames.Length+EvolutionRules.Forms;
             guideIndex=(index+n)%n;
-            int tab=guideIndex<4||guideIndex==9?0:guideIndex<6?1:guideIndex<8||guideIndex>=guideNames.Length?2:3;
+            int tab=guideIndex<4||guideIndex==9||guideIndex==10?0:guideIndex<6?1:guideIndex<8||guideIndex>=guideNames.Length?2:3;
             for(int i=0;i<guideTabs.Length;i++){
                 guideTabs[i].transform.parent.GetComponent<Image>().color=i==tab?Gold:Slate;
                 guideTabs[i].color=i==tab?Ink:Ice;
@@ -1070,6 +1072,17 @@ namespace EmberArena
         }
         void OpenRanking(){
             if(!game.AtRest)return;shopCard.SetActive(false);trainingCard.SetActive(false);menuCard.SetActive(false);rankingCard.SetActive(true);
+            if(game.SelectedMode==RunOptions.Campaign){
+                var p=game.Profile.campaign;var m=CampaignCatalog.At(game.SelectedCampaignMission);
+                rankingHint.text="KAMPANIA / "+p.TotalStars+"/27 GWIAZD\n"+m.Name+" / najlepszy czas: "+(p.BestMillisAt(m.Index)>0?(p.BestMillisAt(m.Index)/1000f).ToString("F1")+" s":"-");
+                var progress=new System.Text.StringBuilder();
+                for(int act=0;act<3;act++){
+                    progress.Append("AKT ").Append(act+1).Append("   ");
+                    for(int level=0;level<3;level++){int id=act*3+level;progress.Append(id+1).Append(": ").Append(p.Unlocked(id)?p.StarsAt(id)+"/3":"ZAMK.").Append("   ");}
+                    if(act<2)progress.AppendLine();
+                }
+                rankingBody.text=progress.ToString();ReflowMenu();return;
+            }
             var data=game.Profile.Records(game.SelectedMode,game.SelectedDifficulty,game.SelectedDay,game.Profile.selectedHero);rankingHint.text=RunOptions.ModeName(game.SelectedMode)+" / "+RunOptions.DifficultyName(game.SelectedDifficulty)+" / "+HeroRules.Name(game.Profile.selectedHero)+"\n"+(data.Length==0?"Zakończ próbę, aby zapisać pierwszy wynik.":"Najlepszy wynik: "+data[0].score+" PKT  •  RANGA "+RunRanking.Rank(data[0].score));
             var lines=new System.Text.StringBuilder();for(int i=0;i<5;i++){if(i<data.Length){var r=data[i];lines.Append(i+1).Append(".  ").Append(RunRanking.Rank(r.score)).Append("  /  ").Append(r.score).Append(" PKT  •  ").Append(r.seconds.ToString("0.0")).Append(" s  •  ETAP ").Append(r.stage).Append("  •  ").Append(RunRanking.MedalName(r.seconds));}else lines.Append(i+1).Append(".  —");if(i<4)lines.AppendLine();}
             rankingBody.text=lines.ToString();ReflowMenu();
@@ -1149,9 +1162,24 @@ namespace EmberArena
             refund.text="ODZYSKAJ PUNKTY";
             refund.transform.parent.GetComponent<Button>().interactable=p.Points<p.Level-1;
         }
+        static string CampaignGoal(CampaignMission m){
+            return "Przetrwaj "+m.Seconds+" s / pokonaj "+m.Kills+
+                (m.Gems>0?" / klejnoty "+m.Gems:"")+(m.Evades>0?" / perfekcyjne uniki "+m.Evades:"")+(m.Bells>0?" / Dzwon "+m.Bells:"")+(m.Boss.HasValue?" / "+ArenaCodex.Name(m.Boss.Value):"");
+        }
         void RefreshRunOptions(bool explain=false){
             if(!modeSelect||!difficultySelect)return;
-            modeSelect.text=RunOptions.ModeName(game.SelectedMode).ToUpperInvariant();difficultySelect.text=RunOptions.DifficultyName(game.SelectedDifficulty).ToUpperInvariant();
+            if(prologueButton&&game.AtRest)prologueButton.text=game.SelectedMode==RunOptions.Campaign?"MISJE":game.MainMenu?"PROLOG":"WYNIKI";
+            modeSelect.text=RunOptions.ModeName(game.SelectedMode).ToUpperInvariant();
+            if(game.SelectedMode==RunOptions.Campaign){
+                var p=game.Profile.campaign;var m=CampaignCatalog.At(game.SelectedCampaignMission);
+                difficultySelect.text="MISJA "+(m.Index+1)+"/9";
+                modeSelect.transform.parent.GetComponent<Button>().interactable=game.AtRest;
+                difficultySelect.transform.parent.GetComponent<Button>().interactable=game.AtRest&&p.Completed>0;
+                recordLabel.text="GWIAZDKI "+p.TotalStars+"/27 / UKOŃCZONE "+p.Completed+"/9";
+                if(explain&&game.AtRest)reason.text="AKT "+m.Act+"/3 • "+m.Name+"\n"+CampaignGoal(m)+"\nGWIAZDKI "+p.StarsAt(m.Index)+"/3 • CEL CZASU "+m.ParSeconds+" s";
+                return;
+            }
+            difficultySelect.text=RunOptions.DifficultyName(game.SelectedDifficulty).ToUpperInvariant();
             modeSelect.transform.parent.GetComponent<Button>().interactable=game.AtRest;difficultySelect.transform.parent.GetComponent<Button>().interactable=game.AtRest;
             if(explain&&game.AtRest)reason.text=RunOptions.Description(game.SelectedMode,game.SelectedDifficulty);
             if(game.SelectedMode!=0||game.SelectedDifficulty!=0||game.Profile.selectedHero!=0){float record=0;foreach(var row in game.Profile.Records(game.SelectedMode,game.SelectedDifficulty,game.SelectedDay,game.Profile.selectedHero))record=Mathf.Max(record,row.seconds);recordLabel.text="REKORD TRYBU  "+record.ToString("F1")+" s";}
@@ -1160,7 +1188,7 @@ namespace EmberArena
         public bool VerifySmokeRunOptions(){if(!game.SmokeMode||!game.AtRest)return false;RefreshRunOptions();modeSelect.transform.parent.GetComponent<Button>().onClick.Invoke();difficultySelect.transform.parent.GetComponent<Button>().onClick.Invoke();return game.SelectedMode==RunOptions.Rush&&game.SelectedDifficulty==1&&modeSelect.text.Contains("RYTUAŁ")&&difficultySelect.text=="GROZA";}
         void RefreshAccount(){
             RefreshRunOptions();
-            var p=game.Profile;if(prologueButton){prologueButton.text=game.Paused?"STATYSTYKI":game.MainMenu?"PROLOG":"WYNIKI";}
+            var p=game.Profile;if(prologueButton){prologueButton.text=game.Paused?"STATYSTYKI":game.SelectedMode==RunOptions.Campaign?"MISJE":game.MainMenu?"PROLOG":"WYNIKI";}
             account.text="POZIOM "+p.Level+"  /  "+(p.Required>0?p.Current+" z "+p.Required+" PD":"MAKSYMALNY")+(p.selectedHero==0?"":"  •  "+HeroRules.Name(p.selectedHero));
             SetAccountProgress();
             heroShortcut.transform.parent.gameObject.SetActive(game.AtRest);
@@ -1743,6 +1771,17 @@ namespace EmberArena
         public void MarkStage(){stageUntil=Time.unscaledTime+2.2f;lastStageKey=-1;}
         void UpdateStage(float time){
             BellOverlay();
+            var campaign=game.Campaign;
+            if(campaign!=null){
+                int campaignKey=170000000+campaign.Mission.Index*100000+(int)campaign.Phase*10000+campaign.SecondsLeft*100+campaign.KillsLeft;
+                campaignKey=unchecked(campaignKey*31+campaign.GemsLeft*64+campaign.EvadesLeft*8+campaign.BellsLeft);
+                if(lastStageKey==campaignKey)return;lastStageKey=campaignKey;
+                string goals=campaign.Phase==CampaignPhase.BossReady?"POKONAJ "+ArenaCodex.Name(campaign.Mission.Boss.Value).ToUpperInvariant():
+                    campaign.Phase==CampaignPhase.Complete?"MISJA UKOŃCZONA":campaign.Phase==CampaignPhase.Failed?"MISJA NIEUKOŃCZONA":
+                    campaign.SecondsLeft+" s / wrogowie "+campaign.KillsLeft+(campaign.GemsLeft>0?" / klejnoty "+campaign.GemsLeft:"")+(campaign.EvadesLeft>0?" / uniki "+campaign.EvadesLeft:"")+(campaign.BellsLeft>0?" / Dzwon "+campaign.BellsLeft:"");
+                stageText.text="AKT "+campaign.Mission.Act+"/3 • MISJA "+(campaign.Mission.Index+1)+"/9\n"+goals;
+                stageText.color=campaign.Phase==CampaignPhase.Complete?Gold:campaign.Phase==CampaignPhase.BossReady?Ice:ivory;return;
+            }
             var expedition=game.Expedition;
             if(expedition.Enabled){
                 int expeditionKey=100000000+expedition.Act*100000+(int)expedition.Phase*10000+expedition.SecondsLeft*100+expedition.KillsLeft+(expedition.Risky?500000:0);
@@ -1883,7 +1922,7 @@ namespace EmberArena
         }
         public void ScreenState(string text,string action,bool display)
         {
-            bool death=display&&game.AtRest&&!game.MainMenu&&game.Expedition.Phase!=ExpeditionPhase.Complete;
+            bool death=display&&game.AtRest&&!game.MainMenu&&game.Expedition.Phase!=ExpeditionPhase.Complete&&(game.Campaign==null||game.Campaign.Phase!=CampaignPhase.Complete);
             deathWash.gameObject.SetActive(death&&!game.Player.ReduceMotion);
             if(deathWash.gameObject.activeSelf){deathUntil=Time.unscaledTime+.55f;deathWash.color=new Color(.35f,.012f,.06f,.38f);}
             if(!display)PactMode=false;safeRoot.gameObject.SetActive(!display);overlay.SetActive(display);UpdateMenuLayout();if(display){RefreshAccount();trainingCard.SetActive(false);shopCard.SetActive(false);rankingCard.SetActive(false);statsCard.SetActive(false);codexCard.SetActive(false);heroCard.SetActive(false);menuCard.SetActive(true);detailCard.SetActive(false);perkCard.SetActive(false);reason.text=text;actionLabel.text=action;if(game.MainMenu&&(game.SelectedMode!=0||game.SelectedDifficulty!=0))RefreshRunOptions(true);}

@@ -22,15 +22,16 @@ namespace EmberArena
             foreach(int n in p.ranks)if(n<0||n>EmberProfile.MaxRank)return false;
             // Legacy EMBER1 profiles have no mastery field; new ones must be bounded.
             if(p.heroMastery!=null){if(p.heroMastery.Length!=HeroRules.Count)return false;foreach(int n in p.heroMastery)if(n<0||n>3)return false;}
+            if(p.campaign!=null&&!p.campaign.ValidArchive())return false;
             foreach(int n in p.enemyKills)if(n<0)return false;
             for(int i=0;i<p.shopRanks.Length;i++)if(p.shopRanks[i]<0||p.shopRanks[i]>p.ShopCap(i))return false;
-            return p.Points>=0&&RecordsValid(p.topRuns,5)&&RecordsValid(p.variantRuns,5*RunOptions.ModeCount*3*HeroRules.Count);
+            return p.Points>=0&&RecordsValid(p.topRuns,5)&&RecordsValid(p.variantRuns,5*RunOptions.Campaign*3*HeroRules.Count);
         }
         static bool TimeValid(float t)=>t>=0&&!float.IsInfinity(t);
         static bool RecordsValid(ArenaRunRecord[] rows,int cap){
             if(rows==null||rows.Length>cap)return false;
             foreach(var r in rows)if(r==null||!r.Valid||r.hero<0||r.hero>=HeroRules.Count||
-                r.mode!=RunOptions.ClampMode(r.mode)||r.difficulty!=RunOptions.Clamp(r.difficulty)||
+                r.mode==RunOptions.Campaign||r.mode!=RunOptions.ClampMode(r.mode)||r.difficulty!=RunOptions.Clamp(r.difficulty)||
                 r.wave<0||r.kills<0||r.combo<0||r.bosses<0||r.gems<0)return false;
             return true;
         }

@@ -1,0 +1,60 @@
+using System;
+using System.Text.Json;
+using EmberArena;
+
+static class CampaignRulesTests
+{
+    static int checks;
+    static void Check(bool success,string label){checks++;if(!success)throw new Exception("Campaign: "+label);}
+    static CampaignSession Start(EmberProfile p,int id){Check(CampaignSession.TryStart(p.campaign,id,out var run),"start "+id);return run;}
+    static CampaignTelemetry Target(CampaignMission m,float seconds,int damage)=>new CampaignTelemetry(seconds,m.Kills,m.Gems,m.Evades,m.Bells,damage);
+    public static void Run(){
+        checks=0;
+        var p=new EmberProfile();p.Repair();
+        Check(p.campaign.Completed==0&&p.campaign.TotalStars==0&&p.campaign.Unlocked(0)&&!p.campaign.Unlocked(1),"fresh profile");
+        Check(!CampaignSession.TryStart(p.campaign,1,out _)&&!CampaignSession.TryStart(p.campaign,-1,out _),"locked and invalid missions");
+        var fail=Start(p,0);Check(fail.Fail()&&!fail.Sample(Target(fail.Mission,20,0))&&!p.BankCampaign(fail,out _),"failed mission cannot bank");
+        var initial=Start(p,0);var m0=initial.Mission;
+        Check(!initial.Sample(new CampaignTelemetry(float.NaN,12,0,0,0,0))&&!initial.Sample(new CampaignTelemetry(20,-1,0,0,0,0)),"invalid telemetry");
+        Check(!initial.Sample(new CampaignTelemetry(10,12,0,0,0,0))&&initial.KillsLeft==0&&initial.SecondsLeft==10,"time gate");
+        Check(!initial.Sample(new CampaignTelemetry(9,12,0,0,0,0))&&!initial.Sample(new CampaignTelemetry(20,11,0,0,0,0)),"monotonic telemetry");
+        int balance=p.credits,lifetime=p.experience,modeCount=RunOptions.ModeCount;
+        Check(initial.Sample(Target(m0,m0.ParSeconds+1,m0.DamageLimit+1))&&initial.Stars==1,"one star");
+        Check(p.BankCampaign(initial,out var first)&&first.Credits==m0.FirstReward&&first.Next==1&&p.credits-balance==m0.FirstReward,"first reward");
+        Check(!p.BankCampaign(initial,out _)&&p.campaign.Unlocked(1),"bank once");
+        var replay=Start(p,0);Check(replay.Sample(Target(m0,m0.Seconds,0))&&replay.Stars==3,"three star replay");
+        Check(p.BankCampaign(replay,out var upgrade)&&upgrade.Credits==20&&upgrade.Record&&p.campaign.TotalStars==3,"upgrade rewards only delta");
+        var repeat=Start(p,0);repeat.Sample(Target(m0,m0.Seconds,0));Check(p.BankCampaign(repeat,out var again)&&again.Credits==0&&!again.Record,"no replay farming");
+        for(int i=1;i<CampaignCatalog.Count;i++){
+            var run=Start(p,i);var m=run.Mission;
+            Check(m.Act==i/3+1&&m.Level==i%3+1&&m.Scene==(i<3?0:i<6?2:1),"act scene "+i);
+            if(m.Boss.HasValue)Check(!run.DefeatBoss(m.Boss.Value),"boss before gate ignored");
+            if(m.Gems>0)Check(!run.Sample(new CampaignTelemetry(m.Seconds,m.Kills,m.Gems-1,m.Evades,m.Bells,0))&&run.GemsLeft==1,"physical gem gate");
+            if(m.Evades>0)Check(!run.Sample(new CampaignTelemetry(m.Seconds,m.Kills,m.Gems,m.Evades-1,m.Bells,0)),"evade gate");
+            if(m.Bells>0)Check(!run.Sample(new CampaignTelemetry(m.Seconds,m.Kills,m.Gems,m.Evades,m.Bells-1,0)),"actual bell gate");
+            Check(run.Sample(Target(m,m.Seconds,0)),"objective gate "+i);
+            if(m.Boss.HasValue){
+                Check(run.Phase==CampaignPhase.BossReady&&!p.BankCampaign(run,out _),"boss phase "+i);
+                Check(!run.DefeatBoss(EnemyKind.SkullI),"wrong boss ignored");
+                Check(!run.Sample(Target(m,m.Seconds+5,0))&&run.DefeatBoss(m.Boss.Value),"exact boss completes");
+            }
+            Check(run.Phase==CampaignPhase.Complete&&run.Stars==3&&p.BankCampaign(run,out var result),"mission bank "+i);
+            Check(p.campaign.Completed==i+1,"next level "+i);
+        }
+        Check(p.campaign.TotalStars==27&&p.campaign.Completed==9&&p.experience==lifetime&&RunOptions.ModeCount==modeCount,"27 stars, unchanged mode/lifetime");
+        var opts=new JsonSerializerOptions{IncludeFields=true};
+        var restored=JsonSerializer.Deserialize<CampaignProgress>(JsonSerializer.Serialize(p.campaign,opts),opts);
+        restored.Repair();Check(restored.Completed==9&&restored.TotalStars==27&&restored.BestMillisAt(8)>0,"offline fields roundtrip");
+        var malformed=new CampaignProgress{stars=new[]{6,-1,3,3},bestMillis=new[]{-5,1000,123,333}};
+        malformed.Repair();Check(malformed.Completed==1&&malformed.TotalStars==3&&malformed.BestMillisAt(0)==0&&malformed.StarsAt(2)==0,"corruption clamped, no skipped unlocks");
+        var legacy=new EmberProfile{campaign=null,experience=123,credits=80,shopVersion=2};
+        legacy.Repair();Check(legacy.campaign.Completed==0&&legacy.experience==123&&legacy.credits==80,"legacy fields preserved");
+        var archive=new EchoArchive{format=1,profile=p,best=0,classic=0};
+        Check(archive.Valid(),"campaign export accepted");
+        var savedCampaign=p.campaign;p.campaign=null;Check(archive.Valid(),"legacy echo missing campaign accepted");p.campaign=savedCampaign;
+        p.campaign.stars[2]=4;Check(!archive.Valid(),"malformed campaign echo rejected");p.campaign.stars[2]=3;
+        p.AddRecord(new ArenaRunRecord{seconds=20,score=100,mode=RunOptions.Campaign});
+        Check(p.Records(RunOptions.Campaign,0).Length==0,"campaign cannot pollute mode rankings");
+        Console.WriteLine("Campaign rules PASS: "+checks+" checks, 3 acts, 9 missions, persistent rewards");
+    }
+}

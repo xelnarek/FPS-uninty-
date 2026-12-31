@@ -6,6 +6,7 @@ static class RulesTests
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
     static void Main()
     {
+        CampaignRulesTests.Run();
         Check(FocusAlternate.Count(FocusMode.Daggers)==0&&FocusAlternate.Count(FocusMode.Lance)==2&&FocusAlternate.Count(FocusMode.Scythe)==5&&FocusAlternate.Count(FocusMode.EmberStar)==3&&FocusAlternate.Count(FocusMode.StormOrb)==1,"distinct alternative attack patterns");
         Check(!FocusAlternate.Guided(FocusMode.Lance)&&FocusAlternate.Guided(FocusMode.EmberStar)&&FocusAlternate.Guided(FocusMode.StormOrb)&&FocusAlternate.Cooldown(FocusMode.StormOrb)>FocusAlternate.Cooldown(FocusMode.Lance),"alternative attack guidance and cadence");
         Check(EnemyTacticsRules.WraithFeint(.96f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.8f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,19f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,10f,2f,3f)&&!EnemyTacticsRules.WraithFeint(float.NaN,10f,4f,3f),"wraith only changes flank when aimed at within range and cooldown");
@@ -391,7 +392,7 @@ static class RulesTests
         var bellSanity=new SanityClock();bellSanity.SpendResonance();Check(bellSanity.Value==92,"ring has real sanity cost");
         for(int i=0;i<5;i++)combatBell.Kill(false);combatBell.Reset();Check(combatBell.Charge==0&&combatBell.Affected==0&&!combatBell.FeedbackActive(0),"bell reset");
         var expedition=new ExpeditionFlow();
-        Check(RunOptions.ModeCount==4&&RunOptions.ClampMode(3)==RunOptions.Expedition&&RunOptions.Clamp(3)==2,"separate fourth mode without changing difficulty clamp");
+        Check(RunOptions.ModeCount==5&&RunOptions.ClampMode(3)==RunOptions.Expedition&&RunOptions.ClampMode(4)==RunOptions.Campaign&&RunOptions.Clamp(3)==2,"campaign fifth mode preserves expedition and difficulty identities");
         expedition.Reset(false);Check(!expedition.Enabled&&!expedition.Advance(100,999,999),"old modes unaffected");
         expedition.Reset(true);Check(expedition.Act==1&&expedition.Phase==ExpeditionPhase.Hunt&&expedition.Scene==0&&expedition.Boss==EnemyKind.VeilBoss,"first real act");
         Check(!expedition.Advance(14,8,0)&&!expedition.Advance(15,7,0),"invalid decreasing totals cannot bypass gates");
