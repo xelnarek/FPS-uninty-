@@ -65,6 +65,7 @@ test("enemy reactions include controlled knockback, hit flash and blood spray", 
   assert.match(arena, /EmberRun::CombatFeedback\(Form\)/);
   assert.match(arena, /HitFlash=\.23f/);
   assert.match(arena, /Source->SpawnBloodBurst\(Point,Spray,Form,bFatal\)/);
+  assert.match(arena, /FVector Spray=Force\.GetSafeNormal\(\)/);
   assert.match(arena, /-22\.f\*Hit/);
 });
 
