@@ -20,9 +20,12 @@ static class TacticalMapTests
         int visible=0,hidden=0;
         foreach(var size in new[]{(960f,540f),(1100f,540f),(864f,510f),(540f,960f),(490f,860f)})for(int layout=0;layout<ArenaControlRules.LayoutCount;layout++){
             var list=Reserved(size.Item1,size.Item2,layout);if(CaptionLayout.TryPlace(size.Item1,size.Item2,list,out var c,out var w)){list.Add(c);list.Add(w);}
-            if(TacticalMapRules.TryPlace(size.Item1,size.Item2,list,out var box)){Check(TacticalMapRules.Clear(box,size.Item1,size.Item2,list),"map overlaps reserved area "+size+" layout "+layout);visible++;}else hidden++;
+            if(TacticalMapRules.TryPlacePreferred(size.Item1,size.Item2,list,out var box)){Check(TacticalMapRules.Clear(box,size.Item1,size.Item2,list),"map overlaps reserved area "+size+" layout "+layout);visible++;}else hidden++;
         }
         Check(visible>=16,"map available for practical landscape and portrait areas, available="+visible);
+        // A crowded 16:9 screen with empty space below the left HUD rail.
+        var crowded=new List<CaptionBox>{new CaptionBox(0,250,235,290),new CaptionBox(105,0,855,540),new CaptionBox(0,0,105,135)};
+        Check(TacticalMapRules.TryPlacePreferred(960,540,crowded,out var fallback)&&TacticalMapRules.Clear(fallback,960,540,crowded)&&fallback.X<105,"empty rail fallback without overlay");
         Check(!TacticalMapRules.TryPlace(100,100,new[]{new CaptionBox(0,0,100,100)},out _),"tight screen hides rather than overlaps");
         Console.WriteLine("TACTICAL MAP PASS: fog/frustum/occlusion, boundary, "+visible+" safe placements / "+hidden+" hidden crowded layouts");
     }

@@ -1679,12 +1679,9 @@ namespace EmberArena
             return list;
         }
         // The small map must not cover the persistent left/right readouts.
-        // Exclude the entire side rails and every real HUD panel, even when
-        // currently hidden. This also survives a capture/compositor resize.
+        // Every real HUD panel remains reserved, even when hidden. The empty
+        // space below the rails is a fallback when the preferred flank is full.
         void AddMapObstacles(System.Collections.Generic.List<CaptionBox> blocked){
-            var bounds=safeRoot.rect;float w=bounds.width,h=bounds.height;
-            blocked.Add(new CaptionBox(0,0,Mathf.Min(235,w*.26f),h));
-            blocked.Add(new CaptionBox(w-Mathf.Min(255,w*.27f),0,Mathf.Min(255,w*.27f),h));
             void Add(RectTransform r){if(r)blocked.Add(ToCaptionBox(r));}
             Add(powerNode);Add(relicNode);Add(stageNode);Add(ultimateNode);Add(timerNode);Add(bestNode);
             Add(modeLabel.rectTransform);Add(stepState.rectTransform);Add(dashFill.rectTransform);Add(combatScore.rectTransform);Add(runXp.rectTransform);
@@ -1707,7 +1704,7 @@ namespace EmberArena
             if(minimap){
                 AddMapObstacles(blockers);blockers.Add(captionsFit?card:ToCaptionBox(verseCard.rectTransform));blockers.Add(captionsFit?warning:ToCaptionBox(edgeWarning.rectTransform));
                 bool fits=minimap.UserEnabled&&mapLayoutSize==size&&TacticalMapRules.Clear(minimapBox,size.x,size.y,blockers);
-                if(!fits&&minimap.UserEnabled)fits=TacticalMapRules.TryPlace(size.x,size.y,blockers,out minimapBox);
+                if(!fits&&minimap.UserEnabled)fits=TacticalMapRules.TryPlacePreferred(size.x,size.y,blockers,out minimapBox);
                 mapLayoutSize=size;minimap.Place(size.x,minimapBox,fits);
             }
             if(!captionsFit)return;
@@ -1729,7 +1726,7 @@ namespace EmberArena
             if(!pass)SetTouch(before);return pass;
         }
         public bool VerifySmokeMapGoals(int expected){
-            if(!game.SmokeMode||!minimap)return false;Canvas.ForceUpdateCanvases();ReflowCaptions(true);minimap.RefreshNow();return minimap.gameObject.activeInHierarchy&&minimap.GoalCount==expected;
+            if(!game.SmokeMode||!minimap)return false;Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();minimap.RefreshNow();bool pass=minimap.gameObject.activeInHierarchy&&minimap.GoalCount==expected;if(!pass)Debug.LogError($"EMBER PORTAL MAP detail: active={minimap.gameObject.activeInHierarchy} fitted={minimap.Fitted} goals={minimap.GoalCount}/{expected} playing={game.Playing} area={safeRoot.rect.size} touch={touch.activeSelf}");return pass;
         }
         void LateUpdate(){ReflowCaptions();UpdateDamageNumbers();}
         bool VerifyCaptionRects(){

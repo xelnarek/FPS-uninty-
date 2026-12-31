@@ -999,7 +999,7 @@ namespace EmberArena
                 GameTime+=expeditionSeconds[act];for(int i=0;i<expeditionKills[act];i++)RegisterKill();
                 if(!Expedition.Advance(GameTime,Score.Kills,Rewards.Bosses)||Expedition.Phase!=ExpeditionPhase.Boss){Debug.LogError("EMBER SMOKE FAIL: expedition goal "+act);Application.Quit(44);yield break;}
                 director.Tick(GameTime);if(!Pool.VerifySmokeExpeditionBossDefeat(Expedition.Boss)){Debug.LogError("EMBER SMOKE FAIL: expedition actual boss "+act);Application.Quit(44);yield break;}
-                OpenExpeditionPortals();hud.Tick(GameTime,CurrentRecord);if(!Pool.VerifySmokePortalLayout(act==2)||Pool.ActiveEnemies!=0||Pool.ActiveRiftBolts!=0||!hud.VerifySmokeMapGoals(act==2?1:2)){Debug.LogError("EMBER SMOKE FAIL: expedition portal safety");Application.Quit(44);yield break;}
+                OpenExpeditionPortals();hud.Tick(GameTime,CurrentRecord);bool portalLayout=Pool.VerifySmokePortalLayout(act==2),portalMap=hud.VerifySmokeMapGoals(act==2?1:2);if(!portalLayout||Pool.ActiveEnemies!=0||Pool.ActiveRiftBolts!=0||!portalMap){Debug.LogError($"EMBER SMOKE FAIL: expedition portal safety act={act} layout={portalLayout} enemies={Pool.ActiveEnemies} bolts={Pool.ActiveRiftBolts} map={portalMap}");Application.Quit(44);yield break;}
                 float oldClock=GameTime;TickExpeditionPortal(.01f);if(GameTime!=oldClock||Expedition.Phase!=ExpeditionPhase.Portal){Debug.LogError("EMBER SMOKE FAIL: portal idle");Application.Quit(44);yield break;}
                 if(act==0){yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"92-expedition-portal.png"));}
                 int oldHp=Vitality.Hp;int oldXp=Rewards.Earned;int oldGems=Rules.Gems;
