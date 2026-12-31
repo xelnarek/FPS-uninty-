@@ -14,6 +14,26 @@ inline bool Eligible(bool requested,bool supersampling,bool tsr,bool nativeDynam
     return requested&&!supersampling&&tsr&&!nativeDynamic&&scaleAvailable&&std::isfinite(low)&&std::isfinite(high)&&
            low<=67.01f&&high>=99.99f&&std::isfinite(limit)&&(limit==0.f||limit>=59.f);
 }
+// Shared fixed-scale guard. UE flags are decoded at the callsite.
+constexpr bool NativeDynamic(bool settingsEnabled,int operationMode){return settingsEnabled||operationMode>=2;}
+constexpr bool Writable(bool present,bool readOnly,unsigned priority,unsigned gamePriority){
+    return present&&!readOnly&&priority<=gamePriority;
+}
+constexpr bool FixedScale(bool tsr,bool nativeDynamic,bool writable){return tsr&&!nativeDynamic&&writable;}
+inline bool ReadbackMatches(float requested,float readback){
+    return std::isfinite(requested)&&std::isfinite(readback)&&std::fabs(requested-readback)<=.1f;
+}
+enum class ScaleLabel { Missing,Dynamic,NotTSR,Locked,Manual,SuperActive,SuperInactive,AutoActive,AutoInactive };
+inline ScaleLabel Describe(bool present,bool tsr,bool nativeDynamic,bool writable,bool superRequested,
+                           bool autoRequested,bool autoEligible,bool owned,float requested,float readback){
+    if(!present||!std::isfinite(readback)||readback<=0)return ScaleLabel::Missing;
+    if(nativeDynamic)return ScaleLabel::Dynamic;
+    if(!tsr)return ScaleLabel::NotTSR;
+    if(!writable)return ScaleLabel::Locked;
+    if(superRequested)return owned&&ReadbackMatches(125.f,readback)?ScaleLabel::SuperActive:ScaleLabel::SuperInactive;
+    if(autoRequested)return autoEligible&&owned&&ReadbackMatches(requested,readback)?ScaleLabel::AutoActive:ScaleLabel::AutoInactive;
+    return ScaleLabel::Manual;
+}
 enum class Reason { None, DownProbe, UpProbe, ProbeRejected };
 struct Decision { bool Changed=false; int Percent=100; Reason Why=Reason::None; };
 class Controller

@@ -298,6 +298,10 @@ private:
     EmberAdaptive::Controller AutoRenderScale;
     double AutoScalePrevious=0,AutoScaleWarmUntil=0;
     bool AutoScaleSupported()const;
+    bool NativeDynamicScale()const;
+    bool ScreenPercentageWritable()const;
+    bool ManualSupersampleSupported()const;
+    bool WriteScreenPercentage(float Value);
     bool ApplyAdaptiveScale(int32 Percent);
     void UpdateAdaptiveRenderScale();
     bool VerifyAdaptiveScaleRuntime();

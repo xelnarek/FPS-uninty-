@@ -20,6 +20,7 @@ param(
     [switch]$BellEyeSmoke,
     [switch]$MindSmoke,
     [switch]$BookSmoke,
+    [ValidateSet("None","Dry","Modular","Conflict")][string]$ModularFloorSmoke="None",
     [switch]$DevelopmentPreview,
     [switch]$Execute
 )
@@ -260,6 +261,7 @@ try{
             # startup editor world; the script creates and saves the real map.
             Run-Editor @($project,"-ExecutePythonScript=$(Join-Path $ProjectDir 'Content\Python\import_ember.py')",'-unattended','-nosplash','-NoSound') $log
             $contents=Require-Log $log 'EMBER UE IMPORT READY'
+            if($env:EMBER_MODULAR_FLOOR -eq '1' -and !$contents.Contains('EMBER MODULAR FLOOR IMPORT READY')){throw 'Missing modular floor import validation'}
             if($contents -notmatch 'EMBER OBSERVER IMPORT READY'){throw 'Missing ObserverEye material preflight'}
             if($contents -notmatch 'EMBER AUDIO IMPORT READY count=21\b'){throw 'Missing audio import marker'}
             foreach($mesh in $requiredMesh){
@@ -276,12 +278,20 @@ try{
             $null=Read-Evidence 'import';Assert-Imported
             $log=New-Log 'smoke'
             $smokeArgs=@($project,$map,'-game','-EmberSmoke','-EmberArmorySmoke','-EmberObjectiveEchoSmoke','-EmberRitualSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=120','-nosplash')
+            if($ModularFloorSmoke -ne 'None'){$smokeArgs+='-EmberModularFloorSmoke'}
+            if($ModularFloorSmoke -in @('Modular','Conflict')){$smokeArgs+='-EmberModularFloor'}
+            if($ModularFloorSmoke -eq 'Conflict'){$smokeArgs+='-EmberWetFloor'}
             if($VideoSmoke){$smokeArgs+='-EmberVideoSmoke'}
             if($BellEyeSmoke -or $MindSmoke){$smokeArgs+='-EmberBellEyeSmoke'}
             if($MindSmoke){$smokeArgs+='-EmberMindSmoke'}
             if($BookSmoke){$smokeArgs+='-EmberBookSmoke'}
             Run-Editor $smokeArgs $log
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
+            if($ModularFloorSmoke -ne 'None'){
+                $selection=if($ModularFloorSmoke -eq 'Modular'){'modular'}else{'dry'}
+                if(!$contents.Contains("EMBER NATIVE MODULAR FLOOR PASS: $selection actual mesh/material")){throw 'Missing expected native modular floor object/collision/fallback check'}
+                if($ModularFloorSmoke -eq 'Conflict' -and !$contents.Contains('EMBER FLOOR LOOKDEV CONFLICT')){throw 'Missing explicit dry fallback for conflicting floor flags'}
+            }
             if($contents -notmatch 'EMBER ABYSS ART READY' -or $contents -notmatch 'EMBER ENEMY ASSETS READY count=7'){throw 'Missing imported-art runtime markers'}
             foreach($marker in @('EMBER GOTHIC DECOR READY censers=4 banners=5','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER MAGIC V3 READY heads=3 bolts=24 impacts=8 sparks=48 tapered=1','EMBER NATIVE CALLING LOADOUT PASS','EMBER NATIVE ARMORY PASS','EMBER NATIVE KNIGHT VISUAL PASS','EMBER RELIC READY','EMBER AUDIO READY count=21')){
                 if(!$contents.Contains($marker)){throw "Missing smoke marker: $marker"}
@@ -295,7 +305,7 @@ try{
             if(($BellEyeSmoke -or $MindSmoke) -and !$contents.Contains('EMBER NATIVE BELL EYE PASS')){throw 'Missing opt-in native bell eye marker'}
             if($MindSmoke -and !$contents.Contains('EMBER NATIVE RITUAL MIND PASS')){throw 'Missing opt-in native Ritual Mind marker'}
             if($BookSmoke -and !$contents.Contains('EMBER NATIVE RITUAL BOOK PASS')){throw 'Missing opt-in native Ritual Book marker'}
-            Save-Evidence 'smoke' @{pass=$true;log=$log;resolution="$ResX x $ResY";videoSmoke=[bool]$VideoSmoke;ritualSmoke=$true;objectiveEchoSmoke=$true;bellEyeSmoke=[bool]($BellEyeSmoke -or $MindSmoke);mindSmoke=[bool]$MindSmoke;bookSmoke=[bool]$BookSmoke}
+            Save-Evidence 'smoke' @{modularFloorSmoke=$ModularFloorSmoke;pass=$true;log=$log;resolution="$ResX x $ResY";videoSmoke=[bool]$VideoSmoke;ritualSmoke=$true;objectiveEchoSmoke=$true;bellEyeSmoke=[bool]($BellEyeSmoke -or $MindSmoke);mindSmoke=[bool]$MindSmoke;bookSmoke=[bool]$BookSmoke}
         }
         'Benchmark'{
             $null=Read-Evidence 'smoke';Assert-Imported
@@ -387,6 +397,9 @@ try{
             if((Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Packaged folder is a reparse point'}
             $log=New-Log 'packaged-smoke'
             $argv=@('-EmberSmoke','-EmberArmorySmoke','-EmberObjectiveEchoSmoke','-EmberRitualSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-nosplash',"-abslog=$log")
+            if($ModularFloorSmoke -ne 'None'){$argv+='-EmberModularFloorSmoke'}
+            if($ModularFloorSmoke -in @('Modular','Conflict')){$argv+='-EmberModularFloor'}
+            if($ModularFloorSmoke -eq 'Conflict'){$argv+='-EmberWetFloor'}
             if($BellEyeSmoke -or $MindSmoke){$argv+='-EmberBellEyeSmoke'}
             if($MindSmoke){$argv+='-EmberMindSmoke'}
             if($BookSmoke){$argv+='-EmberBookSmoke'}
@@ -394,6 +407,11 @@ try{
             $proc=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $quoted -Wait -PassThru
             if($proc.ExitCode -ne 0){throw "Packaged game exited $($proc.ExitCode)"}
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
+            if($ModularFloorSmoke -ne 'None'){
+                $selection=if($ModularFloorSmoke -eq 'Modular'){'modular'}else{'dry'}
+                if(!$contents.Contains("EMBER NATIVE MODULAR FLOOR PASS: $selection actual mesh/material")){throw 'Missing expected native modular floor object/collision/fallback check'}
+                if($ModularFloorSmoke -eq 'Conflict' -and !$contents.Contains('EMBER FLOOR LOOKDEV CONFLICT')){throw 'Missing explicit dry fallback for conflicting floor flags'}
+            }
             foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY count=7','EMBER GOTHIC DECOR READY censers=4 banners=5','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER MAGIC V3 READY heads=3 bolts=24 impacts=8 sparks=48 tapered=1','EMBER NATIVE CALLING LOADOUT PASS','EMBER NATIVE ARMORY PASS','EMBER NATIVE KNIGHT VISUAL PASS','EMBER RELIC READY','EMBER AUDIO READY count=21','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE AUTO SCALE PASS','EMBER NATIVE ENEMY MOTION PASS','EMBER NATIVE NEW ENEMIES PASS','EMBER NATIVE LARGE THREATS PASS','EMBER NATIVE NIGHTMARE VISUAL PASS','EMBER NATIVE NIGHTMARE PASS','EMBER NATIVE RITUAL PASS','EMBER NATIVE PACT ARMORY PASS','EMBER NATIVE OBJECTIVE ECHO PASS','EMBER OBSERVER READY','EMBER OBSERVER GAZE ACTIVE','EMBER NATIVE WEATHER PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE BOUNDARY PASS','LogExit: Exiting')){if($contents -notmatch [regex]::Escape($marker)){throw "Packaged runtime marker missing: $marker"}}
             if(!$contents.Contains('EMBER NATIVE RITUAL PASS')){throw 'Missing required packaged RITUAL marker'}
             if(!$contents.Contains('EMBER NATIVE PACT ARMORY PASS')){throw 'Missing required packaged PACT ARMORY marker'}
@@ -403,7 +421,7 @@ try{
             foreach($marker in @('EMBER MAGIC V3 CAST form=0 mesh=SM_OrbBolt','EMBER MAGIC V3 CAST form=1 mesh=SM_LanceBolt','EMBER MAGIC V3 CAST form=2 mesh=SM_StarBolt')){if(!$contents.Contains($marker)){throw "Missing packaged actual magic form: $marker"}}
             if((Package-Digest $expected) -ne $digest){throw 'Runtime bundle changed during verification'}
             if($BookSmoke -and !$contents.Contains('EMBER NATIVE RITUAL BOOK PASS')){throw 'Missing opt-in packaged Ritual Book marker'}
-            Save-Evidence 'verifypackage' @{pass=$true;packageDigest=$digest;log=$log;archive=$expected;packagedRuntimeVerified=$true;ritualSmoke=$true;objectiveEchoSmoke=$true;bellEyeSmoke=[bool]($BellEyeSmoke -or $MindSmoke);mindSmoke=[bool]$MindSmoke;bookSmoke=[bool]$BookSmoke;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward}
+            Save-Evidence 'verifypackage' @{modularFloorSmoke=$ModularFloorSmoke;pass=$true;packageDigest=$digest;log=$log;archive=$expected;packagedRuntimeVerified=$true;ritualSmoke=$true;objectiveEchoSmoke=$true;bellEyeSmoke=[bool]($BellEyeSmoke -or $MindSmoke);mindSmoke=[bool]$MindSmoke;bookSmoke=[bool]$BookSmoke;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward}
             Write-Host 'PACKAGED RUNTIME SMOKE PASS: actual portable EXE, imported arena and enemy meshes, gameplay and clean exit.'
         }
     }
