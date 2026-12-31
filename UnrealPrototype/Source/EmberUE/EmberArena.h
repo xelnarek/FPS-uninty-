@@ -12,6 +12,7 @@ class UCameraComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
+class UInstancedStaticMeshComponent;
 class UCapsuleComponent;
 class UMaterialInstanceDynamic;
 class USoundWave;
@@ -22,6 +23,8 @@ struct FEmberBolt
 {
     FVector Position=FVector::ZeroVector,Direction=FVector::ForwardVector;
     float Range=0, Flash=0, Power=0;
+    EmberRun::Focus Form=EmberRun::Focus::Orb;
+    TWeakObjectPtr<AActor> Pierced;
 };
 
 UCLASS()
@@ -40,6 +43,7 @@ public:
     float Health=100.f;
     int32 Kills=0;
     EmberRun::Trial Trial;
+    EmberRun::Focus Form=EmberRun::Focus::Orb;
     void SetIntroCamera(float Progress);
     void Reward(int32 Kind);
     float HitMarker=0.f, DamageFlash=0.f;
@@ -52,8 +56,12 @@ private:
     UPROPERTY() TObjectPtr<UPointLightComponent> PulseGlow;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BoltMeshes;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Core;
-    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Flame;
-    static constexpr int32 BoltCount=10;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Flames;
+    UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Weapons;
+    void OpenTree();
+    void SwitchFocus();
+    void Equip(EmberRun::Focus Next);
+    static constexpr int32 BoltCount=24;
     FEmberBolt Bolts[BoltCount];
     FVector StepDirection=FVector::ZeroVector;
     void RiftStep();
@@ -142,6 +150,9 @@ private:
     void TickIntro(AEmberRunner* Runner,float Dt);
     void MixAudio(AEmberRunner* Runner);
     float Sensitivity=1.f, CameraFov=95.f;
+    double ConfirmUntil=0;
+    void SwitchResolution();
+    void CancelResolution();
     FVector2D LastCursor=FVector2D(-1,-1);
     void TrackCursor(APlayerController* PC);
     void ApplyFlowInput(AEmberRunner* Runner);
@@ -151,10 +162,19 @@ private:
     int32 SpawnNumber=0;
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> EnemyMeshes;
     void BuildArena();
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ash;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> AshInk;
+    float HorizonClock=0,NextAshUpdate=0;
+    void BuildHorizon();
+    void UpdateHorizon(float Dt);
     void SpawnWraith();
     void BuildBenchmark(AEmberRunner* Runner);
     void SampleBenchmark();
     void LogRenderProfile();
+    void SampleCombat();
+    bool bCombatProfile=false;
+    double CombatPrevious=0,CombatSeconds=0;
+    TArray<float> CombatFrames;
     uint64 BaselineMemory=0, LastMemory=0, HighMemory=0;
     double MemoryTime=0;
     double BenchmarkStart=0, BenchmarkPrevious=0;

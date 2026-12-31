@@ -14,7 +14,17 @@ This is a runtime Canvas HUD, not a render-lab screen or a frontend disconnected
 
 Warden starts with 125 life. Seer trades durability (80) for 1.4 base damage. Revenant starts at 100, heals 1.5 on kills and has a shorter dash cooldown. Retry keeps the class and clears run upgrades. Return to main to change class.
 
-LMB fires pooled bolts with swept collisions. F or left Ctrl spends a 3.65 m dash over 0.18 s. Evading an attack grants a 1.7 s riposte and removes dread. At 75 dread incoming damage grows by 25%. Taking damage increases dread, killing reduces it. Five kills in a chain with gaps below 2.8 s grant 25% extra power. Oracle and BellPriest award two echoes, others one. On reaching the goal, the action freezes for a choice of three distinct gifts drawn from six. The next goal costs two more echoes. Upgrades last one run.
+Q cycles the three authored weapons. LMB fires pooled bolts with swept collisions. The orb splashes within 2.2 m without duplicating direct damage. The lance pierces the first enemy and hits up to two. The star casts five shards across an 18-degree fan. Projectiles retain their form when the player switches weapons. F or left Ctrl spends a 3.65 m dash over 0.18 s. Evading an attack grants a 1.7 s riposte and removes dread. At 75 dread incoming damage grows by 25%. Taking damage increases dread, killing reduces it. Five kills in a chain with gaps below 2.8 s grant 25% extra power. Oracle and BellPriest award two echoes, others one. On reaching the goal, the action freezes for a choice of three distinct gifts drawn from six. The next goal costs two more echoes. Upgrades last one run.
+
+## Skill tree
+
+Press Tab during a run to pause and open three branches. Each even level through 18 grants one point, independent of the random pact choice. Pick sequential tiers using left/right and Enter or the mouse. Tab or Escape returns to combat. Retry clears the tree.
+
+| Branch | First tier | Second tier | Third tier |
+| --- | --- | --- | --- |
+| Blood | +20 current and maximum HP | +2 HP per kill | 25% less incoming damage |
+| Abyss | +20% power | +35% projectile speed | Execute targets left at 0.75 HP or below |
+| Shade | 20% shorter dash cooldown | Three-second riposte | First perfect evade per dash heals 8 HP |
 
 ## Source verification
 
@@ -35,3 +45,8 @@ The constexpr assertions cover transition safety, the menu/benchmark simulation 
 7. Launch existing -EmberBenchmark=22 and =48 modes. The fixed camera and existing log summary must run without a menu or gameplay input.
 
 Native visual or behavioral acceptance is not established by a compile-only source test.
+
+
+## Display settings
+
+Use left/right or up/down for menu and card selection. The resolution selector cycles supported display modes at the desktop aspect ratio up to native resolution. Reconfirm in 15 seconds or the previous mode returns. The TSR input scale cycles 67/75/85/100 within the engine range. Ultra uses full-resolution Lumen reflections and 200% TSR history, which increases VRAM cost. Select quality before fine-tuning the resolution scale. High is the starting profile for measurements on a 6 GiB card. The [NVIDIA UE 5.9 DLSS beta](https://developer.nvidia.com/rtx/dlss/get-started) is restricted to Preview 2 and is not required.

@@ -82,11 +82,10 @@ AEmberRunner::AEmberRunner()
 }
 void AEmberRunner::BeginPlay(){
     Super::BeginPlay();
-    auto* Imported=LoadEmberMesh(TEXT("SM_Orb"));
-    UE_LOG(LogTemp,Display,TEXT("EMBER RELIC %s"),Imported?TEXT("READY"):TEXT("IMPORT REQUIRED"));
-    if(Imported)Relic->SetStaticMesh(Imported);
-    else Relic->SetStaticMesh(EngineMesh(TEXT("Sphere")));
+    Weapons={LoadEmberMesh(TEXT("SM_Orb")),LoadEmberMesh(TEXT("SM_Lance")),LoadEmberMesh(TEXT("SM_Star"))};
+    UE_LOG(LogTemp,Display,TEXT("EMBER RELIC %s"),Weapons[0]&&Weapons[1]&&Weapons[2]?TEXT("READY"):TEXT("IMPORT REQUIRED"));
     SetupMagic();
+    Equip(EmberRun::Focus::Orb);
     Eyes->PostProcessSettings.bOverride_BloomIntensity=true;
     Eyes->PostProcessSettings.BloomIntensity=.42f;
     Eyes->PostProcessSettings.bOverride_VignetteIntensity=true;
@@ -104,6 +103,8 @@ void AEmberRunner::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction("Jump",IE_Released,this,&ACharacter::StopJumping);
     Input->BindAction("Pulse",IE_Pressed,this,&AEmberRunner::StartPulse);
     Input->BindAction("Pulse",IE_Released,this,&AEmberRunner::StopPulse);
+    Input->BindAction("TalentTree",IE_Pressed,this,&AEmberRunner::OpenTree);
+    Input->BindAction("SwitchFocus",IE_Pressed,this,&AEmberRunner::SwitchFocus);
     Input->BindAction("RiftStep",IE_Pressed,this,&AEmberRunner::RiftStep);
     Input->BindAction("Restart",IE_Pressed,this,&AEmberRunner::Restart);
     Input->BindAction("MenuUp",IE_Pressed,this,&AEmberRunner::MenuUp);
@@ -123,6 +124,9 @@ void AEmberRunner::StartPulse(){
 void AEmberRunner::StopPulse(){bPulseHeld=false;}
 void AEmberRunner::StartJump(){if(CanRun())Jump();}
 void AEmberRunner::Restart(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->HandleMenu(EmberFlow::Command::Retry);}
+void AEmberRunner::OpenTree(){
+    if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->HandleMenu(EmberFlow::Command::Tree);
+}
 void AEmberRunner::MenuUp(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->MenuNavigate(-1);}
 void AEmberRunner::MenuDown(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->MenuNavigate(1);}
 void AEmberRunner::MenuConfirm(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->MenuConfirm();}
@@ -149,6 +153,7 @@ void AEmberRunner::SetFlowActive(bool bActive){
 }
 void AEmberRunner::ResetRunState(){
     const auto Role=Trial.Role;Trial=EmberRun::Trial{};Trial.Role=Role;
+    Equip(EmberRun::Focus::Orb);
     Health=Trial.MaxHP();HitMarker=DamageFlash=0;
     for(auto& Bolt:Bolts)Bolt=FEmberBolt{};
     for(auto& Part:BoltMeshes)Part->SetVisibility(false);
@@ -186,14 +191,18 @@ void AEmberRunner::Tick(float Dt)
     const float Kick=FMath::Clamp((GlowUntil-Age)/.09f,0.f,1.f);
     const float Bob=FMath::Min(1.f,float(GetVelocity().Size2D()/780.));
     Relic->SetRelativeLocation(FVector(52-5*Kick,24+Bob*FMath::Sin(9*Age),-22+1.4f*Bob*FMath::Sin(18*Age)));
-    Relic->SetRelativeRotation(FRotator(15+9*Kick,Age*30.f,23+7*FMath::Sin(Age*3.f)));
+    if(Form==EmberRun::Focus::Orb)Relic->SetRelativeRotation(FRotator(15+9*Kick,Age*30.f,23+7*FMath::Sin(Age*3.f)));
+    else if(Form==EmberRun::Focus::Star)Relic->SetRelativeRotation(FRotator(58.f,0,Age*76.f));
+    else Relic->SetRelativeRotation(FRotator(14.f+Kick*12.f,-12.f,Bob*4));
     if(Core)Core->SetRelativeScale3D(FVector(.63f+.08f*FMath::Sin(4*Age)+.2f*Kick));
     TickBolts(Dt);
 }
 void AEmberRunner::Hurt(float Amount)
 {
     if(!CanRun()||Amount<=0)return;
+    const bool Perfect=Trial.DashLeft>0&&!Trial.Evaded;
     const float Actual=Trial.DamageTaken(Amount);
+    if(Perfect&&Trial.Has(EmberRun::Path::Shade,3))Health=FMath::Min(Trial.MaxHP(),Health+8.f);
     if(Actual<=0)return;
     Health=FMath::Max(0.f,Health-Actual);
     DamageFlash=.28f;
@@ -318,11 +327,12 @@ void AEmberWraith::UpdateEffects(float Dt)
     }
     if(!Marks.Num())return;
     const bool bTell=Attack.State==Phase::Tell&&!bDying,bStrike=Attack.State==Phase::Strike&&!bDying;
-    const int32 Style=bDying?7:bStrike?6:bTell?KindId:Hit>0?5:-1;
+    const bool bCrest=!bDying&&!bTell&&!bStrike&&Hit<=0&&Attack.State==Phase::Pursuit;
+    const int32 Style=bDying?7:bStrike?6:bTell?KindId:Hit>0?5:bCrest?8+KindId:-1;
     if(Style<0){HideMarks();return;}
     if(Style!=LastMarkStyle){
         const FLinearColor Tints[]={FLinearColor(.85f,.50f,.12f),FLinearColor(.95f,.16f,.08f),FLinearColor(.60f,.18f,.89f),FLinearColor(.14f,.72f,.91f),FLinearColor(.95f,.32f,.11f),FLinearColor(1.f,.72f,.36f),FLinearColor(1.f,.31f,.10f),FLinearColor(.55f,.13f,.08f)};
-        if(MarkInk)MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tints[Style]*(bStrike?9.f:4.f));
+        if(MarkInk)MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tints[bCrest?KindId:Style]*(bCrest?2.f:bStrike?9.f:4.f));
         for(UStaticMeshComponent* C:Marks)if(C)C->SetVisibility(true);LastMarkStyle=Style;
     }
     const FVector P=GetActorLocation();
@@ -331,6 +341,30 @@ void AEmberWraith::UpdateEffects(float Dt)
         const float A=I*PI/2.f;
         const FVector Radial(FMath::Cos(A),FMath::Sin(A),0);
         FVector Loc=P,Scale(.11f);FRotator Rot(0,45.f+I*90.f,0);
+        // Reuse the four tell components as facial runes between attacks.
+        if(bCrest){
+            const float Side=I%2?1.f:-1.f;
+            const float Front[]={48,54,60,54,51};
+            FVector Offset(Front[KindId],Side*16,Body->GetScaledCapsuleHalfHeight()*.26f);
+            FVector Dimensions(.07f,.19f,.047f);
+            FRotator Twist(0,0,Side*16);
+            if(KindId==2||KindId==4){
+                const float Orbit=A+Stride*(KindId==2?.4f:-.25f);
+                const float Radius=KindId==2?94.f:72.f;
+                Offset=FVector(8,Radius*FMath::Cos(Orbit),Radius*.67f*FMath::Sin(Orbit));
+                Dimensions=FVector(.055f,.065f,.24f);
+                Twist=FRotator(0,0,Orbit*180.f/PI);
+            }else if(I>=2){
+                Offset=FVector(8,Side*39,Body->GetScaledCapsuleHalfHeight()*.89f);
+                Dimensions=FVector(.08f,.095f,KindId==3?.48f:.28f);
+                Twist=FRotator(-22,0,Side*23);
+                if(KindId==1){Offset=FVector(50,Side*19,-10);Dimensions.Z=.25f;}
+            }
+            Offset.Z+=4.f*FMath::Sin(Stride);
+            C->SetRelativeLocationAndRotation(Offset,Twist);
+            C->SetRelativeScale3D(Dimensions);
+            continue;
+        }
         if(bDying){Loc=P+Radial*(36.f+Death*145.f)+FVector(0,0,15.f+60.f*FMath::Sin(PI*Death));Scale=FVector(.15f,.12f,.28f)*FMath::Max(.02f,1.f-Death);Rot.Pitch=Death*130.f;Rot.Roll=Death*85.f;}
         else if(bTell||bStrike){
             // Fixed destination marks, with a different committed route warning for the Maw.
@@ -371,7 +405,9 @@ void AEmberWraith::Tick(float Dt)
 void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power)
 {
     auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>();if(!G||!G->CanPlay()||bDying)return;
-    Durability-=Power;HitFlash=.15f;
+    Durability-=Power;
+    if(Source)Durability=Source->Trial.Execute(Durability);
+    HitFlash=.15f;
     if(Durability<=0.f){BeginDeath();if(Source)Source->Reward(KindId);}
 }
 AEmberArenaMode::AEmberArenaMode()
@@ -387,12 +423,15 @@ void AEmberArenaMode::InitGame(const FString& MapName,const FString& Options,FSt
     BenchmarkCount=EmberPressure::BenchmarkCount(Requested);Flow.Initialize(BenchmarkCount>0);
 #if !UE_BUILD_SHIPPING
     bNativeSmoke=!BenchmarkCount&&FParse::Param(FCommandLine::Get(),TEXT("EmberSmoke"));
+    bCombatProfile=!BenchmarkCount&&!bNativeSmoke&&FParse::Param(FCommandLine::Get(),TEXT("EmberProfile"));
+    if(bCombatProfile)CombatFrames.Reserve(12000);
 #endif
     GetWorld()->SpawnActor<APlayerStart>(FVector(0,0,110),FRotator::ZeroRotator);
 }
 void AEmberArenaMode::StartPlay()
 {
     BuildArena();
+    BuildHorizon();
     EnemyMeshes={LoadEmberMesh(TEXT("SM_Knight")),LoadEmberMesh(TEXT("SM_Maw")),LoadEmberMesh(TEXT("SM_Oracle")),LoadEmberMesh(TEXT("SM_BellPriest")),LoadEmberMesh(TEXT("SM_Shatterling"))};
     Super::StartPlay();
     if(!BenchmarkCount){LoadControls();SetupAudio();StartIntro();}
@@ -478,11 +517,15 @@ void AEmberArenaMode::Tick(float Dt)
         if(bBenchmarkBuilt)SampleBenchmark();
         return;
     }
+    if(CanPlay()||Flow.Page==EmberFlow::Screen::Intro||Flow.Page==EmberFlow::Screen::Main)
+        UpdateHorizon(Dt);
     if(Flow.Page==EmberFlow::Screen::Intro)TickIntro(Runner,Dt);
     if(FlowRunner.Get()!=Runner){FlowRunner=Runner;ApplyFlowInput(Runner);}
+    if(ConfirmUntil>0&&FPlatformTime::Seconds()>=ConfirmUntil)CancelResolution();
     TrackCursor(PC);
     MixAudio(Runner);
     if(bNativeSmoke&&TickNativeSmoke(Runner))return;
+    if(bCombatProfile)SampleCombat();
     if(!CanPlay()||Runner->Health<=0)return;
     Age+=Dt;Wave=EmberPressure::Wave(Age);
     if(Age<NextSpawn) return;
@@ -541,10 +584,15 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
         if(Flow.Page!=Screen::Draft||Runner->Trial.Level!=2||CanPlay())return Fail(TEXT("level up"));
         MenuConfirm();
         if(!CanPlay()||Runner->Trial.Choosing)return Fail(TEXT("gift"));
+        HandleMenu(Command::Tree);
+        if(Flow.Page!=Screen::Talents||Runner->Trial.Points()!=1)return Fail(TEXT("skill point"));
+        MenuConfirm();
+        if(Runner->Trial.Points()!=0||Runner->Trial.Talents[0]!=1)return Fail(TEXT("talent"));
+        HandleMenu(Command::Tree);
         Runner->Hurt(1000.f);
         if(Flow.Page!=Screen::Results||Runner->Health!=0.f||Best.Seconds<=0.f)return Fail(TEXT("results"));
         HandleMenu(Command::Retry);
-        if(!CanPlay()||Age!=0.f||Runner->Health!=125.f||Runner->HasBolt()||Runner->Trial.Level!=1||Runner->Kills!=0||ActiveWraiths!=0)return Fail(TEXT("retry reset"));
+        if(!CanPlay()||Age!=0.f||Runner->Health!=125.f||Runner->HasBolt()||Runner->Trial.Level!=1||Runner->Trial.Talents[0]!=0||Runner->Kills!=0||ActiveWraiths!=0)return Fail(TEXT("retry reset"));
         SmokeStage=4;SmokeWall=Now;return false;
     }
     if(SmokeStage==4&&Age>=1.5f){
@@ -636,6 +684,26 @@ void AEmberArenaMode::LogRenderProfile()
         CVar(TEXT("r.Shadow.Virtual.Enable")),CVar(TEXT("r.AntiAliasingMethod")),CVar(TEXT("r.Nanite")));
     UE_LOG(LogTemp,Display,TEXT("EMBER BENCH PROFILE viewport=%dx%d screen=%.1f vsync=%.0f maxfps=%.1f"),ViewX,ViewY,CVar(TEXT("r.ScreenPercentage")),CVar(TEXT("r.VSync")),CVar(TEXT("t.MaxFPS")));
 }
+void AEmberArenaMode::SampleCombat()
+{
+    if(!CanPlay()){CombatPrevious=0;return;}
+    const double Now=FPlatformTime::Seconds();
+    if(CombatPrevious>0){
+        const double Span=Now-CombatPrevious;
+        CombatSeconds+=Span;
+        CombatFrames.Add(float(Span*1000.));
+    }
+    CombatPrevious=Now;
+    if(CombatSeconds<10.&&CombatFrames.Num()<12000)return;
+    const int32 Count=CombatFrames.Num();
+    CombatFrames.Sort();
+    const double MiB=FPlatformMemory::GetStats().UsedPhysical/1048576.;
+    UE_LOG(LogTemp,Display,TEXT("EMBER COMBAT PROFILE age=%.1f wave=%d enemies=%d samples=%d fps=%.2f p95_ms=%.2f p99_ms=%.2f ram_mib=%.1f"),
+        Age,Wave,ActiveWraiths,Count,Count/CombatSeconds,CombatFrames[FMath::CeilToInt(Count*.95)-1],
+        CombatFrames[FMath::CeilToInt(Count*.99)-1],MiB);
+    CombatSeconds=0;CombatFrames.Reset();
+}
+
 void AEmberArenaMode::SampleBenchmark()
 {
     if(bBenchmarkLogged)return;

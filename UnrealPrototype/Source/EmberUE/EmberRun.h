@@ -3,6 +3,15 @@
 
 namespace EmberRun
 {
+enum class Focus { Orb, Lance, Star };
+struct Spell {int Count;float Speed,Damage,Delay,Radius;};
+constexpr Spell Weapon(Focus Form){
+    return Form==Focus::Star?Spell{5,5350,.68f,2.4f,4.f}:
+        Form==Focus::Lance?Spell{1,10500,2.25f,2.1f,6.f}:Spell{1,6400,1.f,1.f,5.f};
+}
+constexpr float Spread(int I,int Count){return (I-.5f*(Count-1))*4.5f;}
+enum class Path { Blood, Abyss, Shade };
+constexpr int Branches=3, Depth=3;
 enum class Calling { Warden, Seer, Revenant };
 enum class Gift { Blood, Haste, Ward, Talon, Step, Sanity, Count };
 constexpr int GiftCount = int(Gift::Count);
@@ -14,26 +23,38 @@ struct Trial
     Calling Role = Calling::Warden;
     int Level=1, XP=0, Combo=0, Peak=0;
     int Ranks[GiftCount]={};
+    int Talents[Branches]={};
+    int Points()const{
+        const int Earned=Level/2;
+        return (Earned>Branches*Depth?Branches*Depth:Earned)-Talents[0]-Talents[1]-Talents[2];
+    }
+    bool Has(Path Branch,int Tier)const{return Talents[int(Branch)]>=Tier;}
+    bool Learn(int Branch){
+        if(Choosing||Branch<0||Branch>=Branches||Points()<=0||Talents[Branch]>=Depth)return false;
+        ++Talents[Branch];return true;
+    }
+    float BoltSpeed()const{return Has(Path::Abyss,2)?1.35f:1.f;}
+    float Execute(float HP)const{return Has(Path::Abyss,3)&&HP>0&&HP<=.75f?0.f:HP;}
     float Dread=0, ChainLeft=0, DashLeft=0, Recharge=0, Riposte=0;
     bool Evaded=false;
     Gift Choices[3]={};
     bool Choosing=false;
     int Rank(Gift G)const{return Ranks[int(G)];}
-    float MaxHP()const{return (Role==Calling::Warden?125.f:Role==Calling::Seer?80.f:100.f)+18*Rank(Gift::Ward);}
-    float Cooldown()const{return (Role==Calling::Revenant?1.95f:2.6f)/(1.f+.12f*Rank(Gift::Step));}
+    float MaxHP()const{return (Role==Calling::Warden?125.f:Role==Calling::Seer?80.f:100.f)+18*Rank(Gift::Ward)+(Has(Path::Blood,1)?20.f:0.f);}
+    float Cooldown()const{return Clamp((Role==Calling::Revenant?1.95f:2.6f)*(Has(Path::Shade,1)?.8f:1.f)/(1.f+.12f*Rank(Gift::Step)),.45f,2.6f);}
     float Interval()const{return .09f+.13f/(1.f+.22f*Rank(Gift::Haste));}
     float Power()const{
         const float Base=Role==Calling::Seer?1.4f:1.f;
-        return (Base+.2f*Rank(Gift::Talon))*(Combo>=5?1.25f:1.f)*(Riposte>0?1.35f:1.f);
+        return (Base+.2f*Rank(Gift::Talon))*(Has(Path::Abyss,1)?1.2f:1.f)*(Combo>=5?1.25f:1.f)*(Riposte>0?1.35f:1.f);
     }
     int Goal()const{return 4+2*(Level-1);}
-    float Leech()const{return (Role==Calling::Revenant?1.5f:0.f)+Rank(Gift::Blood);}
+    float Leech()const{return (Role==Calling::Revenant?1.5f:0.f)+Rank(Gift::Blood)+(Has(Path::Blood,2)?2.f:0.f);}
     float DamageTaken(float Amount){
         if(DashLeft>0){
-            if(!Evaded){Evaded=true;Recharge=Clamp(Recharge,0,1.3f);Riposte=1.7f;Dread=Clamp(Dread-15,0,100);}
+            if(!Evaded){Evaded=true;Recharge=Clamp(Recharge,0,1.3f);Riposte=Has(Path::Shade,2)?3.f:1.7f;Dread=Clamp(Dread-15,0,100);}
             return 0;
         }
-        const float Damage=Amount*(Dread>=75?1.25f:1.f);
+        const float Damage=Amount*(Dread>=75?1.25f:1.f)*(Has(Path::Blood,3)?.75f:1.f);
         Dread=Clamp(Dread+Amount*.85f,0,100);
         return Damage;
     }
@@ -45,7 +66,7 @@ struct Trial
         if(Choosing||!std::isfinite(Dt)||Dt<=0)return 0;
         ChainLeft=Clamp(ChainLeft-Dt,0,2.8f);if(ChainLeft==0)Combo=0;
         Recharge=Clamp(Recharge-Dt,0,2.6f);
-        Riposte=Clamp(Riposte-Dt,0,1.7f);
+        Riposte=Clamp(Riposte-Dt,0,3.f);
         const float Before=DashLeft/DashDuration;
         DashLeft=Clamp(DashLeft-Dt,0,DashDuration);
         const float After=DashLeft/DashDuration;

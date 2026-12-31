@@ -2,6 +2,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
+#include "HAL/PlatformTime.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -68,6 +69,7 @@ void AEmberArenaMode::ResetArenaRun(AEmberRunner* Runner)
     // Do not reopen the map: a retry reuses the authored arena and original pawn.
     // Destroy the old run's actors before enabling input or another spawn.
     for(TActorIterator<AEmberWraith> It(GetWorld());It;++It)It->Destroy();
+    CombatPrevious=CombatSeconds=0;CombatFrames.Reset();
     Age=0.f;Wave=1;ActiveWraiths=0;SpawnNumber=0;NextSpawn=1.f;
     Runner->ResetRunState();
 }
@@ -93,12 +95,57 @@ void AEmberArenaMode::MenuClick()
     const int32 Hit=EmberFlow::Hit(Flow.Page,EmberFlow::Viewport(float(W),float(H)),X,Y);
     if(Hit>=0){Flow.Selected=Hit;HandleMenu(Flow.Current());}
 }
+void AEmberArenaMode::CancelResolution()
+{
+    if(ConfirmUntil==0)return;
+    ConfirmUntil=0;
+    if(auto* Settings=UGameUserSettings::GetGameUserSettings()){
+        Settings->RevertVideoMode();
+        Settings->ApplyResolutionSettings(false);
+    }
+}
+
+void AEmberArenaMode::SwitchResolution()
+{
+    auto* Settings=UGameUserSettings::GetGameUserSettings();
+    if(!Settings)return;
+    if(ConfirmUntil>0){
+        Settings->ConfirmVideoMode();
+        Settings->SaveSettings();
+        ConfirmUntil=0;
+        return;
+    }
+    const FIntPoint Current=Settings->GetScreenResolution();
+    const FIntPoint Desktop=Settings->GetDesktopResolution();
+    if(Desktop.X<=0||Desktop.Y<=0)return;
+    TArray<FIntPoint> Modes;
+    UKismetSystemLibrary::GetSupportedFullscreenResolutions(Modes);
+    Modes.RemoveAll([Desktop](const FIntPoint& Size){
+        if(Size.X<1280||Size.Y<720||Size.X>Desktop.X||Size.Y>Desktop.Y)return true;
+        return FMath::Abs(float(Size.X)/Size.Y-float(Desktop.X)/Desktop.Y)>.02f;
+    });
+    Modes.AddUnique(Desktop);
+    Modes.Sort([](const FIntPoint& A,const FIntPoint& B){return A.X==B.X?A.Y<B.Y:A.X<B.X;});
+    const int32 At=Modes.IndexOfByKey(Current);
+    const auto Next=At==INDEX_NONE?Desktop:Modes[(At+1)%Modes.Num()];
+    if(Next.X<=0||Next.Y<=0||Next==Current)return;
+    Settings->ConfirmVideoMode();
+    Settings->SetScreenResolution(Next);
+    Settings->SetFullscreenMode(Next==Desktop?EWindowMode::WindowedFullscreen:EWindowMode::Fullscreen);
+    Settings->ApplyResolutionSettings(false);
+    ConfirmUntil=FPlatformTime::Seconds()+15.;
+}
+
 void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
 {
     if(BenchmarkCount)return;
     auto* PC=GetWorld()->GetFirstPlayerController();
     auto* Runner=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Runner)return;
+    if(ConfirmUntil>0&&Command!=EmberFlow::Command::Resolution){
+        CancelResolution();
+        if(Command==EmberFlow::Command::Escape)return;
+    }
     const auto Before=Flow.Page;
     const int32 Pick=Flow.Selected;
     const auto Effect=Flow.Apply(Command);
@@ -107,8 +154,25 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
         (Before!=Flow.Page||Effect!=EmberFlow::Effect::None))Cue(TEXT("Select"),nullptr,.35f);
     auto* Settings=UGameUserSettings::GetGameUserSettings();
     switch(Effect){
+        case EmberFlow::Effect::Resolution:SwitchResolution();break;
+        case EmberFlow::Effect::RenderScale:
+            if(Settings){
+                float Normalized=0,Value=0,Low=0,High=0;
+                Settings->GetResolutionScaleInformationEx(Normalized,Value,Low,High);
+                Settings->SetResolutionScaleValueEx(EmberFlow::NextScale(Value,Low,High));
+                Settings->ApplyNonResolutionSettings();Settings->SaveSettings();
+            }
+            break;
         case EmberFlow::Effect::Volume:
             Volume=Volume>=.99f?0.f:FMath::Min(1.f,Volume+.1f);SaveControls();break;
+        case EmberFlow::Effect::Learn:{
+            const float MaxBefore=Runner->Trial.MaxHP();
+            if(Runner->Trial.Learn(Pick)){
+                Runner->Health+=Runner->Trial.MaxHP()-MaxBefore;
+                Cue(TEXT("Surge"),nullptr,.6f);
+            }
+            break;
+        }
         case EmberFlow::Effect::AcceptGift:{
             const float MaxBefore=Runner->Trial.MaxHP();
             Runner->Trial.Choose(Pick);
@@ -138,8 +202,20 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
 }
 FString AEmberArenaMode::MenuLabel(EmberFlow::Command Command,int32 Index)const
 {
-    const auto* Settings=UGameUserSettings::GetGameUserSettings();
+    auto* Settings=UGameUserSettings::GetGameUserSettings();
     switch(Command){
+        case EmberFlow::Command::Resolution:{
+            if(!Settings)return TEXT("ROZDZIELCZOŚĆ / N/D");
+            const FIntPoint Size=Settings->GetScreenResolution();
+            if(ConfirmUntil>0)return FString::Printf(TEXT("ZACHOWAJ %d x %d ?  [%d s]"),Size.X,Size.Y,FMath::CeilToInt(ConfirmUntil-FPlatformTime::Seconds()));
+            return FString::Printf(TEXT("ROZDZIELCZOŚĆ / %d x %d"),Size.X,Size.Y);
+        }
+        case EmberFlow::Command::RenderScale:{
+            if(!Settings)return TEXT("SKALA TSR / N/D");
+            float Normalized=0,Value=0,Low=0,High=0;
+            Settings->GetResolutionScaleInformationEx(Normalized,Value,Low,High);
+            return FString::Printf(TEXT("SKALA TSR / %.0f%%"),Value);
+        }
         case EmberFlow::Command::Volume:return FString::Printf(TEXT("DŹWIĘK / %.0f%%"),100.f*Volume);
         case EmberFlow::Command::Choose:
             if(Flow.Page==EmberFlow::Screen::Calling)return Callings[Index];
@@ -259,16 +335,114 @@ void AEmberArenaHud::DrawHUD()
         DrawLine(V.X(482),V.Y(270),V.X(487),V.Y(270),Ivory,1.4f*V.Scale);
         DrawLine(V.X(480),V.Y(263),V.X(480),V.Y(268),Ivory,1.4f*V.Scale);
         DrawLine(V.X(480),V.Y(272),V.X(480),V.Y(277),Ivory,1.4f*V.Scale);
-        Text(TEXT("WASD  /  LPM  IMPULS  /  F LUB CTRL  UNIK  /  SPACJA  SKOK  /  ESC  PAUZA"),22,508,.78f,Muted,910);
+        const int32 Points=Trial.Points();
+        Text(Points>0?FString::Printf(TEXT("TAB   /   ROZWÓJ   +%d"),Points):FString(TEXT("TAB   /   ROZWÓJ")),
+            22,474,.88f,Points>0?Gold:Muted,300);
+        const TCHAR* Weapons[]={TEXT("KULA  /  WYBUCH"),TEXT("LANCA  /  PRZEBICIE"),TEXT("GWIAZDA  /  SALWA")};
+        Plate(694,473,248,44,Ink);
+        Center(FString::Printf(TEXT("Q   /   %s"),Weapons[int32(R->Form)]),{694,473,248,44},.96f,Gold);
+        Text(TEXT("WASD   /   LPM  STRZAŁ   /   F  UNIK   /   SPACJA  SKOK   /   ESC  PAUZA"),22,502,.78f,Muted,646);
         return;
     }
-    DrawRect(FLinearColor(.012f,.01f,.018f,.52f),0,0,float(Canvas->SizeX),float(Canvas->SizeY));
+    auto Seal=[&](float X,float Y,float Radius,int32 Sides,FLinearColor Color){
+        auto Segment=[&](float A,float B,float R1,float R2){
+            DrawLine(V.X(X+R1*FMath::Cos(A)),V.Y(Y+R1*FMath::Sin(A)),
+                V.X(X+R2*FMath::Cos(B)),V.Y(Y+R2*FMath::Sin(B)),Color,1.3f*V.Scale);
+        };
+        for(int32 I=0;I<64;++I)Segment(I*PI/32,(I+1)*PI/32,Radius,Radius);
+        for(int32 I=0;I<Sides;++I){
+            const float A=I*2*PI/Sides-PI*.5f;
+            Segment(A,A+2*PI/Sides,Radius*.82f,Radius*.82f);
+            Segment(A,A,Radius*.58f,Radius*1.14f);
+        }
+        Plate(X-2,Y-2,4,4,Color);
+    };
+    if(Flow.Page==EmberFlow::Screen::Main){
+        for(int32 I=0;I<80;++I){
+            const float Alpha=.94f*(1.f-FMath::SmoothStep(26.f,78.f,float(I)));
+            Plate(I*9.f,0,9.3f,540,FLinearColor(.009f,.006f,.013f,Alpha));
+        }
+        Seal(93,87,23,3,Gold);
+        Text(TEXT("KATEDRA POD MORZEM"),134,79,.87f,Muted,264);
+        Text(TEXT("EMBER ABYSS"),66,123,2.4f,Ivory,390,Large);
+        Rule(69,193,307,Gold);
+        for(int32 I=0;I<3;++I){
+            const auto Box=EmberFlow::MenuRect(Flow.Page,I);
+            const bool Active=Flow.Selected==I;
+            if(Active){
+                Plate(Box.X,Box.Y,Box.W,Box.H,FLinearColor(.22f,.065f,.02f,.75f));
+                Plate(Box.X,Box.Y,2,Box.H,Gold);
+                Seal(Box.X+24,Box.Y+22,8,4,Gold);
+            }
+            Text(G->MenuLabel(EmberFlow::Item(Flow.Page,I),I),Box.X+46,Box.Y+11,1.06f,Active?Gold:Ivory,Box.W-54);
+        }
+        Rule(69,438,307,Slate);
+        Text(FString::Printf(TEXT("REKORD SESJI    %.1f s   /   %d POKONANYCH"),G->GetBest().Seconds,G->GetBest().Kills),69,454,.86f,Ice,336);
+        Text(TEXT("STRZAŁKI   /   ENTER   /   MYSZ"),69,489,.73f,Muted,310);
+        return;
+    }
+    DrawRect(FLinearColor(.012f,.01f,.018f,.62f),0,0,float(Canvas->SizeX),float(Canvas->SizeY));
+    if(Flow.Page==EmberFlow::Screen::Talents){
+        const TCHAR* Names[]={TEXT("KREW"),TEXT("OTCHŁAŃ"),TEXT("CIEŃ")};
+        const TCHAR* Nodes[][3]={
+            {TEXT("+20 życia"),TEXT("+2 życia za zabójstwo"),TEXT("Obrażenia od wrogów −25%")},
+            {TEXT("Moc pocisków +20%"),TEXT("Prędkość pocisków +35%"),TEXT("Dobijaj wrogów do 0,75 życia")},
+            {TEXT("Odnowienie uniku −20%"),TEXT("Riposta trwa 3 sekundy"),TEXT("Idealny unik leczy 8 życia")}
+        };
+        Center(TEXT("ŚCIEŻKI OTCHŁANI"),{80,38,800,55},1.95f,Ivory,Large);
+        Center(FString::Printf(TEXT("POZIOM %d    /    WOLNE PUNKTY %d"),Trial.Level,Trial.Points()),
+            {80,95,800,34},1.05f,Gold);
+        for(int32 I=0;I<3;++I){
+            const auto B=EmberFlow::MenuRect(Flow.Page,I);
+            const int32 Rank=Trial.Talents[I];
+            const bool Active=Flow.Selected==I;
+            Plate(B.X,B.Y,B.W,B.H,Active?FLinearColor(.11f,.039f,.028f,.97f):Ink);
+            Rule(B.X,B.Y,B.W,Active?Gold:Slate);
+            Center(Names[I],{B.X,B.Y+12,B.W,34},1.18f,Active?Gold:Ivory);
+            for(int32 J=0;J<3;++J){
+                const float Y=B.Y+81+J*58;
+                if(J<2)Plate(B.X+26,Y+12,1,34,J<Rank?Gold:Muted);
+                const auto Tint=J<Rank?Gold:J==Rank&&Trial.Points()?Ice:Muted;
+                Seal(B.X+26,Y,10,3+I,Tint);
+                Text(Nodes[I][J],B.X+48,Y-9,.91f,Tint,B.W-57);
+            }
+            Center(Rank==3?TEXT("PEŁNIA MOCY"):Active&&Trial.Points()?TEXT("ENTER   /   ROZWIŃ"):TEXT(""),
+                {B.X,B.Y+224,B.W,28},.85f,Gold);
+        }
+        Center(TEXT("PUNKT CO DRUGI POZIOM DO 18.   /   TAB LUB ESC  WRÓĆ"),
+            {80,449,800,36},.92f,Muted);
+        return;
+    }
+    if(Flow.Page==EmberFlow::Screen::Calling||Flow.Page==EmberFlow::Screen::Draft){
+        const bool IsClass=Flow.Page==EmberFlow::Screen::Calling;
+        const TCHAR* Lore[]={TEXT("Milczenie jest moją zbroją."),TEXT("Widziałam dno przed potopem."),TEXT("Grób nie pamięta mojego imienia.")};
+        const TCHAR* Stats[]={TEXT("125 życia   /   wytrzymałość"),TEXT("80 życia   /   moc pocisku 1,4"),TEXT("100 życia   /   częstszy unik")};
+        const TCHAR* Talent[]={TEXT("Przetrwa więcej uderzeń."),TEXT("Zadaje większe obrażenia."),TEXT("+1,5 życia za zabójstwo.")};
+        Center(IsClass?TEXT("KTO USŁYSZAŁ DZWON?"):TEXT("WYBIERZ PAKT"),{70,44,820,58},1.95f,Ivory,Large);
+        Center(IsClass?FString(TEXT("Unik w chwili ataku daje ripostę.")):
+            FString::Printf(TEXT("POZIOM %d   /   Jeden dar do końca próby"),Trial.Level),{80,100,800,30},.94f,Gold);
+        for(int32 I=0;I<3;++I){
+            const auto B=EmberFlow::MenuRect(Flow.Page,I);
+            const int32 Id=IsClass?I:int32(Trial.Choices[I]);
+            const bool Selected=Flow.Selected==I;
+            const auto Accent=Selected?Gold:Muted;
+            Plate(B.X,B.Y,B.W,B.H,Selected?FLinearColor(.115f,.04f,.035f,.97f):Ink);
+            Rule(B.X,B.Y,B.W,Accent);
+            Rule(B.X,B.Y+B.H-2,B.W,Accent);
+            Seal(B.X+B.W/2,B.Y+66,35,3+Id,Accent);
+            Center(IsClass?Callings[I]:Gifts[Id],{B.X,B.Y+118,B.W,36},1.13f,Selected?Gold:Ivory);
+            Center(IsClass?FString(Stats[I]):FString::Printf(TEXT("RANGA %d"),Trial.Ranks[Id]+1),
+                {B.X,B.Y+157,B.W,30},.92f,Ice);
+            Center(IsClass?Talent[I]:Promises[Id],{B.X,B.Y+189,B.W,28},.88f,Ivory);
+            Center(IsClass?Lore[I]:Selected?TEXT("ENTER   /   ZAWRZYJ PAKT"):TEXT(""),{B.X,B.Y+222,B.W,28},.78f,Accent);
+        }
+        Center(IsClass?TEXT("STRZAŁKI   /   ENTER  WYBIERZ   /   ESC  WRÓĆ"):TEXT("WALKA WSTRZYMANA   /   STRZAŁKI I ENTER"),
+            {120,449,720,34},.88f,Ivory);
+        return;
+    }
     Plate(32,32,418,476,Ink);Rule(56,62,368,Gold);
     Center(TEXT("EMBER ABYSS"),{56.f,71.f,368.f,42.f},1.6f,Gold,Large);
-    const TCHAR* Subtitle=Flow.Page==EmberFlow::Screen::Main?TEXT("OTCHŁAŃ / ARENA PRZETRWANIA"):
-        Flow.Page==EmberFlow::Screen::Calling?TEXT("KTO USŁYSZAŁ DZWON?"):
-        Flow.Page==EmberFlow::Screen::Draft?TEXT("AWANS  /  WYBIERZ JEDEN PAKT"):
-        Flow.Page==EmberFlow::Screen::Paused?TEXT("PRÓBA WSTRZYMANA"):
+    const TCHAR* Subtitle=Flow.Page==EmberFlow::Screen::Paused?TEXT("PRÓBA WSTRZYMANA"):
         Flow.Page==EmberFlow::Screen::Results?TEXT("OTCHŁAŃ CIĘ POCHŁONĘŁA"):TEXT("USTAWIENIA PC");
     Text(Subtitle,56,117,.85f,Ivory,368);
     float MouseX=0,MouseY=0;const int32 Hover=PC->GetMousePosition(MouseX,MouseY)?EmberFlow::Hit(Flow.Page,V,MouseX,MouseY):-1;
@@ -281,24 +455,11 @@ void AEmberArenaHud::DrawHUD()
     }
     // A real stage and live session data, not a feature list over a render lab.
     Plate(488,322,438,154,Ink);Rule(510,349,394,Gold);
-    if(Flow.Page==EmberFlow::Screen::Calling||Flow.Page==EmberFlow::Screen::Draft){
-        const int32 Pick=Flow.Selected;
-        const TCHAR* Lore[]={TEXT("Własnym ciałem zagłuszył pierwsze uderzenie."),TEXT("Widziała dno, zanim powstało morze."),TEXT("Wraca po imię wydrapane z nagrobka.")};
-        const TCHAR* Stats[]={TEXT("125 życia. Najwyższa wytrzymałość."),TEXT("80 życia. Pociski zadają 1,4 obrażeń."),TEXT("100 życia. Szybszy unik. +1,5 życia za zabójstwo.")};
-        const bool IsClass=Flow.Page==EmberFlow::Screen::Calling;
-        const int32 Id=int(Trial.Choices[Pick]);
-        Text(IsClass?Callings[Pick]:Gifts[Id],510,326,1.03f,Gold,394);
-        Text(IsClass?Lore[Pick]:Promises[Id],510,361,.95f,Ivory,394);
-        Text(IsClass?FString(Stats[Pick]):FString::Printf(TEXT("POZIOM %d   /   RANGA PAKTU %d"),Trial.Level,Trial.Ranks[Id]+1),510,395,.88f,Ice,394);
-        Text(IsClass?TEXT("Unik w chwili ataku daje ripostę."):TEXT("Pakt trwa do końca próby."),510,431,.8f,Muted,394);
-        Text(IsClass?TEXT("ENTER  WYBIERZ   /   ESC  WRÓĆ"):TEXT("STRZAŁKI  /  ENTER  ZAWRZYJ PAKT"),56,477,.78f,Muted,368);
-        return;
-    }
     Text(Flow.Page==EmberFlow::Screen::Results?TEXT("WYNIK PRÓBY"):TEXT("ARENA OTCHŁANI"),510,329,.9f,Gold,394);
-    if(Flow.Page==EmberFlow::Screen::Main||Flow.Page==EmberFlow::Screen::Settings){
-        Text(TEXT("Przetrwaj kolejne fale. Unikaj okrążenia."),510,360,.9f,Ivory,394);
-        Text(FString::Printf(TEXT("REKORD SESJI  %.1f s  /  POKONANI %d"),G->GetBest().Seconds,G->GetBest().Kills),510,393,.95f,Ice,394);
-        Text(Flow.Page==EmberFlow::Screen::Settings?TEXT("Wartości stosowane i zapisywane lokalnie."):TEXT("Rekord dotyczy zakończonych prób tej sesji."),510,427,.8f,Muted,394);
+    if(Flow.Page==EmberFlow::Screen::Settings){
+        Text(TEXT("TSR 100% renderuje w pełnej rozdzielczości."),510,360,.9f,Ivory,394);
+        Text(TEXT("Niższa skala zmniejsza obciążenie GPU."),510,393,.9f,Ice,394);
+        Text(TEXT("Rozdzielczość zatwierdź ponownie w 15 s."),510,427,.8f,Muted,394);
     }else{
         Text(FString::Printf(TEXT("CZAS %.1f s   /   FALA %d"),G->Age,G->Wave),510,358,1.0f,Ivory,394);
         Text(FString::Printf(TEXT("POKONANI %d   /   ŻYCIE %.0f"),R->Kills,R->Health),510,391,.95f,Ice,394);

@@ -31,6 +31,16 @@ int main(){
         A.Kill(1,Seed);A.Kill(1,Seed);assert(A.Combo==5&&A.Power()>=1.25f);
         A.Tick(2.81f);assert(!A.Combo&&A.Peak==5);
     }
+    Trial B;
+    assert(!B.Learn(0)&&B.Points()==0);
+    for(int I=0;I<9;++I){
+        B.Level=2*(I+1);assert(B.Points()==1&&!B.Learn(-1)&&!B.Learn(3));
+        assert(B.Learn(I/3)&&!B.Learn(I/3)&&B.Points()==0);
+    }
+    B.Level=100;
+    assert(B.Points()==0&&B.MaxHP()==145&&B.Leech()==2&&B.DamageTaken(20)==15);
+    assert(B.Power()>1&&B.BoltSpeed()>1&&B.Execute(.75f)==0&&B.Execute(.76f)>0);
+    assert(B.StartStep()&&B.DamageTaken(5)==0&&B.Riposte==3);
     using namespace EmberPressure;
     for(int I=0;I<7200;++I){
         float S=I*.1f;
@@ -40,3 +50,9 @@ int main(){
     assert(Release(60,0)<Release(60,12));
     puts("EMBER TRIAL PASS: classes, dash distance, perfect evade, panic, 120 drafts, combo and horde floor");
 }
+
+using namespace EmberRun;
+static_assert(Weapon(Focus::Orb).Count==1 && Weapon(Focus::Star).Count==5);
+static_assert(Weapon(Focus::Lance).Speed>Weapon(Focus::Orb).Speed);
+static_assert(Spread(0,5)==-Spread(4,5) && Spread(2,5)==0 && Spread(0,1)==0);
+static_assert(Weapon(Focus::Lance).Damage>Weapon(Focus::Orb).Damage);

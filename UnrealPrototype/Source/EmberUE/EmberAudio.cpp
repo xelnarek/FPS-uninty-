@@ -7,13 +7,14 @@
 void AEmberArenaMode::SetupAudio()
 {
     const TCHAR* Names[]={TEXT("Wind"),TEXT("Heart"),TEXT("Cast"),TEXT("Dash"),TEXT("Impact"),
+        TEXT("Pierce"),TEXT("LanceHit"),TEXT("Scatter"),TEXT("StarHit"),
         TEXT("Shatter"),TEXT("Hurt"),TEXT("Fallen"),TEXT("Select"),TEXT("Surge"),
         TEXT("Knight"),TEXT("Maw"),TEXT("Oracle"),TEXT("Bell"),TEXT("Shard")};
     for(const TCHAR* Name:Names){
         const FString Path=FString::Printf(TEXT("/Game/Ember/Audio/S_%s.S_%s"),Name,Name);
         if(auto* Wave=LoadObject<USoundWave>(nullptr,*Path))Sounds.Add(FName(Name),Wave);
     }
-    UE_LOG(LogTemp,Display,TEXT("EMBER AUDIO %s count=%d"),Sounds.Num()==15?TEXT("READY"):TEXT("IMPORT REQUIRED"),Sounds.Num());
+    UE_LOG(LogTemp,Display,TEXT("EMBER AUDIO %s count=%d"),Sounds.Num()==19?TEXT("READY"):TEXT("IMPORT REQUIRED"),Sounds.Num());
     Attenuation=NewObject<USoundAttenuation>(this);
     auto& Settings=Attenuation->Attenuation;
     Settings.bAttenuate=true;

@@ -505,5 +505,99 @@
         0.99
       ]
     ]
+  },
+  {
+    "name": "SM_Lance",
+    "file": "SM_Lance/SM_Lance.gltf",
+    "vertices": 2002,
+    "triangles": 1096,
+    "sourceSha": "dfc12304ca8d3bc3c1c00f8ff54e3140852fb7459bc72bdcdc9a14a8c443b898",
+    "reordered": 1096,
+    "degenerate": 0,
+    "bufferSha": "8d8df23c07b74b9198a15843f657bd58990ee3fcd731a222aaee63fd3be8c606",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAlbedo.png",
+        "sourceSha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f",
+        "sha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderFocus/FocusNormal.png",
+        "sourceSha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f",
+        "sha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f"
+      },
+      {
+        "role": "ao",
+        "filename": "ao.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAO.png",
+        "sourceSha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264",
+        "sha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264"
+      }
+    ],
+    "bounds": [
+      [
+        -0.38,
+        0.38
+      ],
+      [
+        -0.26,
+        0.26
+      ],
+      [
+        -2.1,
+        0.0975
+      ]
+    ]
+  },
+  {
+    "name": "SM_Star",
+    "file": "SM_Star/SM_Star.gltf",
+    "vertices": 2296,
+    "triangles": 1244,
+    "sourceSha": "4cbc33350f12502a6b5db26aeaad922b68214398c3453913c53710ec3f0627c8",
+    "reordered": 1244,
+    "degenerate": 0,
+    "bufferSha": "95a0ed888aadc10b193ac437d1a378a619c967e94270ac9a2a4a2347997dac55",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAlbedo.png",
+        "sourceSha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f",
+        "sha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderFocus/FocusNormal.png",
+        "sourceSha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f",
+        "sha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f"
+      },
+      {
+        "role": "ao",
+        "filename": "ao.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAO.png",
+        "sourceSha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264",
+        "sha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264"
+      }
+    ],
+    "bounds": [
+      [
+        -1.04,
+        1.04
+      ],
+      [
+        -0.09,
+        0.228
+      ],
+      [
+        -0.9007,
+        0.9007
+      ]
+    ]
   }
 ]

@@ -11,7 +11,7 @@ const unityRoot=path.resolve(process.argv[2]&&!staged?process.argv[2]:path.join(
 const trusted=staged?new Map(JSON.parse(fs.readFileSync(path.join(project,'Docs/verified-export-manifest.json'))).map(x=>[x.name,x])):null;
 const originalSource=(p)=>p.startsWith("UnrealPrototype/SourceAssets/")?path.join(project,p.slice("UnrealPrototype/".length)):path.join(unityRoot,p);
 const report=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
-const expected={SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296]};
+const expected={SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296],SM_Lance:[2002,1096],SM_Star:[2296,1244]};
 assert.equal(report.length,Object.keys(expected).length);
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0; const seenNames=new Set();
 for(const item of report){
@@ -46,7 +46,7 @@ for(const item of report){
    if(original)assert.deepEqual(payload,original);
    assert.equal(texUri(mat.normalTexture.index),entry.filename);
   }else if(entry.role==='ao'){
-   assert.equal(item.name,'SM_Orb');
+   assert.ok(['SM_Orb','SM_Lance','SM_Star'].includes(item.name));
    assert.equal(texUri(mat.occlusionTexture.index),entry.filename);
    assert.equal(mat.occlusionTexture.strength,.78);
    assert.equal(mat.normalTexture.scale,.65);
@@ -117,6 +117,6 @@ for(const item of report){
  vcount+=item.vertices;tcount+=item.triangles;
 }
 assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-36,36],[0,0],[-36,36]]);
-assert.deepEqual(report.find(r=>r.name==='SM_Orb').images.map(x=>x.role),['base','normal','ao']);
-assert.equal(texcount,29);
+for(const name of ['SM_Orb','SM_Lance','SM_Star'])assert.deepEqual(report.find(r=>r.name===name).images.map(x=>x.role),['base','normal','ao']);
+assert.equal(texcount,35);
 console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' exact source channel comparisons'+(staged?' (remaining staged textures verified against committed hashes).':'.'));

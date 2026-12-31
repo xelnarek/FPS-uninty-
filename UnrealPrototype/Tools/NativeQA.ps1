@@ -28,7 +28,7 @@ $uat=Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat'
 $map='/Game/Ember/Maps/AbyssPrototype'
 $qa=Join-Path $ProjectDir "Saved\EmberQA\$RunId"
 $cache=Join-Path $ProjectDir 'Saved\EmberLocalDDC'
-$requiredMesh=@('SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_RivenColumn','SM_Knight','SM_Maw','SM_Oracle','SM_BellPriest','SM_Shatterling','SM_Orb')
+$requiredMesh=@('SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_RivenColumn','SM_Knight','SM_Maw','SM_Oracle','SM_BellPriest','SM_Shatterling','SM_Orb','SM_Lance','SM_Star')
 function New-VerifiedZip([string]$source,[string]$zip){
     if(Test-Path -LiteralPath $zip){throw 'ZIP already exists. Refusing to replace it.'}
     [IO.Compression.ZipFile]::CreateFromDirectory($source,$zip)
@@ -48,7 +48,7 @@ function Show-Plan {
     Write-Host "EMBER SOURCE QA PLAN (no actions): project=$project; engine=$EngineRoot; Unity source=$UnityRoot"
     Write-Host "1. Preflight: UE 5.9 and UBT Win64 SDK valid (10.0.26100.0 preferred). No SDK installation."
     Write-Host "2. Export: Node exporter, verifier, ORM fixtures. 3. Build: EmberUEEditor Win64 Development."
-    Write-Host "4. Import: UnrealEditor-Cmd -ExecutePythonScript=...\import_ember.py (full-editor import); validate all 11 assets + saved map."
+    Write-Host "4. Import: UnrealEditor-Cmd -ExecutePythonScript=...\import_ember.py (full-editor import); validate all 13 assets + saved map."
     Write-Host "5. Smoke: uncooked -game -EmberSmoke, actual simulation/menu checks. 6. Benchmark: -EmberBenchmark=22 and 48."
     Write-Host "7. Manual QA checklist + matching source digest, then UAT BuildCookRun Development Win64 package."
     Write-Host "8. Zip: requires fresh packaged-runtime QA and a matching package digest."
@@ -132,7 +132,7 @@ function Assert-Imported {
     Assert-File (Join-Path $ProjectDir 'Content\Ember\Maps\AbyssPrototype.umap')
     Assert-File (Join-Path $ProjectDir 'Content\Ember\Materials\M_EmberRadiance.uasset')
     Assert-File (Join-Path $ProjectDir 'Content\Ember\Materials\M_Eclipse.uasset')
-    foreach($sound in @('Cast','Impact','Shatter','Dash','Hurt','Fallen','Surge','Select','Knight','Maw','Oracle','Bell','Shard','Wind','Heart')){
+    foreach($sound in @('Cast','Impact','Pierce','LanceHit','Scatter','StarHit','Shatter','Dash','Hurt','Fallen','Surge','Select','Knight','Maw','Oracle','Bell','Shard','Wind','Heart')){
         Assert-File (Join-Path $ProjectDir "Content\Ember\Audio\S_$sound.uasset")
     }
     foreach($name in $requiredMesh){Assert-File (Join-Path $ProjectDir "Content\Ember\Meshes\$name.uasset")}
@@ -169,7 +169,7 @@ try{
         'Export' {
             if(!$UseStagedAssets){Run-Console $node @((Join-Path $ProjectDir 'Tools\export-assets.mjs'),$UnityRoot) (New-Log 'export')}
             $log=New-Log 'asset-validation';$sourceArg=if($UseStagedAssets){'--staged'}else{$UnityRoot};Run-Console $node @((Join-Path $ProjectDir 'Tools\validate-assets.mjs'),$sourceArg) $log
-            $null=Require-Log $log 'EMBER UE (ASSET|STAGING) PASS: 11 meshes'
+            $null=Require-Log $log 'EMBER UE (ASSET|STAGING) PASS: 13 meshes'
             Run-Console $node @((Join-Path $ProjectDir 'Tools\test-orm.mjs')) (New-Log 'orm-fixtures')
             Save-Evidence 'export' @{pass=$true;log=$log;stagedOnly=[bool]$UseStagedAssets}
         }
@@ -186,7 +186,7 @@ try{
             # startup editor world; the script creates and saves the real map.
             Run-Editor @($project,"-ExecutePythonScript=$(Join-Path $ProjectDir 'Content\Python\import_ember.py')",'-unattended','-nosplash','-NoSound') $log
             $contents=Require-Log $log 'EMBER UE IMPORT READY'
-            if($contents -notmatch 'EMBER AUDIO IMPORT READY count=15\b'){throw 'Missing audio import marker'}
+            if($contents -notmatch 'EMBER AUDIO IMPORT READY count=19\b'){throw 'Missing audio import marker'}
             foreach($mesh in $requiredMesh){
                 if($contents -notmatch "EMBER MATERIAL READY $mesh "){throw "Missing material validation: $mesh"}
             }
@@ -198,7 +198,7 @@ try{
             Run-Editor @($project,$map,'-game','-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=90','-nosplash','-NoSound') $log
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
             if($contents -notmatch 'EMBER ABYSS ART READY' -or $contents -notmatch 'EMBER ENEMY ASSETS READY'){throw 'Missing imported-art runtime markers'}
-            foreach($marker in @('EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=15')){
+            foreach($marker in @('EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19')){
                 if(!$contents.Contains($marker)){throw "Missing smoke marker: $marker"}
             }
             foreach($marker in @('EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS')){if($contents -notmatch $marker){throw "Missing native check: $marker"}}

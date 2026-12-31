@@ -16,9 +16,9 @@ project = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 generated = os.path.join(project, "GeneratedImport")
 with open(os.path.join(generated, "manifest.json"), encoding="utf-8") as handle:
     entries = json.load(handle)
-expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb"}
+expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb", "SM_Lance", "SM_Star"}
 if len(entries) != len(expected) or {e["name"] for e in entries} != expected:
-    raise RuntimeError("Manifest must contain all 11 unique Ember assets")
+    raise RuntimeError("Manifest must contain all 13 unique Ember assets")
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
 library = unreal.EditorAssetLibrary
@@ -66,7 +66,7 @@ def ensure_effect_material(eclipse=False):
     path = folder + "/" + name
     if library.does_asset_exist(path):
         material = library.load_asset(path)
-        if not isinstance(material, unreal.Material) or library.get_metadata_tag(material, "EmberFX") != "1":
+        if not isinstance(material, unreal.Material) or library.get_metadata_tag(material, "EmberFX") != "2":
             raise RuntimeError("Unexpected existing FX material, refusing to overwrite " + path)
     else:
         library.make_directory(folder)
@@ -74,6 +74,8 @@ def ensure_effect_material(eclipse=False):
         if not material:
             raise RuntimeError("Cannot create " + path)
         material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        if not eclipse:
+            material.set_editor_property("used_with_instanced_static_meshes", True)
         tint = editing.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -320, 0)
         tint.set_editor_property("parameter_name", "Color")
         tint.set_editor_property("default_value", unreal.LinearColor(5.0, 1.0, 0.15, 1.0))
@@ -91,7 +93,7 @@ def ensure_effect_material(eclipse=False):
         if not editing.connect_material_property(output, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
             raise RuntimeError("Cannot connect emissive color")
         editing.recompile_material(material)
-        library.set_metadata_tag(material, "EmberFX", "1")
+        library.set_metadata_tag(material, "EmberFX", "2")
         if not library.save_loaded_asset(material, False):
             raise RuntimeError("Cannot save " + path)
     if "Color" not in [str(n) for n in editing.get_vector_parameter_names(material)]:

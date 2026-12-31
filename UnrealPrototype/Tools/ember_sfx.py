@@ -10,6 +10,8 @@ RATE = 48000
 # Seconds, initial Hz, end Hz, filtered noise mix. No music or voice samples.
 CUES = {
     "Cast": (.24, 710, 105, .31), "Impact": (.14, 235, 68, .47),
+    "Pierce": (.39, 1030, 144, .17), "LanceHit": (.30, 124, 716, .32),
+    "Scatter": (.25, 487, 78, .65), "StarHit": (.19, 1314, 658, .39),
     "Shatter": (.54, 167, 36, .58), "Dash": (.32, 132, 550, .85),
     "Hurt": (.32, 138, 46, .22), "Fallen": (1.2, 112, 31, .46),
     "Surge": (.55, 318, 1130, .13), "Select": (.10, 620, 480, .08),
@@ -46,7 +48,7 @@ def samples(name):
             body = .68 * math.sin(phase) + .21 * math.sin(phase * 2.013)
             grit = mid - low + .3 * raw * math.exp(-38*t)
             value = ((1-noise)*body + noise*grit) * (1-u)**1.6
-            if name in ("Shatter", "Shard", "Impact"):
+            if name in ("Shatter", "Shard", "Impact", "StarHit"):
                 for delay, freq in ((.017, 1941), (.041, 3357), (.072, 2580)):
                     dt = max(0., t-delay)
                     value += .15 * math.sin(math.tau*freq*dt) * math.exp(-32*dt)

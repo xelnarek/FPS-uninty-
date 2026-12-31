@@ -5,7 +5,7 @@ constexpr bool Flow(){
     if(S.Page!=Screen::Main||S.CanSimulate()||MenuCount(S.Page)!=3)return false;
     if(S.Apply(Command::Resume)!=Effect::None||S.Page!=Screen::Main)return false;
     if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Main)return false;
-    if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=7)return false;
+    if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=9)return false;
     if(S.Apply(Command::Quality)!=Effect::Quality||S.Apply(Command::Sensitivity)!=Effect::Sensitivity)return false;
     if(S.Apply(Command::Start)!=Effect::None||S.Page!=Screen::Settings)return false;
     if(S.Apply(Command::Back)!=Effect::None||S.Page!=Screen::Main)return false;
@@ -40,11 +40,11 @@ constexpr bool Navigation(){
     State S;
     S.Move(-1);if(S.Selected!=MenuCount(Screen::Main)-1||S.Current()!=Command::Quit)return false;
     S.Move(1);if(S.Selected!=0||S.Current()!=Command::Start)return false;
-    S.Apply(Command::Settings);S.Move(6);if(S.Current()!=Command::Back)return false;
+    S.Apply(Command::Settings);S.Move(8);if(S.Current()!=Command::Back)return false;
     S.Apply(S.Current());return S.Page==Screen::Main;
 }
 constexpr bool Layout(){
-    constexpr Screen Pages[]={Screen::Main,Screen::Calling,Screen::Draft,Screen::Paused,Screen::Results,Screen::Settings};
+    constexpr Screen Pages[]={Screen::Main,Screen::Calling,Screen::Draft,Screen::Talents,Screen::Paused,Screen::Results,Screen::Settings};
     for(auto P:Pages){
         int Count=MenuCount(P);
         for(int I=0;I<Count;++I){
@@ -94,3 +94,18 @@ constexpr bool Intro(){
     return S.Page==Screen::Main&&!S.CanSimulate();
 }
 static_assert(Intro());
+
+static_assert(Item(Screen::Settings,6)==Command::Resolution&&Item(Screen::Settings,7)==Command::RenderScale);
+static_assert(NextScale(75,50,100)==85&&NextScale(85,50,100)==100);
+static_assert(NextScale(100,50,100)==67&&NextScale(100,80,100)==80);
+constexpr bool TreeFlow(){
+    State S;S.Apply(Command::Tree);
+    if(S.Page!=Screen::Main)return false;
+    S.Apply(Command::Start);S.Apply(Command::Choose);S.Apply(Command::Tree);
+    if(S.CanSimulate()||S.Page!=Screen::Talents)return false;
+    S.Move(-1);
+    if(S.Selected!=2||S.Apply(S.Current())!=Effect::Learn)return false;
+    S.Apply(Command::Escape);
+    return S.CanSimulate();
+}
+static_assert(TreeFlow());

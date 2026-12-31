@@ -29,5 +29,5 @@ for entry in entries:
         lo, hi = entry["bounds"][axis]
         assert abs(dim - (hi - lo)) < .001, (path, dim, lo, hi)
     print("EMBER BLENDER", obj.name, tuple(round(d, 3) for d in obj.dimensions), len(images))
-assert len(entries) == 11
+assert len(entries) == 13
 print("EMBER BLENDER PASS", len(entries))
