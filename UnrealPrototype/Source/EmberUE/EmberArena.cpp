@@ -634,6 +634,7 @@ void AEmberArenaMode::BuildArena()
     UStaticMesh* Floor=LoadEmberMesh(TEXT("SM_AbyssFloor"));
     // The existing collision disc and 34.9m safety radius are immutable.
     Place(W,Cylinder,FVector(0,0,-26),FVector(72.f,72.f,.5f),true,!Floor);
+    bool bFloorReady=false;
     if(Floor){
         auto* FloorActor=Place(W,Floor,FVector(0,0,1),FVector(1),false);
         if(FloorActor&&FParse::Param(FCommandLine::Get(),TEXT("EmberWetFloor"))){
@@ -645,6 +646,48 @@ void AEmberArenaMode::BuildArena()
                 UE_LOG(LogTemp,Warning,TEXT("EMBER WET FLOOR LOOKDEV IMPORT REQUIRED; verified dry floor retained"));
             }
         }
+        // Native object diagnostics, not proof it reached the render buffer.
+        // Exact original actor and material remain intact unless wet lookdev was requested.
+        if(FloorActor){
+            auto* Surface=FloorActor->GetStaticMeshComponent();
+            auto* Material=Surface?Surface->GetMaterial(0):nullptr;
+            const FString MaterialPath=Material?Material->GetPathName():TEXT("<missing>");
+            if(Surface){
+                const FVector Extent=Surface->Bounds.BoxExtent;
+                const FVector Origin=Surface->Bounds.Origin;
+                bFloorReady=Surface->IsVisible()&&Surface->GetStaticMesh()==Floor&&
+                    MaterialPath.StartsWith(TEXT("/Game/Ember/"))&&
+                    FMath::IsNearlyEqual(Extent.X,3600.,5.)&&FMath::IsNearlyEqual(Extent.Y,3600.,5.)&&Extent.Z<10.;
+                UE_LOG(LogTemp,Display,TEXT("EMBER FLOOR DIAGNOSTIC mesh=%s material=%s visible=%d origin=(%.2f,%.2f,%.2f) extent=(%.2f,%.2f,%.2f) metadata=%s"),
+                    *Floor->GetPathName(),*MaterialPath,Surface->IsVisible()?1:0,Origin.X,Origin.Y,Origin.Z,
+                    Extent.X,Extent.Y,Extent.Z,bFloorReady?TEXT("READY"):TEXT("CHECK"));
+            }
+        }
+    }
+    // One opt-in photometric fill covers the dark centre, not the horizon.
+    // No collision, particle/volumetric beam, new shadow map, or gameplay light registration.
+    const bool bFloorFillRequested=FParse::Param(FCommandLine::Get(),TEXT("EmberFloorFill"));
+    bool bFloorFillActive=false;
+    if(EmberLighting::FloorFillEligible(bFloorReady,bFloorFillRequested)){
+        const FVector Origin(0.f,0.f,EmberLighting::FloorFillHeight);
+        if(auto* Centre=W->SpawnActor<ASpotLight>(Origin,(-Origin).Rotation())){
+            if(auto* C=Cast<USpotLightComponent>(Centre->GetLightComponent())){
+                C->SetMobility(EComponentMobility::Movable);
+                C->SetLightColor(FLinearColor(.74f,.79f,.84f));
+                C->SetIntensityUnits(ELightUnits::Lumens);
+                C->SetIntensity(EmberLighting::FloorFillLumens);
+                C->SetAttenuationRadius(EmberLighting::FloorFillRange);
+                C->SetInnerConeAngle(EmberLighting::FloorFillInnerAngle);
+                C->SetOuterConeAngle(EmberLighting::FloorFillOuterAngle);
+                C->SetCastShadows(false);C->SetVolumetricScatteringIntensity(0.f);
+                bFloorFillActive=true;
+                UE_LOG(LogTemp,Display,TEXT("EMBER FLOOR FILL LOOKDEV ACTIVE: one shadowless, nonvolumetric spotlight, %.0f lm, %.0f cm geometric footprint"),
+                    EmberLighting::FloorFillLumens,EmberLighting::FloorFillGroundRadius);
+            }
+        }
+    }
+    if(bFloorFillRequested&&!bFloorFillActive){
+        UE_LOG(LogTemp,Warning,TEXT("EMBER FLOOR FILL LOOKDEV INACTIVE: verify floor actor, source material and spotlight initialization"));
     }
     auto* Foundation=LoadEmberMesh(TEXT("SM_AbyssFoundation"));
     auto* Inlay=LoadEmberMesh(TEXT("SM_AbyssRimInlay"));
@@ -676,7 +719,7 @@ void AEmberArenaMode::BuildArena()
         const FVector Location=Radial*4100.f;
         Place(W,Column?Column:Cylinder,Location,Column?FVector(1):FVector(1.7f,1.7f,12.f),false);
         if(I%2==0){
-            auto* Light=W->SpawnActor<APointLight>(Radial*3290.f+FVector(0,0,220),FRotator::ZeroRotator);
+            auto* Light=W->SpawnActor<APointLight>(Radial*EmberLighting::PracticalRingRadius+FVector(0,0,EmberLighting::PracticalHeight),FRotator::ZeroRotator);
             if(Light){auto* C=Cast<UPointLightComponent>(Light->GetLightComponent());if(C){
                 C->SetMobility(EComponentMobility::Movable);
                 const bool bWarm=I%4==0;
