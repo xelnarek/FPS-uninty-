@@ -44,7 +44,7 @@ class UAudioComponent;
 struct FEmberBolt
 {
     FVector Position=FVector::ZeroVector,Direction=FVector::ForwardVector;
-    float Range=0, Flash=0, Power=0, TrailClock=0;
+    float Range=0, Flash=0, Power=0, TrailClock=0, Age=0;
     EmberRun::Focus Form=EmberRun::Focus::Orb;
     TWeakObjectPtr<AActor> Pierced;
 };
@@ -80,6 +80,10 @@ private:
     friend class AEmberArenaMode; // Development native smoke exercises real input methods.
     UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Relic;
+    UPROPERTY() TObjectPtr<USceneComponent> WeaponViewRoot;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> WardenWeaponParts;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SeerWeaponParts;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> RevenantWeaponParts;
     UPROPERTY() TObjectPtr<UPointLightComponent> PulseGlow;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BoltMeshes;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Core;
@@ -106,6 +110,8 @@ private:
     void SendHound();
     void TickHound(float Dt,float Age);
     void BuildKluskaRig();
+    void BuildRoleWeapons();
+    void SetRoleWeaponVisibility(bool bInRun);
     void TickKluskaRig(float Dt,float Age,float Speed,bool bAttacking,const FVector& LookDirection);
     float KluskaStride=0.f,KluskaAttackLeft=0.f;
     float KluskaBlinkClock=0.f,KluskaBlinkLeft=0.f,KluskaNextBlink=3.4f;
@@ -163,7 +169,7 @@ class EMBERUE_API AEmberWraith : public AActor
 public:
     AEmberWraith();
     virtual void Tick(float DeltaSeconds) override;
-    void Configure(UStaticMesh* Mesh,int32 Kind,bool bEffects=true);
+    void Configure(UStaticMesh* Mesh,int32 Kind,bool bEffects=true,bool bElite=false);
     void ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force,EmberRun::Focus Form=EmberRun::Focus::Orb,const FVector& HitPoint=FVector::ZeroVector);
     bool Alive()const{return !bDying;}
     bool IsWeakPoint(const FHitResult& Hit)const;
@@ -180,7 +186,8 @@ private:
     int32 KindId=0, LastMarkStyle=-1;
     float Stride=0.f,Side=1.f,Detour=0.f,MotionBlend=0.f;
     float Durability=3.f, HitFlash=0.f, DeathLeft=0.f;
-    bool bDying=false;
+    bool bDying=false,bElite=false;
+    EmberEnemyRules::Spec CombatSpec()const;
     FVector RestLocation=FVector::ZeroVector, RestScale=FVector::OneVector;
     FVector LockedDirection=FVector::ForwardVector, WarningCenter=FVector::ZeroVector;
     FRotator RestRotation=FRotator::ZeroRotator;
