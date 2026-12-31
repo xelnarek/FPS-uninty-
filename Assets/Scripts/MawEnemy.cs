@@ -48,7 +48,7 @@ namespace EmberArena
             float speed=windup?.15f:lunging?9.8f:exposed?.65f:2.7f;
             Vector3 travel=windup||lunging?charge:dir;
             p+=travel*speed*dt;Vector2 flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),22);
-            p=new Vector3(flat.x,.77f+Mathf.Abs(Mathf.Sin(Age*7))*.045f,flat.y);transform.position=p;
+            p=new Vector3(flat.x,Game.ArenaGround(flat.x,flat.y)+.77f+Mathf.Abs(Mathf.Sin(Age*7))*.045f,flat.y);transform.position=p;
             Face(p+travel,dt,lunging?18:5);
             Pose(exposed?1:windup?.25f:0);
             for(int i=0;i<feet.Length;i++)feet[i].localRotation=Quaternion.Euler(13*Mathf.Sin(Age*(lunging?17:8)+i*1.57f),0,(i<2?-1:1)*27);

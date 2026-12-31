@@ -46,10 +46,10 @@ namespace EmberArena
             float speed=attackPhase>.8f?.35f:lunging?8.2f:recovery?.65f:Small?7.4f:gem?5.8f:4.6f;
             Vector3 travel=attackPhase>0?jumpDirection:dir.normalized;
             Vector3 p=transform.position+travel*speed*dt;
-            p.y=(Small?.28f:.49f)+hop*(Small?.55f:1f);transform.position=p;
+            p.y=Game.ArenaGround(p.x,p.z)+(Small?.28f:.49f)+hop*(Small?.55f:1f);transform.position=p;
             if(gem&&(gem.transform.position-p).sqrMagnitude<1.6f){stolen++;Game.Pool.ReturnGem(gem);}
             Face(p+travel,dt);for(int i=0;i<legs.Length;i++){int side=i<4?-1:1;float gait=phase*2+(i%4)*Mathf.PI+(i<4?0:Mathf.PI);legs[i].localRotation=Quaternion.Euler(Mathf.Sin(gait)*15,18*(i%4-1)+Mathf.Cos(gait)*13,side*(5+16*Mathf.Sin(gait)+crouch*19-hop*22));shins[i].localRotation=Quaternion.Euler(0,0,side*(Mathf.Cos(gait)*25));}
-            if(!Small&&Age>=nextEgg){nextEgg=Age+6f;Game.Pool.TrySummon(EnemyKind.SpiderEgg,new Vector3(p.x,.32f,p.z));Game.Audio.Play(Sfx.SpiderHop,p,.7f);}
+            if(!Small&&Age>=nextEgg){nextEgg=Age+6f;Game.Pool.TrySummon(EnemyKind.SpiderEgg,new Vector3(p.x,Game.ArenaGround(p.x,p.z)+.32f,p.z));Game.Audio.Play(Sfx.SpiderHop,p,.7f);}
         }
     }
 }

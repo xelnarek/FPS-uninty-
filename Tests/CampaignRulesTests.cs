@@ -14,9 +14,24 @@ static class CampaignRulesTests
         for(int scene=0;scene<3;scene++)for(int i=0;i<360;i+=15){
             double a=i*Math.PI/180;float x=40*(float)Math.Cos(a),z=40*(float)Math.Sin(a); Check(CampaignWideRules.Clamp(ref x,ref z)&&Math.Abs(Math.Sqrt(x*x+z*z)-34.9)<.001,"wide guard "+i);
             float h=CampaignWideRules.Height(30*(float)Math.Cos(a),30*(float)Math.Sin(a),scene);
-            Check(h>=0&&h<=.24f&&CampaignWideRules.Height(23,0,scene)==0&&CampaignWideRules.Height(36,0,scene)==0,"walkable strata "+scene);
+            Check(h>=.38f&&h<=.46f&&CampaignWideRules.Height(8,0,scene)==0&&CampaignWideRules.Height(36,0,scene)==0,"outer terrace and level hub/rim "+scene);
+            float inner=CampaignWideRules.Height(17.5f*(float)Math.Cos(a),17.5f*(float)Math.Sin(a),scene);
+            float middle=CampaignWideRules.Height(25*(float)Math.Cos(a),25*(float)Math.Sin(a),scene);
+            float outer=CampaignWideRules.Height(31.5f*(float)Math.Cos(a),31.5f*(float)Math.Sin(a),scene);
+            Check(inner>=.26f&&inner<=.33f&&middle>=.61f&&middle<=.73f&&outer>=.36f&&outer<=.45f,
+                "three distinct walkable height bands "+scene);
             Check(CampaignWideRules.TrySpawn(i, x,z,null,out float sx,out float sz)&&CampaignWideRules.AtFloor(sx,sz)&&(sx-x)*(sx-x)+(sz-z)*(sz-z)>=144,"safe wider spawn "+i);
         }
+        for(int scene=0;scene<4;scene++)for(double angle=0;angle<Math.PI*2;angle+=Math.PI/12){
+            double prior=CampaignWideRules.Height(10*Math.Cos(angle),10*Math.Sin(angle),scene);
+            for(double radius=10.25;radius<=35;radius+=.25){
+                double h=CampaignWideRules.Height((float)(radius*Math.Cos(angle)),(float)(radius*Math.Sin(angle)),scene);
+                Check(h>=0&&h<=.73&&Math.Abs(h-prior)/.25<=.31,"continuous ramp slope scene="+scene+" radius="+radius);
+                prior=h;
+            }
+        }
+        Check(Math.Abs(CampaignWideRules.Height(25,0,0)-CampaignWideRules.Height(25,0,2))>.02f,
+            "campaign scene profiles vary terrace alignment");
         Check(!CampaignWideRules.TrySpawn(0,0,0,(x,z)=>false,out _,out _),"no invalid spawn fallback");
         float rx=50,ry=-8,rz=0;Check(CampaignWideRules.Recover(ref rx,ref ry,ref rz)&&rx==0&&rz==0&&ry==.12f,"recover clear hub");
         var p=new EmberProfile();p.Repair();
