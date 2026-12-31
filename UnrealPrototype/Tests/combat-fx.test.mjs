@@ -104,6 +104,11 @@ test("Kluska rig is created, shown, followed and animated during the game", () =
   assert.match(arena, /Runner->BloodIndex<=0/);
   assert.match(arena, /Runner->KluskaParts\.Num\(\)<48/);
   assert.match(arena, /Runner->KluskaLegRoots\.Num\(\)!=4/);
+  assert.match(arena, /Runner->WeaponViewRoot/);
+  assert.match(arena, /Runner->WardenWeaponParts\.Num\(\)<12/);
+  assert.match(arena, /Runner->SeerWeaponParts\.Num\(\)<15/);
+  assert.match(arena, /Runner->RevenantWeaponParts\.Num\(\)<9/);
+  assert.match(arena, /EMBER NATIVE WEAPONS PASS/);
   assert.match(arena, /for\(UStaticMeshComponent\* Part:KluskaParts\)if\(Part\)Part->SetVisibility\(bHoundVisible,true\)/);
   assert.match(arena, /KluskaRoot\?KluskaRoot->GetComponentLocation\(\)/);
   assert.match(arena, /TickKluskaRig\(Dt,Age,Dt>0\.f\?Step\/Dt:0\.f,Enemy!=nullptr,FaceDirection\)/);
