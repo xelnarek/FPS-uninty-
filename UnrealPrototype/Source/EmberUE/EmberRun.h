@@ -108,13 +108,13 @@ struct Trial
         const float Talent=GiftSynergy(Gift::Talon)?.27f:.20f;
         return (Base+Talent*Rank(Gift::Talon))*(Has(Path::Abyss,1)?1.2f:1.f)*(Combo>=5?1.25f:1.f)*(Riposte>0?1.35f:1.f);
     }
-    int Goal()const    int Goal()const{return 4+2*(Level-1);}
+    int Goal()const{return 4+2*(Level-1);}
     float Leech()const{
         const float Base=Role==Calling::Revenant?2.f:0.f;
         const float Blood=GiftSynergy(Gift::Blood)?1.15f:1.f;
         return Base+Blood*Rank(Gift::Blood)+(Has(Path::Blood,2)?2.f:0.f);
     }
-    float DamageTaken    float DamageTaken(float Amount){
+    float DamageTaken(float Amount){
         if(DashLeft>0){
             if(!Evaded){Evaded=true;Recharge=Clamp(Recharge,0,1.3f);Riposte=Has(Path::Shade,2)?3.f:1.7f;Dread=Clamp(Dread-15,0,100);}
             return 0;
