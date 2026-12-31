@@ -257,7 +257,7 @@ namespace EmberArena
         public int DeathBurstCount{get;private set;}
         int flashIndex;
         GameObject skillSigil;Transform skillRing;readonly Transform[] skillMarks=new Transform[8];float skillLeft;int skillHero;
-        Transform bellRing;float bellRingLeft;Light impactLight;
+        Transform bellRing;float bellRingLeft;Light impactLight;readonly Transform[] expeditionPortals=new Transform[3];
         float impactLightLeft,impactLightStart;
         public void Impact(Vector3 where,Material tint,float size){
             var fx=flashes[flashIndex++%flashes.Length];
@@ -397,6 +397,14 @@ namespace EmberArena
             skillSigil.SetActive(false);
             bellRing=assets.MeshObject(transform,"Combat bell resonance",assets.Ring,assets.ProjectileAmber,Vector3.zero).transform;
             bellRing.localRotation=Quaternion.Euler(-90,0,0);bellRing.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;bellRing.gameObject.SetActive(false);
+            for(int i=0;i<expeditionPortals.Length;i++){
+                var portal=New("Expedition portal "+i).transform;expeditionPortals[i]=portal;
+                var material=i==1?assets.ProjectileAmber:assets.ProjectileCyan;
+                var vertical=assets.MeshObject(portal,"Threshold",assets.Ring,material,new Vector3(0,1.65f,0)).transform;vertical.localScale=Vector3.one*1.65f;
+                var ground=assets.MeshObject(portal,"Floor seal",assets.Ring,material,new Vector3(0,.14f,0)).transform;ground.localRotation=Quaternion.Euler(-90,0,0);ground.localScale=Vector3.one*1.45f;
+                var eye=assets.MeshObject(portal,"Portal sigil",assets.ImpactStar,material,new Vector3(0,1.65f,0)).transform;eye.localScale=Vector3.one*.46f;
+                portal.gameObject.SetActive(false);
+            }
             impactLight=RetroAssets.Glow(New("Combat impact light").transform,Color.white,3f,0f);
             impactLight.enabled=false;
             for(int i=0;i<flashes.Length;i++){
@@ -445,6 +453,33 @@ namespace EmberArena
             // Arrange two real pooled bolts, independent of the normal caster cooldown.
             bolts[0].Cast(near,p);bolts[1].Cast(far,p);
             return near.Armed&&far.Armed&&elite.Armed&&elite.Mutation==EliteAffix.Carapace&&ActiveRiftBolts==2;
+        }
+        public void NeutralizeHostileBolts(){foreach(var bolt in bolts)bolt.Hide();}
+        public void ClearExpeditionThreats(){NeutralizeHostileBolts();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);summons.Clear();}
+        public void ShowExpeditionPortals(bool final){
+            HideExpeditionPortals();
+            for(int i=0;i<3;i++)if(final?i==2:i<2){var p=expeditionPortals[i];p.position=new Vector3(i==0?-5f:i==1?5f:0,0,6);p.gameObject.SetActive(true);}
+        }
+        public void HideExpeditionPortals(){foreach(var p in expeditionPortals)if(p)p.gameObject.SetActive(false);}
+        public bool PortalAt(Vector3 position,out ExpeditionRoute route){
+            route=ExpeditionRoute.Safe;
+            for(int i=0;i<3;i++){var p=expeditionPortals[i];if(!p||!p.gameObject.activeSelf)continue;var delta=p.position-position;delta.y=0;if(delta.sqrMagnitude<=1.45f*1.45f){route=(ExpeditionRoute)i;return true;}}
+            return false;
+        }
+        public bool VerifySmokeExpeditionBossDefeat(EnemyKind kind){
+            if(!game.SmokeMode||!ActiveBoss||ActiveBoss.Kind!=kind)return false;
+            var boss=ActiveBoss;var weak=System.Array.Find(boss.GetComponentsInChildren<EnemyHitbox>(true),x=>x.isWeakPoint);
+            if(!weak)return false;var p=game.Player.transform.position;
+            for(int i=0;i<190&&boss.Active;i++){
+                boss.transform.position=p+new Vector3(0,1.55f,16);boss.Tick(.05f);
+                if(boss.Armed)boss.WeaponHit(FocusMode.Daggers,1000,weak,weak.transform.position);
+            }
+            return !boss.Active&&game.Expedition.Phase==ExpeditionPhase.Portal;
+        }
+        public bool VerifySmokePortalLayout(bool final){
+            if(!game.SmokeMode)return false;
+            for(int i=0;i<3;i++){var p=expeditionPortals[i];if(!p||p.gameObject.activeSelf!=(final?i==2:i<2)||p.GetComponentsInChildren<Collider>(true).Length!=0||p.GetComponentsInChildren<Light>(true).Length!=0)return false;}
+            return true;
         }
         public int ResonanceTargets(Vector3 point){
             int count=0;foreach(var e in enemies)if(e.CanResonate&&CombatBellRules.Within((e.Aim-point).sqrMagnitude))count++;
@@ -669,6 +704,6 @@ namespace EmberArena
             for(int i=sparks.Count-1;i>=0;i--)sparks[i].Tick(dt);
         }
         public void StopEnemyAudio(){for(int i=0;i<enemies.Count;i++)enemies[i].StopLoop();}
-        public void ResetAll(){if(bellRing)bellRing.gameObject.SetActive(false);bellRingLeft=0;if(skillSigil)skillSigil.SetActive(false);skillLeft=0;DeathBurstCount=0;flashIndex=0;if(impactLight)impactLight.enabled=false;impactLightLeft=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
+        public void ResetAll(){HideExpeditionPortals();if(bellRing)bellRing.gameObject.SetActive(false);bellRingLeft=0;if(skillSigil)skillSigil.SetActive(false);skillLeft=0;DeathBurstCount=0;flashIndex=0;if(impactLight)impactLight.enabled=false;impactLightLeft=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
     }
 }

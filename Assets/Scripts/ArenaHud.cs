@@ -268,7 +268,7 @@ namespace EmberArena
             actionLabel=MainButton(EditorialUi.Start,"WEJDŹ DO OTCHŁANI",Gold,Ink,game.BeginOrRestart,23,false);
             modeHeading=MainText(EditorialUi.ModeHeading,"TRYB PRÓBY",11,ivory,true);
             difficultyHeading=MainText(EditorialUi.DifficultyHeading,"TRUDNOŚĆ",11,ivory,true);
-            modeSelect=MainButton(EditorialUi.Mode,"TRYB",Slate,Ice,()=>{if(game.SetRunOptions((game.SelectedMode+1)%3,game.SelectedDifficulty))RefreshRunOptions(true);},17,false);
+            modeSelect=MainButton(EditorialUi.Mode,"TRYB",Slate,Ice,()=>{if(game.SetRunOptions((game.SelectedMode+1)%RunOptions.ModeCount,game.SelectedDifficulty))RefreshRunOptions(true);},17,false);
             difficultySelect=MainButton(EditorialUi.Difficulty,"TRUDNOŚĆ",Slate,Gold,()=>{if(game.SetRunOptions(game.SelectedMode,(game.SelectedDifficulty+1)%3))RefreshRunOptions(true);},17,false);
             skillLink=MainButton(EditorialUi.Shop,"KUŹNIA",Slate,ivory,()=>{if(game.AtRest)OpenWorkshop();else game.Retire();},16,true);
             heroShortcut=MainButton(EditorialUi.Heroes,"KULT BOHATERÓW",Slate,ivory,OpenHeroes,16,true);
@@ -413,13 +413,13 @@ namespace EmberArena
                 detailTitle.text="USTAWIENIA";
                 LayoutSettings();
                 RefreshSettings();
-            }else {LayoutSettings();ShowGuide(game.Paused?game.RunMode:game.SelectedMode);}
+            }else {LayoutSettings();ShowGuide(ModeGuideIndex(game.Paused?game.RunMode:game.SelectedMode));}
         }
         GameObject guideRoot;
         Text guideTitle,guideBody,guideHint;
         readonly Text[] guideTabs=new Text[4];
         int guideIndex;
-        static readonly string[] guideNames={"Przetrwanie","Rytuał Strażników","Szept dnia","Trudność","Na telefonie","Na komputerze","Arsenał i ewolucje","Dzwon pod katedrą","Po śmierci"};
+        static readonly string[] guideNames={"Przetrwanie","Rytuał Strażników","Szept dnia","Trudność","Na telefonie","Na komputerze","Arsenał i ewolucje","Dzwon pod katedrą","Po śmierci","Pielgrzymka"};
         static readonly string[] guideCopy={
             "Przeżyj 30 sekund, potem pokonaj pierwszego i drugiego bossa. Wytrzymaj do 150. sekundy, by wejść w etap bez końca.\n\nKrąż po arenie. Strzelaj do najbliższych czaszek i puszczaj spust między seriami, by przyciągać klejnoty.",
             "Pokonaj czterech bossów, żeby dojść do piątego etapu. Każde zwycięstwo skraca przerwę przed kolejnym starciem.\n\nNajpierw zrób sobie miejsce na unik. Gdy pojawi się boss, poruszaj się w bok i zachowaj moc na jego atak.",
@@ -429,7 +429,8 @@ namespace EmberArena
             "WASD — ruch     •     Mysz — celowanie     •     Spacja — skok\nLewy przycisk — strzał     •     Prawy lub E — naprowadzanie\nF lub lewy Ctrl — unik     •     U - moc bohatera, B - Dzwon\nQ lub 1–5 — wybór broni     •     Esc — pauza",
             "Dobieraj dary, by ulepszać odblokowane formy broni.\n\nSztylety — Skupienie II i Szybkostrzał (+20% mocy)\nLanca II — Skupienie i Sól Głębin (dwa promienie)\nSierp III — Wędrowiec i Danina (9 ostrzy)\nGwiazda III — Pogłos i Szybkostrzał (6 promieni)\nOko IV — Odwet i Rezonans II (wybuch w promieniu 3,2 m)",
             "Po 12 sekundach wypatruj fioletowego oka. Masz 14 sekund, by w nie wbiec, a potem 10 na wybór jednej pieczęci.\n\nTarcza leczy i daje osłonę. Ostrza szukają celów przez 8 sekund. Obie drogi dają 20 PD. Możesz ominąć oko bez kary.",
-            "Po śmierci zdobyte PD rozwijają postać. Wydaj punkty na talenty, a walutę w Kuźni na ulepszenia. Dary z próby wygasają.\n\nPrzed reinstalacją otwórz Opcje → Profil → Kopiuj kod. Zapisz go poza grą. Po instalacji wybierz Wklej kod i sprawdź podgląd."
+            "Po śmierci zdobyte PD rozwijają postać. Wydaj punkty na talenty, a walutę w Kuźni na ulepszenia. Dary z próby wygasają.\n\nPrzed reinstalacją otwórz Opcje → Profil → Kopiuj kod. Zapisz go poza grą. Po instalacji wybierz Wklej kod i sprawdź podgląd.",
+            "Przetrwaj i pokonaj wrogów w trzech aktach. Po bossie pojawią się dwie bramy: turkusowa leczy, złota daje więcej PD, lecz wzmacnia obrażenia od wrogów w następnym akcie. Wejdź w bramę własną postacią; ostatnia prowadzi do zwycięstwa."
         };
         static readonly string[] guideTips={
             "Na początek wybierz Przetrwanie i poziom Normalny.",
@@ -440,7 +441,8 @@ namespace EmberArena
             "Krótki nacisk spustu pozwala oddać salwę.",
             "Po dwóch darach możesz zamiast kolejnego wybrać pakt.",
             "W Kuźni otwórz Kodeks i zajrzyj do Kroniki.",
-            "Opcja Poprzedni profil pozwala cofnąć ostatni import."
+            "Opcja Poprzedni profil pozwala cofnąć ostatni import.",
+            "Przy portalach zegar staje. Zbierz klejnoty przed przejściem."
         };
         void BuildGuide(){
             guideRoot=new GameObject("Field guide",typeof(RectTransform));
@@ -450,7 +452,7 @@ namespace EmberArena
             for(int i=0;i<4;i++){
                 int tab=i;
                 guideTabs[i]=MenuButton(guideRoot.transform,labels[i],new Vector2((i-1.5f)*154,141),new Vector2(150,44),Slate,Ice,
-                    ()=>ShowGuide(tab==0?(game.Paused?game.RunMode:game.SelectedMode):tab==1?(game.Player.TouchMode?4:5):tab==2?6:8));
+                    ()=>ShowGuide(tab==0?ModeGuideIndex(game.Paused?game.RunMode:game.SelectedMode):tab==1?(game.Player.TouchMode?4:5):tab==2?6:8));
                 guideTabs[i].fontSize=15;
             }
             guideTitle=Label(guideRoot.transform,"",22,Gold,new Vector2(0,89),new Vector2(610,38));
@@ -461,10 +463,11 @@ namespace EmberArena
             MenuButton(guideRoot.transform,"NASTĘPNA",new Vector2(216,-216),new Vector2(174,43),Gold,Ink,()=>ShowGuide(guideIndex+1)).fontSize=15;
             guideRoot.SetActive(false);
         }
+        static int ModeGuideIndex(int mode)=>mode==RunOptions.Expedition?9:mode;
         void ShowGuide(int index){
             int n=guideNames.Length;
             guideIndex=(index+n)%n;
-            int tab=guideIndex<4?0:guideIndex<6?1:guideIndex<8?2:3;
+            int tab=guideIndex<4||guideIndex==9?0:guideIndex<6?1:guideIndex<8?2:3;
             for(int i=0;i<guideTabs.Length;i++){
                 guideTabs[i].transform.parent.GetComponent<Image>().color=i==tab?Gold:Slate;
                 guideTabs[i].color=i==tab?Ink:Ice;
@@ -474,7 +477,7 @@ namespace EmberArena
             guideBody.text=guideCopy[guideIndex];guideHint.text=guideTips[guideIndex];
         }
         public bool VerifyGuide(){
-            if(!game.SmokeMode||!guideRoot.activeInHierarchy||guideIndex!=game.SelectedMode)return false;
+            if(!game.SmokeMode||!guideRoot.activeInHierarchy||guideIndex!=ModeGuideIndex(game.SelectedMode))return false;
             for(int i=0;i<guideNames.Length;i++){
                 ShowGuide(i);
                 if(guideBody.preferredHeight>guideBody.rectTransform.rect.height+1||guideHint.preferredHeight>guideHint.rectTransform.rect.height+1)return false;
@@ -1660,6 +1663,15 @@ namespace EmberArena
         public void MarkStage(){stageUntil=Time.unscaledTime+2.2f;lastStageKey=-1;}
         void UpdateStage(float time){
             BellOverlay();
+            var expedition=game.Expedition;
+            if(expedition.Enabled){
+                int expeditionKey=100000000+expedition.Act*100000+(int)expedition.Phase*10000+expedition.SecondsLeft*100+expedition.KillsLeft+(expedition.Risky?500000:0);
+                if(lastStageKey==expeditionKey)return;lastStageKey=expeditionKey;
+                string scene=expedition.Scene==0?"KATEDRA":expedition.Scene==2?"ZATOPIONE MIASTO":"OTCHŁAŃ";
+                stageText.text=expedition.Phase==ExpeditionPhase.Portal?(expedition.FinalAct?"WEJDŹ W TURKUSOWE WYJŚCIE\nPielgrzymka ukończona":"WYBIERZ PORTAL\nTURKUS: +20 PŻ / +10 PD\nZŁOTO: +40 PD / +15% ciosy"):
+                    expedition.Phase==ExpeditionPhase.Complete?"PIELGRZYMKA UKOŃCZONA":"AKT "+expedition.Act+"/3 / "+scene+"\n"+(expedition.Phase==ExpeditionPhase.Boss?"POKONAJ BOSSA":"Przetrwaj "+expedition.SecondsLeft+" s / pokonaj "+expedition.KillsLeft)+(expedition.Risky?"\nRYZYKO +15% OBRAŻEŃ":"");
+                stageText.color=expedition.Phase==ExpeditionPhase.Portal?Ice:expedition.Risky?Gold:ivory;return;
+            }
             var ritual=game.Bell.Rules;
             if(ritual.Visible){
                 int left=Mathf.CeilToInt(ritual.Remaining);
@@ -1791,7 +1803,7 @@ namespace EmberArena
         }
         public void ScreenState(string text,string action,bool display)
         {
-            bool death=display&&game.AtRest&&!game.MainMenu;
+            bool death=display&&game.AtRest&&!game.MainMenu&&game.Expedition.Phase!=ExpeditionPhase.Complete;
             deathWash.gameObject.SetActive(death&&!game.Player.ReduceMotion);
             if(deathWash.gameObject.activeSelf){deathUntil=Time.unscaledTime+.55f;deathWash.color=new Color(.35f,.012f,.06f,.38f);}
             if(!display)PactMode=false;safeRoot.gameObject.SetActive(!display);overlay.SetActive(display);UpdateMenuLayout();if(display){RefreshAccount();trainingCard.SetActive(false);shopCard.SetActive(false);rankingCard.SetActive(false);statsCard.SetActive(false);codexCard.SetActive(false);heroCard.SetActive(false);menuCard.SetActive(true);detailCard.SetActive(false);perkCard.SetActive(false);reason.text=text;actionLabel.text=action;if(game.MainMenu&&(game.SelectedMode!=0||game.SelectedDifficulty!=0))RefreshRunOptions(true);}

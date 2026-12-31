@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.41.0 - Pielgrzymka: trzy akty i fizyczne portale
+
+- Czwarty tryb, niezależny ranking; trzy odrębne akty Katedra, Zatopione Miasto i Otchłań, każdy z własnym czasem, liczbą pokonań i bossem. Dwa portale pojawiają się w świecie po pokonaniu bossa; zagrożenia zostają usunięte, zegar nie nalicza wyniku podczas wyboru.
+- Turkusowa brama daje do 20 PŻ i 10 PD; złota daje 40 PD za +15% otrzymywanych obrażeń w następnym akcie. Wejście do bramy wymaga fizycznego ruchu. Ostatnie wyjście daje 60 PD, kończy próbę sukcesem bez zwiększenia liczby śmierci. Wybory nie modyfikują zapisanych preferencji grafiki ani starszych trybów.
+- Pierwsze trzy z docelowych aktów wykorzystują istniejące trzy odrębne oprawy; czwarty, Biblioteka, nowe zagrożenia i pełna kampania pozostają następną partią.
+
 ## 1.40.0 - Dzwon bojowy: Rezonans Otchłani
 
 - Osobny złoty przycisk DZWON (B na PC), własny ładunek z pokonań: 10 za zwykłego przeciwnika, 30 za bossa. Ładuje się do 100%; nie zużywa się przy pustej fali ani na pauzie. Nie zmienia ULT ani fabularnego Dzwonu pod katedrą.

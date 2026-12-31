@@ -100,6 +100,42 @@ namespace EmberArena
             return false;
         }
     }
+    public enum ExpeditionPhase { Hunt,Boss,Portal,Complete }
+    public enum ExpeditionRoute { Safe,Peril,Extract }
+    // Run-local act controller; monotonic counters, one portal decision per boss.
+    public sealed class ExpeditionFlow
+    {
+        public const int ActCount=3;
+        static readonly int[] Times={15,25,35},Kills={8,14,20},Scenes={0,2,1};
+        static readonly EnemyKind[] Bosses={EnemyKind.VeilBoss,EnemyKind.TideLord,EnemyKind.OracleBoss};
+        public bool Enabled{get;private set;}
+        public int Act{get;private set;}=1;
+        public ExpeditionPhase Phase{get;private set;}
+        public bool Risky{get;private set;}
+        float actStart,lastTime;int killStart,lastKills,lastBosses,bossGate;
+        public int Scene=>Scenes[Act-1];public EnemyKind Boss=>Bosses[Act-1];
+        public bool FinalAct=>Act==ActCount;
+        public float ActAge=>Math.Max(0,lastTime-actStart);
+        public int SecondsLeft=>Math.Max(0,(int)Math.Ceiling(Times[Act-1]-ActAge));
+        public int KillsLeft=>Math.Max(0,Kills[Act-1]-(lastKills-killStart));
+        public int Incoming(int amount)=>amount<=0?0:Risky?(int)Math.Min(int.MaxValue,Math.Round(amount*1.15d,MidpointRounding.AwayFromZero)):amount;
+        public void Reset(bool enabled){Enabled=enabled;Act=1;Phase=ExpeditionPhase.Hunt;Risky=false;actStart=lastTime=0;killStart=lastKills=lastBosses=bossGate=0;}
+        public bool Advance(float time,int kills,int bosses){
+            if(!Enabled||Phase==ExpeditionPhase.Complete||Phase==ExpeditionPhase.Portal||float.IsNaN(time)||float.IsInfinity(time)||time<lastTime||kills<lastKills||bosses<lastBosses)return false;
+            lastTime=time;lastKills=kills;lastBosses=bosses;
+            if(Phase==ExpeditionPhase.Hunt&&SecondsLeft==0&&KillsLeft==0){Phase=ExpeditionPhase.Boss;bossGate=bosses;return true;}
+            if(Phase==ExpeditionPhase.Boss&&bosses>bossGate){Phase=ExpeditionPhase.Portal;return true;}
+            return false;
+        }
+        public bool TryChoose(ExpeditionRoute route,out int heal,out int xp){
+            heal=xp=0;if(!Enabled||Phase!=ExpeditionPhase.Portal)return false;
+            if(FinalAct){if(route!=ExpeditionRoute.Extract)return false;Phase=ExpeditionPhase.Complete;xp=60;return true;}
+            if(route!=ExpeditionRoute.Safe&&route!=ExpeditionRoute.Peril)return false;
+            Risky=route==ExpeditionRoute.Peril;heal=Risky?0:20;xp=Risky?40:10;
+            Act++;Phase=ExpeditionPhase.Hunt;actStart=lastTime;killStart=lastKills;bossGate=lastBosses;return true;
+        }
+    }
+
     public sealed class ArenaStages
     {
         public int Stage{get;private set;}=1;
@@ -510,9 +546,9 @@ namespace EmberArena
     // Run identity is immutable once play starts. Normal Survival preserves the original balance.
     public static class RunOptions
     {
-        public const int Survival=0,Rush=1,Daily=2;
+        public const int Survival=0,Rush=1,Daily=2,Expedition=3,ModeCount=4;public static int ClampMode(int value)=>Math.Max(0,Math.Min(ModeCount-1,value));
         public static int Clamp(int value)=>Math.Max(0,Math.Min(2,value));
-        public static string ModeName(int mode)=>new[]{"Przetrwanie","Rytuał Strażników","Szept dnia"}[Clamp(mode)];
+        public static string ModeName(int mode)=>new[]{"Przetrwanie","Rytuał Strażników","Szept dnia","Pielgrzymka"}[ClampMode(mode)];
         public static string DifficultyName(int difficulty)=>new[]{"Normalny","Groza","Koszmar"}[Clamp(difficulty)];
         public static int ContactDamage(int damage,int difficulty)=>damage<=0?0:(int)Math.Min(int.MaxValue,Math.Round(damage*(difficulty==2?1.50: difficulty==1?1.25:1),MidpointRounding.AwayFromZero));
         public static float EnemyTempo(int difficulty)=>difficulty==2?1.17f:difficulty==1?1.08f:1f;
@@ -520,7 +556,7 @@ namespace EmberArena
         public static EnemyKind RushBoss(int defeated)=>defeated%4==3?EnemyKind.TideLord:defeated%2==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss;
         public static int DailySeed(int day)=>unchecked(day*1664525+1013904223);
         public static int Day(DateTime utc)=>utc.Year*10000+utc.Month*100+utc.Day;
-        public static string Description(int mode,int difficulty)=> (mode==Rush?"Powtarzający się rytuał: Strażnik i Wyrocznia.":mode==Daily?"Codzienny układ fal i darów (UTC).":"Klasyczna próba, pięć etapów i niekończące się fale.")+"\n"+(difficulty==2?"Obrażenia +50%, tempo +17%.":difficulty==1?"Obrażenia +25%, tempo +8%.":"Oryginalny balans walki.");
+        public static string Description(int mode,int difficulty)=> (mode==Expedition?"Trzy akty, trzech bossów i fizyczne portale; wybierz schronienie lub ryzyko.":mode==Rush?"Powtarzający się rytuał: Strażnik i Wyrocznia.":mode==Daily?"Codzienny układ fal i darów (UTC).":"Klasyczna próba, pięć etapów i niekończące się fale.")+"\n"+(difficulty==2?"Obrażenia +50%, tempo +17%.":difficulty==1?"Obrażenia +25%, tempo +8%.":"Oryginalny balans walki.");
     }
     // V3 baseline classes, with the original Wanderer retained for old saves and scores.
     public static class HeroRules
@@ -624,7 +660,7 @@ namespace EmberArena
             return RunRanking.Top(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.mode==mode&&r.difficulty==difficulty&&r.hero==hero&&(mode!=RunOptions.Daily||r.day==day)));
         }
         public void AddRecord(ArenaRunRecord record){
-            if(record==null||!record.Valid||record.mode!=RunOptions.Clamp(record.mode)||record.difficulty!=RunOptions.Clamp(record.difficulty))return;
+            if(record==null||!record.Valid||record.mode!=RunOptions.ClampMode(record.mode)||record.difficulty!=RunOptions.Clamp(record.difficulty))return;
             if(record.hero<0||record.hero>=HeroRules.Count)return;
             if(record.mode==0&&record.difficulty==0&&record.hero==0){topRuns=RunRanking.Top(topRuns,record);return;}
             var all=new System.Collections.Generic.List<ArenaRunRecord>(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.Valid&&!(r.mode==record.mode&&r.difficulty==record.difficulty&&r.hero==record.hero)));
@@ -883,13 +919,13 @@ namespace EmberArena
         public void Seal(){if(!Banked)Earned+=BellRitual.Bonus;}
         public int Preview(float seconds)=>Banked?Earned:Earned+Math.Max(0,(int)seconds/10)*4;
         static int Add(int a,int b)=>(int)Math.Min(int.MaxValue,(long)a+b);
-        public bool Bank(EmberProfile profile,float seconds,int peak){
+        public bool Bank(EmberProfile profile,float seconds,int peak,bool died=true){
             if(Banked)return false;
             int old=profile.Level;
             Earned=Preview(seconds);Banked=true;profile.RepairShop();CreditsEarned=Earned;profile.credits=Add(profile.credits,CreditsEarned);
             profile.experience=Add(profile.experience,Earned);
             profile.totalKills=Add(profile.totalKills,Kills);
-            profile.deaths=Add(profile.deaths,1);profile.bosses=Add(profile.bosses,Bosses);
+            if(died)profile.deaths=Add(profile.deaths,1);profile.bosses=Add(profile.bosses,Bosses);
             profile.bestCombo=Math.Max(profile.bestCombo,peak);profile.AddEnemyKills(byKind);
             LevelsGained=profile.Level-old;return true;
         }
