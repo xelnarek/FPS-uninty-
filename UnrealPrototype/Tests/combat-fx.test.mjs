@@ -7,6 +7,10 @@ const magic = read("../Source/EmberUE/EmberMagic.cpp");
 const arena = read("../Source/EmberUE/EmberArena.cpp");
 const header = read("../Source/EmberUE/EmberArena.h");
 const kluska = read("../Source/EmberUE/EmberKluska.cpp");
+const run = read("../Source/EmberUE/EmberRun.h");
+const pressure = read("../Source/EmberUE/EmberPressure.h");
+const rules = read("../Source/EmberUE/EmberEnemyRules.h");
+const ui = read("../Source/EmberUE/EmberArenaUI.cpp");
 
 test("weapon FX use three distinct pooled weapon profiles", () => {
   for (const weapon of ["SM_OrbBolt", "SM_LanceBolt", "SM_StarBolt"]) {
@@ -111,6 +115,46 @@ test("Kluska rig is created, shown, followed and animated during the game", () =
   assert.match(kluska, /KluskaTagRoot/);
   assert.match(kluska, /KluskaBlinkClock>=KluskaNextBlink/);
   assert.doesNotMatch(kluska, /KluskaBlinkNext/);
+});
+
+test("class weapons are visually distinct and projectiles are slower and larger", () => {
+  for (const part of ["WardenMaulHead", "SeerScepterCore", "RevenantBladeHook"]) {
+    assert.ok(magic.includes(part), "missing role weapon part " + part);
+  }
+  assert.ok(magic.includes("BuildRoleWeapons()"));
+  assert.ok(magic.includes("SetRoleWeaponVisibility(bool bInRun)"));
+  assert.ok(header.includes("WardenWeaponParts"));
+  assert.ok(header.includes("SeerWeaponParts"));
+  assert.ok(header.includes("RevenantWeaponParts"));
+  assert.ok(magic.includes("const float TrailInterval=Orb?.062f:Lance?.038f:.050f;"));
+  assert.ok(magic.includes("FVector(.62f,.24f,.24f)"));
+  assert.ok(magic.includes("FVector(.94f,.16f,.16f)"));
+  assert.ok(run.includes("Spell{3,3900,.76f,1.55f,7.f}"));
+  assert.ok(run.includes("Role==Calling::Warden?.48f"));
+  assert.ok(run.includes("Role==Calling::Revenant?1.8f"));
+});
+
+test("enemy pressure includes earlier variety and elite mutations", () => {
+  assert.ok(pressure.includes("constexpr bool EliteSpawn(int Spawn,float S)"));
+  assert.ok(pressure.includes("if(S<12)return Spawn%4==3?1:0;"));
+  assert.ok(arena.includes("EmberPressure::EliteSpawn(SpawnNumber,Age)"));
+  assert.ok(arena.includes("E->Configure(EnemyMeshes.IsValidIndex(Type)?EnemyMeshes[Type].Get():nullptr,Type,true,Elite)"));
+  assert.ok(arena.includes("Durability=EmberEnemyRules::Get(KindId).Health*(this->bElite?2.35f:1.f)"));
+  assert.ok(arena.includes("S.Damage*=1.38f"));
+  assert.ok(rules.includes("15.f,110,260,128,1.30f,.24f,2.05f,250,150,22"));
+});
+
+test("perk cards show rarity, unique glyphs and class synergies", () => {
+  assert.ok(run.includes("int GiftRarity(Gift G)const"));
+  assert.ok(run.includes("bool GiftSynergy(Gift G)const"));
+  assert.ok(ui.includes("RarityNames"));
+  assert.ok(ui.includes("RarityColors"));
+  assert.ok(ui.includes("Trial.GiftRarity(GiftKind)"));
+  assert.ok(ui.includes("Trial.GiftSynergy(GiftKind)"));
+  for (const glyph of ["case EmberRun::Gift::Blood:", "case EmberRun::Gift::Haste:", "case EmberRun::Gift::Ward:",
+    "case EmberRun::Gift::Talon:", "case EmberRun::Gift::Step:", "case EmberRun::Gift::Sanity:"]) {
+    assert.ok(ui.includes(glyph), "missing distinct perk glyph " + glyph);
+  }
 });
 
 console.log("EMBER COMBAT FX PASS: weapon pools, impact flashes, blood spray/stains, enemy reactions and Kluska rig wiring");
