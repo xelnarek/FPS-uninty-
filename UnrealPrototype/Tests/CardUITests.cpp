@@ -17,6 +17,30 @@ constexpr bool Layout(){
     return true;
 }
 static_assert(Layout());
+constexpr bool MainMenuViewports(){
+    using namespace EmberCardUI;using namespace EmberFlow;
+    for(const Rect Size:{Rect{0,0,1280,720},Rect{0,0,1920,1080},Rect{0,0,2560,1080},Rect{0,0,800,600},Rect{0,0,960,540}}){
+        const Viewport V(Size.W,Size.H);
+        for(const auto B:{MainReadingPanel,MainBookPanel,MainTitle,MainRecord}){
+            const Rect Actual{V.X(B.X),V.Y(B.Y),B.W*V.Scale,B.H*V.Scale};
+            if(!Actual.Inside(Size.W,Size.H))return false;
+        }
+        // Every visible card is clickable; the Book and margin cannot trigger a command.
+        for(int I=0;I<MenuCount(Screen::Main);++I){
+            const auto B=MenuRect(Screen::Main,I);
+            if(Hit(Screen::Main,V,V.X(B.X+2),V.Y(B.Y+2))!=I||
+               Hit(Screen::Main,V,V.X(B.X+B.W-2),V.Y(B.Y+B.H-2))!=I)return false;
+        }
+        if(Hit(Screen::Main,V,V.X(MainBookPanel.X+20),V.Y(MainBookPanel.Y+20))!=-1||
+           Hit(Screen::Main,V,V.X(MainReadingPanel.X+10),V.Y(MainReadingPanel.Y+10))!=-1)return false;
+    }
+    State S;
+    constexpr Command Commands[]={Command::Start,Command::Settings,Command::Quit,Command::StartRitual};
+    for(auto Cmd:Commands){if(S.Current()!=Cmd)return false;S.Move(1);}
+    return S.Selected==0&&S.Current()==Command::Start;
+}
+static_assert(EmberCardUI::MainMenuFits()&&MainMenuViewports());
+
 static_assert(EmberCardUI::HudFraction()<.20f);
 static_assert(EmberCardUI::RitualHudFits()&&EmberCardUI::RitualHudFraction()<=.195f);
 constexpr bool RitualViewports(){

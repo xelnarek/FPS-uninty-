@@ -658,31 +658,36 @@ void AEmberArenaHud::DrawHUD()
         }
     };
     if(Flow.Page==EmberFlow::Screen::Main){
-        for(int32 I=0;I<40;++I){
-            const float Alpha=.95f*(1.f-FMath::SmoothStep(19.f,39.f,float(I)));
-            Plate(I*15.f,0,15.2f,540,FLinearColor(.009f,.007f,.009f,Alpha));
-        }
+        using namespace EmberCardUI;
+        // A single, static framed reading surface; leave the real 3D world visible.
+        Frame(MainReadingPanel,false);
         Glyph(90,83,2,22,Ice);
         Text(LOCTEXT("MainEyebrow","KATEDRA POD MORZEM").ToString(),130,75,.85f,Muted,252);
-        Text(TEXT("EMBER ABYSS"),66,123,2.4f,Ivory,390,Large);
+        Text(TEXT("EMBER ABYSS"),MainTitle.X,MainTitle.Y,2.4f,Ivory,MainTitle.W,Large);
         Rule(69,193,307,Gold);
         Text(LOCTEXT("MainSubtitle","Próba przetrwania  /  wybierz powołanie").ToString(),69,200,.79f,Muted,335);
         const FText Notes[]={LOCTEXT("StartNote","Wybór bohatera i wejście na arenę"),
             LOCTEXT("SettingsNote","Obraz, wydajność, sterowanie i dźwięk"),LOCTEXT("QuitNote","Powrót do pulpitu"),LOCTEXT("RitualNote","Pięć etapów i dwie bramy")};
+        static_assert(sizeof(Notes)/sizeof(Notes[0])==EmberFlow::MenuCount(EmberFlow::Screen::Main));
         for(int32 I=0;I<EmberFlow::MenuCount(Flow.Page);++I){
             const auto Box=EmberFlow::MenuRect(Flow.Page,I);
             const bool Active=Flow.Selected==I;
-            if(Active){Plate(Box.X,Box.Y,Box.W,Box.H,FLinearColor(.21f,.052f,.042f,.85f));Plate(Box.X,Box.Y,3,Box.H,Gold);}
-            Line(Box.X+20,Box.Y+13,Box.X+28,Box.Y+22,Active?Ivory:Muted);
-            Line(Box.X+28,Box.Y+22,Box.X+20,Box.Y+31,Active?Ivory:Muted);
-            Text(G->MenuLabel(EmberFlow::Item(Flow.Page,I),I),Box.X+42,Box.Y+3,1.02f,Active?Ivory:Ice,Box.W-50);
-            Text(Notes[I].ToString(),Box.X+42,Box.Y+25,.68f,Muted,Box.W-50);
+            const auto Edge=Active?Ivory:FLinearColor(.32f,.29f,.25f);
+            Plate(Box.X,Box.Y,Box.W,Box.H,Active?FLinearColor(.19f,.045f,.036f,.98f):Slate);
+            Rule(Box.X,Box.Y,Box.W,Edge);Rule(Box.X,Box.Y+Box.H-1.35f,Box.W,Edge);
+            Plate(Box.X,Box.Y,Active?3.f:1.f,Box.H,Active?Gold:Edge);
+            Plate(Box.X+Box.W-1,Box.Y,1,Box.H,Edge);
+            // Shape and brightness as well as blood-red accent indicate focus.
+            Line(Box.X+20,Box.Y+13,Box.X+28,Box.Y+22,Active?Ivory:Muted,Active?2.f:1.2f);
+            Line(Box.X+28,Box.Y+22,Box.X+20,Box.Y+31,Active?Ivory:Muted,Active?2.f:1.2f);
+            Text(G->MenuLabel(EmberFlow::Item(Flow.Page,I),I),Box.X+42,Box.Y+3,1.02f,Ivory,Box.W-50);
+            Text(Notes[I].ToString(),Box.X+42,Box.Y+25,.68f,Active?Ice:Muted,Box.W-50);
         }
         Rule(69,438,307,Slate);
         Text(LOCTEXT("SessionRecord","REKORD TEJ SESJI").ToString(),69,446,.71f,Muted,320);
-        Text(FString::Printf(TEXT("%.1f s   /   %d pokonanych"),G->GetBest().Seconds,G->GetBest().Kills),69,463,1.05f,Ivory,335);
+        Text(FString::Printf(TEXT("%.1f s   /   %d pokonanych"),G->GetBest().Seconds,G->GetBest().Kills),MainRecord.X,463,1.05f,Ivory,MainRecord.W);
         Text(TEXT("STRZAŁKI   /   ENTER   /   MYSZ"),69,498,.73f,Ice,310);
-        Frame({550,382,376,126},false);Rule(566,409,344,Gold);
+        Frame(MainBookPanel,false);Rule(566,409,344,Gold);
         Text(LOCTEXT("BookTitle","KSIĘGA POPIOŁÓW / RYTUAŁ").ToString(),566,390,.88f,Gold,344);
         Text(G->BookBalanceText().ToString(),566,424,.92f,Ivory,344);
         Text(G->BookProgressText().ToString(),566,451,.80f,Ice,344);

@@ -25,6 +25,26 @@ constexpr bool RitualHudFits(){
 }
 constexpr float RitualHudFraction(){return HudFraction()+(Area(ForecastPanel)+Area(RitualGoalPanel))/(960.f*540.f);}
 static_assert(RitualHudFits()&&RitualHudFraction()<=.195f);
+// Main reading slab deliberately leaves the live arena and Book unobstructed.
+constexpr EmberFlow::Rect MainReadingPanel{42,48,372,474},MainBookPanel{550,382,376,126};
+constexpr EmberFlow::Rect MainTitle{66,123,338,62},MainRecord{69,438,335,72};
+constexpr bool ContainsRect(EmberFlow::Rect A,EmberFlow::Rect B){
+    return B.X>=A.X&&B.Y>=A.Y&&B.X+B.W<=A.X+A.W&&B.Y+B.H<=A.Y+A.H;
+}
+constexpr bool MainMenuFits(){
+    using namespace EmberFlow;
+    if(!MainReadingPanel.Inside(960,540)||!MainBookPanel.Inside(960,540)||
+       MainReadingPanel.Overlap(MainBookPanel)||!ContainsRect(MainReadingPanel,MainTitle)||
+       !ContainsRect(MainReadingPanel,MainRecord)||MenuCount(Screen::Main)!=4)return false;
+    for(int I=0;I<MenuCount(Screen::Main);++I){
+        const auto B=MenuRect(Screen::Main,I);
+        if(!ContainsRect(MainReadingPanel,B)||B.Overlap(MainTitle)||B.Overlap(MainRecord)||
+           B.Overlap(MainBookPanel))return false;
+        for(int J=I+1;J<MenuCount(Screen::Main);++J)if(B.Overlap(MenuRect(Screen::Main,J)))return false;
+    }
+    return true;
+}
+static_assert(MainMenuFits());
 constexpr EmberFlow::Rect CardSection(EmberFlow::Rect B,float Y,float H)
 {
     return {B.X+10,B.Y+Y,B.W-20,H};
