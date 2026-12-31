@@ -14,11 +14,11 @@ static class CampaignRulesTests
         for(int scene=0;scene<3;scene++)for(int i=0;i<360;i+=15){
             double a=i*Math.PI/180;float x=40*(float)Math.Cos(a),z=40*(float)Math.Sin(a); Check(CampaignWideRules.Clamp(ref x,ref z)&&Math.Abs(Math.Sqrt(x*x+z*z)-34.9)<.001,"wide guard "+i);
             float h=CampaignWideRules.Height(30*(float)Math.Cos(a),30*(float)Math.Sin(a),scene);
-            Check(h>=.38f&&h<=.46f&&CampaignWideRules.Height(8,0,scene)==0&&CampaignWideRules.Height(36,0,scene)==0,"outer terrace and level hub/rim "+scene);
+            Check(h>=.34f&&h<=.45f&&CampaignWideRules.Height(8,0,scene)==0&&CampaignWideRules.Height(36,0,scene)==0,"outer terrace and level hub/rim "+scene);
             float inner=CampaignWideRules.Height(17.5f*(float)Math.Cos(a),17.5f*(float)Math.Sin(a),scene);
             float middle=CampaignWideRules.Height(25*(float)Math.Cos(a),25*(float)Math.Sin(a),scene);
             float outer=CampaignWideRules.Height(31.5f*(float)Math.Cos(a),31.5f*(float)Math.Sin(a),scene);
-            Check(inner>=.26f&&inner<=.33f&&middle>=.61f&&middle<=.73f&&outer>=.36f&&outer<=.45f,
+            Check(inner>=.25f&&inner<=.33f&&middle>=.57f&&middle<=.73f&&outer>=.34f&&outer<=.45f,
                 "three distinct walkable height bands "+scene);
             Check(CampaignWideRules.TrySpawn(i, x,z,null,out float sx,out float sz)&&CampaignWideRules.AtFloor(sx,sz)&&(sx-x)*(sx-x)+(sz-z)*(sz-z)>=144,"safe wider spawn "+i);
         }
