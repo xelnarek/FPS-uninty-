@@ -1,5 +1,26 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.53.0 – Sterowanie i punkty za styl
+
+AUTO włącza podstawowy ogień na dotyku po nakierowaniu celownika na aktywnego przeciwnika w zasięgu wzroku. Domyślnie wyłączone. Gra pamięta wybór lokalnie. Celowanie pozostaje niezależne, ręczny atak i ALT mają pierwszeństwo. Pierścienie wskazują stan odnowienia i naładowania. Pierwszy frag podczas kontry po idealnym uniku to +4 PD, każda nowa synergia +6 PD, każda ewolucja +10 PD raz na próbę. Premie trafiają do doświadczenia i salda przy rozliczeniu próby.
+
+## 1.52.0 – Korona Otchłani
+
+W Otchłani widać większe zaćmienie i warstwę popiołu za ruinami. Na Ultra mocniej żarzą się wgłębienia w bazalcie. Strzał i trafienie modulują próg i intensywność Bloom w URP. Smugi przy broni i trafieniu przejmują barwę zaklęcia. Redukcja ruchu wyłącza impulsy, a niski preset pomija efekt.
+
+Punktem odniesienia był EmberRenderer.kt z xelnarek/FPS-unoty-test (1526af1). Zachowano ACES i piramidę URP. Limit intensywności wynosi 0,32 na Androidzie i 0,64 na PC. Nie dodano drugiego rozmycia ani tekstur ekranowych.
+
+## 1.51.0 – Przebudzenie klas i rdzenie Kuźni
+
+- Po śmierci rośnie stały poziom. W Kuźni przejdź przez Sygnety do Rdzeni. Załóż jeden obok sygnetu. Pierwsze odblokowanie zużywa wyłącznie saldo PD, zmiana jest darmowa. Poziom 2 daje darmowy Odłamek Lustra (po przechwyceniu pocisku w ciągu 1,65 s użyj salwy lub głównego ataku formy, aby dorzucić 4 ostrza). Na poziomie 4 za 60 PD Głód Rykoszetu przekierowuje zabójczy pocisk do kolejnego celu w promieniu 8 m z 55% mocy, maksymalnie raz, zamiast pierwszego przebicia lub wybuchu. Na poziomie 6 za 90 PD Kontra Astralna wypuszcza 3 naprowadzane gwiazdy po idealnym uniku, o ile jest cel i miejsce w puli.
+- Pierwsza karta prowadzi do ewolucji aktualnie trzymanej broni, gdy brakuje jej składnika. Druga szuka daru klasy lub synergii. Trzecia pozostaje losowa. Zmiana darów pozwala odejść od tego kierunku. Rangi na kartach oznaczają stan po wyborze.
+- ULT+ działa do końca próby. Wędrowiec ze Skupieniem gasi pociski Latarnią, Łowca z Wędrowcem uzbraja salwę, Piromanta z Pryzmatem naprowadza kule, Inkwizytor z Solą Głębin rzuca pięć lanc, Żniwiarz z Daniną odnawia unik, Nekromanta z Chórem Ostrzy odzyskuje tarczę, Alchemik z Krwawym Żniwem zyskuje 10 s pędu.
+- Jedna dodatkowa zmiana darów za cel trybu na próbę. Przetrwanie wymaga 25 zabójstw, Rytuał pokonania bossa, Szept dnia trzech idealnych uników, Pielgrzymka wejścia do aktu II, Kampania zebrania ośmiu klejnotów.
+- Format EMBER1 pozostaje bez zmian. Wcześniejszy profil startuje bez rdzeni. Przed aktualizacją zachowaj kopię eksportu.
+## 1.50.0 - Powtarzalny benchmark grafiki
+
+- Opcjonalny argument Windows -arena-benchmark <katalog> uruchamia kontrolowaną scenę renderowania z 22 uzbrojonymi bestiami i ruchomą kamerą, bez zapisu profilu. Trzy presety: High native, Ultra native i Ultra 2x. Cztery sekundy nagrzewania, osiem sekund próby, techniczny limit benchmarku 240 FPS (nie zmienia gry), pomiar zegarem monotonicznym po jawnym renderze kamery i synchronizacji jednopikselowym odczytem GPU (render-only, nie normalny FPS gry), średni FPS, średni/p95/p99 czas klatki i opcjonalne pomiary GPU, JSON wraz z rzeczywistą rozdzielczością i urządzeniem. Wynik nie jest pomiarem całej gry.
+
 ## 1.49.0 - Głębia minerałów i oszczędniejsze światło
 
 - Materiał Ossified Stone: oryginalne mapy 2K albedo, normal i pakowane metal/AO/smoothness na gruzie katedry oraz zatopionych bramach. Android używa ograniczonego formatu ASTC. Makrozróżnicowanie bazaltu w światowej przestrzeni działa tylko w PC Ultra POM.

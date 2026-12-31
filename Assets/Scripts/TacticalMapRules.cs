@@ -6,7 +6,7 @@ namespace EmberArena
     {
         public const int EnemyMarkerCap=10;
         public const float Radius=ArenaRules.Radius, RefreshSeconds=.20f;
-        static readonly float[] Sizes={136,120,104,88};
+        static readonly float[] Sizes={104,96,88,80,72};
         public readonly struct Point {public readonly float X,Y;public Point(float x,float y){X=x;Y=y;}}
         static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         public static Point Project(float x,float z){
@@ -21,13 +21,22 @@ namespace EmberArena
         // Captions and fixed touch controls have priority. Search only at layout
         // changes, prefer the outer flanks; never force an overlay into cramped space.
         public static bool Clear(CaptionBox box,float w,float h,IList<CaptionBox> blocked){
-            if(!box.Inside(w,h)||box.W<87.99f||Math.Abs(box.H-box.W)>.01f)return false;
+            if(!box.Inside(w,h)||box.W<71.99f||box.W>104.01f||Math.Abs(box.H-box.W)>.01f)return false;
             for(int i=0;i<blocked.Count;i++)if(box.Overlaps(blocked[i],6))return false;
             return true;
         }
+        // Prefer a gap between both HUD rails, but never hide a useful map just
+        // because empty regions below those rails were conservatively reserved.
+        public static bool TryPlacePreferred(float w,float h,IList<CaptionBox> blocked,out CaptionBox result){
+            result=default;if(blocked==null)return false;
+            var preferred=new List<CaptionBox>(blocked);
+            float left=Math.Min(235,w*.26f),right=Math.Min(255,w*.27f);
+            preferred.Add(new CaptionBox(0,0,left,h));preferred.Add(new CaptionBox(w-right,0,right,h));
+            return TryPlace(w,h,preferred,out result)||TryPlace(w,h,blocked,out result);
+        }
         public static bool TryPlace(float w,float h,IList<CaptionBox> blocked,out CaptionBox result){
             result=default;if(!Finite(w)||!Finite(h)||w<=16||h<=16||blocked==null)return false;
-            const float margin=8,gap=6;
+            const float margin=8,gap=7; // one logical pixel reserve for projected canvas rounding
             foreach(float size in Sizes){
                 if(w<size+2*margin||h<size+2*margin)continue;
                 float score=float.PositiveInfinity;

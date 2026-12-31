@@ -93,6 +93,10 @@ namespace EmberArena
             Audio.Play(Sfx.GemChime,Player.transform.position,.45f,.85f,true);
             hud.ShowPerks();
         }
+        public bool SelectCore(int id){
+            if(!AtRest||!Profile.SelectCore(id))return false;
+            SaveProfile();return true;
+        }
         public bool BuyShop(int index){if(!AtRest||!Profile.Buy(index))return false;SaveProfile();return true;}
         public void ResetEchoes(){if(AtRest){Profile.Respec();SaveProfile();}}
         public readonly RiftStep Dash=new RiftStep();
@@ -134,7 +138,7 @@ namespace EmberArena
         void Awake()
         {
             Time.timeScale=1;state=State.Ready;Application.targetFrameRate=Application.isMobilePlatform?60:120;Rules=new ArenaRules();Relics=new RelicRules();Score=new RunScore();best=PlayerPrefs.GetFloat(BestKey,0);classicBest=PlayerPrefs.GetFloat(ClassicBestKey,0);
-            SmokeMode=Array.IndexOf(System.Environment.GetCommandLineArgs(),"-arena-smoke")>=0;
+            var launch=System.Environment.GetCommandLineArgs();SmokeMode=Array.IndexOf(launch,"-arena-smoke")>=0||Array.IndexOf(launch,"-arena-benchmark")>=0;
             Random=new ArenaRandom(NewRunSeed());PerkRandom=new ArenaRandom(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);
             if(!SmokeMode)LoadProfile();
             Assets=gameObject.AddComponent<RetroAssets>();Assets.Build();Audio=gameObject.AddComponent<ProceduralAudio>();Audio.Init();
@@ -151,7 +155,7 @@ namespace EmberArena
             Pool.PrewarmAll();initialized=true;Showcase.SetVisible(true);Showcase.Tick(0);Player.Hand.gameObject.SetActive(false);hud.Tick(0,best);Debug.Log("EMBER READY: arena + pools + HUD");
             var arguments=System.Environment.GetCommandLineArgs();int flag=Array.IndexOf(arguments,"-arena-smoke");
             if(flag>=0&&flag+1<arguments.Length){SmokeMode=true;Application.runInBackground=true;StartCoroutine(Smoke(arguments[flag+1]));}
-            else if(Array.IndexOf(arguments,"-skip-startup")<0)startup.Begin();
+            else {int benchmark=Array.IndexOf(arguments,"-arena-benchmark");if(benchmark>=0&&benchmark+1<arguments.Length){benchmarkActive=true;Application.runInBackground=true;StartCoroutine(RenderBenchmark(arguments[benchmark+1]));}else if(Array.IndexOf(arguments,"-skip-startup")<0)startup.Begin();}
         }
         // Gameplay clamps each frame to 50 ms. Slow software GPUs can take several
         // real seconds to advance a one-second spawn or cooldown.
@@ -162,6 +166,44 @@ namespace EmberArena
                 Debug.LogError("EMBER SMOKE FAIL: simulation stalled at "+GameTime+" before "+until+" state="+state);
                 Application.Quit(130);
             }
+        }
+        bool benchmarkActive;
+        [Serializable] sealed class RenderBenchRow {public string preset;public int width,height,frames,gpuSamples,enemyCount,renderedFrames;public double meanMs,p95Ms,p99Ms,meanFps,gpuMeanMs;}
+        [Serializable] sealed class RenderBenchReport {public string version,gpu,graphicsApi;public int vramMB,displayWidth,displayHeight,benchmarkCap=240;public string scope="Explicit camera render and one-pixel GPU readback / 22 armed pooled enemies / render-only, serialized GPU completion; not whole-game or mobile FPS";public RenderBenchRow[] rows;}
+        IEnumerator RenderBenchmark(string directory){
+            Directory.CreateDirectory(directory);Restart();Pool.ResetAll();director.Reset();GameTime=180;
+            Presentation.SetMode(0);Renderer.SetNightContext(true);Renderer.SetDarkness(1);Renderer.SetHdr(true);Player.ResetPlayer();Player.Hand.gameObject.SetActive(true);
+            Cursor.lockState=CursorLockMode.None;Cursor.visible=true;QualitySettings.vSyncCount=0;Application.targetFrameRate=240;
+
+            int expected=WaveBudget.Cap(180);var positions=new Vector3[expected];
+            // Fixed ring geometry: identical count and scene every run.
+            for(int i=0;i<expected;i++){
+                float angle=-1.24f+i*2.48f/(expected-1),radius=8.5f+(i%3)*3.2f;
+                positions[i]=new Vector3(Mathf.Sin(angle)*radius,1.3f+(i%2)*.3f,Mathf.Cos(angle)*radius);
+                var type=i%11==0?EnemyKind.AbyssStitcher:i%11==5?EnemyKind.RiftFission:i%3==0?EnemyKind.SkullII:EnemyKind.SkullI;if(!Pool.SpawnEnemy(type,positions[i])){Debug.LogError("EMBER BENCHMARK FAIL: spawn "+i);Application.Quit(62);yield break;}
+                var actor=Pool.EnemyForTacticalMap(i);for(int k=0;k<48&&!actor.Armed;k++)actor.Tick(.05f);actor.transform.position=positions[i];
+                if(!actor.Armed){Debug.LogError("EMBER BENCHMARK FAIL: materialization");Application.Quit(62);yield break;}
+            }
+            Physics.SyncTransforms();var report=new RenderBenchReport{version=Application.version,gpu=SystemInfo.graphicsDeviceName,graphicsApi=SystemInfo.graphicsDeviceType.ToString(),vramMB=SystemInfo.graphicsMemorySize,displayWidth=Screen.width,displayHeight=Screen.height,rows=new RenderBenchRow[3]};
+            var names=new[]{"High native","Ultra native","Ultra 2x supersampling"};var frame=new double[8192];var gpuTiming=new FrameTiming[1];Player.View.enabled=false;
+            for(int preset=0;preset<3;preset++){
+                Renderer.SetQuality(preset==0?2:3);Renderer.SetDesktopResolution(preset==2?4:1);hud.Tick(GameTime,CurrentRecord);var activeTarget=Player.View.targetTexture;if(!activeTarget||!activeTarget.IsCreated()){Debug.LogError("EMBER BENCHMARK FAIL: target unavailable");Application.Quit(63);yield break;}var probe=new Texture2D(1,1,activeTarget.format==RenderTextureFormat.ARGBHalf?TextureFormat.RGBAHalf:TextureFormat.RGBA32,false,true);
+                var timer=System.Diagnostics.Stopwatch.StartNew();double previous=timer.Elapsed.TotalMilliseconds,captureStart=-1;int samples=0,gpuSamples=0;double gpuSum=0;
+                while(captureStart<0||timer.Elapsed.TotalMilliseconds-captureStart<8000){
+                    float t=(float)timer.Elapsed.TotalSeconds;float phase=t*2*Mathf.PI/4f;
+                    Player.View.transform.position=new Vector3(Mathf.Sin(phase)*2.1f,1.8f+Mathf.Sin(phase*2)*.12f,0);
+                    Player.View.transform.rotation=Quaternion.Euler(-2,Mathf.Sin(phase)*26,0);
+                    if(Player.View.targetTexture!=activeTarget||!activeTarget.IsCreated()){Debug.LogError("EMBER BENCHMARK FAIL: target changed during sample");Application.Quit(63);yield break;}FrameTimingManager.CaptureFrameTimings();Player.View.Render();var priorTarget=RenderTexture.active;try{RenderTexture.active=activeTarget;probe.ReadPixels(new Rect(activeTarget.width/2,activeTarget.height/2,1,1),0,0,false);}finally{RenderTexture.active=priorTarget;}yield return new WaitForEndOfFrame();
+                    double now=timer.Elapsed.TotalMilliseconds,ms=now-previous;previous=now;if(captureStart<0){if(now>=4000)captureStart=now;continue;}
+                    if(!RenderBenchmarkRules.Valid(ms))continue;if(samples>=frame.Length){Debug.LogError("EMBER BENCHMARK FAIL: sample count "+samples+" ms="+ms);Application.Quit(63);yield break;}
+                    frame[samples++]=ms;
+                    if(FrameTimingManager.GetLatestTimings(1,gpuTiming)>0&&RenderBenchmarkRules.Valid(gpuTiming[0].gpuFrameTime)){gpuSum+=gpuTiming[0].gpuFrameTime;gpuSamples++;}
+                }
+                if(Pool.ActiveEnemies!=expected||!RenderBenchmarkRules.Summarize(frame,samples,out double mean,out double p95,out double p99)){Debug.LogError("EMBER BENCHMARK FAIL: sample set");Application.Quit(63);yield break;}
+                Destroy(probe);report.rows[preset]=new RenderBenchRow{preset=names[preset],width=Renderer.Width,height=Renderer.Height,frames=samples,renderedFrames=samples,enemyCount=expected,meanMs=mean,p95Ms=p95,p99Ms=p99,meanFps=1000/mean,gpuSamples=gpuSamples,gpuMeanMs=gpuSamples>0?gpuSum/gpuSamples:0};
+                Debug.Log("EMBER BENCHMARK ROW: "+JsonUtility.ToJson(report.rows[preset]));
+            }
+            File.WriteAllText(Path.Combine(directory,"render-benchmark.json"),JsonUtility.ToJson(report,true));Debug.Log("EMBER BENCHMARK PASS: 3 presets, 22 armed entities, no gameplay or profile changes");Application.Quit(0);
         }
         IEnumerator Smoke(string directory)
         {
@@ -421,6 +463,8 @@ namespace EmberArena
             Die("VOID");if(Playing||Vitality.Hp!=0){Debug.LogError("EMBER SMOKE FAIL: void bypasses vitality");Application.Quit(56);yield break;}
             hud.OpenSmokeWorkshop();yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"21-workshop.png"));var rankingRoundTrip=JsonUtility.FromJson<EmberProfile>(JsonUtility.ToJson(Profile));if(rankingRoundTrip==null||rankingRoundTrip.topRuns.Length!=Profile.topRuns.Length||rankingRoundTrip.topRuns[0].score!=Profile.topRuns[0].score||!hud.VerifySmokeRanking()){Debug.LogError("EMBER SMOKE FAIL: ranking panel");Application.Quit(89);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"25-ranking.png"));hud.OpenSmokeWorkshop();
             if(Profile.Discovered<=0||!hud.VerifySmokeCodex(false)){Debug.LogError("EMBER SMOKE FAIL: codex discovery");Application.Quit(97);yield break;}yield return new WaitForEndOfFrame();yield return new WaitForEndOfFrame();if(!hud.VerifySmokeBestiaryPixels()){Debug.LogError("EMBER SMOKE FAIL: visible bestiary model pixels");Application.Quit(97);yield break;}CaptureFrame(Path.Combine(directory,"30-bestiary.png"));if(Profile.Achievements<=0||!hud.VerifySmokeCodex(true)){Debug.LogError("EMBER SMOKE FAIL: achievements");Application.Quit(98);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"31-achievements.png"));Debug.Log("EMBER CODEX PASS: real kill counts, achievements, title and JSON save roundtrip");hud.OpenSmokeWorkshop();
+            hud.OpenSmokeCores();
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"119-forge-cores.png"));
             int balance=Profile.credits,lifetime=Profile.experience;
             hud.OpenSmokeSigils();
             if(!SelectSigil(1)||Profile.credits!=balance-EmberProfile.SigilPrice(1)||Profile.experience!=lifetime){
@@ -529,6 +573,19 @@ namespace EmberArena
                 Player.View.transform.localRotation=Quaternion.Euler(15,0,0);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"82-class-skill-"+hero+".png"));
                 Restart();if(Ultimate.FeedbackActive(GameTime)||Ultimate.Charge!=0||Ultimate.Ready||Diagnostics.FirstReady>=0||Diagnostics.FirstCast>=0||Diagnostics.Frames!=0){Debug.LogError("EMBER SMOKE FAIL: stale class power");Application.Quit(150);yield break;}
             }
+            Die("QA");
+            if(!EquipHero(3)){Debug.LogError("EMBER SMOKE FAIL: awakening class");Application.Quit(151);yield break;}
+            Restart();Pool.ResetAll();
+            Relics.Offer();
+            if(!Relics.Choose(PerkKind.Salt)){Debug.LogError("EMBER SMOKE FAIL: awakening gift");Application.Quit(151);yield break;}
+            for(int j=0;j<17;j++)Ultimate.Kill(false);
+            if(!TryUltimate()||Pool.ActiveDaggers!=5||!Relics.WardReady||SelectCore(1)){
+                Debug.LogError("EMBER SMOKE FAIL: awakened salvo or mid-run purchase");Application.Quit(151);yield break;
+            }
+            hud.Tick(GameTime,CurrentRecord);
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"120-awakened-judgment.png"));
+            Die("QA");EquipHero(6);
+            Debug.Log("EMBER FORGE PASS: five awakened lances, ward and combat purchase guard");
             Debug.Log("EMBER ULTIMATE PASS: seven real effects and visual cues, physical gem charge, mobile pointer, pause and reset");
             // Spawn real mutations through the enemy pool, verify health, rewards and recycling.
             Restart();GameTime=125;Pool.ResetAll();
@@ -775,6 +832,8 @@ namespace EmberArena
             Pool.RelicBurst(new Vector3(0,1.3f,3.8f),RelicKind.Haste);
             Pool.RelicBurst(new Vector3(1.3f,1.3f,3.8f),RelicKind.Gravity);
             CaptureFrame(Path.Combine(directory,"74-relic-bursts.png"));
+            if(!Renderer.VerifySmokeOptics()){Debug.LogError("EMBER SMOKE FAIL: shot location, bloom response or reduced motion");Application.Quit(237);yield break;}
+            Debug.Log("EMBER OPTICS PASS: projected muzzle and hit, bounded bloom, reduced motion reset");
             if(!Pool.VerifySmokeImpactLight()){Debug.LogError("EMBER SMOKE FAIL: pooled impact light and quality budgets");Application.Quit(236);yield break;}
             Debug.Log("EMBER IMPACT LIGHT PASS: pooled light, color, fade, low quality and reduced motion");
             Debug.Log("EMBER RELIC BURST PASS: three pooled pickup effects");
@@ -940,7 +999,7 @@ namespace EmberArena
                 GameTime+=expeditionSeconds[act];for(int i=0;i<expeditionKills[act];i++)RegisterKill();
                 if(!Expedition.Advance(GameTime,Score.Kills,Rewards.Bosses)||Expedition.Phase!=ExpeditionPhase.Boss){Debug.LogError("EMBER SMOKE FAIL: expedition goal "+act);Application.Quit(44);yield break;}
                 director.Tick(GameTime);if(!Pool.VerifySmokeExpeditionBossDefeat(Expedition.Boss)){Debug.LogError("EMBER SMOKE FAIL: expedition actual boss "+act);Application.Quit(44);yield break;}
-                OpenExpeditionPortals();hud.Tick(GameTime,CurrentRecord);if(!Pool.VerifySmokePortalLayout(act==2)||Pool.ActiveEnemies!=0||Pool.ActiveRiftBolts!=0||!hud.VerifySmokeMapGoals(act==2?1:2)){Debug.LogError("EMBER SMOKE FAIL: expedition portal safety");Application.Quit(44);yield break;}
+                OpenExpeditionPortals();hud.Tick(GameTime,CurrentRecord);bool portalLayout=Pool.VerifySmokePortalLayout(act==2),portalMap=hud.VerifySmokeMapGoals(act==2?1:2);if(!portalLayout||Pool.ActiveEnemies!=0||Pool.ActiveRiftBolts!=0||!portalMap){Debug.LogError($"EMBER SMOKE FAIL: expedition portal safety act={act} layout={portalLayout} enemies={Pool.ActiveEnemies} bolts={Pool.ActiveRiftBolts} map={portalMap}");Application.Quit(44);yield break;}
                 float oldClock=GameTime;TickExpeditionPortal(.01f);if(GameTime!=oldClock||Expedition.Phase!=ExpeditionPhase.Portal){Debug.LogError("EMBER SMOKE FAIL: portal idle");Application.Quit(44);yield break;}
                 if(act==0){yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"92-expedition-portal.png"));}
                 int oldHp=Vitality.Hp;int oldXp=Rewards.Earned;int oldGems=Rules.Gems;
@@ -1095,7 +1154,7 @@ namespace EmberArena
         }
         void Update()
         {
-            if(!initialized)return;
+            if(!initialized||benchmarkActive)return;
             if(!Playing&&Campaign!=null)ClearCampaignInput();
             if(startup.Active){startup.Tick(Time.unscaledDeltaTime);return;}
             Presentation.Refresh();
@@ -1154,7 +1213,8 @@ namespace EmberArena
             if(Campaign==null&&!Expedition.Enabled&&Stages.Advance(GameTime,Rewards.Bosses,RunMode)){Rewards.Milestone();Vitality.Heal(20);Audio.Play(Sfx.LevelUpChord,Player.transform.position,.8f,.86f,true);hud.MarkStage();if(RunMode!=RunOptions.Rush)Prologue.PlayMilestone(Stages.Stage);}
             if(Campaign==null&&!Expedition.Enabled)ApplyCheckpoint();
             TickLore();
-            if(Relics.WaveOffer(WaveNumber,PerkRandom)){OpenPerks();return;}
+            CheckRedrawGoal();
+            if(Relics.WaveOffer(WaveNumber,PerkRandom,Player.Weapon.Mode,RunHero)){OpenPerks();return;}
             if(fixedTick)Player.TickFixed(dt,unscaledStep);else Player.Tick(dt);if(!Playing)return;
             Relics.Tick(dt);Vitality.Tick(dt);Powerups.Tick(dt);director.Tick(GameTime);if(Campaign==null&&!Expedition.Enabled)Bell.Tick(GameTime);Pool.Tick(dt);if(Playing&&Expedition.Enabled){Expedition.Advance(GameTime,Score.Kills,Rewards.Bosses);if(Expedition.Phase==ExpeditionPhase.Portal)OpenExpeditionPortals();}
             if(Playing){
@@ -1337,28 +1397,31 @@ namespace EmberArena
             if(!Playing||Expedition.Enabled&&Expedition.Phase==ExpeditionPhase.Portal||!Ultimate.Ready||Ultimate.Hero!=RunHero)return false;
             if(RunHero==0&&Sanity.Value>=99.99f)return false;
             // Do not spend a ready spell if its pooled objects cannot be allocated.
-            if(RunHero==2&&!Pool.CanSpawnDaggers(8)||RunHero==3&&!Pool.CanSpawnDaggers(3)||RunHero==4&&!Pool.CanSpawnDaggers(9)||RunHero==6&&!Pool.CanSpawnGems(6))return false;
+            bool awakened=Relics.Awakened(RunHero);
+            int lanceSpan=awakened?2:1;
+            if(RunHero==2&&!Pool.CanSpawnDaggers(8)||RunHero==3&&!Pool.CanSpawnDaggers(lanceSpan*2+1)||RunHero==4&&!Pool.CanSpawnDaggers(9)||RunHero==6&&!Pool.CanSpawnGems(6))return false;
             if(!Ultimate.Spend())return false;
             Diagnostics.Cast(GameTime);
             var eye=Player.View.transform;
             var pos=Player.transform.position;
             int recovered=0;
             switch(RunHero){
-                case 0:float before=Sanity.Value;Sanity.Shelter();Sanity.Shelter();recovered=Mathf.RoundToInt(Sanity.Value-before);break;
-                case 1:Dash.Refresh();Relics.Activate(RelicKind.Haste);Relics.Activate(RelicKind.Veil);Pool.Impact(pos+Vector3.up*.5f,Assets.ProjectileCyan,1.8f);break;
+                case 0:if(awakened)Pool.SoulPulse(pos);float before=Sanity.Value;Sanity.Shelter();Sanity.Shelter();recovered=Mathf.RoundToInt(Sanity.Value-before);break;
+                case 1:if(awakened)Relics.Prime();Dash.Refresh();Relics.Activate(RelicKind.Haste);Relics.Activate(RelicKind.Veil);Pool.Impact(pos+Vector3.up*.5f,Assets.ProjectileCyan,1.8f);break;
                 case 2:
-                    for(int i=0;i<8;i++){var dir=Quaternion.AngleAxis(i*45f,Vector3.up)*Player.transform.forward;Pool.SpawnDagger(eye.position+dir*.65f,dir,false,2.4f,i==0,FocusMode.StormOrb);}
+                    for(int i=0;i<8;i++){var dir=Quaternion.AngleAxis(i*45f,Vector3.up)*Player.transform.forward;Pool.SpawnDagger(eye.position+dir*.65f,dir,awakened,2.4f,i==0,FocusMode.StormOrb);}
                     Pool.Impact(pos+Vector3.up*.5f,Assets.ProjectileAmber,2.2f);break;
                 case 3:
                     Relics.GrantStartWard();
-                    for(int i=-1;i<=1;i++){var dir=Quaternion.AngleAxis(i*8f,eye.up)*eye.forward;Pool.SpawnDagger(eye.position+dir*.65f,dir,false,3.8f,i==0,FocusMode.Lance);}
+                    for(int i=-lanceSpan;i<=lanceSpan;i++){var dir=Quaternion.AngleAxis(i*8f,eye.up)*eye.forward;Pool.SpawnDagger(eye.position+dir*.65f,dir,false,3.8f,i==0,FocusMode.Lance);}
                     Pool.Impact(pos+Vector3.up*.5f,Assets.ProjectileCyan,1.7f);break;
                 case 4:
+                    if(awakened)Dash.Refresh();
                     int beforeHeal=Vitality.Hp;Vitality.Heal(35);recovered=Vitality.Hp-beforeHeal;
                     for(int i=0;i<9;i++){var dir=Quaternion.AngleAxis(Mathf.Lerp(-37,37,i/8f),eye.up)*eye.forward;Pool.SpawnDagger(eye.position+dir*.65f,dir,false,1.4f,i==4,FocusMode.Scythe);}
                     Pool.Impact(pos+Vector3.up*.5f,Assets.ProjectileGreen,1.8f);break;
-                case 5:Pool.SoulPulse(pos);Pool.OrbSplash(pos+Vector3.up*.8f,null,4f*Relics.MagicScale*ArenaEvents.MagicScale*HeroRules.Splash(RunHero),3.2f);Relics.Activate(RelicKind.Gravity);break;
-                case 6:for(int i=0;i<6;i++)EventGem(i);Relics.Activate(RelicKind.Gravity);Pool.Impact(pos+Vector3.up*.5f,Assets.ProjectileAmber,1.6f);break;
+                case 5:if(awakened)Relics.GrantStartWard();Pool.SoulPulse(pos);Pool.OrbSplash(pos+Vector3.up*.8f,null,4f*Relics.MagicScale*ArenaEvents.MagicScale*HeroRules.Splash(RunHero),3.2f);Relics.Activate(RelicKind.Gravity);break;
+                case 6:if(awakened)Relics.Activate(RelicKind.Haste);for(int i=0;i<6;i++)EventGem(i);Relics.Activate(RelicKind.Gravity);Pool.Impact(pos+Vector3.up*.5f,Assets.ProjectileAmber,1.6f);break;
             }
             Ultimate.RecordFeedback(GameTime,recovered);Pool.ClassSigil(pos,RunHero);
             Pool.Sparks(pos+Vector3.up*.65f,Player.ReduceMotion?3:12);
@@ -1385,19 +1448,28 @@ namespace EmberArena
                 Rewards.Gem(danger&&i==0);levelUp|=Rules.Collect();
             }
             if(levelUp){Vitality.Heal(25);Audio.Play(Sfx.LevelUpChord,p,.8f,1,true);Pool.Sparks(p,20);Player.Kick(2.2f);
-                Relics.Offer(PerkRandom);if(Relics.ChoicePending)OpenPerks();
+                Relics.Draft(PerkRandom,Player.Weapon.Mode,RunHero);if(Relics.ChoicePending)OpenPerks();
             }
             ObserveProgress();
         }
+        void CheckRedrawGoal(){
+            if(Relics.EarnRedraw(RunMode,Score.Kills,Rewards.Bosses,Dash.PerfectEvades,Expedition.Act,campaignGems))
+                Audio.Play(Sfx.GemChime,Player.transform.position,.4f,1.35f,true);
+        }
         void OpenPerks()
         {
+            CheckRedrawGoal();
+
             state=State.PerkChoice;slowLeft=0;Time.timeScale=0;Player.CancelDashInput();
             Player.TouchFire=Player.TouchHoming=false;Player.TouchMove=Player.TouchLook=Vector2.zero;
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;hud.ShowPerks();
         }
         public void SelectPerk(PerkKind perk)
         {
-            int before=Relics.SynergyMask;if(state!=State.PerkChoice||!Relics.Choose(perk))return;FinishDraft(perk==PerkKind.Ward?25:10);if(Relics.SynergyMask!=before)Prologue.PlayCue(5);
+            int before=Relics.SynergyMask;if(state!=State.PerkChoice||!Relics.Choose(perk))return;
+            int bonus=Rewards.DiscoveryBonus(Relics.SynergyMask,Relics.EvolutionMask);
+            if(bonus>0)hud.MarkBonus(bonus);
+            FinishDraft(perk==PerkKind.Ward?25:10);if(Relics.SynergyMask!=before)Prologue.PlayCue(5);
         }
         public void SelectPact(PactKind kind)
         {
@@ -1408,6 +1480,7 @@ namespace EmberArena
         }
         public void RegisterKill(bool boss=false,EnemyKind? type=null)
         {
+            if(Playing&&Rewards.CounterBonus(Dash.PerfectEvades,Dash.Riposte)>0)hud.MarkBonus(4);
             if(Playing){Ultimate.Kill(boss);CombatBell.Kill(boss);Sanity.Kill(boss);if(boss)Prologue.PlayCue(2);}Score.Kill();Rewards.Kill(boss,Score.Combo,type);if(Playing&&Campaign!=null&&Campaign.Phase==CampaignPhase.BossReady&&boss&&type.HasValue&&Campaign.Mission.Boss==type)campaignBoss=type;if(boss&&Expedition.Enabled&&Expedition.Advance(GameTime,Score.Kills,Rewards.Bosses)&&Expedition.Phase==ExpeditionPhase.Portal)Pool.NeutralizeHostileBolts();Vitality.Heal(Relics.ChainHealing(Score.Combo));if(boss)Vitality.Heal(40);int kills=Score.Kills;Vitality.Heal(HeroRules.KillHeal(RunHero));if(HeroRules.RenewDash(RunHero,kills))Dash.Refresh();if(HeroRules.RenewWard(RunHero,kills))Relics.GrantStartWard();if(HeroRules.SoulPulse(RunHero,kills)){Pool.SoulPulse(Player.transform.position);Audio.Play(Sfx.EnemyDeflect,Player.transform.position,.7f,.82f,true);}
             if(Playing&&ArenaEvents.HuntKill(boss)){if(Rules.GrantEventCharges(1)==0)EventGem(Score.Kills);Audio.Play(Sfx.LevelUpChord,Player.transform.position,.4f,1.08f,true);}
             if(Playing)ObserveProgress();
@@ -1421,6 +1494,7 @@ namespace EmberArena
             int evadeCount=Dash.PerfectEvades;
             if(Dash.Evade()){
                 if(Dash.PerfectEvades!=evadeCount){
+                    if(Profile.activeCore==3)Player.Weapon.CounterSalvo();
                     if(Relics.Rank(PerkKind.Counterpulse)>0)Pool.SoulPulse(Player.transform.position);
                     int beforeHeal=Vitality.Hp;Vitality.Heal(Relics.PerfectEvadeHeal);int healed=Vitality.Hp-beforeHeal;
                     if(healed>0){hud.MarkCounterHeal(healed);Audio.Play(Sfx.GemChime,Player.transform.position,.46f,1.15f,true);}

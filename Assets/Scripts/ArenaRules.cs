@@ -49,6 +49,10 @@ namespace EmberArena
     // Platform-neutral presentation/control rules adapted from the companion Android design.
     public static class MobileAssistRules
     {
+        public static bool AutoShot(bool enabled,bool manual,bool alternate,float alignment,float distance,float sight){
+            if(!enabled||manual||alternate||!(distance>.01f&&distance<=sight))return false;
+            return alignment>=(distance<3f?.985f:.9975f);
+        }
         public const float SafeRadius=22.9f;
         public static bool Clamp(ref float x,ref float z){
             float sq=x*x+z*z;
@@ -113,6 +117,34 @@ namespace EmberArena
                 else coolSamples=0;
             }
             return Tier==2?Math.Min(requested,30):Tier==1?Math.Min(requested,60):requested;
+        }
+    }
+    // Independent render benchmark statistics. No sorting/allocations during
+    // capture; sorting happens once after the measured interval.
+    // Calibrated for URP's linear HDR prefilter and our single ACES transform.
+    public static class EmberOptics {
+        public static float Threshold(float impact,bool hdr,bool mobile){
+            if(!hdr)return .86f;
+            return Math.Max(.68f,1.10f-Math.Max(0,Math.Min(1.4f,impact))*(mobile?.12f:.24f));
+        }
+        public static float Bloom(int quality,bool mobile,float heat,float hit,float fire){
+            if(quality<1)return 0;
+            float energy=.44f+.14f*Math.Max(0,Math.Min(1,heat))+.24f*hit+.16f*fire;
+            float budget=mobile?(quality==2?.50f:.32f):(quality==2?.88f:.60f);
+            return Math.Min(mobile?.32f:.64f,Math.Max(0,energy*budget));
+        }
+    }
+
+    public static class RenderBenchmarkRules {
+        public static bool Valid(double milliseconds)=>!double.IsNaN(milliseconds)&&!double.IsInfinity(milliseconds)&&milliseconds>0&&milliseconds<=10000;
+        public static double Percentile(double[] sorted,int count,double p){
+            if(sorted==null||count<1||count>sorted.Length||double.IsNaN(p)||p<0||p>1)return 0;
+            return sorted[Math.Max(0,Math.Min(count-1,(int)Math.Ceiling(count*p)-1))];
+        }
+        public static bool Summarize(double[] samples,int count,out double mean,out double p95,out double p99){
+            mean=p95=p99=0;if(samples==null||count<1||count>samples.Length)return false;
+            double sum=0;for(int i=0;i<count;i++){if(!Valid(samples[i]))return false;sum+=samples[i];}
+            Array.Sort(samples,0,count);mean=sum/count;p95=Percentile(samples,count,.95);p99=Percentile(samples,count,.99);return true;
         }
     }
     public enum ExpeditionPhase { Hunt,Boss,Portal,Complete }
@@ -780,6 +812,28 @@ namespace EmberArena
         }
         // V2 keeps lifetime experience immutable on purchase. Credits are spendable PD.
         public int[] shopRanks=new int[ShopItems];
+        // Independent of the three old sigils. Zero is also the legacy save default.
+        public int unlockedCores,activeCore;
+        public static int CoreLevel(int id)=>id==1?2:id==2?4:id==3?6:int.MaxValue;
+        public static int CoreCost(int id)=>id==1?0:id==2?60:id==3?90:-1;
+        public bool OwnsCore(int id)=>id>=1&&id<=3&&(unlockedCores&(1<<(id-1)))!=0;
+        public bool ValidCores(){
+            if((unlockedCores&~7)!=0||activeCore!=0&&!OwnsCore(activeCore))return false;
+            for(int i=1;i<=3;i++)if(OwnsCore(i)&&Level<CoreLevel(i))return false;
+            return true;
+        }
+        public bool SelectCore(int id){
+            if(id<1||id>3||Level<CoreLevel(id))return false;
+            RepairShop();
+            if(!OwnsCore(id)){
+                int cost=CoreCost(id);
+                if(credits<cost)return false;
+                credits-=cost;
+                unlockedCores|=1<<(id-1);
+            }
+            activeCore=activeCore==id?0:id;
+            return true;
+        }
         public const int Sigils=3;
         public int unlockedSigils,activeSigil;
         public static int SigilPrice(int id)=>id==1?60:id==2?105:id==3?150:-1;
@@ -813,6 +867,9 @@ namespace EmberArena
                 credits=shopVersion==0?Math.Max(converted,experience):converted;
                 shopVersion=2;
             }
+            unlockedCores&=7;
+            for(int i=1;i<=3;i++)if(Level<CoreLevel(i))unlockedCores&=~(1<<(i-1));
+            if(!OwnsCore(activeCore))activeCore=0;
             unlockedSigils&=(1<<Sigils)-1;
             if(!OwnsSigil(activeSigil))activeSigil=0;
         }
@@ -982,7 +1039,20 @@ namespace EmberArena
         public int Earned{get;private set;}
         public int LevelsGained{get;private set;} public int CreditsEarned{get;private set;}
         public bool Banked{get;private set;}readonly int[] byKind=new int[ArenaCodex.EnemyCount];
-        public void Begin(){Kills=Bosses=Earned=LevelsGained=CreditsEarned=0;Banked=false;Array.Clear(byKind,0,byKind.Length);}
+        int counterPaid,paidPairs,paidForms;
+        public int CounterBonus(int dodge,float remaining){
+            if(Banked||dodge<=counterPaid||!(remaining>0))return 0;
+            counterPaid=dodge;Earned=Add(Earned,4);return 4;
+        }
+        public int DiscoveryBonus(int pairs,int forms){
+            if(Banked)return 0;
+            pairs&=(1<<RelicRules.SynergyCount)-1;forms&=(1<<EvolutionRules.Forms)-1;
+            int value=0;
+            for(int bits=pairs&~paidPairs;bits!=0;bits&=bits-1)value+=6;
+            for(int bits=forms&~paidForms;bits!=0;bits&=bits-1)value+=10;
+            paidPairs|=pairs;paidForms|=forms;Earned=Add(Earned,value);return value;
+        }
+        public void Begin(){counterPaid=paidPairs=paidForms=0;Kills=Bosses=Earned=LevelsGained=CreditsEarned=0;Banked=false;Array.Clear(byKind,0,byKind.Length);}
         public void Kill(bool boss,int combo,EnemyKind? type=null){
             if(Banked)return;
             Kills++;if(boss)Bosses++;if(type.HasValue&&(uint)type.Value<byKind.Length&&byKind[(int)type.Value]<int.MaxValue)byKind[(int)type.Value]++;

@@ -251,7 +251,60 @@ namespace EmberArena
             if(Mathf.Abs(multiplier-lastWeatherFog)>.001f){lastWeatherFog=multiplier;ApplyAtmosphere(false);}
             weatherFx?.Sync(game.Weather,game.Player.transform.position,show,game.Player.ReduceMotion,adaptive,Quality);
         }
+        static readonly int ShotLens=Shader.PropertyToID("_ShotLens"),HitLens=Shader.PropertyToID("_HitLens"),
+            ShotHue=Shader.PropertyToID("_ShotHue"),HitHue=Shader.PropertyToID("_HitHue");
+        Vector3 shotPoint,hitPoint;
+        float shotEnergy,hitEnergy;
+        bool opticDirty;
+        public void LensPulse(Vector3 point,Material tint,float strength,bool hit){
+            if(!game.Playing||Quality==0||!gradeMaterial||!urpCamera||game.Player.ReduceMotion||!tint)return;
+            if(hit&&strength<hitEnergy)return;
+            Color hue=tint.HasProperty("_BaseColor")?tint.GetColor("_BaseColor"):tint.HasProperty("_Color")?tint.GetColor("_Color"):Color.white;
+            hue/=Mathf.Max(.08f,hue.maxColorComponent);
+            gradeMaterial.SetVector(hit?HitHue:ShotHue,new Vector4(hue.r,hue.g,hue.b,0));
+            if(hit){hitPoint=point;hitEnergy=Mathf.Clamp(strength,0,1.4f);}
+            else{shotPoint=point;shotEnergy=Mathf.Clamp(strength,0,1.5f);}
+            opticDirty=true;
+        }
+        Vector4 ScreenPulse(Vector3 point,float energy){
+            if(energy<=0)return Vector4.zero;
+            var p=world.WorldToViewportPoint(point);
+            if(p.z<=0||p.x<0||p.x>1||p.y<0||p.y>1)return Vector4.zero;
+            return new Vector4(p.x,p.y,energy*(adaptive?.55f:1f),energy);
+        }
+        void UpdateOptics(){
+            if(!opticDirty||!world||!gradeMaterial)return;
+            if(!game.Playing||Quality==0||game.Player.ReduceMotion)shotEnergy=hitEnergy=0;
+            var shot=ScreenPulse(shotPoint,shotEnergy);var hit=ScreenPulse(hitPoint,hitEnergy);
+            gradeMaterial.SetVector(ShotLens,shot);gradeMaterial.SetVector(HitLens,hit);
+            if(postBloom){
+                postBloom.threshold.value=EmberOptics.Threshold(hit.w,world.allowHDR,adaptive);
+                postBloom.intensity.value=EmberOptics.Bloom(Quality,adaptive,heat,hit.w,shot.w);
+            }
+            opticDirty=shotEnergy>0||hitEnergy>0;
+            float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
+            shotEnergy=Mathf.Max(0,shotEnergy-dt*9f);
+            hitEnergy=Mathf.Max(0,hitEnergy-dt*6f);
+        }
+        public bool VerifySmokeOptics(){
+            if(!game.SmokeMode||!gradeMaterial||!world||!postBloom||!urpCamera||!game.Playing)return false;
+            int preset=QualityChoice;
+            bool reduced=game.Player.ReduceMotion;
+            SetQuality(2);game.Player.SetReduceMotion(false);
+            Vector3 pos=world.ViewportToWorldPoint(new Vector3(.35f,.48f,4f));
+            LensPulse(pos,game.Assets.ProjectileCyan,1.1f,true);
+            LensPulse(world.ViewportToWorldPoint(new Vector3(.67f,.33f,1f)),game.Assets.ProjectileAmber,1f,false);
+            UpdateOptics();
+            var hit=gradeMaterial.GetVector(HitLens);
+            bool pass=Mathf.Abs(hit.x-.35f)<.01f&&Mathf.Abs(hit.y-.48f)<.01f&&hit.z>0&&gradeMaterial.GetVector(ShotLens).z>0;
+            pass&=postBloom.intensity.value>EmberOptics.Bloom(2,adaptive,heat,0,0);
+            game.Player.SetReduceMotion(true);UpdateOptics();
+            pass&=gradeMaterial.GetVector(ShotLens)==Vector4.zero&&gradeMaterial.GetVector(HitLens)==Vector4.zero;
+            game.Player.SetReduceMotion(reduced);SetQuality(preset);
+            return pass;
+        }
         void LateUpdate(){
+            UpdateOptics();
             SyncWeather();
             if(game&&(phantomShown||sanityTint>0)&&(!game.Playing||game.Player.ReduceMotion))ClearSanityEffects();
             if(!curtain||!world)return;
@@ -272,6 +325,7 @@ namespace EmberArena
             veil.SetFloat(DriftId,drift);veil.SetFloat(TideId,heat);
         }
         public void ResetEclipse(){
+            shotEnergy=hitEnergy=0;opticDirty=true;
             illumination=heat=0;moodFog=new Color(.014f,.010f,.025f);
             ApplyAtmosphere();
         }
@@ -457,10 +511,10 @@ namespace EmberArena
             bool smaa=enabled&&forMobile&&Quality==2&&target&&(long)Width*Height<=2400000;
             urpCamera.antialiasing=enabled&&forMobile?(smaa?AntialiasingMode.SubpixelMorphologicalAntiAliasing:AntialiasingMode.FastApproximateAntialiasing):AntialiasingMode.None;
             urpCamera.antialiasingQuality=AntialiasingQuality.Medium;
-            postBloom.threshold.Override(world&&world.allowHDR?1.12f:.86f);
+            postBloom.threshold.Override(EmberOptics.Threshold(0,world&&world.allowHDR,forMobile));
             postBloom.clamp.Override(4f);
-            postBloom.intensity.Override(!enabled?0f:forMobile?(Quality==2?.14f:.08f):(Quality==2?.24f:.12f));
-            postBloom.scatter.Override(.59f);
+            postBloom.intensity.Override(EmberOptics.Bloom(Quality,forMobile,heat,0,0));
+            postBloom.scatter.Override(forMobile?.60f:.69f);
             postBloom.maxIterations.Override(forMobile?2:Quality==2?4:3);
             postBloom.downscale.Override(forMobile?BloomDownscaleMode.Quarter:BloomDownscaleMode.Half);
             postBloom.highQualityFiltering.Override(!forMobile&&Quality==2);

@@ -87,8 +87,9 @@ namespace EmberArena
                 bool cut=barrel>0&&game.Pool.CutBolt(source,Direction*Mathf.Min(barrel,best),0);
                 if(!cut&&best>barrel){
                     float flight=Mathf.Min(distance,best-barrel);
-                    game.Pool.CutBolt(p,Direction*flight,flight/speed);
+                    cut=game.Pool.CutBolt(p,Direction*flight,flight/speed);
                 }
+                if(cut&&!Spectral&&game.Profile.activeCore==1)game.Relics.Prime();
             }
             if(!scythe){
                 // Opposing spells meet before the first body/terrain impact. Friendly
@@ -99,7 +100,10 @@ namespace EmberArena
                     float flight=Mathf.Min(distance,best-barrel);
                     stopped=game.Pool.InterceptBolt(p,Direction*flight,flight/speed,radius);
                 }
-                if(stopped){game.Pool.ReturnDagger(this);return;}
+                if(stopped){
+                    if(!Spectral&&game.Profile.activeCore==1)game.Relics.Prime();
+                    game.Pool.ReturnDagger(this);return;
+                }
             }
             // Only observe the segment before a real collision; illusions never stop or redirect a spell.
             if(!Spectral)game.Renderer.DispelPhantomsAlong(source,source+Direction*Mathf.Min(extent,best),radius);
@@ -108,7 +112,24 @@ namespace EmberArena
                 if(chosen){
                     int kills=game.Score.Kills;
                     bool through=lance&&pierced==null&&direct.BossTitle==null;
-                    if(direct.WeaponHit(shotForm,damage,chosen,where)&&through){
+                    bool landed=direct.WeaponHit(shotForm,damage,chosen,where);
+                    // Reuse the same projectile. No proc chains, bonus refunds or second blast.
+                    if(landed&&!direct.Active&&!Spectral&&pierced==null&&game.Profile.activeCore==2){
+                        var next=game.Pool.NearestEnemy(where);
+                        if(next&&next!=direct){
+                            var flight=next.Aim-where;
+                            if(flight.sqrMagnitude>.001f&&flight.sqrMagnitude<=64f){
+                                bool wasGuided=homing;pierced=direct;damage*=.55f;homing=false;
+                                Direction=flight.normalized;transform.position=where;
+                                tracerRenderer.sharedMaterial=style.ProjectileCyan;
+                                game.Pool.Impact(where,style.ProjectileCyan,.64f);
+                                if(game.Rules.RefundHoming(wasGuided&&game.Score.Kills>kills,game.Relics.Refunds))
+                                    game.Audio.Play(Sfx.GemChime,where,.25f,1.4f);
+                                return;
+                            }
+                        }
+                    }
+                    if(landed&&through){
                         // Re-sweep this frame once, excluding every collider of the first victim.
                         pierced=direct;damage*=.65f;
                         game.Pool.Impact(where,style.ProjectileCyan,.96f);
@@ -317,6 +338,7 @@ namespace EmberArena
         float impactLightLeft,impactLightStart;
         Material boneDebris,rustDebris,voidDebris;
         public void Impact(Vector3 where,Material tint,float size,bool hit=false,bool dark=false){
+            if(hit&&!dark)game.Renderer.LensPulse(where,tint,size*1.35f,true);
             var fx=flashes[flashIndex++%flashes.Length];
             fx.remaining=.19f;fx.hold=hit?ImpactDebrisRules.HoldSeconds(size>.62f,game.Player.ReduceMotion):0;fx.size=size*(game.Player.ReduceMotion?.58f:1f);
             var toward=where-game.Player.View.transform.position;

@@ -51,8 +51,9 @@ namespace EmberArena
         Text sigilPage,redraw,heroShortcut,pactSwitch,perkSubtitle;
         readonly Text[] pactButtons=new Text[3];
         public bool PactMode{get;private set;}
-        bool sigils;
-        float riskUntil;
+        int forgePage;
+        float riskUntil,bonusUntil;int lastBonus;
+        public void MarkBonus(int points){lastBonus=points;bonusUntil=game.GameTime+1.6f;lastFlow=-1;}
         readonly string[] runeNames={"PROROK","ISKROWNIK","KRWAWNIK"};
         readonly string[] runeHints={"Dwa przelosowania darów zamiast jednego.","Po klejnocie: 1,65 s na salwę z +4 ostrzami.","Klejnot pod presją przywraca 4 PŻ."};
         public void RiskPickup(){riskUntil=game.GameTime+.8f;}
@@ -74,7 +75,11 @@ namespace EmberArena
         bool optionsOpen;
         Text heroTitle,heroBack; bool heroFromWorkshop;
 
-        Sprite touchDisc;
+        Sprite touchDisc,chargeRim;
+        readonly Image[] actionRims=new Image[EditorialUi.TouchCount];
+        Text autoCaption;
+        Image autoButton;
+        int autoState=-1;
         const int DamageSlots=12;
         readonly Text[] damageNumbers=new Text[DamageSlots];
         readonly Vector3[] damagePositions=new Vector3[DamageSlots];
@@ -136,7 +141,7 @@ namespace EmberArena
             var area=new GameObject("Safe gameplay area",typeof(RectTransform));area.transform.SetParent(transform,false);safeRoot=area.GetComponent<RectTransform>();ApplySafeArea();
             for(int i=0;i<glyphs.Length;i++)glyphs[i]=MakeGlyph(i);
             plate=MakePlate();
-            deckFrame=MakeDeckFrame();menuButtonFace=MakeMenuFace();touchDisc=MakeActionDisc();
+            deckFrame=MakeDeckFrame();menuButtonFace=MakeMenuFace();touchDisc=MakeActionDisc();chargeRim=MakeActionDisc(true);
             damageTexture=new Texture2D(96,96,TextureFormat.RGBA32,false);
             var vignettePixels=new Color32[96*96];
             for(int y=0;y<96;y++)for(int x=0;x<96;x++){
@@ -170,7 +175,7 @@ namespace EmberArena
             timer.gameObject.AddComponent<Canvas>();
             Digits(timer.transform,clock,new Vector2(2,0),31,11);
             var high=Panel(safeRoot,"Best",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-75),new Vector2(208,22),new Color(.01f,.009f,.009f,.28f));high.raycastTarget=false;bestNode=high.rectTransform;
-            Label(high.transform,"PŻ BEST",10,ivory,new Vector2(-72,0),new Vector2(60,25));
+            Label(high.transform,"REKORD",10,ivory,new Vector2(-72,0),new Vector2(60,25));
             Digits(high.transform,best,new Vector2(28,0),18,9);
             for(int i=0;i<4;i++){reticle[i]=Panel(safeRoot,"Aim ray "+i,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,i<2?new Vector2(6,2):new Vector2(2,6),ivory);reticle[i].raycastTarget=false;}
             Panel(safeRoot,"Aim dot",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(2,2),ivory).raycastTarget=false;
@@ -249,6 +254,7 @@ namespace EmberArena
             ButtonZone(touch.transform,"II",new Vector2(EditorialUi.TouchX(5,0),EditorialUi.TouchY(5)),new Vector2(EditorialUi.TouchWidth(5),EditorialUi.TouchHeight(5)),MobileHoldTrigger.Kind.Pause,player);
             ButtonZone(touch.transform,"ULT",new Vector2(EditorialUi.TouchX(6,0),EditorialUi.TouchY(6)),new Vector2(EditorialUi.TouchWidth(6),EditorialUi.TouchHeight(6)),MobileHoldTrigger.Kind.Ultimate,player);
             ButtonZone(touch.transform,"DZWON",new Vector2(EditorialUi.TouchX(7,0),EditorialUi.TouchY(7)),new Vector2(EditorialUi.TouchWidth(7),EditorialUi.TouchHeight(7)),MobileHoldTrigger.Kind.CombatBell,player);
+            ButtonZone(touch.transform,"AUTO",new Vector2(EditorialUi.TouchX(8,0),EditorialUi.TouchY(8)),new Vector2(EditorialUi.TouchWidth(8),EditorialUi.TouchHeight(8)),MobileHoldTrigger.Kind.AutoFire,player);
             bellDesktop=Label(safeRoot,"[B] DZWON 0%",14,Gold,Vector2.zero,new Vector2(206,34));bellDesktop.rectTransform.anchorMin=bellDesktop.rectTransform.anchorMax=Vector2.zero;bellDesktop.rectTransform.anchoredPosition=new Vector2(112,29);bellDesktop.raycastTarget=false;
             var mapObject=new GameObject("Taktyczna mapa areny R24",typeof(RectTransform),typeof(TacticalMap));minimap=mapObject.GetComponent<TacticalMap>();minimap.Setup(game,safeRoot);minimap.SetUserEnabled(game.SmokeMode||PlayerPrefs.GetInt("emberarena.minimap",1)!=0);
             Canvas.ForceUpdateCanvases();ApplyTouchLayout();SetTouch(player.TouchMode);
@@ -431,11 +437,11 @@ namespace EmberArena
             "Pokonaj czterech bossów, żeby dojść do piątego etapu. Każde zwycięstwo skraca przerwę przed kolejnym starciem.\n\nNajpierw zrób sobie miejsce na unik. Gdy pojawi się boss, poruszaj się w bok i zachowaj moc na jego atak.",
             "Każdy dzień ma swój układ fal i ofert darów. Gra wybiera go według daty UTC. Zasady etapów są takie jak w Przetrwaniu.\n\nPowtórz próbę tą samą postacią na tej samej trudności. Zmień pierwszy dar i porównaj wyniki w rankingu.",
             "Normalny — podstawowe tempo i obrażenia kontaktowe.\nGroza — wrogowie są o 8% szybsi, a kontakt boli o 25% mocniej.\nKoszmar — tempo rośnie o 17%, obrażenia przy kontakcie o 50%.",
-            "Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK, by strzelać.\n\nMOC wystrzeliwuje pociski naprowadzane. BROŃ przełącza dostępną formę. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu. DZWON ładuje się z pokonań; usuwa bliskie pociski i osłabia cele kosztem 8% poczytalności.",
+            "Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK albo włącz AUTO. Celuj we wroga. Strzał specjalny pozostaje ręczny.\n\nMOC wystrzeliwuje pociski naprowadzane. BROŃ przełącza dostępną formę. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu. DZWON ładuje się z pokonań; usuwa bliskie pociski i osłabia cele kosztem 8% poczytalności.",
             "WASD — ruch     •     Mysz — celowanie     •     Spacja — skok\nLewy przycisk — strzał     •     Prawy lub E — naprowadzanie\nF lub lewy Ctrl — unik     •     U - moc bohatera, B - Dzwon\nQ lub 1–5 — wybór broni     •     Esc — pauza",
             "Dobieraj dary, by ulepszać odblokowane formy broni.\n\nSztylety — Skupienie II i Szybkostrzał (+20% mocy)\nLanca II — Skupienie i Sól Głębin (dwa promienie)\nSierp III — Wędrowiec i Danina (9 ostrzy)\nGwiazda III — Pogłos i Szybkostrzał (6 promieni)\nOko IV — Odwet i Rezonans II (wybuch w promieniu 3,2 m)",
             "Po 12 sekundach wypatruj fioletowego oka. Masz 14 sekund, by w nie wbiec, a potem 10 na wybór jednej pieczęci.\n\nTarcza leczy i daje osłonę. Ostrza szukają celów przez 8 sekund. Obie drogi dają 20 PD. Możesz ominąć oko bez kary.",
-            "Po śmierci zdobyte PD rozwijają postać. Wydaj punkty na talenty, a walutę w Kuźni na ulepszenia. Dary z próby wygasają.\n\nPrzed reinstalacją otwórz Opcje → Profil → Kopiuj kod. Zapisz go poza grą. Po instalacji wybierz Wklej kod i sprawdź podgląd.",
+            "Po śmierci PD dają poziomy i saldo Kuźni. Pierwsze zabójstwo do 1,7 s po idealnym uniku daje +4 PD. Nowa synergia daje +6 PD, ewolucja +10 PD na próbę.\n\nPrzed reinstalacją otwórz Opcje → Profil → Kopiuj kod. Zapisz go poza grą. Po instalacji wybierz Wklej kod i sprawdź podgląd.",
             "Przetrwaj i pokonaj wrogów w trzech aktach. Po bossie pojawią się dwie bramy: turkusowa leczy, złota daje więcej PD, lecz wzmacnia obrażenia od wrogów w następnym akcie. Wejdź w bramę własną postacią; ostatnia prowadzi do zwycięstwa.",
             "Wybierz odblokowaną misję. W kampanii cele zmieniają się: zbieraj klejnoty, unikaj i używaj Dzwonu. W trzech finałach pokonaj wskazanego bossa. Gwiazdki: ukończenie, czas i odporność na obrażenia."
         };
@@ -788,9 +794,9 @@ namespace EmberArena
                 var row=Panel(panel.transform,"Runic upgrade "+i,Mid,Mid,new Vector2(0,75-i*77),new Vector2(640,68),Slate);
                 var emblem=Panel(row.transform,"Runic sigil",Mid,Mid,new Vector2(-282,0),new Vector2(43,43),i==0?Gold:i==1?Ice:new Color(.8f,.55f,1));emblem.sprite=Emblem(i==0?5:i==1?4:3);emblem.raycastTarget=false;
                 shopRows[i]=Label(row.transform,"",16,ivory,new Vector2(-36,0),new Vector2(445,61));shopRows[i].alignment=TextAnchor.MiddleLeft;
-                shopPrices[i]=MenuButton(row.transform,"",new Vector2(244,0),new Vector2(125,46),Gold,Ink,()=>{if(sigils?game.SelectSigil(index+1):game.BuyShop(index))RefreshWorkshop();});shopPrices[i].fontSize=15;shopBuy[i]=shopPrices[i].transform.parent.GetComponent<Button>();
+                shopPrices[i]=MenuButton(row.transform,"",new Vector2(244,0),new Vector2(125,46),Gold,Ink,()=>{if(forgePage==2?game.SelectCore(index+1):forgePage==1?game.SelectSigil(index+1):game.BuyShop(index))RefreshWorkshop();});shopPrices[i].fontSize=15;shopBuy[i]=shopPrices[i].transform.parent.GetComponent<Button>();
             }
-            sigilPage=MenuButton(panel.transform,"",new Vector2(-159,-143),new Vector2(308,40),Slate,Ice,()=>{sigils=!sigils;RefreshWorkshop();});
+            sigilPage=MenuButton(panel.transform,"",new Vector2(-159,-143),new Vector2(308,40),Slate,Ice,()=>{forgePage=(forgePage+1)%3;RefreshWorkshop();});
             sigilPage.fontSize=15;
             MenuButton(panel.transform,"KLASY BOHATERÓW",new Vector2(159,-143),new Vector2(308,40),Slate,Gold,OpenHeroes).fontSize=15;
             MenuButton(panel.transform,"KODEKS",new Vector2(81,-189),new Vector2(148,43),Slate,Ice,OpenCodex).fontSize=16;
@@ -910,7 +916,7 @@ namespace EmberArena
             var p=game.Profile;bool unlocked=p.HeroUnlocked(heroPage),selected=p.selectedHero==heroPage;
             int achievement=HeroRules.RequiredAchievement(heroPage);bool earned=achievement<0||p.HasAchievement(achievement);
             heroName.text=HeroRules.Name(heroPage).ToUpperInvariant();heroDetail.text="BROŃ STARTOWA  •  "+EditorialUi.Form(heroPage).ToUpperInvariant();
-            heroEmblem.sprite=heroSigils[heroPage];heroEmblem.color=heroColors[heroPage];heroPowerDetail.text=("ULT  /  "+ClassPower.Name(heroPage))+"\n"+ClassPower.Describe(heroPage)+"\n"+EditorialUi.HeroTactic(heroPage);
+            heroEmblem.sprite=heroSigils[heroPage];heroEmblem.color=heroColors[heroPage];heroPowerDetail.text=("ULT  /  "+ClassPower.Name(heroPage))+"\n"+ClassPower.Describe(heroPage)+"\n"+perks[(int)RelicRules.AwakeningGift(heroPage)]+" • "+RelicRules.Awakening(heroPage);
             heroPassive.text="PASYWNE: "+EditorialUi.Passive(heroPage);
             var classGift=ClassMastery.Gift(heroPage);if((int)classGift>=0)heroPassive.text+="\nDAR KLASY: "+perks[(int)classGift]+" • +6% BRONI / RANGA";
             for(int i=0;i<heroStats.Length;i++){heroStats[i].text=EditorialUi.Stat(heroPage,i);heroStats[i].color=heroStats[i].text.StartsWith("+")?Ice:ivory;}
@@ -1094,7 +1100,8 @@ namespace EmberArena
         }
         public bool VerifySmokeRanking(){if(!game.SmokeMode)return false;OpenRanking();return rankingCard.activeSelf&&game.Profile.topRuns.Length>0&&rankingBody.text.Contains(game.Profile.topRuns[0].score+" PKT");}
         void OpenWorkshop(){if(!game.AtRest)return;CloseSpecimen();heroCard.SetActive(false);codexCard.SetActive(false);rankingCard.SetActive(false);menuCard.SetActive(false);trainingCard.SetActive(false);shopCard.SetActive(true);RefreshWorkshop();}
-        public void OpenSmokeSigils(){if(game.SmokeMode){sigils=true;OpenWorkshop();}}
+        public void OpenSmokeCores(){if(game.SmokeMode){forgePage=2;OpenWorkshop();}}
+        public void OpenSmokeSigils(){if(game.SmokeMode){forgePage=1;OpenWorkshop();}}
         public bool VerifyEchoPreview(){
             if(!game.SmokeMode||!game.AtRest)return false;
             codexCard.SetActive(false);ShowDetails(2);SetPage(3);ReflowMenu();
@@ -1127,9 +1134,21 @@ namespace EmberArena
         public void OpenSmokeWorkshop(){if(game.SmokeMode)OpenWorkshop();}
         void RefreshWorkshop(){
             var p=game.Profile;
-            sigilPage.text=sigils?"‹  ULEPSZENIA":"SYGNETY  ›";
-            shopBalance.text=p.credits+" PD    /    "+(sigils?"SYGNETY   •   aktywny tylko jeden":"TRWAŁE ULEPSZENIA   •   zakupy zachowują poziom");
+            bool sigils=forgePage==1;
+            sigilPage.text=forgePage==2?"ULEPSZENIA  ›":sigils?"RDZENIE BRONI  ›":"SYGNETY  ›";
+            shopBalance.text=p.credits+" PD    /    "+(forgePage==2?"RDZENIE   •   poziom "+p.Level+"   •   jeden aktywny":sigils?"SYGNETY   •   aktywny tylko jeden":"TRWAŁE ULEPSZENIA   •   zakupy zachowują poziom");
             for(int i=0;i<EmberProfile.ShopItems;i++){
+                if(forgePage==2){
+                    int id=i+1,level=EmberProfile.CoreLevel(id);
+                    bool owned=p.OwnsCore(id),equipped=p.activeCore==id;
+                    string title=i==0?"ODŁAMEK LUSTRA":i==1?"GŁÓD RYKOSZETU":"KONTRA ASTRALNA";
+                    string hint=i==0?"Zbij pocisk. Salwa do 1,65 s zyska 4 ostrza.":i==1?"Po zabiciu strzał odbija raz do 8 m (55% mocy).":"Idealny unik wysyła 3 gwiazdy za celem.";
+                    shopRows[i].color=equipped?Gold:ivory;
+                    shopRows[i].text=title+(equipped?"   •   AKTYWNY":"")+"\n"+hint;
+                    shopPrices[i].text=p.Level<level?"POZ. "+level:equipped?"ZDEJMIJ":owned||id==1?"ZAŁÓŻ":EmberProfile.CoreCost(id)+" PD";
+                    shopBuy[i].interactable=p.Level>=level&&(owned||p.credits>=EmberProfile.CoreCost(id));
+                    continue;
+                }
                 if(sigils){
                     int id=i+1,costPd=EmberProfile.SigilPrice(id);
                     bool owned=p.OwnsSigil(id),equipped=p.activeSigil==id;
@@ -1258,18 +1277,55 @@ namespace EmberArena
             var trigger=btn.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
             // Image defaults to a rectangular touch target (threshold zero). Do not invoke the setter on the GPU-only generated disc texture.
             btn.sprite=touchDisc;
+            int slot=touchButtons.Count;
+            Color accent=kind==MobileHoldTrigger.Kind.Fire?new Color(1,.35f,.13f):
+                kind==MobileHoldTrigger.Kind.Dash||kind==MobileHoldTrigger.Kind.Homing?Ice:
+                kind==MobileHoldTrigger.Kind.Ultimate?new Color(.84f,.55f,1):Gold;
+            btn.color=kind==MobileHoldTrigger.Kind.Fire?new Color(.89f,.22f,.13f,.98f):new Color(.47f,.43f,.52f,.94f);
+            var rim=actionRims[slot]=Panel(btn.transform,"Readiness",Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero,accent);
+            rim.sprite=chargeRim;rim.type=Image.Type.Filled;rim.fillMethod=Image.FillMethod.Radial360;
+            rim.fillOrigin=(int)Image.Origin360.Top;rim.raycastTarget=false;
+            var press=Panel(btn.transform,"Press",Vector2.zero,Vector2.one,Vector2.zero,new Vector2(-9,-9),Color.white);
+            press.sprite=chargeRim;press.enabled=false;press.raycastTarget=false;trigger.PressedRing=press;
+            if(kind==MobileHoldTrigger.Kind.AutoFire)autoButton=btn;
             var caption=Label(btn.transform,label,label=="ATAK"?20:16,ivory,Vector2.zero,size-new Vector2(8,6));caption.resizeTextForBestFit=true;caption.resizeTextMinSize=11;caption.resizeTextMaxSize=label=="ATAK"?20:16;caption.fontStyle=FontStyle.Bold;var outline=caption.gameObject.AddComponent<Outline>();outline.effectColor=new Color(0,0,0,.92f);outline.effectDistance=new Vector2(1,-1);
             caption.raycastTarget=false;
+            if(kind==MobileHoldTrigger.Kind.AutoFire){autoCaption=caption;autoCaption.resizeTextMaxSize=13;}
             if(kind==MobileHoldTrigger.Kind.Dash){dashButton=caption;btn.color=new Color(.24f,.73f,.70f,.97f);}
             if(kind==MobileHoldTrigger.Kind.Homing){homingButton=btn;homingLabel=caption;homingLabel.fontSize=13;}if(kind==MobileHoldTrigger.Kind.Ultimate){ultimateButton=btn;ultimateCaption=caption;ultimateCaption.fontSize=13;btn.gameObject.SetActive(false);}if(kind==MobileHoldTrigger.Kind.CombatBell){bellButton=btn;bellCaption=caption;bellCaption.fontSize=13;}touchButtons.Add(btn.rectTransform);touchAnchors.Add(at);touchSizes.Add(size);
         }
-        Sprite MakeActionDisc(){
+        void UpdateActionRims(){
+            if(!touch.activeSelf||!autoCaption||!game.Player.Weapon)return;
+            var player=game.Player;
+            int next=player.AutoFire?1:0;
+            if(next!=autoState){
+                autoState=next;autoCaption.text=next==1?"AUTO\nWŁ.":"AUTO\nWYŁ.";
+                autoButton.color=next==1?new Color(.14f,.78f,.76f,.98f):new Color(.42f,.38f,.46f,.90f);
+                actionRims[8].color=next==1?Ice:new Color(.65f,.62f,.72f,.68f);
+            }
+            actionRims[0].fillAmount=player.Weapon.FocusReady;
+            actionRims[1].fillAmount=game.Rules.HomingReady?player.Weapon.AltReady:0;
+            actionRims[4].fillAmount=1-game.Dash.Recharge/game.Profile.DashSeconds;
+            actionRims[6].fillAmount=game.Ultimate.Charge*.01f;
+            actionRims[7].fillAmount=game.CombatBell.Charge*.01f;
+        }
+        Sprite MakeActionDisc(bool rimOnly=false){
             const int n=128;var tex=assets.Own(new Texture2D(n,n,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;
             var px=new Color32[n*n];
             for(int y=0;y<n;y++)for(int x=0;x<n;x++){
                 float dx=(x-(n-1)*.5f)/((n-1)*.5f),dy=(y-(n-1)*.5f)/((n-1)*.5f),r=Mathf.Sqrt(dx*dx+dy*dy);
-                int alpha=Mathf.RoundToInt(Mathf.Clamp01((.99f-r)*32)*(r>.85f?230:r>.80f?145:90));
-                px[y*n+x]=new Color32(255,255,255,(byte)alpha);
+                float cut=Mathf.Clamp01((.995f-r)*48);
+                float bevel=Mathf.Clamp01(1-Mathf.Abs(r-.865f)*48);
+                float etch=Mathf.Clamp01(1-Mathf.Abs(r-.77f)*80);
+                float facets=Mathf.Min(Mathf.Abs(dx),Mathf.Abs(dy));
+                float mark=facets<.024f&&r>.78f?1:0;
+                if(rimOnly){
+                    float ink=Mathf.Max(mark,Mathf.Clamp01((r-.912f)*50));
+                    px[y*n+x]=new Color(1,1,1,ink*cut);
+                }else{
+                    float tone=.095f+.15f*r*r+.09f*dy+.40f*bevel+.12f*etch+.19f*mark;
+                    px[y*n+x]=new Color(tone,tone*.94f,tone,cut*(.84f+.14f*r));
+                }
             }
             tex.SetPixels32(px);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,n,n),Mid,100));
         }
@@ -1296,6 +1352,12 @@ namespace EmberArena
             if(!game.SmokeMode||!EventSystem.current)return false;var p=game.Player;int previous=p.TouchLayout;bool all=true;
             foreach(int layout in new[]{0,1,2,3}){
                 p.SetTouchLayout(layout);ApplyTouchLayout();SetTouch(true);Canvas.ForceUpdateCanvases();bool hudFit=VerifySanityLayout(),radialFit=VerifyRadialBounds();all&=hudFit&&radialFit;Debug.Log("EMBER MOBILE LAYOUT "+layout+" HUD="+hudFit+" radial="+radialFit+" safe="+safeRoot.rect.size);
+                bool autoBefore=p.AutoFire;
+                for(int press=0;press<2;press++){
+                    bool routed=RoutePointer(touchButtons[8],108,MobileHoldTrigger.Kind.AutoFire,out var autoData,out var autoTarget);
+                    if(autoTarget)ExecuteEvents.Execute(autoTarget,autoData,ExecuteEvents.pointerUpHandler);
+                    all&=routed&&p.AutoFire==(press==0?!autoBefore:autoBefore);
+                }
                 bool m=RoutePointer(moveZone,101,MobileHoldTrigger.Kind.Move,out var move,out var moveTarget);
                 bool l=RoutePointer(lookZone,102,MobileHoldTrigger.Kind.Look,out var look,out var lookTarget);
                 bool f=RoutePointer(touchButtons[0],103,MobileHoldTrigger.Kind.Fire,out var fire,out var fireTarget);
@@ -1307,6 +1369,8 @@ namespace EmberArena
         }
         bool VerifyRadialBounds(){
             var screen=safeRoot.rect;var boxes=new System.Collections.Generic.List<Rect>();
+            if(touchButtons.Count!=EditorialUi.TouchCount)return false;
+            foreach(var rim in actionRims)if(!rim||rim.raycastTarget||rim.sprite!=chargeRim)return false;
             foreach(var btn in touchButtons){
                 var image=btn.GetComponent<Image>();
                 if(!image||image.sprite!=touchDisc||!image.raycastTarget||image.alphaHitTestMinimumThreshold!=0)return false;
@@ -1570,10 +1634,11 @@ namespace EmberArena
             var power=game.Ultimate;bool shown=power.Available;
             if(ultimateStatus.transform.parent.gameObject.activeSelf!=shown)ultimateStatus.transform.parent.gameObject.SetActive(shown);
             if(ultimateButton.gameObject.activeSelf!=shown)ultimateButton.gameObject.SetActive(shown);
-            bool cue=power.FeedbackActive(game.GameTime);int key=power.Hero*101+power.Charge+(game.Player.TouchMode?1000:0)+(cue?2000:0)+(power.Hero==0&&game.Sanity.Value>=99.99f?4000:0);if(key==lastPowerKey)return;lastPowerKey=key;
+            bool awakened=game.Relics.Awakened(power.Hero);
+            bool cue=power.FeedbackActive(game.GameTime);int key=(awakened?8000:0)+power.Hero*101+power.Charge+(game.Player.TouchMode?1000:0)+(cue?2000:0)+(power.Hero==0&&game.Sanity.Value>=99.99f?4000:0);if(key==lastPowerKey)return;lastPowerKey=key;
             if(!shown)return;
-            ultimateStatus.text=(game.Player.TouchMode?"":"[U] ")+ClassPower.Name(power.Hero)+"\n"+(cue?power.CueText():power.Ready?(power.Hero==0&&game.Sanity.Value>=99.99f?"PEŁNA POCZYTALNOŚĆ":"GOTOWE"):power.Charge+"%");
-            ultimateStatus.color=cue?heroColors[power.Hero]:power.Ready?Gold:Ice;ultimateCaption.text=cue?"ULT\nAKTYWNE":power.Ready?"ULT\nGOTOWE":"ULT\n"+power.Charge+"%";
+            ultimateStatus.text=(game.Player.TouchMode?"":"[U] ")+ClassPower.Name(power.Hero)+"\n"+(cue?(power.Hero==3&&awakened?"OSŁONA / 5 LANC":power.CueText()):power.Ready?(power.Hero==0&&game.Sanity.Value>=99.99f?"PEŁNA POCZYTALNOŚĆ":"GOTOWE"):power.Charge+"%");
+            ultimateStatus.color=cue?heroColors[power.Hero]:power.Ready?Gold:Ice;ultimateCaption.text=(awakened?"ULT+":"ULT")+"\n"+(cue?"AKTYWNE":power.Ready?"GOTOWE":power.Charge+"%");
             ultimateButton.color=power.Ready?new Color(.94f,.66f,.28f,.97f):new Color(.37f,.43f,.52f,.8f);
         }
         public bool VerifySmokeClassCue()=>game.SmokeMode&&ultimateStatus.text.Contains(game.Ultimate.CueText())&&ultimateStatus.transform.parent.gameObject.activeSelf;
@@ -1613,6 +1678,15 @@ namespace EmberArena
             }
             return list;
         }
+        // The small map must not cover the persistent left/right readouts.
+        // Every real HUD panel remains reserved, even when hidden. The empty
+        // space below the rails is a fallback when the preferred flank is full.
+        void AddMapObstacles(System.Collections.Generic.List<CaptionBox> blocked){
+            void Add(RectTransform r){if(r)blocked.Add(ToCaptionBox(r));}
+            Add(powerNode);Add(relicNode);Add(stageNode);Add(ultimateNode);Add(timerNode);Add(bestNode);
+            Add(modeLabel.rectTransform);Add(stepState.rectTransform);Add(dashFill.rectTransform);Add(combatScore.rectTransform);Add(runXp.rectTransform);
+            Add(healthPanel.rectTransform);Add(sanityPanel.rectTransform);Add(eventCard.rectTransform);Add(threatLabel.rectTransform);Add(bossRail.rectTransform);Add(focusRail.rectTransform);
+        }
         void PlaceCaption(RectTransform node,CaptionBox box){
             var bounds=safeRoot.rect;node.anchorMin=node.anchorMax=new Vector2(.5f,0);node.pivot=Mid;
             node.sizeDelta=new Vector2(box.W,box.H);
@@ -1628,9 +1702,9 @@ namespace EmberArena
             var blockers=CaptionObstacles();
             captionsFit=CaptionLayout.TryPlace(size.x,size.y,blockers,out var card,out var warning);
             if(minimap){
-                blockers.Add(captionsFit?card:ToCaptionBox(verseCard.rectTransform));blockers.Add(captionsFit?warning:ToCaptionBox(edgeWarning.rectTransform));
+                AddMapObstacles(blockers);blockers.Add(captionsFit?card:ToCaptionBox(verseCard.rectTransform));blockers.Add(captionsFit?warning:ToCaptionBox(edgeWarning.rectTransform));
                 bool fits=minimap.UserEnabled&&mapLayoutSize==size&&TacticalMapRules.Clear(minimapBox,size.x,size.y,blockers);
-                if(!fits&&minimap.UserEnabled)fits=TacticalMapRules.TryPlace(size.x,size.y,blockers,out minimapBox);
+                if(!fits&&minimap.UserEnabled)fits=TacticalMapRules.TryPlacePreferred(size.x,size.y,blockers,out minimapBox);
                 mapLayoutSize=size;minimap.Place(size.x,minimapBox,fits);
             }
             if(!captionsFit)return;
@@ -1646,13 +1720,13 @@ namespace EmberArena
             if(!game.SmokeMode||!minimap||!game.Playing)return false;
             bool before=touch.activeSelf;SetTouch(true);Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();minimap.RefreshNow();
             bool marker=minimap.SmokeContains(visible),rear=minimap.SmokeContains(unseen),far=minimap.SmokeContains(distant),elite=minimap.SmokeHasVisibleRole(1);bool pass=minimap.gameObject.activeInHierarchy&&minimap.TargetCount>0&&marker&&!rear&&!far&&elite;
-            var box=ToCaptionBox(minimap.Area);var blockers=CaptionObstacles();blockers.Add(ToCaptionBox(verseCard.rectTransform));blockers.Add(ToCaptionBox(edgeWarning.rectTransform));
-            bool clear=TacticalMapRules.Clear(box,safeRoot.rect.width,safeRoot.rect.height,blockers);pass&=clear;if(!pass)Debug.LogError($"MINIMAP detail: marker={marker} rear={rear} far={far} elite={elite} clear={clear}");
+            var box=ToCaptionBox(minimap.Area);var blockers=CaptionObstacles();AddMapObstacles(blockers);blockers.Add(ToCaptionBox(verseCard.rectTransform));blockers.Add(ToCaptionBox(edgeWarning.rectTransform));
+            bool clear=TacticalMapRules.Clear(box,safeRoot.rect.width,safeRoot.rect.height,blockers);pass&=clear;if(!pass){Debug.LogError($"MINIMAP detail: marker={marker} rear={rear} far={far} elite={elite} clear={clear} rect={box.X},{box.Y},{box.W},{box.H} safe={safeRoot.rect.size}");for(int i=0;i<blockers.Count;i++)if(box.Overlaps(blockers[i],6))Debug.LogError($"MINIMAP overlap {i}: {blockers[i].X},{blockers[i].Y},{blockers[i].W},{blockers[i].H}");}
             Debug.Log("EMBER MINIMAP "+(pass?"PASS":"FAIL")+": actual UI icon count "+minimap.TargetCount+", visible elite, hidden rear and fogged targets, safe controls and captions "+box.W+" px");
             if(!pass)SetTouch(before);return pass;
         }
         public bool VerifySmokeMapGoals(int expected){
-            if(!game.SmokeMode||!minimap)return false;Canvas.ForceUpdateCanvases();ReflowCaptions(true);minimap.RefreshNow();return minimap.gameObject.activeInHierarchy&&minimap.GoalCount==expected;
+            if(!game.SmokeMode||!minimap)return false;Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();minimap.RefreshNow();bool pass=minimap.gameObject.activeInHierarchy&&minimap.GoalCount==expected;if(!pass)Debug.LogError($"EMBER PORTAL MAP detail: active={minimap.gameObject.activeInHierarchy} fitted={minimap.Fitted} goals={minimap.GoalCount}/{expected} playing={game.Playing} area={safeRoot.rect.size} touch={touch.activeSelf}");return pass;
         }
         void LateUpdate(){ReflowCaptions();UpdateDamageNumbers();}
         bool VerifyCaptionRects(){
@@ -1722,7 +1796,7 @@ namespace EmberArena
             SetTouch(true);Canvas.ForceUpdateCanvases();valid&=VerifySanityLayout();
             SetTouch(prior);return valid;
         }
-        public void Tick(float time,float record){UpdateSanityHud();
+        public void Tick(float time,float record){UpdateSanityHud();UpdateActionRims();
             UpdateUltimate();UpdateCombatBell();UpdateArchive();UpdateArenaEvent();UpdateStage(time);if(assistLabel.gameObject.activeSelf!=game.Player.AssistLocked)assistLabel.gameObject.SetActive(game.Player.AssistLocked);
             var vitality=game.Vitality;
             if(lastHp!=vitality.Hp||lastCapacity!=vitality.Capacity||lastRecoverable!=vitality.RecoverableHp){
@@ -1881,11 +1955,11 @@ namespace EmberArena
         void UpdateFlow(float time){
             var dash=game.Dash;
             int xp=game.Rewards.Preview(time);
-            if(time==0)riskUntil=0;
-            int flow=time<riskUntil?1:game.Relics.Primed>0?2:0;
+            if(time==0)riskUntil=bonusUntil=0;
+            int flow=time<bonusUntil?3:time<riskUntil?1:game.Relics.Primed>0?2:0;
             if(xp!=previousXp||flow!=lastFlow){
                 runXp.color=flow==0?Ice:Gold;
-                runXp.text="+"+xp+" PD"+(flow==1?"   /   RYZYKO +3":flow==2?"   /   SALWA +4":"   /   próba");
+                runXp.text="+"+xp+" PD"+(flow==3?"  /  "+(lastBonus==4?"KONTRA":"ODKRYCIE")+" +"+lastBonus:flow==1?"   /   RYZYKO +3":flow==2?"   /   SALWA +4":"   /   próba");
                 previousXp=xp;lastFlow=flow;
             }
             int state=dash.Riposte>0?-2:dash.Dodging?-1:Mathf.CeilToInt(dash.Recharge*10);
@@ -1927,7 +2001,8 @@ namespace EmberArena
         public bool VerifySmokePactSelect(){if(!game.SmokeMode||!PactMode)return false;pactButtons[0].transform.parent.GetComponent<Button>().onClick.Invoke();return !PactMode&&game.Relics.Pact==PactKind.Blood;}
         public bool VerifySmokePactStatus()=>game.SmokeMode&&relicText.text.Contains("KREW");
         public void ShowPerks(){
-            PactMode=false;perkSubtitle.text="Dobieraj dary parami. Synergie i ewolucje trwają do końca próby.";
+            PactMode=false;
+            perkSubtitle.text=EvolutionRules.ShortName(game.Player.Weapon.Mode)+"    /    "+(game.Relics.RedrawEarned?"Cel osiągnięty • +1 zmiana darów":RelicRules.Objective(game.RunMode)+" → +1 zmiana darów");
             foreach(var button in pactButtons)button.transform.parent.gameObject.SetActive(false);
             bool available=game.Relics.PactsAvailable;pactSwitch.transform.parent.gameObject.SetActive(available);
             ((RectTransform)pactSwitch.transform.parent).anchoredPosition=new Vector2(215,-137);
@@ -1945,13 +2020,19 @@ namespace EmberArena
                 var rect=button.transform as RectTransform;
                 rect.anchoredPosition=new Vector2((slot-(total-1)*.5f)*250f,-18f);
                 button.interactable=game.Relics.CanChoose(kind);
-                perkNames[i].text=(slot+1)+"   "+perks[i]+(rank==0?"":"  ×"+rank);
+                perkNames[i].text=(slot+1)+"   "+perks[i]+"  ×"+(rank+1);
                 perkEffects[i].text=i==4&&!game.Rules.HomingEnabled?"Zwrot ładunku za zabójstwo\nod III poziomu mocy":effectsText[i];
+                if(kind==RelicRules.AwakeningGift(game.RunHero)&&!game.Relics.Awakened(game.RunHero)){
+                    perkEffects[i].text+="\nULT+ "+RelicRules.Awakening(game.RunHero);
+                }
+                perkEffects[i].resizeTextForBestFit=true;perkEffects[i].resizeTextMinSize=10;perkEffects[i].resizeTextMaxSize=14;
                 int mask=game.Relics.EvolutionUnlocks(kind),count=0;string shortName="";
                 for(int form=0;form<EvolutionRules.Forms;form++)if((mask&(1<<form))!=0){count++;shortName=EvolutionRules.ShortName((FocusMode)form);}
                 int synergy=game.Relics.SynergyUnlocks(kind);
                 bool mastery=kind==ClassMastery.Gift(game.RunHero);
                 perkEvolution[i].text=mastery?(synergy!=0?(count>0?"KLASA + SYNERGIA\n+ EWOLUCJA":"KLASA +6%\nSYNERGIA"):count>0?"KLASA +6%\nEWOLUCJA":"KLASA\n+6% BRONI"):synergy!=0?(count>0?"SYNERGIA +\nEWOLUCJA":"SYNERGIA\nNOWA"):count==0?"":count==1?"EWOLUCJA\n"+shortName:"EWOLUCJE\n×"+count;
+                if(perkEvolution[i].text.Length==0&&game.Relics.Ingredient(game.Player.Weapon.Mode,kind))
+                    perkEvolution[i].text="DO EWOLUCJI\n"+EvolutionRules.ShortName(game.Player.Weapon.Mode);
                 if(!mastery&&count==0){if((synergy&128)!=0)perkEvolution[i].text="MROŹNA KOTWICA\n1,65 s spowolnienia";else if((synergy&256)!=0)perkEvolution[i].text="KRWAWA KONTRA\nIdealny unik +6 PŻ";}
                 rect.localScale=Vector3.one;
             }

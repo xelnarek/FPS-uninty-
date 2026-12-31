@@ -86,8 +86,9 @@ namespace EmberArena
         public static Cell SettingRow(int row,bool tall)=>tall?R(0,133-row*52,466,44):R(109,120-row*45,510,40);
         public static Cell SettingTab(int page,bool tall)=>tall?R(-120+(page%2)*240,312-(page/2)*45,226,39):R(-287,118-page*53,174,44);
         public static Cell HeroRow(int hero,bool tall)=>tall?R(-121+hero%2*242,329-hero/2*48,230,42):R(-274,126-hero*47,200,42);
-        static readonly float[] Tx={.92f,.92f,.79f,.79f,.79f,.95f,.92f,.65f},Ty={.11f,.30f,.12f,.30f,.48f,.94f,.47f,.12f};
-        static readonly float[] Tw={94,74,68,78,70,58,74,70},Th={88,74,68,70,70,48,74,70};
+        public const int TouchCount=9;
+        static readonly float[] Tx={.92f,.92f,.79f,.79f,.79f,.95f,.92f,.65f,.65f},Ty={.11f,.30f,.12f,.30f,.48f,.94f,.47f,.12f,.30f};
+        static readonly float[] Tw={94,74,68,78,70,58,74,70,72},Th={88,74,68,70,70,48,74,70,64};
         public static float TouchX(int i,int layout)=>i==5?Tx[i]:ArenaControlRules.TouchX(Tx[i],layout);
         public static float TouchY(int i)=>Ty[i];
         public static float TouchWidth(int i)=>Tw[i];
