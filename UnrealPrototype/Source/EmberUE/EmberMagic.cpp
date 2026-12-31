@@ -129,17 +129,17 @@ void AEmberRunner::ShowImpact(const FVector& Point,const FVector& Normal,EmberRu
     if(ImpactMeshes.Num()!=ImpactCount)return;
     const int32 Slot=ImpactIndex;
     ImpactIndex=(ImpactIndex+1)%ImpactCount;
-    const int32 Form=int32(Kind);
+    const int32 ImpactForm=int32(Kind);
     const FVector Axis=Normal.IsNearlyZero()?FVector::ForwardVector:Normal.GetSafeNormal();
     auto& Effect=ImpactVisuals[Slot];
-    Effect={0,EmberMagicVisual::ImpactLife(Death),EmberMagicVisual::ImpactRadius(Form,Enemy,Death),Point+Axis*3.f,Axis,Form};
+    Effect={0,EmberMagicVisual::ImpactLife(Death),EmberMagicVisual::ImpactRadius(ImpactForm,Enemy,Death),Point+Axis*3.f,Axis,ImpactForm};
     auto* Part=ImpactMeshes[Slot].Get();
-    auto* Art=BoltArt[Form]?BoltArt[Form].Get():BoltFallback.Get();
+    auto* Art=BoltArt[ImpactForm]?BoltArt[ImpactForm].Get():BoltFallback.Get();
     if(Part->GetStaticMesh()!=Art)Part->SetStaticMesh(Art);
-    if(TrailInks[Form])Part->SetMaterial(0,TrailInks[Form]);
+    if(TrailInks[ImpactForm])Part->SetMaterial(0,TrailInks[ImpactForm]);
     // Real sculpted impact silhouettes rather than flattened opaque spheres.
-    const auto D=EmberMagicVisual::ImpactShape(Form,Effect.Radius,0.f);
-    PlaceMagicPart(Part,Effect.Origin,Axis,HeadAxis(Art,Form),D.Length,D.Width);
+    const auto D=EmberMagicVisual::ImpactShape(ImpactForm,Effect.Radius,0.f);
+    PlaceMagicPart(Part,Effect.Origin,Axis,HeadAxis(Art,ImpactForm),D.Length,D.Width);
     Part->SetVisibility(true);
 }
 

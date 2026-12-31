@@ -30,7 +30,7 @@ class MagicV3Integration(unittest.TestCase):
         self.assertIn('PlaceMagicPart(Trail,VisibleEnd-Bolt.Direction*(.5f*Length),-Bolt.Direction,2,Length,Style.TrailWidth)',MAGIC)
         impact=body('ShowImpact','ResetMagicVisuals')
         self.assertIn('Part->SetStaticMesh(Art)',impact)
-        self.assertIn('ImpactShape(Form,Effect.Radius,0.f)',impact)
+        self.assertIn('ImpactShape(ImpactForm,Effect.Radius,0.f)',impact)
         self.assertNotIn('SetWorldScale3D(FVector(.09f',impact)
     def test_real_logical_range_and_trace(self):
         pulse=body('Pulse','TickBolts')
