@@ -7,10 +7,12 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
 
 namespace
 {
+const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek")};
 const TCHAR* Callings[]={TEXT("STRAŻNIK DZWONU"),TEXT("WIDZĄCA"),TEXT("POWRACAJĄCY")};
 const TCHAR* Gifts[]={TEXT("DANINA KRWI"),TEXT("GORĄCZKA"),TEXT("SKÓRA KATEDRY"),
     TEXT("ZĄB GŁĘBIN"),TEXT("KROK W CIENIU"),TEXT("CISZA")};
@@ -35,6 +37,8 @@ void AEmberArenaMode::LoadControls()
     GConfig->GetFloat(TEXT("EmberInput"),TEXT("Sensitivity"),Sensitivity,GGameUserSettingsIni);
     GConfig->GetFloat(TEXT("EmberInput"),TEXT("HorizontalFov"),CameraFov,GGameUserSettingsIni);
     GConfig->GetFloat(TEXT("EmberInput"),TEXT("Volume"),Volume,GGameUserSettingsIni);
+    GConfig->GetFloat(TEXT("EmberInput"),TEXT("Tempo"),Tempo,GGameUserSettingsIni);
+    if(bNativeSmoke||(Tempo!=1.f&&Tempo!=1.1f&&Tempo!=1.2f))Tempo=1.f;
     Volume=FMath::IsFinite(Volume)?FMath::Clamp(Volume,0.f,1.f):.7f;
     Sensitivity=FMath::IsFinite(Sensitivity)?FMath::Clamp(Sensitivity,.6f,1.8f):1.f;
     CameraFov=FMath::IsFinite(CameraFov)?FMath::Clamp(CameraFov,85.f,115.f):95.f;
@@ -45,6 +49,7 @@ void AEmberArenaMode::SaveControls()const
     GConfig->SetFloat(TEXT("EmberInput"),TEXT("Sensitivity"),Sensitivity,GGameUserSettingsIni);
     GConfig->SetFloat(TEXT("EmberInput"),TEXT("HorizontalFov"),CameraFov,GGameUserSettingsIni);
     GConfig->SetFloat(TEXT("EmberInput"),TEXT("Volume"),Volume,GGameUserSettingsIni);
+    GConfig->SetFloat(TEXT("EmberInput"),TEXT("Tempo"),Tempo,GGameUserSettingsIni);
     GConfig->Flush(false,GGameUserSettingsIni);
 }
 void AEmberArenaMode::ApplyFlowInput(AEmberRunner* Runner)
@@ -52,6 +57,7 @@ void AEmberArenaMode::ApplyFlowInput(AEmberRunner* Runner)
     if(!Runner||BenchmarkCount)return;
     Runner->ApplyControlSettings(Sensitivity,CameraFov);
     Runner->SetFlowActive(CanPlay());
+    UGameplayStatics::SetGlobalTimeDilation(this,CanPlay()?Tempo:1.f);
     if(auto* PC=Cast<APlayerController>(Runner->GetController())){
         PC->bShowMouseCursor=!CanPlay();
         if(CanPlay()){
@@ -70,6 +76,7 @@ void AEmberArenaMode::ResetArenaRun(AEmberRunner* Runner)
     // Destroy the old run's actors before enabling input or another spawn.
     for(TActorIterator<AEmberWraith> It(GetWorld());It;++It)It->Destroy();
     CombatPrevious=CombatSeconds=0;CombatFrames.Reset();
+    Director=EmberPressure::Director{};
     Age=0.f;Wave=1;ActiveWraiths=0;SpawnNumber=0;NextSpawn=1.f;
     Runner->ResetRunState();
 }
@@ -163,6 +170,8 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
                 Settings->ApplyNonResolutionSettings();Settings->SaveSettings();
             }
             break;
+        case EmberFlow::Effect::Tempo:
+            Tempo=Tempo<1.05f?1.1f:Tempo<1.15f?1.2f:1.f;SaveControls();break;
         case EmberFlow::Effect::Volume:
             Volume=Volume>=.99f?0.f:FMath::Min(1.f,Volume+.1f);SaveControls();break;
         case EmberFlow::Effect::Learn:{
@@ -216,6 +225,7 @@ FString AEmberArenaMode::MenuLabel(EmberFlow::Command Command,int32 Index)const
             Settings->GetResolutionScaleInformationEx(Normalized,Value,Low,High);
             return FString::Printf(TEXT("SKALA TSR / %.0f%%"),Value);
         }
+        case EmberFlow::Command::Tempo:return FString::Printf(TEXT("TEMPO WALKI / %.0f%%"),100.f*Tempo);
         case EmberFlow::Command::Volume:return FString::Printf(TEXT("DŹWIĘK / %.0f%%"),100.f*Volume);
         case EmberFlow::Command::Choose:
             if(Flow.Page==EmberFlow::Screen::Calling)return Callings[Index];
@@ -310,6 +320,15 @@ void AEmberArenaHud::DrawHUD()
     }
     if(Flow.Page==EmberFlow::Screen::Running){
         if(R->DamageFlash>0)DrawRect(FLinearColor(.6f,.015f,.005f,R->DamageFlash*.65f),0,0,float(Canvas->SizeX),float(Canvas->SizeY));
+        if(R->DamageFlash>0&&R->LastThreat>=0){
+            const float Bearing=FMath::DegreesToRadians(R->DamageBearing-float(PC->GetControlRotation().Yaw)-90.f);
+            const FLinearColor Signal(1,.08f,.025f,FMath::Min(1.f,R->DamageFlash*4.f));
+            for(int32 I=-5;I<5;++I){
+                const float A=Bearing+I*.052f,B=A+.052f;
+                DrawLine(V.X(480+78*FMath::Cos(A)),V.Y(270+78*FMath::Sin(A)),
+                    V.X(480+78*FMath::Cos(B)),V.Y(270+78*FMath::Sin(B)),Signal,3.f*V.Scale);
+            }
+        }
         Plate(18,18,262,76,Ink);Rule(30,48,238,Gold);
         Text(FString::Printf(TEXT("%.1f s   /   FALA %d"),G->Age,G->Wave),30,24,1.1f,Gold,238);
         Text(FString::Printf(TEXT("ŻYCIE %.0f/%.0f"),R->Health,Trial.MaxHP()),30,55,.9f,Ivory,238);
@@ -328,7 +347,7 @@ void AEmberArenaHud::DrawHUD()
         if(R->HitMarker>0){
             for(int32 I=0;I<4;++I){
                 const float X=I%2?1.f:-1.f,Y=I<2?1.f:-1.f;
-                DrawLine(V.X(480+6*X),V.Y(270+6*Y),V.X(480+11*X),V.Y(270+11*Y),Gold,2*V.Scale);
+                DrawLine(V.X(480+6*X),V.Y(270+6*Y),V.X(480+11*X),V.Y(270+11*Y),R->CriticalMarker>0?Red:Gold,2*V.Scale);
             }
         }
         DrawLine(V.X(473),V.Y(270),V.X(478),V.Y(270),Ivory,1.4f*V.Scale);
@@ -463,7 +482,9 @@ void AEmberArenaHud::DrawHUD()
     }else{
         Text(FString::Printf(TEXT("CZAS %.1f s   /   FALA %d"),G->Age,G->Wave),510,358,1.0f,Ivory,394);
         Text(FString::Printf(TEXT("POKONANI %d   /   ŻYCIE %.0f"),R->Kills,R->Health),510,391,.95f,Ice,394);
-        Text(FString::Printf(TEXT("REKORD SESJI %.1f s   /   %d POKONANYCH"),G->GetBest().Seconds,G->GetBest().Kills),510,424,.83f,Muted,394);
+        if(Flow.Page==EmberFlow::Screen::Results&&R->LastThreat>=0&&R->LastThreat<EmberEnemyRules::VariantCount)
+            Text(FString::Printf(TEXT("Ostatni cios   /   %s   −%.1f PŻ"),Threats[R->LastThreat],R->LastDamage),510,424,.92f,Red,394);
+        else Text(FString::Printf(TEXT("REKORD SESJI %.1f s   /   %d POKONANYCH"),G->GetBest().Seconds,G->GetBest().Kills),510,424,.83f,Muted,394);
     }
     Text(TEXT("MYSZ / STRZAŁKI / ENTER / ESC"),56,477,.78f,Muted,368);
 }

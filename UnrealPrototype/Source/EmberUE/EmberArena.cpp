@@ -10,6 +10,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SphereComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
@@ -136,7 +138,7 @@ void AEmberRunner::MoveRight(float V){if(CanRun()&&Trial.DashLeft<=0)AddMovement
 void AEmberRunner::Turn(float V){if(CanRun())AddControllerYawInput(V*MouseSensitivity);}
 void AEmberRunner::Look(float V){if(CanRun())AddControllerPitchInput(V*MouseSensitivity);}
 void AEmberRunner::ApplyControlSettings(float Sensitivity,float Fov){
-    MouseSensitivity=Sensitivity;Eyes->SetFieldOfView(Fov);
+    MouseSensitivity=Sensitivity;BaseFov=Fov;Eyes->SetFieldOfView(Fov);
 }
 void AEmberRunner::SetFlowActive(bool bActive){
     if(bFlowActive==bActive)return;
@@ -154,7 +156,9 @@ void AEmberRunner::SetFlowActive(bool bActive){
 void AEmberRunner::ResetRunState(){
     const auto Role=Trial.Role;Trial=EmberRun::Trial{};Trial.Role=Role;
     Equip(EmberRun::Focus::Orb);
-    Health=Trial.MaxHP();HitMarker=DamageFlash=0;
+    LastThreat=-1;LastDamage=DamageBearing=0.f;
+    Health=Trial.MaxHP();HitMarker=CriticalMarker=DamageFlash=Kickback=0;
+    TickSparks(1.f);
     for(auto& Bolt:Bolts)Bolt=FEmberBolt{};
     for(auto& Part:BoltMeshes)Part->SetVisibility(false);
     Relic->SetRelativeLocation(FVector(52,24,-22));
@@ -175,6 +179,10 @@ void AEmberRunner::Tick(float Dt)
     const float Step=Trial.Tick(Dt);
     if(Step>0)AddActorWorldOffset(StepDirection*Step,true);
     HitMarker=FMath::Max(0.f,HitMarker-Dt);
+    CriticalMarker=FMath::Max(0.f,CriticalMarker-Dt);
+    TickSparks(Dt);
+    Kickback*=FMath::Exp(-16.f*Dt);
+    Eyes->SetFieldOfView(BaseFov+1.25f*Kickback);
     DamageFlash=FMath::Max(0.f,DamageFlash-Dt);
     Eyes->PostProcessSettings.VignetteIntensity=.24f+Trial.Dread*.0028f;
     if(bPulseHeld)Pulse();
@@ -188,7 +196,7 @@ void AEmberRunner::Tick(float Dt)
         if(Out>0)Movement->Velocity-=Normal*Out;
     }
     if(P.Z< -100.f){SetActorLocation(FVector(0,0,110),false,nullptr,ETeleportType::TeleportPhysics);GetCharacterMovement()->StopMovementImmediately();}
-    const float Kick=FMath::Clamp((GlowUntil-Age)/.09f,0.f,1.f);
+    const float Kick=Kickback;
     const float Bob=FMath::Min(1.f,float(GetVelocity().Size2D()/780.));
     Relic->SetRelativeLocation(FVector(52-5*Kick,24+Bob*FMath::Sin(9*Age),-22+1.4f*Bob*FMath::Sin(18*Age)));
     if(Form==EmberRun::Focus::Orb)Relic->SetRelativeRotation(FRotator(15+9*Kick,Age*30.f,23+7*FMath::Sin(Age*3.f)));
@@ -197,7 +205,7 @@ void AEmberRunner::Tick(float Dt)
     if(Core)Core->SetRelativeScale3D(FVector(.63f+.08f*FMath::Sin(4*Age)+.2f*Kick));
     TickBolts(Dt);
 }
-void AEmberRunner::Hurt(float Amount)
+void AEmberRunner::Hurt(float Amount,int32 SourceKind,const FVector& From)
 {
     if(!CanRun()||Amount<=0)return;
     const bool Perfect=Trial.DashLeft>0&&!Trial.Evaded;
@@ -205,7 +213,9 @@ void AEmberRunner::Hurt(float Amount)
     if(Perfect&&Trial.Has(EmberRun::Path::Shade,3))Health=FMath::Min(Trial.MaxHP(),Health+8.f);
     if(Actual<=0)return;
     Health=FMath::Max(0.f,Health-Actual);
-    DamageFlash=.28f;
+    LastThreat=SourceKind;LastDamage=Actual;
+    DamageBearing=(From-GetActorLocation()).Rotation().Yaw;
+    DamageFlash=.42f;
     auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>();
     G->Cue(Health<=0?TEXT("Fallen"):TEXT("Hurt"));
     if(Health<=0){bFallen=true;G->HandleMenu(EmberFlow::Command::Finish);}
@@ -221,6 +231,21 @@ AEmberWraith::AEmberWraith()
     Shape=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Shape"));
     Shape->SetupAttachment(Body);
     Shape->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Torso=CreateDefaultSubobject<UBoxComponent>(TEXT("Torso"));
+    WeakPoint=CreateDefaultSubobject<USphereComponent>(TEXT("WeakPoint"));
+    auto ConfigureZone=[this](UPrimitiveComponent* Zone){
+        Zone->SetupAttachment(Shape);
+        Zone->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Zone->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Zone->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Zone->SetGenerateOverlapEvents(false);
+        Zone->SetCanEverAffectNavigation(false);
+    };
+    ConfigureZone(Torso);ConfigureZone(WeakPoint);
+    Eye=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("EmberEye"));
+    Eye->SetupAttachment(WeakPoint);
+    Eye->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Eye->SetCastShadow(false);
 }
 void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
 {
@@ -238,6 +263,18 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
             P.Z+=HalfHeight-70.f;
             SetActorLocation(P);
             Body->SetCapsuleHalfHeight(HalfHeight);
+            // Gameplay uses a capsule. Aim queries follow the animated mesh in local space.
+            Body->SetCollisionResponseToChannel(ECC_Visibility,ECR_Ignore);
+            Torso->SetRelativeLocation(B.Origin);
+            Torso->SetBoxExtent(B.BoxExtent*FVector(.78,.78,.96));
+            Torso->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+            const float Elevation[]={.42f,.08f,.14f,.38f,0.f};
+            const float Radius=FMath::Min(18.f,TargetHeight*.135f)/Size;
+            WeakPoint->SetRelativeLocation(B.Origin+FVector(B.BoxExtent.X,0,B.BoxExtent.Z*Elevation[KindId]));
+            WeakPoint->SetSphereRadius(Radius);
+            WeakPoint->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+            Eye->SetStaticMesh(EngineMesh(TEXT("Sphere")));
+            Eye->SetRelativeScale3D(FVector(.65,1,.69)*(Radius/50.f));
         }
         Shape->SetRelativeScale3D(FVector(Size));
         Shape->SetRelativeLocation(FVector(-B.Origin.X*Size,-B.Origin.Y*Size,
@@ -251,6 +288,9 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
     Durability=EmberEnemyRules::Get(KindId).Health;Attack.Reset();HitFlash=DeathLeft=0.f;bDying=false;
     // Rendering benchmark preserves its original three static meshes and allocates no combat effects.
     if(bEffects){
+        if(auto* Mode=GetWorld()->GetAuthGameMode<AEmberArenaMode>())
+            Durability*=EmberPressure::Vitality(Mode->Age);
+        Side=GetUniqueID()%2?1.f:-1.f;
         Stride=float(GetUniqueID()%100)*.0628f;
         BuildEffects();
     }
@@ -262,6 +302,7 @@ void AEmberWraith::BuildEffects()
     UStaticMesh* Marker=EngineMesh(TEXT("Cube"));if(!Marker)return;
     if(auto* Ink=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance")))
         MarkInk=UMaterialInstanceDynamic::Create(Ink,this);
+    if(MarkInk)Eye->SetMaterial(0,MarkInk);
     // Four reused mesh marks serve as warning, impact flash and fragments.
     // They never collide, cast shadows, allocate in Tick, or add lights.
     for(int32 I=0;I<4;++I){
@@ -281,6 +322,10 @@ void AEmberWraith::MoveSwept(const FVector& Delta)
     const float Radius=FVector2D(To.X,To.Y).Size(),Limit=SafeRadius-70.f;
     if(Radius>Limit){To.X*=Limit/Radius;To.Y*=Limit/Radius;}
     FHitResult Hit;AddActorWorldOffset(To-P,true,&Hit);
+    if(Hit.bBlockingHit&&Detour<=0&&Attack.State==EmberEnemyRules::Phase::Pursuit){
+        Side=FVector::CrossProduct(GetActorForwardVector(),Hit.Normal).Z>=0?1.f:-1.f;
+        Detour=.42f;
+    }
 }
 void AEmberWraith::StartTell(AEmberRunner* Target)
 {
@@ -300,13 +345,15 @@ void AEmberWraith::ApplyImpact(AEmberRunner* Target,const FVector& Center)
 {
     if(!Target||Target->Health<=0)return;
     const auto S=EmberEnemyRules::Get(KindId);const FVector P=Target->GetActorLocation();
-    if(EmberEnemyRules::Within((P-Center).SizeSquared2D(),P.Z-Center.Z,S.ImpactRadius,S.Vertical)&&Attack.ConsumeImpact())Target->Hurt(S.Damage);
+    if(EmberEnemyRules::Within((P-Center).SizeSquared2D(),P.Z-Center.Z,S.ImpactRadius,S.Vertical)&&Attack.ConsumeImpact())Target->Hurt(S.Damage,KindId,GetActorLocation());
 }
 void AEmberWraith::BeginDeath()
 {
     if(bDying)return;
     const FVector P=GetActorLocation();
     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Shatter"),&P,.8f);
+    WeakPoint->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Torso->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     bDying=true;DeathLeft=.42f;HitFlash=0.f;Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 void AEmberWraith::UpdateEffects(float Dt)
@@ -343,11 +390,11 @@ void AEmberWraith::UpdateEffects(float Dt)
         FVector Loc=P,Scale(.11f);FRotator Rot(0,45.f+I*90.f,0);
         // Reuse the four tell components as facial runes between attacks.
         if(bCrest){
-            const float Side=I%2?1.f:-1.f;
+            const float RuneSide=I%2?1.f:-1.f;
             const float Front[]={48,54,60,54,51};
-            FVector Offset(Front[KindId],Side*16,Body->GetScaledCapsuleHalfHeight()*.26f);
+            FVector Offset(Front[KindId],RuneSide*16,Body->GetScaledCapsuleHalfHeight()*.26f);
             FVector Dimensions(.07f,.19f,.047f);
-            FRotator Twist(0,0,Side*16);
+            FRotator Twist(0,0,RuneSide*16);
             if(KindId==2||KindId==4){
                 const float Orbit=A+Stride*(KindId==2?.4f:-.25f);
                 const float Radius=KindId==2?94.f:72.f;
@@ -355,10 +402,10 @@ void AEmberWraith::UpdateEffects(float Dt)
                 Dimensions=FVector(.055f,.065f,.24f);
                 Twist=FRotator(0,0,Orbit*180.f/PI);
             }else if(I>=2){
-                Offset=FVector(8,Side*39,Body->GetScaledCapsuleHalfHeight()*.89f);
+                Offset=FVector(8,RuneSide*39,Body->GetScaledCapsuleHalfHeight()*.89f);
                 Dimensions=FVector(.08f,.095f,KindId==3?.48f:.28f);
-                Twist=FRotator(-22,0,Side*23);
-                if(KindId==1){Offset=FVector(50,Side*19,-10);Dimensions.Z=.25f;}
+                Twist=FRotator(-22,0,RuneSide*23);
+                if(KindId==1){Offset=FVector(50,RuneSide*19,-10);Dimensions.Z=.25f;}
             }
             Offset.Z+=4.f*FMath::Sin(Stride);
             C->SetRelativeLocationAndRotation(Offset,Twist);
@@ -387,14 +434,33 @@ void AEmberWraith::Tick(float Dt)
     auto* Target=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Target||Target->Health<=0)return;
     const auto S=Get(KindId);
+    if(!PushLeft.IsNearlyZero()){
+        const FVector Delta=PushLeft*(1.f-FMath::Exp(-20.f*Dt));
+        if(Attack.State==Phase::Pursuit||Attack.State==Phase::Recovery)MoveSwept(Delta);
+        PushLeft-=Delta;
+    }
     FVector D=Target->GetActorLocation()-GetActorLocation();const float Z=D.Z;D.Z=0;
     const float Distance=D.Size();
     if(Attack.State==Phase::Pursuit){
         const FVector Dir=D.GetSafeNormal();
-        if(Distance> S.StopRange)MoveSwept(Dir*FMath::Min(Distance-S.StopRange,S.Speed*Dt));
-        else if(KindId==2&&Distance<450.f)MoveSwept(-Dir*FMath::Min(450.f-Distance,S.Speed*Dt*.65f));
+        const float Speed=S.Speed*EmberPressure::Pursuit(G->Age);
+        const bool Ranged=KindId==2||KindId==3;
+        const FVector Tangent(-Dir.Y,Dir.X,0);
+        const float Lead=EmberPressure::Ramp(G->Age,12,65)*(KindId==1?.46f:.23f);
+        const float Flank=EmberPressure::Ramp(Distance,S.Trigger,530.f)*
+            EmberPressure::Ramp(G->Age,9,24)*(KindId==4?.7f:KindId==0?.36f:.2f);
+        const FVector Predict=Target->GetVelocity().GetClampedToMaxSize2D(780.f)*Lead;
+        FVector Approach=(D+Predict+Tangent*(Side*Distance*Flank)).GetSafeNormal2D();
+        if(Detour>0){
+            Detour=FMath::Max(0.f,Detour-Dt);
+            Approach=(Dir*.27f+Tangent*Side).GetSafeNormal2D();
+        }
+        if(Distance>S.StopRange)MoveSwept(Approach*FMath::Min(Distance-S.StopRange,Speed*Dt));
+        else if(KindId==2&&Distance<450.f)MoveSwept(-Dir*FMath::Min(450.f-Distance,Speed*Dt*.65f));
+        else if(Ranged)MoveSwept(Tangent*(Side*Speed*Dt*.42f));
         if(!Dir.IsNearlyZero())SetActorRotation(Dir.Rotation());
-        if(Within((Target->GetActorLocation()-GetActorLocation()).SizeSquared2D(),Z,S.Trigger,S.Vertical))StartTell(Target);
+        if(Within((Target->GetActorLocation()-GetActorLocation()).SizeSquared2D(),Z,S.Trigger,S.Vertical)
+            &&G->ReserveAttack(Ranged))StartTell(Target);
     }else{
         const Transition Event=Attack.Advance(Dt,S);
         if(Event==Transition::Released&&KindId!=1){ApplyImpact(Target,WarningCenter);if(S.SelfDestruct){BeginDeath();UpdateEffects(Dt);return;}}
@@ -402,9 +468,14 @@ void AEmberWraith::Tick(float Dt)
     }
     UpdateEffects(Dt);
 }
-void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power)
+bool AEmberWraith::IsWeakPoint(const FHitResult& Hit)const
+{
+    return Hit.GetComponent()==WeakPoint.Get();
+}
+void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force)
 {
     auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>();if(!G||!G->CanPlay()||bDying)return;
+    PushLeft=(PushLeft+Force).GetClampedToMaxSize(95.f);
     Durability-=Power;
     if(Source)Durability=Source->Trial.Execute(Durability);
     HitFlash=.15f;
@@ -560,6 +631,8 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     if(SmokeStage==1&&Age>=2.f){
         for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){SmokeEnemy=*It;break;}
         if(!SmokeEnemy.IsValid()||ActiveWraiths<1)return Fail(TEXT("spawn"));
+        if(!Runner->GetController())return Fail(TEXT("missing controller"));
+        Runner->GetController()->SetControlRotation((SmokeEnemy->GetActorLocation()-Runner->Eyes->GetComponentLocation()).Rotation());
         if(!Runner->ShootForSmoke())return Fail(TEXT("projectile pool"));
         SmokePosition=SmokeEnemy->GetActorLocation();SmokeAge=Age;HandleMenu(Command::Escape);
         if(Flow.Page!=Screen::Paused)return Fail(TEXT("pause"));

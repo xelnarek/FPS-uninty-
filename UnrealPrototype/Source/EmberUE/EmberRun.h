@@ -9,6 +9,13 @@ constexpr Spell Weapon(Focus Form){
     return Form==Focus::Star?Spell{5,5350,.68f,2.4f,4.f}:
         Form==Focus::Lance?Spell{1,10500,2.25f,2.1f,6.f}:Spell{1,6400,1.f,1.f,5.f};
 }
+constexpr float Recoil(Focus F){return F==Focus::Lance?1.65f:F==Focus::Star?1.23f:.72f;}
+constexpr float Push(Focus F){return F==Focus::Lance?76.f:F==Focus::Star?16.f:35.f;}
+constexpr float Splash(float Distance,bool Direct){
+    return Direct||Distance<0||Distance>=220?0.f:.65f*(1.f-Distance/220.f);
+}
+constexpr bool CanPierce(Focus F,bool AlreadyPierced){return F==Focus::Lance&&!AlreadyPierced;}
+constexpr float Strike(float Power,bool Weak){return Power*(Weak?1.75f:1.f);}
 constexpr float Spread(int I,int Count){return (I-.5f*(Count-1))*4.5f;}
 enum class Path { Blood, Abyss, Shade };
 constexpr int Branches=3, Depth=3;

@@ -5,7 +5,7 @@ constexpr bool Flow(){
     if(S.Page!=Screen::Main||S.CanSimulate()||MenuCount(S.Page)!=3)return false;
     if(S.Apply(Command::Resume)!=Effect::None||S.Page!=Screen::Main)return false;
     if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Main)return false;
-    if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=9)return false;
+    if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=10)return false;
     if(S.Apply(Command::Quality)!=Effect::Quality||S.Apply(Command::Sensitivity)!=Effect::Sensitivity)return false;
     if(S.Apply(Command::Start)!=Effect::None||S.Page!=Screen::Settings)return false;
     if(S.Apply(Command::Back)!=Effect::None||S.Page!=Screen::Main)return false;
@@ -40,7 +40,7 @@ constexpr bool Navigation(){
     State S;
     S.Move(-1);if(S.Selected!=MenuCount(Screen::Main)-1||S.Current()!=Command::Quit)return false;
     S.Move(1);if(S.Selected!=0||S.Current()!=Command::Start)return false;
-    S.Apply(Command::Settings);S.Move(8);if(S.Current()!=Command::Back)return false;
+    S.Apply(Command::Settings);S.Move(9);if(S.Current()!=Command::Back)return false;
     S.Apply(S.Current());return S.Page==Screen::Main;
 }
 constexpr bool Layout(){

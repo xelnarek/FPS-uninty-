@@ -16,6 +16,12 @@ Warden starts with 125 life. Seer trades durability (80) for 1.4 base damage. Re
 
 Q cycles the three authored weapons. LMB fires pooled bolts with swept collisions. The orb splashes within 2.2 m without duplicating direct damage. The lance pierces the first enemy and hits up to two. The star casts five shards across an 18-degree fan. Projectiles retain their form when the player switches weapons. F or left Ctrl spends a 3.65 m dash over 0.18 s. Evading an attack grants a 1.7 s riposte and removes dread. At 75 dread incoming damage grows by 25%. Taking damage increases dread, killing reduces it. Five kills in a chain with gaps below 2.8 s grant 25% extra power. Oracle and BellPriest award two echoes, others one. On reaching the goal, the action freezes for a choice of three distinct gifts drawn from six. The next goal costs two more echoes. Upgrades last one run.
 
+## Enemy pressure and aim
+
+The early spawn interval is 2.45 seconds. Enemies gradually accelerate, gain durability and lead moving targets during pursuit. Close and ranged attackers reserve separate telegraph slots. A blocked actor takes a short lateral step before resuming pursuit. Windup keeps its original locked direction and timing. Attack cues and glancing hit reactions must remain readable at high density.
+
+Capsules constrain movement. Separate animated torso boxes and emissive weak-point spheres block visibility sweeps. Direct weak-point hits deal 1.75 times damage. Knockback applies in pursuit and recovery, preserving committed attacks. The red arc points to the last attacker. The results panel identifies the final blow.
+
 ## Skill tree
 
 Press Tab during a run to pause and open three branches. Each even level through 18 grants one point, independent of the random pact choice. Pick sequential tiers using left/right and Enter or the mouse. Tab or Escape returns to combat. Retry clears the tree.
@@ -49,4 +55,4 @@ Native visual or behavioral acceptance is not established by a compile-only sour
 
 ## Display settings
 
-Use left/right or up/down for menu and card selection. The resolution selector cycles supported display modes at the desktop aspect ratio up to native resolution. Reconfirm in 15 seconds or the previous mode returns. The TSR input scale cycles 67/75/85/100 within the engine range. Ultra uses full-resolution Lumen reflections and 200% TSR history, which increases VRAM cost. Select quality before fine-tuning the resolution scale. High is the starting profile for measurements on a 6 GiB card. The [NVIDIA UE 5.9 DLSS beta](https://developer.nvidia.com/rtx/dlss/get-started) is restricted to Preview 2 and is not required.
+Fresh settings request native desktop resolution, Ultra (Epic level 3), and TSR 100%. Settings offer 100%, 110% or 120% combat time dilation. Use left/right or up/down for menu and card selection. The resolution selector cycles supported display modes at the desktop aspect ratio up to native resolution. Reconfirm in 15 seconds or the previous mode returns. The TSR input scale cycles 67/75/85/100 within the engine range. Ultra uses full-resolution Lumen reflections and 200% TSR history, which increases VRAM cost. Select quality before fine-tuning the resolution scale. High is the starting profile for measurements on a 6 GiB card. The [NVIDIA UE 5.9 DLSS beta](https://developer.nvidia.com/rtx/dlss/get-started) is restricted to Preview 2 and is not required.

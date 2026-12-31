@@ -6,11 +6,11 @@
 namespace EmberFlow
 {
 enum class Screen { Intro, Main, Calling, Draft, Talents, Running, Paused, Results, Settings, Benchmark };
-enum class Command { None, Start, Choose, LevelUp, Tree, Resume, Retry, Settings, MainMenu, Quit, Back, Escape, Finish, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale };
-enum class Effect { None, Learn, AcceptGift, ResetRun, ResetMenu, RecordResult, Quit, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale };
+enum class Command { None, Start, Choose, LevelUp, Tree, Resume, Retry, Settings, MainMenu, Quit, Back, Escape, Finish, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo };
+enum class Effect { None, Learn, AcceptGift, ResetRun, ResetMenu, RecordResult, Quit, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo };
 
 constexpr int MenuCount(Screen P){
-    return P==Screen::Calling||P==Screen::Talents||P==Screen::Draft?3:P==Screen::Main?3:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?9:0;
+    return P==Screen::Calling||P==Screen::Talents||P==Screen::Draft?3:P==Screen::Main?3:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?10:0;
 }
 constexpr Command Item(Screen P,int I){
     if(I<0||I>=MenuCount(P))return Command::None;
@@ -19,7 +19,7 @@ constexpr Command Item(Screen P,int I){
         case Screen::Main: return I==0?Command::Start:I==1?Command::Settings:Command::Quit;
         case Screen::Paused: return I==0?Command::Resume:I==1?Command::Retry:I==2?Command::Settings:Command::MainMenu;
         case Screen::Results:return I==0?Command::Retry:I==1?Command::MainMenu:Command::Settings;
-        case Screen::Settings:return I==0?Command::Quality:I==1?Command::Sensitivity:I==2?Command::Fov:I==3?Command::FrameCap:I==4?Command::VSync:I==5?Command::Volume:I==6?Command::Resolution:I==7?Command::RenderScale:Command::Back;
+        case Screen::Settings:return I==0?Command::Quality:I==1?Command::Sensitivity:I==2?Command::Fov:I==3?Command::FrameCap:I==4?Command::VSync:I==5?Command::Volume:I==6?Command::Resolution:I==7?Command::RenderScale:I==8?Command::Tempo:Command::Back;
         default:return Command::None;
     }
 }
@@ -98,6 +98,7 @@ struct State
                 case Command::Volume:return Effect::Volume;
                 case Command::Resolution:return Effect::Resolution;
                 case Command::RenderScale:return Effect::RenderScale;
+                case Command::Tempo:return Effect::Tempo;
                 default:break;
             }
         }
@@ -124,7 +125,7 @@ struct Viewport{
 constexpr Rect MenuRect(Screen P,int Index){
     if(P==Screen::Calling||P==Screen::Talents||P==Screen::Draft)return {54.f+Index*292.f,148.f,268.f,265.f};
     if(P==Screen::Main)return {68.f,232.f+Index*58.f,310.f,45.f};
-    if(P==Screen::Settings)return {56.f,141.f+Index*36.f,368.f,32.f};
+    if(P==Screen::Settings)return {56.f,141.f+Index*32.f,368.f,29.f};
     return {56.f,178.f+Index*56.f,368.f,48.f};
 }
 constexpr int Hit(Screen P,Viewport V,float MouseX,float MouseY){

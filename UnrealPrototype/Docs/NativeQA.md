@@ -33,7 +33,7 @@ Launch a normal Development game with `-EmberProfile` for separate ten-second co
 
 Launch the imported map using Unreal Editor standalone game (not the synthetic smoke). Confirm:
 - menuInput: main menu mouse/keyboard, start, pause/resume, retry, results, close; verify ultrawide mouse hit targets.
-- combatReadability: all five enemy types after the documented time gates; distinguish telegraphs, avoid attacks, all three weapon impacts and death FX, no invisible collisions.
+- combatReadability: all five enemy types after the documented time gates; distinguish telegraphs, avoid attacks, all three weapon impacts and death FX, verify weak-point damage, single credit for piercing and blast hits, last attacker and directional damage, no invisible collisions.
 - arenaBoundary: test all eight movement directions at the edge, jump and landing, no falling off.
 - materials: inspect all imported meshes, floor/arches/bronze at a distance, valid ORM linear sRGB off/mask compression, albedo color sRGB on, normal map correct handedness, no missing textures.
 - settings: quality, FOV, mouse sensitivity, frame cap and vsync changes actually work and persist.

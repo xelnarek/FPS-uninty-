@@ -42,6 +42,9 @@ int main(){
     assert(B.Power()>1&&B.BoltSpeed()>1&&B.Execute(.75f)==0&&B.Execute(.76f)>0);
     assert(B.StartStep()&&B.DamageTaken(5)==0&&B.Riposte==3);
     using namespace EmberPressure;
+    Director DirectorTest;
+    assert(DirectorTest.Reserve(10,false)&&!DirectorTest.Reserve(10,false)&&DirectorTest.Reserve(10,true));
+    assert(!DirectorTest.Reserve(10.3f,false)&&DirectorTest.Reserve(11,false));
     for(int I=0;I<7200;++I){
         float S=I*.1f;
         assert(Floor(S)<=HordeCap(S)&&Release(S,0)<=SpawnInterval(S));
@@ -56,3 +59,7 @@ static_assert(Weapon(Focus::Orb).Count==1 && Weapon(Focus::Star).Count==5);
 static_assert(Weapon(Focus::Lance).Speed>Weapon(Focus::Orb).Speed);
 static_assert(Spread(0,5)==-Spread(4,5) && Spread(2,5)==0 && Spread(0,1)==0);
 static_assert(Weapon(Focus::Lance).Damage>Weapon(Focus::Orb).Damage);
+static_assert(Splash(0,true)==0 && Splash(220,false)==0 && Splash(10,false)>Splash(100,false));
+static_assert(CanPierce(Focus::Lance,false)&&!CanPierce(Focus::Lance,true)&&!CanPierce(Focus::Star,false));
+static_assert(Strike(2,true)==3.5f&&Strike(2,false)==2.f);
+static_assert(Push(Focus::Lance)>Push(Focus::Orb)&&Recoil(Focus::Star)>Recoil(Focus::Orb));

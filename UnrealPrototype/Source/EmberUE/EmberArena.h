@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "EmberFlow.h"
 #include "EmberRun.h"
+#include "EmberPressure.h"
 #include "EmberEnemyRules.h"
 #include "EmberArena.generated.h"
 
@@ -14,6 +15,13 @@ class UStaticMeshComponent;
 class UStaticMesh;
 class UInstancedStaticMeshComponent;
 class UCapsuleComponent;
+class UBoxComponent;
+class USphereComponent;
+struct FEmberSpark
+{
+    FVector Start=FVector::ZeroVector,Velocity=FVector::ZeroVector;
+    float Age=0,Duration=0;
+};
 class UMaterialInstanceDynamic;
 class USoundWave;
 class USoundAttenuation;
@@ -36,7 +44,9 @@ public:
     virtual void BeginPlay() override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void Tick(float DeltaSeconds) override;
-    void Hurt(float Amount);
+    void Hurt(float Amount,int32 SourceKind=-1,const FVector& From=FVector::ZeroVector);
+    int32 LastThreat=-1;
+    float LastDamage=0,DamageBearing=0;
     void SetFlowActive(bool bActive);
     void ResetRunState();
     void ApplyControlSettings(float Sensitivity,float Fov);
@@ -46,7 +56,7 @@ public:
     EmberRun::Focus Form=EmberRun::Focus::Orb;
     void SetIntroCamera(float Progress);
     void Reward(int32 Kind);
-    float HitMarker=0.f, DamageFlash=0.f;
+    float HitMarker=0.f, CriticalMarker=0.f, DamageFlash=0.f;
     bool ShootForSmoke();
     bool HasBolt() const;
 private:
@@ -67,6 +77,13 @@ private:
     void RiftStep();
     void TickBolts(float Dt);
     void SetupMagic();
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Sparks;
+    static constexpr int32 SparkCount=48;
+    FEmberSpark Particles[SparkCount];
+    int32 SparkIndex=0;
+    float Kickback=0,BaseFov=95.f;
+    void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed);
+    void TickSparks(float Dt);
     float NextPulse=0.f, GlowUntil=0.f;
     bool bFallen=false; bool bPulseHeld=false; bool bFlowActive=true;
     float MouseSensitivity=1.f;
@@ -90,15 +107,20 @@ public:
     AEmberWraith();
     virtual void Tick(float DeltaSeconds) override;
     void Configure(UStaticMesh* Mesh,int32 Kind,bool bEffects=true);
-    void ReceivePulse(AEmberRunner* Source,float Power);
+    void ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force);
+    bool IsWeakPoint(const FHitResult& Hit)const;
 private:
     UPROPERTY() TObjectPtr<UCapsuleComponent> Body;
+    UPROPERTY() TObjectPtr<UBoxComponent> Torso;
+    UPROPERTY() TObjectPtr<USphereComponent> WeakPoint;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Eye;
+    FVector PushLeft=FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Shape;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Marks;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MarkInk;
     EmberEnemyRules::AttackClock Attack;
     int32 KindId=0, LastMarkStyle=-1;
-    float Stride=0.f;
+    float Stride=0.f,Side=1.f,Detour=0.f;
     float Durability=3.f, HitFlash=0.f, DeathLeft=0.f;
     bool bDying=false;
     FVector RestLocation=FVector::ZeroVector, RestScale=FVector::OneVector;
@@ -129,6 +151,7 @@ public:
     bool bBenchmarkBuilt=false;
     const EmberFlow::State& GetFlow()const{return Flow;}
     const EmberFlow::SessionBest& GetBest()const{return Best;}
+    bool ReserveAttack(bool Ranged){return Director.Reserve(Age,Ranged);}
     bool CanPlay()const{return Flow.CanSimulate();}
     void MenuNavigate(int32 Direction);
     void MenuConfirm();
@@ -158,6 +181,8 @@ private:
     void ApplyFlowInput(AEmberRunner* Runner);
     void ResetArenaRun(AEmberRunner* Runner);
     void LoadControls(); void SaveControls()const;
+    EmberPressure::Director Director;
+    float Tempo=1.f;
     float NextSpawn=1.f;
     int32 SpawnNumber=0;
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> EnemyMeshes;

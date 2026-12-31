@@ -1,6 +1,7 @@
 #include "EmberArena.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -19,6 +20,19 @@ void AEmberRunner::SetupMagic()
         if(Ink)Ink->SetVectorParameterValue(TEXT("Color"),Tint);
         Flames.Add(Ink);
     }
+    Sparks=NewObject<UInstancedStaticMeshComponent>(this);
+    AddInstanceComponent(Sparks);
+    Sparks->SetupAttachment(GetRootComponent());
+    Sparks->SetAbsolute(true,true,true);
+    Sparks->SetMobility(EComponentMobility::Movable);
+    Sparks->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone")));
+    Sparks->SetCastShadow(false);
+    Sparks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Sparks->SetCanEverAffectNavigation(false);
+    if(Material)Sparks->SetMaterial(0,Material);
+    Sparks->RegisterComponent();
+    const FTransform Hidden(FQuat::Identity,FVector::ZeroVector,FVector::ZeroVector);
+    for(int32 I=0;I<SparkCount;++I)Sparks->AddInstance(Hidden);
     // One core inside the gyroscope and a fixed pool of world-space projectile visuals.
     for(int32 I=0;I<=BoltCount;++I){
         auto* Part=NewObject<UStaticMeshComponent>(this);
@@ -35,6 +49,35 @@ void AEmberRunner::SetupMagic()
         if(I==0){Core=Part;Core->SetRelativeScale3D(FVector(.65f));}
         else BoltMeshes.Add(Part);
     }
+}
+
+void AEmberRunner::Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed)
+{
+    for(int32 I=0;I<Count;++I){
+        auto& Particle=Particles[SparkIndex];
+        SparkIndex=(SparkIndex+1)%SparkCount;
+        Particle.Start=Point;
+        Particle.Age=0;
+        Particle.Duration=FMath::FRandRange(.08f,.24f);
+        Particle.Velocity=FMath::VRandCone(Normal,1.3f)*FMath::FRandRange(.3f*Speed,Speed);
+    }
+}
+
+void AEmberRunner::TickSparks(float Dt)
+{
+    if(!Sparks)return;
+    bool Dirty=false;
+    for(int32 I=0;I<SparkCount;++I){
+        auto& P=Particles[I];
+        if(P.Age>=P.Duration)continue;
+        P.Age+=Dt;
+        const float Size=.022f*FMath::Max(0.f,1.f-P.Age/P.Duration);
+        const FVector Position=P.Start+P.Velocity*P.Age-FVector(0,0,490*P.Age*P.Age);
+        const FQuat Rotation=FQuat::FindBetweenNormals(FVector::UpVector,P.Velocity.GetSafeNormal());
+        Sparks->UpdateInstanceTransform(I,FTransform(Rotation,Position,FVector(Size,Size,Size*5)),false,false,true);
+        Dirty=true;
+    }
+    if(Dirty)Sparks->MarkRenderStateDirty();
 }
 
 void AEmberRunner::Equip(EmberRun::Focus Next)
@@ -99,7 +142,9 @@ void AEmberRunner::Pulse()
     if(Available<Spec.Count)return;
     NextPulse=Mode->Age+Trial.Interval()*Spec.Delay;
     GlowUntil=Mode->Age+.09f;
-    PulseGlow->SetIntensity(750.f);
+    Kickback=EmberRun::Recoil(Form);
+    PulseGlow->SetIntensity(800.f*Kickback);
+    Burst(Relic->GetComponentLocation(),Eyes->GetForwardVector(),Form==EmberRun::Focus::Star?9:5,285.f);
     const TCHAR* Casts[]={TEXT("Cast"),TEXT("Pierce"),TEXT("Scatter")};
     Mode->Cue(FName(Casts[int32(Form)]),nullptr,.48f);
     int32 Shot=0;
@@ -153,13 +198,20 @@ void AEmberRunner::TickBolts(float Dt)
                 break;
             }
             const FVector Point=Hit.Location;
+            Burst(Point,Hit.ImpactNormal.GetSafeNormal(),Lance?12:Orb?8:4,Lance?740.f:490.f);
             const TCHAR* Hits[]={TEXT("Impact"),TEXT("LanceHit"),TEXT("StarHit")};
             GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(FName(Hits[int32(Bolt.Form)]),&Point,Orb||Lance?.53f:.22f);
             auto* Enemy=Cast<AEmberWraith>(Hit.GetActor());
             if(Enemy){
                 HitMarker=.14f;
-                Enemy->ReceivePulse(this,Bolt.Power);
-                if(Lance&&Bolt.Pierced.IsExplicitlyNull()&&CanRun()){
+                const bool Weak=Enemy->IsWeakPoint(Hit);
+                if(Weak){
+                    CriticalMarker=.22f;
+                    GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Select"),nullptr,.65f);
+                }
+                Enemy->ReceivePulse(this,EmberRun::Strike(Bolt.Power,Weak),
+                    Bolt.Direction.GetSafeNormal2D()*EmberRun::Push(Bolt.Form));
+                if(EmberRun::CanPierce(Bolt.Form,!Bolt.Pierced.IsExplicitlyNull())&&CanRun()){
                     Bolt.Pierced=Enemy;
                     Params.AddIgnoredActor(Enemy);
                     Bolt.Position=Point;
@@ -171,9 +223,9 @@ void AEmberRunner::TickBolts(float Dt)
             Part->SetWorldScale3D(FVector(.24f));
             if(Orb){
                 for(TActorIterator<AEmberWraith> It(GetWorld());It&&CanRun();++It){
-                    if(*It==Enemy)continue;
-                    const float Distance=FVector::Dist(It->GetActorLocation(),Point);
-                    if(Distance<220)It->ReceivePulse(this,Bolt.Power*.65f*(1.f-Distance/220.f));
+                    const FVector Delta=It->GetActorLocation()-Point;
+                    const float Splash=EmberRun::Splash(Delta.Size(),*It==Enemy);
+                    if(Splash>0)It->ReceivePulse(this,Bolt.Power*Splash,Delta.GetSafeNormal2D()*Splash*48.f);
                 }
             }
             break;

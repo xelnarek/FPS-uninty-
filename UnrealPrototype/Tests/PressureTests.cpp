@@ -13,3 +13,7 @@ constexpr bool Check(int Start, int End){
     return true;
 }
 static_assert(Check(0,1000));static_assert(Check(1000,2000));static_assert(Check(2000,3000));static_assert(Check(3000,4000));static_assert(Check(4000,5000));static_assert(Check(5000,6000));static_assert(Check(6000,7200));
+static_assert(Pursuit(0)<Pursuit(90)&&Pursuit(90)<Pursuit(360)&&Pursuit(360)==Pursuit(720));
+static_assert(Vitality(0)==1&&Vitality(480)>1.8f&&Vitality(900)==Vitality(480));
+static_assert(TellGap(0,false)>TellGap(300,false)&&TellGap(300,false)>.1f);
+static_assert(Release(5,0)>2.f&&Release(400,0)<.5f);
