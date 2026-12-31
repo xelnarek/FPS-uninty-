@@ -87,7 +87,8 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
     Form=Next;
     const bool Bow=IsJoanna()&&Crossbow;
     Relic->SetStaticMesh(Bow?Crossbow.Get():Weapons[Slot].Get());
-    Relic->SetRelativeScale3D(FVector(Bow?.52f:Slot==1?.17f:.12f));
+    const bool ForgedBow=Bow&&Crossbow->GetName()==TEXT("SM_DarkCrossbowForge");
+    Relic->SetRelativeScale3D(FVector(Bow?(ForgedBow?.36f:.52f):Slot==1?.17f:.12f));
     Core->SetRelativeLocation(Bow?FVector(28,0,8):FVector::ZeroVector);
     Core->SetRelativeScale3D(FVector(Bow?.1f:.63f));
     if(Flames[Slot])Core->SetMaterial(0,Flames[Slot]);

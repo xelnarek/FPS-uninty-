@@ -16,14 +16,14 @@ project = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 generated = os.path.join(project, "GeneratedImport")
 with open(os.path.join(generated, "manifest.json"), encoding="utf-8") as handle:
     entries = json.load(handle)
-expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb", "SM_Lance", "SM_Star", "SM_Joanna", "SM_Kluska", "SM_DarkCrossbow"}
+expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb", "SM_Lance", "SM_Star", "SM_Joanna", "SM_Kluska", "SM_DarkCrossbow", "SM_CinderGolem", "SM_AshWisp", "SM_DarkCrossbowForge", "SM_OrbFocusMk2", "SM_LanceFocusMk2", "SM_StarFocusMk2", "SM_AbyssGate", "SM_AbyssObelisk", "SM_AbyssBrazier", "SM_AbyssReliquary", "SM_AbyssRubble"}
 if len(entries) != len(expected) or {e["name"] for e in entries} != expected:
-    raise RuntimeError("Manifest must contain all 16 unique Ember assets")
+    raise RuntimeError("Manifest must contain all 27 original and Blender-authored Ember assets")
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
 library = unreal.EditorAssetLibrary
 subsystem = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
-architecture = {"SM_RivenColumn", "SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches"}
+architecture = {"SM_RivenColumn", "SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_AbyssGate", "SM_AbyssObelisk", "SM_AbyssBrazier", "SM_AbyssReliquary", "SM_AbyssRubble"}
 editing = unreal.MaterialEditingLibrary
 
 

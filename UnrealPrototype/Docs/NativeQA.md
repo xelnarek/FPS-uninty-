@@ -6,7 +6,7 @@ This procedure is source readiness, not evidence that the game has already compi
 
 Leave the editor and workers running. From this revision, `node Tools/check-logs.mjs` scans project logs, QA run logs and the current user's UBT log read-only. Pass explicit log paths when the running copy is elsewhere or to isolate one attempt. A progress marker is not a pass. Exit 1 indicates error signals, 2 indicates unavailable inputs. The first ten findings per log include line numbers. Check timestamps because older runs may also be present.
 
-Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (35 bindings including Focus albedo, normal and AO). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
+Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (74 bindings including all Blender expansion albedo, normal and ORM maps). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
 
 ## Commands (explicit execution required)
 
@@ -21,9 +21,9 @@ If you have the full original Unity asset checkout, pass -UnityRoot with that ro
     pwsh -File Tools\NativeQA.ps1 -Stage Smoke -RunId first-win64 -Execute
     pwsh -File Tools\NativeQA.ps1 -Stage Benchmark -RunId first-win64 -Execute -ResX 1920 -ResY 1080 -ScreenPercentage 75
 
-Import runs the documented full-editor Python invocation with UnrealEditor-Cmd.exe -ExecutePythonScript=...; it is not assumed to be a headless commandlet because the script uses a loaded level and Editor asset systems. If this import fails, open the compiled project normally, use File > Execute Python Script and select Content/Python/import_ember.py. Inspect the error log and rerun the scripted Import stage in a fresh RunId after confirming all 16 assets and map saved. The importer refuses stale generated assets; do not delete user content to bypass that gate. Use a fresh project copy if necessary.
+Import runs the documented full-editor Python invocation with UnrealEditor-Cmd.exe -ExecutePythonScript=...; it is not assumed to be a headless commandlet because the script uses a loaded level and Editor asset systems. If this import fails, open the compiled project normally, use File > Execute Python Script and select Content/Python/import_ember.py. Inspect the error log and rerun the scripted Import stage in a fresh RunId after confirming all 27 assets and map saved. The importer refuses stale generated assets; do not delete user content to bypass that gate. Use a fresh project copy if necessary.
 
-The Development-only -EmberSmoke flow checks intro skip, class selection, a spawned knight, suspended enemy and projectile during pause, resume, a swept projectile kill, three additional test rewards to reach the draft, a pact and skill point, real Hurt() results, reset, respawn, directional light priorities, rim clamp and outward braking, fall recovery, aimed LMB fire and death removal. It exits itself and emits EMBER NATIVE SMOKE PASS or FAIL. Art markers must separately say READY for environment and all five enemy meshes. This is not a screenshot check nor substitute for actual playtesting.
+The Development-only -EmberSmoke flow checks intro skip, class selection, a spawned knight, suspended enemy and projectile during pause, resume, a swept projectile kill, three additional test rewards to reach the draft, a pact and skill point, real Hurt() results, reset, respawn, directional light priorities, rim clamp and outward braking, fall recovery, aimed LMB fire and death removal. It exits itself and emits EMBER NATIVE SMOKE PASS or FAIL. Art markers must separately say READY for environment and all seven enemy meshes. This is not a screenshot check nor substitute for actual playtesting.
 
 Benchmark launches 22 then 48 original benchmark variants without enemy AI/effects, using fixed camera. It records wall-clock mean/p95/p99/FPS and samples process resident memory every half second after warmup. It checks renderer CVars, the actual viewport, screen percentage, vsync and frame cap. The test deliberately fails if resolution/settings do not match the request. This is a fixed rendering comparison, not live gameplay performance or GPU measurement; capture GPU utilization/VRAM with normal profiling tools separately. For High vs Ultra comparison use separately documented runs rather than comparing different settings silently.
 
@@ -33,7 +33,7 @@ Launch a normal Development game with `-EmberProfile` for separate ten-second co
 
 Launch the imported map using Unreal Editor standalone game (not the synthetic smoke). Confirm:
 - menuInput: main menu mouse/keyboard, start, pause/resume, retry, results, close; verify ultrawide mouse hit targets.
-- combatReadability: all five enemy types after the documented time gates; distinguish telegraphs, avoid attacks, all three weapon impacts and death FX, verify weak-point damage, single credit for piercing and blast hits, last attacker and directional damage, no invisible collisions.
+- combatReadability: all seven enemy types after the documented time gates; distinguish telegraphs, avoid attacks, all three weapon impacts and death FX, verify weak-point damage, single credit for piercing and blast hits, last attacker and directional damage, no invisible collisions.
 - arenaBoundary: test all eight movement directions at the edge, jump and landing, no falling off.
 - materials: inspect all imported meshes, floor/arches/bronze at a distance, valid ORM linear sRGB off/mask compression, albedo color sRGB on, normal map correct handedness, no missing textures.
 - settings: quality, FOV, mouse sensitivity, frame cap and vsync changes actually work and persist.
@@ -79,7 +79,7 @@ First run `pwsh -File Tools\NativeQA.ps1 -Stage VerifyPackage -RunId first-win64
 
 ZIP creation checks source, export, import and package digests, refuses overwrite and reads every compressed file back to compare SHA-256. The archive and zip.json are under Saved/EmberQA/<RunId>. ZIP omits optional .pdb copies and post-launch user Saved config; it includes SHA256SUMS.txt. The original package is preserved. To reuse a previously generated shader cache on the same installed engine, pass -SharedDdcPath to all native stages; it accepts only a verified existing D cache, rejects reparse points, and never modifies system-wide settings. Do not start a second editor/game while running native QA. The helper test `pwsh -File Tests/NativeQATests.ps1` uses temporary text files and does not launch Unreal.
 
-Latest Dark House integration adds SM_Joanna, SM_Kluska and SM_DarkCrossbow (16 imported meshes, 41 texture bindings). The optional Play stage runs actual uncooked game with -EmberProfile after successful native smoke. It does not record a passed manual gate by itself. Use actual measured High/Ultra output rather than claiming desktop-native Ultra FPS from the 75% High benchmark.
+Latest Dark House integration adds SM_Joanna, SM_Kluska and SM_DarkCrossbow (27 imported meshes, 74 texture bindings). The optional Play stage runs actual uncooked game with -EmberProfile after successful native smoke. It does not record a passed manual gate by itself. Use actual measured High/Ultra output rather than claiming desktop-native Ultra FPS from the 75% High benchmark.
 
 ### Explicit development preview with partial manual coverage
 
