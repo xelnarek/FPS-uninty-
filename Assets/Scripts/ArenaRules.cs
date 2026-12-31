@@ -583,9 +583,9 @@ namespace EmberArena
     // Run identity is immutable once play starts. Normal Survival preserves the original balance.
     public static class RunOptions
     {
-        public const int Survival=0,Rush=1,Daily=2,Expedition=3,ModeCount=4;public static int ClampMode(int value)=>Math.Max(0,Math.Min(ModeCount-1,value));
+        public const int Survival=0,Rush=1,Daily=2,Expedition=3,Campaign=4,ModeCount=5;public static int ClampMode(int value)=>Math.Max(0,Math.Min(ModeCount-1,value));
         public static int Clamp(int value)=>Math.Max(0,Math.Min(2,value));
-        public static string ModeName(int mode)=>new[]{"Przetrwanie","Rytuał Strażników","Szept dnia","Pielgrzymka"}[ClampMode(mode)];
+        public static string ModeName(int mode)=>new[]{"Przetrwanie","Rytuał Strażników","Szept dnia","Pielgrzymka","Kampania"}[ClampMode(mode)];
         public static string DifficultyName(int difficulty)=>new[]{"Normalny","Groza","Koszmar"}[Clamp(difficulty)];
         public static int ContactDamage(int damage,int difficulty)=>damage<=0?0:(int)Math.Min(int.MaxValue,Math.Round(damage*(difficulty==2?1.50: difficulty==1?1.25:1),MidpointRounding.AwayFromZero));
         public static float EnemyTempo(int difficulty)=>difficulty==2?1.17f:difficulty==1?1.08f:1f;
@@ -593,7 +593,7 @@ namespace EmberArena
         public static EnemyKind RushBoss(int defeated)=>defeated%4==3?EnemyKind.TideLord:defeated%2==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss;
         public static int DailySeed(int day)=>unchecked(day*1664525+1013904223);
         public static int Day(DateTime utc)=>utc.Year*10000+utc.Month*100+utc.Day;
-        public static string Description(int mode,int difficulty)=> (mode==Expedition?"Trzy akty, trzech bossów i fizyczne portale; wybierz schronienie lub ryzyko.":mode==Rush?"Powtarzający się rytuał: Strażnik i Wyrocznia.":mode==Daily?"Codzienny układ fal i darów (UTC).":"Klasyczna próba, pięć etapów i niekończące się fale.")+"\n"+(difficulty==2?"Obrażenia +50%, tempo +17%.":difficulty==1?"Obrażenia +25%, tempo +8%.":"Oryginalny balans walki.");
+        public static string Description(int mode,int difficulty)=> (mode==Campaign?"Dziewięć misji, trzy akty i 27 gwiazd. Wybierz odblokowaną misję.":mode==Expedition?"Trzy akty, trzech bossów i fizyczne portale; wybierz schronienie lub ryzyko.":mode==Rush?"Powtarzający się rytuał: Strażnik i Wyrocznia.":mode==Daily?"Codzienny układ fal i darów (UTC).":"Klasyczna próba, pięć etapów i niekończące się fale.")+"\n"+(difficulty==2?"Obrażenia +50%, tempo +17%.":difficulty==1?"Obrażenia +25%, tempo +8%.":"Oryginalny balans walki.");
     }
     // V3 baseline classes, with the original Wanderer retained for old saves and scores.
     public static class HeroRules
@@ -690,6 +690,13 @@ namespace EmberArena
     {
         public const int Skills=5,MaxRank=5,MaxLevel=1+Skills*MaxRank;
         public int version=1,experience,deaths,bestCombo,totalKills,bosses;
+        public CampaignProgress campaign=new CampaignProgress();
+        public void RepairCampaign(){if(campaign==null)campaign=new CampaignProgress();campaign.Repair();}
+        public bool BankCampaign(CampaignSession run,out CampaignReceipt receipt){
+            RepairCampaign();RepairShop();
+            if(!campaign.Record(run,out receipt))return false;
+            credits=(int)Math.Min(int.MaxValue,(long)credits+receipt.Credits);return true;
+        }
                 public int[] ranks=new int[Skills];
         public int credits,shopVersion,bestStage;public ArenaRunRecord[] topRuns=new ArenaRunRecord[0];public ArenaRunRecord[] variantRuns=new ArenaRunRecord[0];
         public ArenaRunRecord[] Records(int mode,int difficulty,int day=0,int hero=0){
@@ -697,7 +704,7 @@ namespace EmberArena
             return RunRanking.Top(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.mode==mode&&r.difficulty==difficulty&&r.hero==hero&&(mode!=RunOptions.Daily||r.day==day)));
         }
         public void AddRecord(ArenaRunRecord record){
-            if(record==null||!record.Valid||record.mode!=RunOptions.ClampMode(record.mode)||record.difficulty!=RunOptions.Clamp(record.difficulty))return;
+            if(record==null||!record.Valid||record.mode==RunOptions.Campaign||record.mode!=RunOptions.ClampMode(record.mode)||record.difficulty!=RunOptions.Clamp(record.difficulty))return;
             if(record.hero<0||record.hero>=HeroRules.Count)return;
             if(record.mode==0&&record.difficulty==0&&record.hero==0){topRuns=RunRanking.Top(topRuns,record);return;}
             var all=new System.Collections.Generic.List<ArenaRunRecord>(Array.FindAll(variantRuns??new ArenaRunRecord[0],r=>r!=null&&r.Valid&&!(r.mode==record.mode&&r.difficulty==record.difficulty&&r.hero==record.hero)));
@@ -806,7 +813,7 @@ namespace EmberArena
         }
         public void Respec(){Array.Clear(ranks,0,ranks.Length);}
         public void Repair(){
-            experience=Math.Max(0,experience);RepairShop();RepairCodex();RepairHeroes();topRuns=RunRanking.Top(topRuns);if(variantRuns==null)variantRuns=new ArenaRunRecord[0];deaths=Math.Max(0,deaths);
+            experience=Math.Max(0,experience);RepairShop();RepairCodex();RepairHeroes();RepairCampaign();topRuns=RunRanking.Top(topRuns);if(variantRuns==null)variantRuns=new ArenaRunRecord[0];deaths=Math.Max(0,deaths);
             totalKills=Math.Max(0,totalKills);bosses=Math.Max(0,bosses);bestCombo=Math.Max(0,bestCombo);
             if(ranks==null||ranks.Length!=Skills)ranks=new int[Skills];
             foreach(int n in ranks)if(n<0||n>MaxRank){Respec();return;}

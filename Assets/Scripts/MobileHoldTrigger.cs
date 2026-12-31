@@ -16,7 +16,7 @@ namespace EmberArena
             if(pointer!=int.MinValue)return;
             pointer=e.pointerId;start=e.position;Player.TouchActivated();
             if(Control==Kind.Move&&ThumbBase){RectTransform r=transform as RectTransform;if(RectTransformUtility.ScreenPointToLocalPointInRectangle(r,start,e.pressEventCamera,out var where)){ThumbBase.anchoredPosition=where;ThumbKnob.anchoredPosition=Vector2.zero;}}
-            switch(Control){case Kind.Dash:Player.QueueDash();break;case Kind.Fire:Player.TouchFire=true;break;case Kind.Homing:Player.TouchHoming=true;break;case Kind.Jump:Player.QueueJump();break;case Kind.Pause:Player.Game.TogglePause();break;case Kind.Mode:Player.Weapon.CycleMode();break;case Kind.Ultimate:Player.Game.TryUltimate();break;case Kind.CombatBell:Player.Game.TryCombatBell();break;}
+            switch(Control){case Kind.Dash:Player.QueueDash();break;case Kind.Fire:Player.TouchFire=true;break;case Kind.Homing:Player.TouchHoming=true;break;case Kind.Jump:Player.QueueJump();break;case Kind.Pause:Player.Game.TogglePause();break;case Kind.Mode:Player.QueueWeaponCycle();break;case Kind.Ultimate:Player.Game.RequestUltimate();break;case Kind.CombatBell:Player.Game.RequestCombatBell();break;}
         }
         public void OnDrag(PointerEventData e)
         {

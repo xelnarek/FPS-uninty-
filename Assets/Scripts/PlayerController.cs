@@ -11,7 +11,10 @@ namespace EmberArena
         public DaggerWeapon Weapon;
         public bool forceMobileControls;
         public Vector2 TouchMove, TouchLook;
-        public bool TouchFire, TouchHoming;
+        bool touchFire,touchHoming,fixedInputActive;
+        readonly PlayerFixedInput fixedInput=new PlayerFixedInput();
+        public bool TouchFire{get=>touchFire;set{if(fixedInputActive&&touchFire!=value)fixedInput.Push(SimulationAction.Fire,value);touchFire=value;}}
+        public bool TouchHoming{get=>touchHoming;set{if(fixedInputActive&&touchHoming!=value)fixedInput.Push(SimulationAction.Alternate,value);touchHoming=value;}}
         public bool TouchMode { get; private set; } public int AssistLevel{get;private set;}
         public bool AimAssist=>AssistLevel>0;
         float freeLook;bool struckEdge;
@@ -77,7 +80,8 @@ namespace EmberArena
         public void SetSafeArena(bool value){GuardVisible=value;if(Game.GuardRing)Game.GuardRing.SetActive(value);if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.safearena",value?1:0);PlayerPrefs.Save();}}
         bool dashRequested;
         Vector3 dashDirection;
-        public void QueueDash(){if(Game.Playing)dashRequested=true;}
+        public void QueueDash(){if(Game.Playing){if(fixedInputActive)fixedInput.Push(SimulationAction.Dash);else dashRequested=true;}}
+        public void QueueWeaponCycle(){if(fixedInputActive){if(Game.Playing)fixedInput.Push(SimulationAction.CycleWeapon);}else Weapon.CycleMode();}
         public void CancelDashInput(){dashRequested=false;}
         // Always enforce the mathematical edge, even if the player hides the glowing ring.
         public bool EnsureArenaPosition(){
@@ -91,13 +95,13 @@ namespace EmberArena
             if(SafeArena){float x=after.x,z=after.z;MobileAssistRules.Clamp(ref x,ref z);after.x=x;after.z=z;}
             Body.Move(after-before);FrameDisplacement+=transform.position-before;
         }
-        public void QueueJump(){jumpBuffer=MotionRules.JumpBuffer;}
+        public void QueueJump(){if(fixedInputActive){if(Game.Playing)fixedInput.Push(SimulationAction.Jump);}else jumpBuffer=MotionRules.JumpBuffer;}
         public Vector3 FrameDisplacement {get; private set;}
         public void ResetPlayer()
         {
             if(Body)Body.enabled=false;transform.position=new Vector3(0,.12f,0);transform.rotation=Quaternion.identity;
             if(Body)Body.enabled=true;
-            CancelDashInput();dashDirection=FrameDisplacement=Vector3.zero;assistTarget=null;
+            ClearFixedInput();CancelDashInput();dashDirection=FrameDisplacement=Vector3.zero;assistTarget=null;
             assistTarget=null;freeLook=0;Velocity=Vector3.zero;pitch=jumpBuffer=shake=coyote=bobPhase=0;handSway=Vector2.zero;TouchMove=TouchLook=Vector2.zero;TouchFire=TouchHoming=false;
             if(View){View.fieldOfView=FieldOfView;View.transform.localRotation=Quaternion.identity;View.transform.localPosition=new Vector3(0,1.56f,0);}
         }
@@ -136,38 +140,86 @@ namespace EmberArena
                 if(distalFingers[i])distalFingers[i].localRotation=Quaternion.Euler(8+(casting?spring*36f:recoil*7f)*motion,0,0);
             }
         }
-        public void Tick(float dt)
-        {
-            if(Input.touchCount>0&&!TouchMode)TouchActivated();
-            if(!Game.Playing){TouchLook=Vector2.zero;return;}
-            if(!TouchMode&&Cursor.lockState!=CursorLockMode.Locked)return;
-            if(Input.GetKeyDown(KeyCode.Q))Weapon.CycleMode();
-            else if(Input.GetKeyDown(KeyCode.Alpha1))Weapon.SelectMode(FocusMode.Daggers);
-            else if(Input.GetKeyDown(KeyCode.Alpha2))Weapon.SelectMode(FocusMode.Lance);
-            else if(Input.GetKeyDown(KeyCode.Alpha3))Weapon.SelectMode(FocusMode.Scythe);
-            else if(Input.GetKeyDown(KeyCode.Alpha4))Weapon.SelectMode(FocusMode.EmberStar);
-            else if(Input.GetKeyDown(KeyCode.Alpha5))Weapon.SelectMode(FocusMode.StormOrb);
+        int ReadModeEdge(){
+            if(Input.GetKeyDown(KeyCode.Q))return -2;
+            if(Input.GetKeyDown(KeyCode.Alpha1))return (int)FocusMode.Daggers;
+            if(Input.GetKeyDown(KeyCode.Alpha2))return (int)FocusMode.Lance;
+            if(Input.GetKeyDown(KeyCode.Alpha3))return (int)FocusMode.Scythe;
+            if(Input.GetKeyDown(KeyCode.Alpha4))return (int)FocusMode.EmberStar;
+            if(Input.GetKeyDown(KeyCode.Alpha5))return (int)FocusMode.StormOrb;
+            return -1;
+        }
+        PlayerInputFrame CaptureFrameInput(){
+            int mode=ReadModeEdge();
             Vector2 look=TouchMode?TouchLook*(.19f*MobileDisplayRules.TouchLookScale(Mathf.RoundToInt(Screen.safeArea.height))):new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*2.15f;
-            look*=LookSensitivity;TouchLook=Vector2.zero;handSway=Vector2.Lerp(handSway,Vector2.ClampMagnitude(look,10),Mathf.Min(1,dt*12));
+            look*=LookSensitivity;TouchLook=Vector2.zero;
+            Vector2 axis=TouchMode?TouchMove:new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
+            bool dash=dashRequested||Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.LeftControl);
+            dashRequested=false;
+            return new PlayerInputFrame(axis.x,axis.y,look.x,look.y,TouchMode?TouchFire:Input.GetMouseButton(0),
+                TouchMode?TouchHoming:Input.GetMouseButton(1)||Input.GetKey(KeyCode.E)||Input.GetKey(KeyCode.LeftShift),dash,Input.GetKeyDown(KeyCode.Space),mode);
+        }
+        bool CanReadInput(){
+            if(Input.touchCount>0&&!TouchMode)TouchActivated();
+            if(!Game.Playing){TouchLook=Vector2.zero;return false;}
+            return TouchMode||Cursor.lockState==CursorLockMode.Locked;
+        }
+        // Legacy survival path: poll once, simulate once, retain original timing.
+        public void Tick(float dt){
+            if(!CanReadInput())return;
+            SimulateInput(dt,Time.unscaledDeltaTime,CaptureFrameInput());
+        }
+        public void BeginFixedInput(){
+            if(fixedInputActive)return;
+            fixedInput.Clear();dashRequested=false;fixedInputActive=true;
+        }
+        public void EndFixedInput(){
+            ClearFixedInput();fixedInputActive=false;
+        }
+        public void ClearFixedInput(){
+            fixedInput.Clear();dashRequested=false;
+            if(fixedInputActive){TouchMove=TouchLook=Vector2.zero;touchFire=touchHoming=false;jumpBuffer=0;}
+        }
+        // Called once per render frame, before scheduled steps. Event-system
+        // touch press/release transitions already arrive through property setters.
+        public void CaptureFixedInput(){
+            if(!fixedInputActive||!CanReadInput())return;
+            var input=CaptureFrameInput();
+            fixedInput.Capture(input.MoveX,input.MoveY,input.LookX,input.LookY,input.Fire,input.Alternate);
+            if(input.Dash)fixedInput.Push(SimulationAction.Dash);
+            if(input.Jump)fixedInput.Push(SimulationAction.Jump);
+            if(input.Mode==-2)fixedInput.Push(SimulationAction.CycleWeapon);
+            else if(input.Mode>=0)fixedInput.Push((SimulationAction)((int)SimulationAction.SelectDaggers+input.Mode));
+            if(!TouchMode&&Input.GetMouseButtonDown(0))fixedInput.Push(SimulationAction.Fire);
+            if(!TouchMode&&(Input.GetMouseButtonDown(1)||Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.LeftShift)))fixedInput.Push(SimulationAction.Alternate);
+        }
+        // No Input or Time calls in this simulation path; rendering/skills remain
+        // owned by the outer loop. unscaledStep represents this simulated slice.
+        public void TickFixed(float dt,float unscaledStep){
+            if(fixedInputActive&&Game.Playing)SimulateInput(dt,unscaledStep,fixedInput.Consume());
+        }
+        void SimulateInput(float dt,float unscaledStep,PlayerInputFrame input){
+            if(input.Mode==-2)Weapon.CycleMode();
+            else if(input.Mode>=0)Weapon.SelectMode((FocusMode)input.Mode);
+            Vector2 look=new Vector2(input.LookX,input.LookY);
+            handSway=Vector2.Lerp(handSway,Vector2.ClampMagnitude(look,10),Mathf.Min(1,dt*12));
             transform.Rotate(0,look.x,0);
             pitch=Mathf.Clamp(pitch-(InvertY?-look.y:look.y),-88f,88f);
             shake=Mathf.MoveTowards(shake,0,16f*dt);float wave=Mathf.Sin(Game.GameTime*77)*shake;
             float flatSpeed=new Vector2(Velocity.x,Velocity.z).magnitude;bobPhase+=dt*Mathf.Min(14,flatSpeed*1.25f);float bob=(ReduceMotion?.006f:.035f)*Mathf.Clamp01(flatSpeed/8)*(Body.isGrounded?1:0);
             View.transform.localPosition=Vector3.Lerp(View.transform.localPosition,new Vector3(Mathf.Sin(bobPhase*.5f)*bob*.5f,1.56f+Mathf.Sin(bobPhase)*bob,0),Mathf.Min(1,dt*14));
             View.transform.localRotation=Quaternion.Euler(pitch+wave,0,wave*.3f);
-            Vector2 axis=TouchMode?TouchMove:new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
-            axis=Vector2.ClampMagnitude(axis,1);
+            Vector2 axis=Vector2.ClampMagnitude(new Vector2(input.MoveX,input.MoveY),1);
             Vector3 wish=transform.right*axis.x+transform.forward*axis.y;
-            if((dashRequested||Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.LeftControl))&&Game.Dash.Begin(Game.Profile.DashSeconds)){
+            if(input.Dash&&Game.Dash.Begin(Game.Profile.DashSeconds)){
                 struckEdge=false;
                 dashDirection=wish.sqrMagnitude>.04f?wish.normalized:transform.forward;
                 Game.Pool.Sparks(transform.position+Vector3.up*.48f,7);
                 Game.Audio.Play(Sfx.HomingShot,transform.position,.53f,.72f,true);
                 Kick(1.05f);
             }
-            dashRequested=false;
             float dashStep=Game.Dash.Tick(dt);
-            if(Input.GetKeyDown(KeyCode.Space))QueueJump();
+            if(input.Jump)jumpBuffer=MotionRules.JumpBuffer;
             jumpBuffer=Mathf.Max(0,jumpBuffer-dt);
             bool ground=Body.isGrounded&&Velocity.y<=0;if(ground)coyote=MotionRules.CoyoteWindow;else coyote=Mathf.Max(0,coyote-dt);
             Vector3 v=Velocity,flat=new Vector3(v.x,0,v.z);
@@ -207,11 +259,11 @@ namespace EmberArena
             FrameDisplacement=recovered?Vector3.zero:transform.position-previous;
             if((hit&CollisionFlags.Above)!=0&&v.y>0)v.y=0;Velocity=v;
             if(ArenaRules.FallDeath(transform.position.y)){Game.Die("VOID");return;}
-            bool fire=TouchMode?TouchFire:Input.GetMouseButton(0);
-            bool homing=TouchMode?TouchHoming:Input.GetMouseButton(1)||Input.GetKey(KeyCode.E)||Input.GetKey(KeyCode.LeftShift);
+            bool fire=input.Fire;
+            bool homing=input.Alternate;
             // Soft, visible-target tracking. Deliberate swipes take precedence over any assist.
-            float turnRate=look.magnitude/Mathf.Max(.005f,Time.unscaledDeltaTime);
-            freeLook=turnRate>38?.17f:Mathf.Max(0,freeLook-Time.unscaledDeltaTime);
+            float turnRate=look.magnitude/Mathf.Max(.005f,unscaledStep);
+            freeLook=turnRate>38?.17f:Mathf.Max(0,freeLook-unscaledStep);
             if(AimAssist&&freeLook<=0&&Game.Pool.TryAimTarget(View.transform.position,View.transform.forward,assistTarget,out var target,AssistLevel)){
                 assistTarget=target;Vector3 dir=target.Aim-View.transform.position;
                 if(dir.sqrMagnitude>.001f){

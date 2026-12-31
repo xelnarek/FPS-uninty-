@@ -1,0 +1,14 @@
+{
+  "valid_real_chunks": 20,
+  "malformed_binary_cases": 140,
+  "manifest_counts": "pass",
+  "high_vertices": 11129,
+  "low_vertices": 3433,
+  "high_triangles": 5908,
+  "low_triangles": 2124,
+  "collider_anchor_clearance_cases": 1536,
+  "wedge_triangle_orientation_cases": 96,
+  "static_isolation_cleanup_guards": "pass",
+  "csharp_compile": false,
+  "native_unity_raycast": false
+}

@@ -1,0 +1,1309 @@
+{
+  "schema": "ember.campaign-map.c42.v1",
+  "id": "campaign-c42-ritual-complex",
+  "activeByDefault": false,
+  "mode": "FutureCampaignOnly",
+  "units": "metres",
+  "axis": "Unity X,Y,Z",
+  "floorRadius": 42.0,
+  "safeRadius": 40.9,
+  "floorCollision": {
+    "kind": "flatDisk",
+    "radius": 42.0,
+    "segments": 160,
+    "y": 0,
+    "voidRecoveryY": -0.7
+  },
+  "heroStart": [
+    0,
+    0.12,
+    0
+  ],
+  "spawnRing": {
+    "min": 34,
+    "max": 39,
+    "anchorCount": 48,
+    "fixedAnchors": [
+      [
+        36.8,
+        0,
+        0.0
+      ],
+      [
+        36.485171,
+        0,
+        4.803364
+      ],
+      [
+        35.54607,
+        0,
+        9.524541
+      ],
+      [
+        33.998767,
+        0,
+        14.08275
+      ],
+      [
+        31.869735,
+        0,
+        18.4
+      ],
+      [
+        29.195403,
+        0,
+        22.402421
+      ],
+      [
+        26.02153,
+        0,
+        26.02153
+      ],
+      [
+        22.402421,
+        0,
+        29.195403
+      ],
+      [
+        18.4,
+        0,
+        31.869735
+      ],
+      [
+        14.08275,
+        0,
+        33.998767
+      ],
+      [
+        9.524541,
+        0,
+        35.54607
+      ],
+      [
+        4.803364,
+        0,
+        36.485171
+      ],
+      [
+        0.0,
+        0,
+        36.8
+      ],
+      [
+        -4.803364,
+        0,
+        36.485171
+      ],
+      [
+        -9.524541,
+        0,
+        35.54607
+      ],
+      [
+        -14.08275,
+        0,
+        33.998767
+      ],
+      [
+        -18.4,
+        0,
+        31.869735
+      ],
+      [
+        -22.402421,
+        0,
+        29.195403
+      ],
+      [
+        -26.02153,
+        0,
+        26.02153
+      ],
+      [
+        -29.195403,
+        0,
+        22.402421
+      ],
+      [
+        -31.869735,
+        0,
+        18.4
+      ],
+      [
+        -33.998767,
+        0,
+        14.08275
+      ],
+      [
+        -35.54607,
+        0,
+        9.524541
+      ],
+      [
+        -36.485171,
+        0,
+        4.803364
+      ],
+      [
+        -36.8,
+        0,
+        0.0
+      ],
+      [
+        -36.485171,
+        0,
+        -4.803364
+      ],
+      [
+        -35.54607,
+        0,
+        -9.524541
+      ],
+      [
+        -33.998767,
+        0,
+        -14.08275
+      ],
+      [
+        -31.869735,
+        0,
+        -18.4
+      ],
+      [
+        -29.195403,
+        0,
+        -22.402421
+      ],
+      [
+        -26.02153,
+        0,
+        -26.02153
+      ],
+      [
+        -22.402421,
+        0,
+        -29.195403
+      ],
+      [
+        -18.4,
+        0,
+        -31.869735
+      ],
+      [
+        -14.08275,
+        0,
+        -33.998767
+      ],
+      [
+        -9.524541,
+        0,
+        -35.54607
+      ],
+      [
+        -4.803364,
+        0,
+        -36.485171
+      ],
+      [
+        -0.0,
+        0,
+        -36.8
+      ],
+      [
+        4.803364,
+        0,
+        -36.485171
+      ],
+      [
+        9.524541,
+        0,
+        -35.54607
+      ],
+      [
+        14.08275,
+        0,
+        -33.998767
+      ],
+      [
+        18.4,
+        0,
+        -31.869735
+      ],
+      [
+        22.402421,
+        0,
+        -29.195403
+      ],
+      [
+        26.02153,
+        0,
+        -26.02153
+      ],
+      [
+        29.195403,
+        0,
+        -22.402421
+      ],
+      [
+        31.869735,
+        0,
+        -18.4
+      ],
+      [
+        33.998767,
+        0,
+        -14.08275
+      ],
+      [
+        35.54607,
+        0,
+        -9.524541
+      ],
+      [
+        36.485171,
+        0,
+        -4.803364
+      ]
+    ],
+    "minPlayerDistance": 12
+  },
+  "navPolicy": {
+    "blockCoverAndTotem": true,
+    "rampRequiresHeightAwareRouting": true,
+    "fallbackTreatAllStructuresBlocked": true
+  },
+  "zones": [
+    {
+      "id": "Zone1",
+      "name": "Kru\u017cganki Popio\u0142u",
+      "center": [
+        16.263455967290593,
+        0,
+        16.263455967290593
+      ],
+      "angleDegrees": 45.0,
+      "profile": "Terrace1"
+    },
+    {
+      "id": "Zone2",
+      "name": "Sanktuarium Echa",
+      "center": [
+        -16.263455967290593,
+        0,
+        16.263455967290593
+      ],
+      "angleDegrees": 135.0,
+      "profile": "Terrace2"
+    },
+    {
+      "id": "Zone3",
+      "name": "Pr\u00f3g Czarnej Gwiazdy",
+      "center": [
+        -16.263455967290597,
+        0,
+        -16.263455967290593
+      ],
+      "angleDegrees": 225.0,
+      "profile": "Terrace3"
+    },
+    {
+      "id": "Zone4",
+      "name": "O\u0142tarz Milczenia",
+      "center": [
+        16.26345596729059,
+        0,
+        -16.263455967290597
+      ],
+      "angleDegrees": 315.0,
+      "profile": "Terrace4"
+    }
+  ],
+  "colliders": [
+    {
+      "id": "Zone1_terrace",
+      "kind": "box",
+      "center": [
+        16.263455967290593,
+        0.475,
+        16.263455967290593
+      ],
+      "size": [
+        8.6,
+        0.95,
+        6.8
+      ],
+      "yaw": 45.0,
+      "walkableTop": true
+    },
+    {
+      "id": "Zone1_inner_ramp",
+      "kind": "wedge",
+      "center": [
+        12.16223663640862,
+        0,
+        12.162236636408618
+      ],
+      "width": 4.8,
+      "length": 4.8,
+      "rise": 0.95,
+      "bottom": -0.08,
+      "highAtPositiveZ": true,
+      "yaw": 45.0,
+      "walkableTop": true,
+      "slopeDegrees": 11.195111
+    },
+    {
+      "id": "Zone1_outer_ramp",
+      "kind": "wedge",
+      "center": [
+        20.364675298172568,
+        0,
+        20.364675298172564
+      ],
+      "width": 4.8,
+      "length": 4.8,
+      "rise": 0.95,
+      "bottom": -0.08,
+      "highAtPositiveZ": false,
+      "yaw": 45.0,
+      "walkableTop": true,
+      "slopeDegrees": 11.195111
+    },
+    {
+      "id": "Zone1_cover_-1",
+      "kind": "box",
+      "center": [
+        10.889444430272832,
+        0.7,
+        21.637467504308354
+      ],
+      "size": [
+        0.96,
+        1.4,
+        3.55
+      ],
+      "yaw": 45.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone1_cover_1",
+      "kind": "box",
+      "center": [
+        21.637467504308354,
+        0.7,
+        10.889444430272832
+      ],
+      "size": [
+        0.96,
+        1.4,
+        3.55
+      ],
+      "yaw": 45.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone1_totem_plinth",
+      "kind": "box",
+      "center": [
+        25.880108191427638,
+        0.13,
+        16.546298679765208
+      ],
+      "size": [
+        2.0,
+        0.26,
+        2.0
+      ],
+      "yaw": 45.0,
+      "walkableTop": true
+    },
+    {
+      "id": "Zone1_totem_collar",
+      "kind": "box",
+      "center": [
+        25.880108191427638,
+        0.445,
+        16.546298679765208
+      ],
+      "size": [
+        1.45,
+        0.37,
+        1.45
+      ],
+      "yaw": 45.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone1_totem_core",
+      "kind": "box",
+      "center": [
+        25.880108191427638,
+        2.06,
+        16.546298679765208
+      ],
+      "size": [
+        1.1,
+        2.8600000000000003,
+        1.1
+      ],
+      "yaw": 45.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone2_terrace",
+      "kind": "box",
+      "center": [
+        -16.263455967290593,
+        0.475,
+        16.263455967290593
+      ],
+      "size": [
+        8.6,
+        0.95,
+        6.8
+      ],
+      "yaw": -45.0,
+      "walkableTop": true
+    },
+    {
+      "id": "Zone2_inner_ramp",
+      "kind": "wedge",
+      "center": [
+        -12.162236636408618,
+        0,
+        12.16223663640862
+      ],
+      "width": 4.8,
+      "length": 4.8,
+      "rise": 0.95,
+      "bottom": -0.08,
+      "highAtPositiveZ": true,
+      "yaw": -45.0,
+      "walkableTop": true,
+      "slopeDegrees": 11.195111
+    },
+    {
+      "id": "Zone2_outer_ramp",
+      "kind": "wedge",
+      "center": [
+        -20.364675298172564,
+        0,
+        20.364675298172568
+      ],
+      "width": 4.8,
+      "length": 4.8,
+      "rise": 0.95,
+      "bottom": -0.08,
+      "highAtPositiveZ": false,
+      "yaw": -45.0,
+      "walkableTop": true,
+      "slopeDegrees": 11.195111
+    },
+    {
+      "id": "Zone2_cover_-1",
+      "kind": "box",
+      "center": [
+        -21.637467504308354,
+        0.7,
+        10.889444430272832
+      ],
+      "size": [
+        0.96,
+        1.4,
+        3.55
+      ],
+      "yaw": -45.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone2_cover_1",
+      "kind": "box",
+      "center": [
+        -10.889444430272832,
+        0.7,
+        21.637467504308354
+      ],
+      "size": [
+        0.96,
+        1.4,
+        3.55
+      ],
+      "yaw": -45.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone2_totem_plinth",
+      "kind": "box",
+      "center": [
+        -25.880108191427638,
+        0.13,
+        16.546298679765215
+      ],
+      "size": [
+        2.0,
+        0.26,
+        2.0
+      ],
+      "yaw": -45.0,
+      "walkableTop": true
+    },
+    {
+      "id": "Zone2_totem_collar",
+      "kind": "box",
+      "center": [
+        -25.880108191427638,
+        0.445,
+        16.546298679765215
+      ],
+      "size": [
+        1.45,
+        0.37,
+        1.45
+      ],
+      "yaw": -45.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone2_totem_core",
+      "kind": "box",
+      "center": [
+        -25.880108191427638,
+        2.21,
+        16.546298679765215
+      ],
+      "size": [
+        1.1,
+        3.16,
+        1.1
+      ],
+      "yaw": -45.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone3_terrace",
+      "kind": "box",
+      "center": [
+        -16.263455967290597,
+        0.475,
+        -16.263455967290593
+      ],
+      "size": [
+        8.6,
+        0.95,
+        6.8
+      ],
+      "yaw": -135.0,
+      "walkableTop": true
+    },
+    {
+      "id": "Zone3_inner_ramp",
+      "kind": "wedge",
+      "center": [
+        -12.162236636408622,
+        0,
+        -12.162236636408618
+      ],
+      "width": 4.8,
+      "length": 4.8,
+      "rise": 0.95,
+      "bottom": -0.08,
+      "highAtPositiveZ": true,
+      "yaw": -135.0,
+      "walkableTop": true,
+      "slopeDegrees": 11.195111
+    },
+    {
+      "id": "Zone3_outer_ramp",
+      "kind": "wedge",
+      "center": [
+        -20.36467529817257,
+        0,
+        -20.364675298172564
+      ],
+      "width": 4.8,
+      "length": 4.8,
+      "rise": 0.95,
+      "bottom": -0.08,
+      "highAtPositiveZ": false,
+      "yaw": -135.0,
+      "walkableTop": true,
+      "slopeDegrees": 11.195111
+    },
+    {
+      "id": "Zone3_cover_-1",
+      "kind": "box",
+      "center": [
+        -10.889444430272835,
+        0.7,
+        -21.637467504308354
+      ],
+      "size": [
+        0.96,
+        1.4,
+        3.55
+      ],
+      "yaw": -135.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone3_cover_1",
+      "kind": "box",
+      "center": [
+        -21.637467504308358,
+        0.7,
+        -10.889444430272832
+      ],
+      "size": [
+        0.96,
+        1.4,
+        3.55
+      ],
+      "yaw": -135.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone3_totem_plinth",
+      "kind": "box",
+      "center": [
+        -25.880108191427645,
+        0.13,
+        -16.546298679765208
+      ],
+      "size": [
+        2.0,
+        0.26,
+        2.0
+      ],
+      "yaw": -135.0,
+      "walkableTop": true
+    },
+    {
+      "id": "Zone3_totem_collar",
+      "kind": "box",
+      "center": [
+        -25.880108191427645,
+        0.445,
+        -16.546298679765208
+      ],
+      "size": [
+        1.45,
+        0.37,
+        1.45
+      ],
+      "yaw": -135.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone3_totem_core",
+      "kind": "box",
+      "center": [
+        -25.880108191427645,
+        2.36,
+        -16.546298679765208
+      ],
+      "size": [
+        1.1,
+        3.46,
+        1.1
+      ],
+      "yaw": -135.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone4_terrace",
+      "kind": "box",
+      "center": [
+        16.26345596729059,
+        0.475,
+        -16.263455967290597
+      ],
+      "size": [
+        8.6,
+        0.95,
+        6.8
+      ],
+      "yaw": -225.0,
+      "walkableTop": true
+    },
+    {
+      "id": "Zone4_inner_ramp",
+      "kind": "wedge",
+      "center": [
+        12.162236636408617,
+        0,
+        -12.162236636408622
+      ],
+      "width": 4.8,
+      "length": 4.8,
+      "rise": 0.95,
+      "bottom": -0.08,
+      "highAtPositiveZ": true,
+      "yaw": -225.0,
+      "walkableTop": true,
+      "slopeDegrees": 11.195111
+    },
+    {
+      "id": "Zone4_outer_ramp",
+      "kind": "wedge",
+      "center": [
+        20.36467529817256,
+        0,
+        -20.36467529817257
+      ],
+      "width": 4.8,
+      "length": 4.8,
+      "rise": 0.95,
+      "bottom": -0.08,
+      "highAtPositiveZ": false,
+      "yaw": -225.0,
+      "walkableTop": true,
+      "slopeDegrees": 11.195111
+    },
+    {
+      "id": "Zone4_cover_-1",
+      "kind": "box",
+      "center": [
+        21.63746750430835,
+        0.7,
+        -10.889444430272837
+      ],
+      "size": [
+        0.96,
+        1.4,
+        3.55
+      ],
+      "yaw": -225.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone4_cover_1",
+      "kind": "box",
+      "center": [
+        10.889444430272828,
+        0.7,
+        -21.637467504308354
+      ],
+      "size": [
+        0.96,
+        1.4,
+        3.55
+      ],
+      "yaw": -225.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone4_totem_plinth",
+      "kind": "box",
+      "center": [
+        25.880108191427635,
+        0.13,
+        -16.54629867976522
+      ],
+      "size": [
+        2.0,
+        0.26,
+        2.0
+      ],
+      "yaw": -225.0,
+      "walkableTop": true
+    },
+    {
+      "id": "Zone4_totem_collar",
+      "kind": "box",
+      "center": [
+        25.880108191427635,
+        0.445,
+        -16.54629867976522
+      ],
+      "size": [
+        1.45,
+        0.37,
+        1.45
+      ],
+      "yaw": -225.0,
+      "walkableTop": false
+    },
+    {
+      "id": "Zone4_totem_core",
+      "kind": "box",
+      "center": [
+        25.880108191427635,
+        2.51,
+        -16.54629867976522
+      ],
+      "size": [
+        1.1,
+        3.76,
+        1.1
+      ],
+      "yaw": -225.0,
+      "walkableTop": false
+    }
+  ],
+  "visualChunks": [
+    {
+      "file": "C42_Floor_Bronze_LOD0.bytes",
+      "zone": "Floor",
+      "material": "Bronze",
+      "lod": 0,
+      "vertices": 992,
+      "indices": 2688,
+      "triangles": 896,
+      "bounds": [
+        [
+          -40.945,
+          40.945
+        ],
+        [
+          0.0,
+          0.014
+        ],
+        [
+          -40.945,
+          40.945
+        ]
+      ]
+    },
+    {
+      "file": "C42_Floor_Bronze_LOD1.bytes",
+      "zone": "Floor",
+      "material": "Bronze",
+      "lod": 1,
+      "vertices": 672,
+      "indices": 1728,
+      "triangles": 576,
+      "bounds": [
+        [
+          -40.945,
+          40.945
+        ],
+        [
+          0.0,
+          0.014
+        ],
+        [
+          -40.945,
+          40.945
+        ]
+      ]
+    },
+    {
+      "file": "C42_Floor_Stone_LOD0.bytes",
+      "zone": "Floor",
+      "material": "Stone",
+      "lod": 0,
+      "vertices": 801,
+      "indices": 1440,
+      "triangles": 480,
+      "bounds": [
+        [
+          -42.0,
+          42.0
+        ],
+        [
+          -1.9,
+          0.0
+        ],
+        [
+          -42.0,
+          42.0
+        ]
+      ]
+    },
+    {
+      "file": "C42_Floor_Stone_LOD1.bytes",
+      "zone": "Floor",
+      "material": "Stone",
+      "lod": 1,
+      "vertices": 481,
+      "indices": 864,
+      "triangles": 288,
+      "bounds": [
+        [
+          -42.0,
+          42.0
+        ],
+        [
+          -1.9,
+          0.0
+        ],
+        [
+          -42.0,
+          42.0
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone1_Bronze_LOD0.bytes",
+      "zone": "Zone1",
+      "material": "Bronze",
+      "lod": 0,
+      "vertices": 936,
+      "indices": 1356,
+      "triangles": 452,
+      "bounds": [
+        [
+          8.05924,
+          26.62845
+        ],
+        [
+          0.012,
+          3.49
+        ],
+        [
+          9.93839,
+          22.58853
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone1_Bronze_LOD1.bytes",
+      "zone": "Zone1",
+      "material": "Bronze",
+      "lod": 1,
+      "vertices": 168,
+      "indices": 288,
+      "triangles": 96,
+      "bounds": [
+        [
+          8.05924,
+          26.62845
+        ],
+        [
+          0.012,
+          3.49
+        ],
+        [
+          9.92778,
+          21.55261
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone1_Stone_LOD0.bytes",
+      "zone": "Zone1",
+      "material": "Stone",
+      "lod": 0,
+      "vertices": 1212,
+      "indices": 1740,
+      "triangles": 580,
+      "bounds": [
+        [
+          8.76812,
+          26.91947
+        ],
+        [
+          -0.08,
+          3.88
+        ],
+        [
+          8.76812,
+          23.75879
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone1_Stone_LOD1.bytes",
+      "zone": "Zone1",
+      "material": "Stone",
+      "lod": 1,
+      "vertices": 384,
+      "indices": 612,
+      "triangles": 204,
+      "bounds": [
+        [
+          8.76812,
+          26.91947
+        ],
+        [
+          -0.08,
+          3.88
+        ],
+        [
+          8.76812,
+          23.75879
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone2_Bronze_LOD0.bytes",
+      "zone": "Zone2",
+      "material": "Bronze",
+      "lod": 0,
+      "vertices": 996,
+      "indices": 1470,
+      "triangles": 490,
+      "bounds": [
+        [
+          -26.62845,
+          -9.71723
+        ],
+        [
+          0.012,
+          3.79
+        ],
+        [
+          8.74344,
+          24.46767
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone2_Bronze_LOD1.bytes",
+      "zone": "Zone2",
+      "material": "Bronze",
+      "lod": 1,
+      "vertices": 180,
+      "indices": 318,
+      "triangles": 106,
+      "bounds": [
+        [
+          -26.62845,
+          -9.71723
+        ],
+        [
+          0.012,
+          3.79
+        ],
+        [
+          8.74344,
+          24.46767
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone2_Stone_LOD0.bytes",
+      "zone": "Zone2",
+      "material": "Stone",
+      "lod": 0,
+      "vertices": 1404,
+      "indices": 2004,
+      "triangles": 668,
+      "bounds": [
+        [
+          -26.91947,
+          -8.76812
+        ],
+        [
+          -0.08,
+          4.18
+        ],
+        [
+          8.76812,
+          23.75879
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone2_Stone_LOD1.bytes",
+      "zone": "Zone2",
+      "material": "Stone",
+      "lod": 1,
+      "vertices": 384,
+      "indices": 612,
+      "triangles": 204,
+      "bounds": [
+        [
+          -26.91947,
+          -8.76812
+        ],
+        [
+          -0.08,
+          4.18
+        ],
+        [
+          8.76812,
+          23.75879
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone3_Bronze_LOD0.bytes",
+      "zone": "Zone3",
+      "material": "Bronze",
+      "lod": 0,
+      "vertices": 1056,
+      "indices": 1584,
+      "triangles": 528,
+      "bounds": [
+        [
+          -26.62845,
+          -8.05924
+        ],
+        [
+          0.012,
+          4.09
+        ],
+        [
+          -24.46767,
+          -8.05924
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone3_Bronze_LOD1.bytes",
+      "zone": "Zone3",
+      "material": "Bronze",
+      "lod": 1,
+      "vertices": 192,
+      "indices": 348,
+      "triangles": 116,
+      "bounds": [
+        [
+          -26.62845,
+          -8.05924
+        ],
+        [
+          0.012,
+          4.09
+        ],
+        [
+          -24.46767,
+          -8.05924
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone3_Stone_LOD0.bytes",
+      "zone": "Zone3",
+      "material": "Stone",
+      "lod": 0,
+      "vertices": 1212,
+      "indices": 1740,
+      "triangles": 580,
+      "bounds": [
+        [
+          -26.91947,
+          -8.76812
+        ],
+        [
+          -0.08,
+          4.48
+        ],
+        [
+          -23.75879,
+          -8.76812
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone3_Stone_LOD1.bytes",
+      "zone": "Zone3",
+      "material": "Stone",
+      "lod": 1,
+      "vertices": 384,
+      "indices": 612,
+      "triangles": 204,
+      "bounds": [
+        [
+          -26.91947,
+          -8.76812
+        ],
+        [
+          -0.08,
+          4.48
+        ],
+        [
+          -23.75879,
+          -8.76812
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone4_Bronze_LOD0.bytes",
+      "zone": "Zone4",
+      "material": "Bronze",
+      "lod": 0,
+      "vertices": 1116,
+      "indices": 1698,
+      "triangles": 566,
+      "bounds": [
+        [
+          7.98418,
+          26.62845
+        ],
+        [
+          0.012,
+          4.39
+        ],
+        [
+          -24.46767,
+          -7.98415
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone4_Bronze_LOD1.bytes",
+      "zone": "Zone4",
+      "material": "Bronze",
+      "lod": 1,
+      "vertices": 204,
+      "indices": 378,
+      "triangles": 126,
+      "bounds": [
+        [
+          7.98418,
+          26.62845
+        ],
+        [
+          0.012,
+          4.39
+        ],
+        [
+          -24.46767,
+          -7.98415
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone4_Stone_LOD0.bytes",
+      "zone": "Zone4",
+      "material": "Stone",
+      "lod": 0,
+      "vertices": 1404,
+      "indices": 2004,
+      "triangles": 668,
+      "bounds": [
+        [
+          8.76812,
+          26.91947
+        ],
+        [
+          -0.08,
+          4.78
+        ],
+        [
+          -23.75879,
+          -8.76812
+        ]
+      ]
+    },
+    {
+      "file": "C42_Zone4_Stone_LOD1.bytes",
+      "zone": "Zone4",
+      "material": "Stone",
+      "lod": 1,
+      "vertices": 384,
+      "indices": 612,
+      "triangles": 204,
+      "bounds": [
+        [
+          8.76812,
+          26.91947
+        ],
+        [
+          -0.08,
+          4.78
+        ],
+        [
+          -23.75879,
+          -8.76812
+        ]
+      ]
+    }
+  ],
+  "materialContract": {
+    "Stone": "WetBasalt existing Albedo/Normal/MetalAO_Smooth",
+    "Bronze": "PatinatedBronze existing Albedo/Normal/MetalAO_Smooth"
+  }
+}

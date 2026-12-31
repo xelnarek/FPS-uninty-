@@ -1,5 +1,12 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.46.0 - Kampania i zegar gry
+
+- Trzy akty i dziewięć misji z realnymi celami, bossami, osobnymi odblokowaniami, gwiazdkami i zapisem nagród bez duplikacji. Kampania korzysta ze sprawdzonej areny r=24; wszystkie dotychczasowe tryby zachowują zasady i ranking.
+- Symulacja kampanii 60 Hz z buforowanym wejściem, maks. 6 podkroków na klatkę i czyszczeniem stanu na pauzie. Stare tryby zachowują pętlę per-frame.
+- Niezależny profil C42 z oryginalnym Blenderem, 20 siatkami, dwoma LOD, 32 colliderami i osobną podłogą; w grze sprawdzany w izolowanym podglądzie fizycznym. Nie jest aktywną areną kampanii do czasu profilowej nawigacji, pocisków i ochrony krawędzi.
+- Poprawka 1.45.1 podglądu bestiariusza zostaje zachowana.
+
 ## 1.45.1 - Widoczny bestiariusz 3D
 
 - Oddzielne studyjne renderowanie autentycznych siatek w podglądzie, bez zależności od ciemności i SSAO areny. Natywny test sprawdza realne piksele podglądu.

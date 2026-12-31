@@ -4,7 +4,7 @@
     <Compile Include="MomentumRegression.cs"/>
     <Compile Include="../../Assets/Scripts/EchoTransfer.cs"/>
     <Compile Include="../../Assets/Scripts/ArenaRandom.cs"/>
-    <Compile Include="../../Assets/Scripts/ArenaRules.cs"/>
+    <Compile Include="../../Assets/Scripts/ArenaRules.cs"/><Compile Include="../../Assets/Scripts/CampaignRules.cs"/>
     <Compile Include="../../Assets/Scripts/RelicRules.cs"/>
   </ItemGroup>
 </Project>
