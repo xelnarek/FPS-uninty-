@@ -40,6 +40,17 @@ namespace EmberEnemyRules {
         if(D<=0||!std::isfinite(Rate)||Rate<=0)return 0.f;
         return 1.f-std::exp(-Rate*D);
     }
+    inline float MotionAlpha(float Dt){return TurnAlpha(Dt,10.f);}
+    // Disjoint style ranges: every species has a unique tell and idle crest.
+    constexpr int FxHit=VariantCount, FxStrike=FxHit+1, FxDeath=FxStrike+1, FxCrest=FxDeath+1;
+    constexpr int VisualStyle(int Id,bool Dying,bool Strike,bool Tell,bool Hit,bool Crest){
+        if(Id<0||Id>=VariantCount)return -1;
+        return Dying?FxDeath:Strike?FxStrike:Tell?Id:Hit?FxHit:Crest?FxCrest+Id:-1;
+    }
+    constexpr int VisualTintIndex(int Style){
+        return Style>=FxCrest&&Style<FxCrest+VariantCount?Style-FxCrest:
+            Style>=0&&Style<FxCrest?Style:-1;
+    }
     enum class Phase { Pursuit,Tell,Strike,Recovery };
     enum class Transition { None,Released,Recovered };
     // One phase transition per tick. Large frames deliberately slow the ritual
@@ -50,6 +61,8 @@ namespace EmberEnemyRules {
         bool Spent=false;
         void Reset(){State=Phase::Pursuit;Left=0;Spent=false;}
         bool Begin(const Spec& S){if(State!=Phase::Pursuit)return false;State=Phase::Tell;Left=S.Windup;Spent=false;return true;}
+        // Only consume the remaining committed strike time; call before Advance.
+        float StrikeStep(float Dt)const{const float D=SafeDt(Dt);return State==Phase::Strike&&Left>0?(Left<D?Left:D):0.f;}
         Transition Advance(float Dt,const Spec& S){
             const float D=SafeDt(Dt);
             if(State==Phase::Pursuit||D<=0)return Transition::None;

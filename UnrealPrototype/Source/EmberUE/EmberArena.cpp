@@ -281,6 +281,7 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
         Shape->SetStaticMesh(Imported);
         const auto B=Imported->GetBounds();
         const float Height[]={158,99,168,173,104,235,195};
+        static_assert(sizeof(Height)/sizeof(Height[0])==EmberEnemyRules::VariantCount,"Missing enemy Height");
         const float TargetHeight=bEffects?Height[KindId]:150.f;
         const float HalfHeight=bEffects?TargetHeight*.5f:70.f;
         const float Size=FMath::Clamp(TargetHeight/FMath::Max(1.f,float(B.BoxExtent.Z*2)),.4f,2.f);
@@ -296,6 +297,7 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
             Torso->SetBoxExtent(B.BoxExtent*FVector(.78,.78,.96));
             Torso->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
             const float Elevation[]={.42f,.08f,.14f,.38f,0.f,.22f,.30f};
+        static_assert(sizeof(Elevation)/sizeof(Elevation[0])==EmberEnemyRules::VariantCount,"Missing enemy Elevation");
             const float Radius=FMath::Min(18.f,TargetHeight*.135f)/Size;
             WeakPoint->SetRelativeLocation(B.Origin+FVector(B.BoxExtent.X,0,B.BoxExtent.Z*Elevation[KindId]));
             WeakPoint->SetSphereRadius(Radius);
@@ -361,6 +363,7 @@ void AEmberWraith::StartTell(AEmberRunner* Target)
     LockedDirection=Delta.GetSafeNormal();if(LockedDirection.IsNearlyZero())LockedDirection=GetActorForwardVector();
     SetActorRotation(LockedDirection.Rotation());
     const TCHAR* Calls[]={TEXT("Knight"),TEXT("Maw"),TEXT("Oracle"),TEXT("Bell"),TEXT("Shard"),TEXT("Cinder"),TEXT("Wisp")};
+        static_assert(sizeof(Calls)/sizeof(Calls[0])==EmberEnemyRules::VariantCount,"Missing enemy Calls");
     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(FName(Calls[KindId]),&P,KindId==3?.88f:.58f);
     WarningCenter=P;
     if(KindId==0)WarningCenter=P+LockedDirection*86.f;
@@ -403,11 +406,15 @@ void AEmberWraith::UpdateEffects(float Dt)
     if(!Marks.Num())return;
     const bool bTell=Attack.State==Phase::Tell&&!bDying,bStrike=Attack.State==Phase::Strike&&!bDying;
     const bool bCrest=!bDying&&!bTell&&!bStrike&&Hit<=0&&Attack.State==Phase::Pursuit;
-    const int32 Style=bDying?7:bStrike?6:bTell?KindId:Hit>0?5:bCrest?8+KindId:-1;
+    const int32 Style=VisualStyle(KindId,bDying,bStrike,bTell,Hit>0,bCrest);
     if(Style<0){HideMarks();return;}
     if(Style!=LastMarkStyle){
-        const FLinearColor Tints[]={FLinearColor(.85f,.50f,.12f),FLinearColor(.95f,.16f,.08f),FLinearColor(.60f,.18f,.89f),FLinearColor(.14f,.72f,.91f),FLinearColor(.95f,.32f,.11f),FLinearColor(1.f,.72f,.36f),FLinearColor(1.f,.31f,.10f),FLinearColor(.55f,.13f,.08f)};
-        if(MarkInk)MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tints[bCrest?KindId:Style]*(bCrest?2.f:bStrike?9.f:4.f));
+        // Seven tell/crest tints, then hit, strike and death. Keep them disjoint.
+        const FLinearColor Tints[]={FLinearColor(.85f,.50f,.12f),FLinearColor(.95f,.16f,.08f),FLinearColor(.60f,.18f,.89f),FLinearColor(.14f,.72f,.91f),FLinearColor(.95f,.32f,.11f),
+            FLinearColor(.95f,.34f,.06f),FLinearColor(.42f,.76f,.91f),
+            FLinearColor(1.f,.72f,.36f),FLinearColor(1.f,.31f,.10f),FLinearColor(.55f,.13f,.08f)};
+        static_assert(sizeof(Tints)/sizeof(Tints[0])==FxCrest,"Missing enemy/effect tint");
+        if(MarkInk)MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tints[VisualTintIndex(Style)]*(bCrest?2.f:bStrike?9.f:4.f));
         for(UStaticMeshComponent* C:Marks)if(C)C->SetVisibility(true);LastMarkStyle=Style;
     }
     const FVector P=GetActorLocation();
@@ -420,6 +427,7 @@ void AEmberWraith::UpdateEffects(float Dt)
         if(bCrest){
             const float RuneSide=I%2?1.f:-1.f;
             const float Front[]={48,54,60,54,51,58,50};
+        static_assert(sizeof(Front)/sizeof(Front[0])==EmberEnemyRules::VariantCount,"Missing enemy Front");
             FVector Offset(Front[KindId],RuneSide*16,Body->GetScaledCapsuleHalfHeight()*.26f);
             FVector Dimensions(.07f,.19f,.047f);
             FRotator Twist(0,0,RuneSide*16);
@@ -462,12 +470,12 @@ void AEmberWraith::Tick(float Dt)
     auto* Target=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Target||Target->Health<=0)return;
     const auto S=Get(KindId);
-    const FVector FrameStart=GetActorLocation();
     if(!PushLeft.IsNearlyZero()){
         const FVector Delta=PushLeft*(1.f-FMath::Exp(-20.f*Dt));
         if(Attack.State==Phase::Pursuit||Attack.State==Phase::Recovery)MoveSwept(Delta);
         PushLeft-=Delta;
     }
+    const FVector FrameStart=GetActorLocation(); // after knockback: measure locomotion, not forced displacement
     FVector D=Target->GetActorLocation()-GetActorLocation();const float Z=D.Z;D.Z=0;
     const float Distance=D.Size();
     if(Attack.State==Phase::Pursuit){
@@ -496,14 +504,16 @@ void AEmberWraith::Tick(float Dt)
         if(Within((Target->GetActorLocation()-GetActorLocation()).SizeSquared2D(),Z,S.Trigger,S.Vertical)
             &&G->ReserveAttack(Ranged))StartTell(Target);
     }else{
+        // A rush moves only during its committed strike, including the final fractional tick.
+        const float RushDt=KindId==1?Attack.StrikeStep(Dt):0.f;
+        if(RushDt>0){MoveSwept(LockedDirection*S.RushSpeed*RushDt);ApplyImpact(Target,GetActorLocation());}
         const Transition Event=Attack.Advance(Dt,S);
         if(Event==Transition::Released&&KindId!=1){ApplyImpact(Target,WarningCenter);if(S.SelfDestruct){BeginDeath();UpdateEffects(Dt);return;}}
-        if(Attack.State==Phase::Strike&&KindId==1){MoveSwept(LockedDirection*S.RushSpeed*Dt);ApplyImpact(Target,GetActorLocation());}
     }
     const FVector MotionDelta=GetActorLocation()-FrameStart;
     const float DistanceMoved=FVector2D(MotionDelta.X,MotionDelta.Y).Size();
     const float DesiredMotion=FMath::Clamp(DistanceMoved/FMath::Max(1.f,S.Speed*Dt),0.f,1.f);
-    MotionBlend=FMath::FInterpTo(MotionBlend,DesiredMotion,Dt,10.f);
+    MotionBlend=FMath::Lerp(MotionBlend,DesiredMotion,MotionAlpha(Dt));
     UpdateEffects(Dt);
 }
 bool AEmberWraith::IsWeakPoint(const FHitResult& Hit)const

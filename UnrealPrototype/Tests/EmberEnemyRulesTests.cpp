@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 int main(){
  using namespace EmberEnemyRules;
  static_assert(VariantCount==7 && int(Kind::Knight)==0 && int(Kind::Maw)==1 && int(Kind::Oracle)==2 && int(Kind::BellPriest)==3 && int(Kind::Shatterling)==4 && int(Kind::CinderGolem)==5 && int(Kind::AshWisp)==6);
@@ -20,6 +21,34 @@ int main(){
  assert(TurnAlpha(.05f,7.f)>TurnAlpha(.016f,7.f));
  assert(TurnAlpha(.016f,12.f)>TurnAlpha(.016f,7.f));
  assert(TurnAlpha(.016f,NAN)==0.f&&TurnAlpha(.016f,0.f)==0.f);
+ // Restore prior 221 cm rush regression across regular and hitch-sized frames.
+ for(float frame:{.0166667f,.0333333f,.05f,.10f,.5f}){
+   AttackClock c;assert(c.Begin(maw));float distance=0;int impacts=0;
+   for(int i=0;i<500&&c.State!=Phase::Pursuit;i++){
+     const float travel=c.StrikeStep(frame);distance+=maw.RushSpeed*travel;
+     if(travel>0&&c.ConsumeImpact())++impacts;
+     c.Advance(frame,maw);
+   }
+   assert(c.State==Phase::Pursuit&&std::abs(distance-maw.StrikeTime*maw.RushSpeed)<.01f&&impacts==1);
+ }
+ assert(MotionAlpha(.1f)>MotionAlpha(.05f));
+ assert(std::abs((1.f-MotionAlpha(.05f))*(1.f-MotionAlpha(.05f))-(1.f-MotionAlpha(.1f)))<.00001f);
+ // Seven unique tell IDs, seven unique crests, separate lifecycle markers.
+ bool used[FxCrest+VariantCount]={};
+ assert(VisualStyle(-1,false,false,true,false,false)==-1&&VisualStyle(VariantCount,false,false,true,false,false)==-1);
+ assert(VisualStyle(0,false,false,false,false,false)==-1&&VisualTintIndex(-1)==-1);
+ for(int id=0;id<VariantCount;++id){
+   const int tell=VisualStyle(id,false,false,true,true,true),crest=VisualStyle(id,false,false,false,false,true);
+   assert(tell==id&&crest==FxCrest+id&&!used[tell]&&!used[crest]);
+   used[tell]=used[crest]=true;
+   assert(VisualTintIndex(tell)==id&&VisualTintIndex(crest)==id);
+   assert(VisualStyle(id,false,false,false,true,true)==FxHit);
+   assert(VisualStyle(id,false,true,true,true,true)==FxStrike);
+   assert(VisualStyle(id,true,true,true,true,true)==FxDeath);
+ }
+ for(int id:{FxHit,FxStrike,FxDeath}){assert(!used[id]&&VisualTintIndex(id)==id);used[id]=true;}
+ for(bool present:used)assert(present);
+ assert(VisualTintIndex(FxCrest+VariantCount)==-1);
  assert(!Within(NAN,0.f,100.f,115.f) && !Within(-1.f,0.f,100.f,115.f));
  AttackClock clock; assert(clock.State==Phase::Pursuit && clock.Begin(maw));
  assert(!clock.Begin(maw)&&clock.Advance(NAN,maw)==Transition::None&&clock.Advance(-1.f,maw)==Transition::None);
