@@ -908,6 +908,11 @@ namespace EmberArena
             game.Profile.credits=500;codexCard.SetActive(false);OpenHeroes();heroPage=0;RefreshHeroes();
             int before=game.Profile.HeroMasteryRank(0),cost=game.Profile.HeroMasteryCost(0),credits=game.Profile.credits;
             var button=heroMastery.transform.parent.GetComponent<Button>();
+            // Verify that the real class dossier displays a class-specific, earned path independently of paid mastery.
+            var profile=game.Profile;profile.RepairHeroes();int priorPath=profile.heroAffinity[0];profile.heroAffinity[0]=61;RefreshHeroes();
+            bool pathVisible=heroStatus.text.Contains("ŚCIEŻKA 1/3")&&heroStatus.text.Contains("61 XP")&&heroStatus.text.Contains("180 XP")&&heroStatus.text.Contains("+36 PD")&&heroStatus.text.Contains("ULT +1 co 3")&&VerifySmokeMenuBounds();
+            profile.heroAffinity[0]=priorPath;RefreshHeroes();if(!pathVisible)return false;
+            Debug.Log("EMBER CLASS PATH PASS: earned affinity, next reward and class ULT cadence displayed separately from mastery");
             if(cost<0||!button.interactable||!VerifySmokeMenuBounds())return false;
             button.onClick.Invoke();
             return game.Profile.HeroMasteryRank(0)==before+1&&game.Profile.credits==credits-cost&&heroMastery.text.Contains((before+1)+"/3")&&VerifySmokeMenuBounds();
@@ -922,6 +927,11 @@ namespace EmberArena
             for(int i=0;i<heroStats.Length;i++){heroStats[i].text=EditorialUi.Stat(heroPage,i);heroStats[i].color=heroStats[i].text.StartsWith("+")?Ice:ivory;}
             heroFunds.text="SALDO  "+p.credits+" PD";
             heroStatus.text=unlocked?(selected?"AKTYWNA KLASA":"ODBLOKOWANO"):"KOSZT  "+HeroRules.Cost(heroPage)+" PD"+(earned?"":"\n"+ArenaCodex.Achievement(achievement)+" — "+ArenaCodex.Objective(achievement));
+            if(unlocked){
+                int xp=p.HeroAffinityXP(heroPage),rank=p.HeroAffinityRank(heroPage),cadence=ClassAffinity.KillCadence(rank);
+                heroStatus.text+="  •  ŚCIEŻKA "+rank+"/3  •  "+xp+" XP\n"+ClassAffinity.NextText(xp);
+                heroStatus.text+="\n"+(cadence>0?(cadence==1?"ULT +1 / cel":"ULT +1 co "+cadence+" cele")+"  •  BOSS +"+rank:"RANGI PRZYSPIESZAJĄ ULT");
+            }
             int masteryRank=p.HeroMasteryRank(heroPage),masteryCost=p.HeroMasteryCost(heroPage);
             heroMastery.text="MISTRZ. "+masteryRank+"/3  +"+EditorialUi.MasteryBonus(heroPage,masteryRank)+"%\n"+(masteryCost<0?(unlocked?"MAKSIMUM":"ODBLOKUJ KLASĘ"):masteryCost+" PD  •  +"+EditorialUi.MasteryBonus(heroPage,1)+"% BRONI START.");
             heroMastery.transform.parent.GetComponent<Button>().interactable=masteryCost>=0&&p.credits>=masteryCost;
@@ -1864,7 +1874,7 @@ namespace EmberArena
             string bossName=boss?boss.BossTitle+(boss.Enraged?" • FURIA":""):"";if(lastBoss!=hp||lastBossTitle!=bossName){lastBoss=hp;lastBossTitle=bossName;bossRail.gameObject.SetActive(hp>=0);if(hp>=0){bossFill.rectTransform.sizeDelta=new Vector2(248*hp/100f,0);bossText.text=bossName+"  "+hp+"%";bossFill.color=boss.Enraged?new Color(1,.28f,.12f):new Color(.65f,.2f,.98f);}}
             var rules=game.Rules;int altMode=(int)game.Player.Weapon.Mode;if(lastLevel==rules.Level&&lastGems==rules.Gems&&lastCharges==rules.Charges&&lastAltMode==altMode)return;
             lastLevel=rules.Level;lastGems=rules.Gems;lastCharges=rules.Charges;lastAltMode=altMode;
-            if(homingButton){homingButton.color=rules.HomingReady?new Color(.25f,.54f,.95f,.96f):new Color(.37f,.41f,.47f,.92f);homingLabel.color=rules.HomingReady?new Color(.72f,.90f,1):new Color(.72f,.76f,.80f);string label=altMode==0?"MOC":"ALT";homingLabel.text=!rules.HomingEnabled?label+"\nOD POZ. 3":rules.HomingReady?label+"\n"+rules.Charges:label+"\nBRAK";}
+            if(homingButton){homingButton.color=rules.HomingReady?new Color(.25f,.54f,.95f,.96f):new Color(.37f,.41f,.47f,.92f);homingLabel.color=rules.HomingReady?new Color(.72f,.90f,1):new Color(.72f,.76f,.80f);string label=altMode==0?"MOC":"ALT";homingLabel.text=!rules.HomingEnabled?label+"\nPOZ. 3":rules.HomingReady?label+"\n"+rules.Charges:label+"\nBRAK";}
             string power=altMode==0?"HOMING":"ALT";
             string detail=rules.Level==1?rules.Gems+"/10":rules.Level==2?rules.Gems+"/70":rules.Level==3?rules.Charges+"/150 • "+power:"MAX • "+power+": "+rules.Charges;
             progressLabel.text="MOC "+rules.Level+" / 4\n"+detail;
@@ -1974,15 +1984,15 @@ namespace EmberArena
             int key=(int)clock.Kind*1000+(int)clock.Phase*100+seconds;
             if(key!=eventKey){
                 eventKey=key;bool warning=clock.Phase==ArenaEventPhase.Warning;
-                string name=clock.Kind==ArenaEventKind.BloodSurge?"KRWAWY REZONANS":clock.Kind==ArenaEventKind.RiftGravity?"SZCZELINA GRAWITACYJNA":clock.Kind==ArenaEventKind.CrystalEcho?"ECHO KRYSZTAŁÓW":clock.Kind==ArenaEventKind.GemRain?"BURZA KRYSZTAŁÓW":clock.Kind==ArenaEventKind.Frenzy?"SZAŁ ROJU":clock.Kind==ArenaEventKind.Quiet?"MARTWA CISZA":clock.Kind==ArenaEventKind.Debt?"DŁUG KRWI":clock.Kind==ArenaEventKind.EmberHunt?"ŁOWY ŻARU":clock.Kind==ArenaEventKind.BlackTide?"CZARNY PRZYPŁYW":"PRZEŁADOWANIE";
-                string bonus=clock.Kind==ArenaEventKind.BloodSurge?"+20% tempo czarów":clock.Kind==ArenaEventKind.RiftGravity?"-28% grawitacja":clock.Kind==ArenaEventKind.CrystalEcho?"+4 m magnes":clock.Kind==ArenaEventKind.GemRain?"8 klejnotów w czasie":clock.Kind==ArenaEventKind.Frenzy?"+15% tempo wrogów / więcej klejnotów":clock.Kind==ArenaEventKind.Quiet?"-20% tempo wrogów":clock.Kind==ArenaEventKind.Debt?"+25% moc / +15% otrzym. obrażeń":clock.Kind==ArenaEventKind.EmberHunt?"+8% tempo wrogów / nagroda co 3 cele":clock.Kind==ArenaEventKind.BlackTide?"Wrogowie +12% / 3 ryzyk. klejnoty +6 PŻ":"4 ładunki lub klejnoty / unik";
+                string name=clock.Kind==ArenaEventKind.BloodSurge?"KRWAWY REZONANS":clock.Kind==ArenaEventKind.RiftGravity?"SZCZELINA GRAWITACYJNA":clock.Kind==ArenaEventKind.CrystalEcho?"ECHO KRYSZTAŁÓW":clock.Kind==ArenaEventKind.GemRain?"BURZA KRYSZTAŁÓW":clock.Kind==ArenaEventKind.Frenzy?"SZAŁ ROJU":clock.Kind==ArenaEventKind.Quiet?"MARTWA CISZA":clock.Kind==ArenaEventKind.Debt?"DŁUG KRWI":clock.Kind==ArenaEventKind.EmberHunt?"ŁOWY ŻARU":clock.Kind==ArenaEventKind.BlackTide?"CZARNY PRZYPŁYW":clock.Kind==ArenaEventKind.GraveWeight?"CIĘŻAR GROBU":clock.Kind==ArenaEventKind.SilentFlame?"MILCZĄCY OGIEŃ":"PRZEŁADOWANIE";
+                string bonus=clock.Kind==ArenaEventKind.BloodSurge?"+20% tempo czarów":clock.Kind==ArenaEventKind.RiftGravity?"-28% grawitacja":clock.Kind==ArenaEventKind.CrystalEcho?"+4 m magnes":clock.Kind==ArenaEventKind.GemRain?"8 klejnotów w czasie":clock.Kind==ArenaEventKind.Frenzy?"+15% tempo wrogów / więcej klejnotów":clock.Kind==ArenaEventKind.Quiet?"-20% tempo wrogów":clock.Kind==ArenaEventKind.Debt?"+25% moc / +15% otrzym. obrażeń":clock.Kind==ArenaEventKind.EmberHunt?"+8% tempo wrogów / nagroda co 3 cele":clock.Kind==ArenaEventKind.BlackTide?"Wrogowie +12% / 3 ryzyk. klejnoty +6 PŻ":clock.Kind==ArenaEventKind.GraveWeight?"+35% grawitacja / +5 m magnes":clock.Kind==ArenaEventKind.SilentFlame?"-25% tempo / +40% moc":"4 ładunki lub klejnoty / unik";
                 eventText.text=name+"   "+(warning?"ZA ":"")+seconds+"s\n"+bonus;
-                eventText.color=warning?Gold:clock.Kind==ArenaEventKind.BloodSurge?new Color(1,.48f,.36f):clock.Kind==ArenaEventKind.RiftGravity?new Color(.74f,.64f,1):Ice;
+                eventText.color=warning?Gold:clock.Kind==ArenaEventKind.BloodSurge||clock.Kind==ArenaEventKind.SilentFlame?new Color(1,.48f,.36f):clock.Kind==ArenaEventKind.RiftGravity||clock.Kind==ArenaEventKind.GraveWeight?new Color(.74f,.64f,1):Ice;
                 eventFill.color=eventText.color;
             }
             eventFill.rectTransform.sizeDelta=new Vector2(270*Mathf.Clamp01(clock.Remaining/(clock.Phase==ArenaEventPhase.Warning?ArenaEventClock.WarningSeconds:ArenaEventClock.ActiveSeconds)),0);
         }
-        public bool VerifySmokeArenaEvent()=>game.SmokeMode&&eventCard.gameObject.activeSelf&&eventText.text.Length>0;
+        public bool VerifySmokeArenaEvent(string expected=null)=>game.SmokeMode&&eventCard.gameObject.activeSelf&&eventText.text.Length>0&&(expected==null||eventText.text.Contains(expected));
         int lastFlow;
         void UpdateFlow(float time){
             var dash=game.Dash;
