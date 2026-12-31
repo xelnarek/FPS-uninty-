@@ -28,6 +28,10 @@
     {
       "Name": "Interchange",
       "Enabled": true
+    },
+    {
+      "Name": "AndroidFileServer",
+      "Enabled": false
     }
   ]
 }
