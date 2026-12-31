@@ -70,11 +70,17 @@ test("enemy reactions include controlled knockback, hit flash and blood spray", 
 });
 
 test("restarting a run clears active blood particles and persistent stains", () => {
-  assert.match(header, /void ResetBloodFX\\(\\);/);
-  assert.match(magic, /void AEmberRunner::ResetBloodFX\\(\\)[\\s\\S]*BloodIndex=0;[\\s\\S]*BloodMarkIndex=0;[\\s\\S]*BloodParticles\\[I\\]=FEmberBloodParticle\\{\\};[\\s\\S]*BloodMarks\\[I\\]=FEmberBloodStain\\{\\};[\\s\\S]*BloodDrops->UpdateInstanceTransform[\\s\\S]*BloodStains->UpdateInstanceTransform/);
-  assert.match(arena, /TickSparks\\(1\\.f\\);\\s*ResetBloodFX\\(\\);/);
-  assert.match(magic, /if\\(BloodDrops\\)BloodDrops->MarkRenderStateDirty\\(\\);/);
-  assert.match(magic, /if\\(BloodStains\\)BloodStains->MarkRenderStateDirty\\(\\);/);
+  assert.ok(header.includes("void ResetBloodFX();"));
+  assert.ok(magic.includes("void AEmberRunner::ResetBloodFX()"));
+  assert.ok(magic.includes("BloodIndex=0;"));
+  assert.ok(magic.includes("BloodMarkIndex=0;"));
+  assert.ok(magic.includes("BloodParticles[I]=FEmberBloodParticle{};"));
+  assert.ok(magic.includes("BloodMarks[I]=FEmberBloodStain{};"));
+  assert.ok(magic.includes("BloodDrops->UpdateInstanceTransform(I,HiddenInstance(),true,false,true);"));
+  assert.ok(magic.includes("BloodStains->UpdateInstanceTransform(I,HiddenInstance(),true,false,true);"));
+  assert.ok(arena.includes("TickSparks(1.f);\n    ResetBloodFX();"));
+  assert.ok(magic.includes("if(BloodDrops)BloodDrops->MarkRenderStateDirty();"));
+  assert.ok(magic.includes("if(BloodStains)BloodStains->MarkRenderStateDirty();"));
 });
 
 test("Kluska rig is created, shown, followed and animated during the game", () => {
