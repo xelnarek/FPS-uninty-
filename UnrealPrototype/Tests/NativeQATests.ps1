@@ -6,6 +6,18 @@ $script=Join-Path $ProjectDir 'Tools/NativeQA.ps1'
 $errors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile($script,[ref]$null,[ref]$errors)
 if($errors.Count){throw $errors[0]}
+$sourceText=Get-Content -Raw -LiteralPath $script
+$meshMatch=[regex]::Match($sourceText,'(?s)\$requiredMesh=@\((?<items>.*?)\)\s*function')
+if(!$meshMatch.Success){throw 'Native QA required mesh list missing'}
+$requiredMeshes=@([regex]::Matches($meshMatch.Groups['items'].Value,"'([^']+)'")|ForEach-Object{$_.Groups[1].Value})
+$importer=Join-Path $ProjectDir 'Content/Python/import_ember.py'
+$importerText=Get-Content -Raw -LiteralPath $importer
+$importerMatch=[regex]::Match($importerText,'(?s)expected\s*=\s*\{(?<items>[^}]+)\}')
+if(!$importerMatch.Success){throw 'Unreal importer expected mesh set missing'}
+$importerMeshes=@([regex]::Matches($importerMatch.Groups['items'].Value,'["'']([^"'']+)["'']')|ForEach-Object{$_.Groups[1].Value})
+if($requiredMeshes.Count -ne 31){throw "Native QA must gate all 31 meshes; found $($requiredMeshes.Count)"}
+if((Compare-Object @($requiredMeshes|Sort-Object) @($importerMeshes|Sort-Object)).Count){throw 'Native QA mesh list differs from the Unreal Python importer'}
+if($sourceText -notmatch 'EMBER UE \(ASSET\|STAGING\) PASS: 31 meshes' -or $sourceText -match 'PASS: 16 meshes'){throw 'Native QA export marker does not match the 31-model staging validator'}
 foreach($fn in $ast.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst]},$false)){
     if($fn.Name -in @('Get-PackageFiles','Package-Digest','New-VerifiedZip','Require-Log','Assert-File')){. ([scriptblock]::Create($fn.Extent.Text))}
 }
