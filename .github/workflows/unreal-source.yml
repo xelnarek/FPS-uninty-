@@ -2,7 +2,7 @@ name: Ember Unreal source checks
 
 on:
   push:
-    branches: [experiment/unreal-pc]
+    branches: [experiment/unreal-pc, polish/ue59-nextgen]
     paths:
       - 'UnrealPrototype/**'
       - '.github/workflows/unreal-source.yml'
