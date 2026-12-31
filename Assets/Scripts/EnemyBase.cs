@@ -90,8 +90,8 @@ namespace EmberArena
         MaterialPropertyBlock block;
         static readonly int Emission=Shader.PropertyToID("_EmissionColor");
         static readonly int ColorId=Shader.PropertyToID("_Color");
-        static readonly int ContactOpacityId=Shader.PropertyToID("_Opacity");
-        MeshRenderer contact;MaterialPropertyBlock contactBlock;float contactOpacity=-1;
+        static readonly int ContactOpacityId=Shader.PropertyToID("_Opacity"),ContactPenumbraId=Shader.PropertyToID("_Penumbra");
+        MeshRenderer contact;MaterialPropertyBlock contactBlock;float contactOpacity=-1,contactPenumbra=-1;
         public void Setup(GameLoopManager game,RetroAssets assets,EnemyKind kind)
         {
             Game=game;Assets=assets;Kind=kind;
@@ -123,19 +123,19 @@ namespace EmberArena
         void LateUpdate(){UpdateContact();}
         void UpdateContact(){
             if(!contact)return;
-            var p=transform.position;float radius=VisualDepthRules.ShadowRadius(HitRadius,p.y);
-            float ground=Game.ArenaGround(p.x,p.z);bool visible=Armed&&!WindingUp&&VisualDepthRules.ShadowInside(p.x,p.z,radius,p.y-ground,Game.ActiveArenaRadius);
+            var p=transform.position;float ground=Game.ArenaGround(p.x,p.z);float altitude=p.y-ground;float radius=VisualDepthRules.ShadowRadius(HitRadius,altitude);
+            bool visible=Armed&&!WindingUp&&VisualDepthRules.ShadowInside(p.x,p.z,radius,p.y-ground,Game.ActiveArenaRadius);
             contact.enabled=visible;if(!visible)return;
             contact.transform.SetPositionAndRotation(new Vector3(p.x,ground+.047f,p.z),Quaternion.identity);
             contact.transform.localScale=new Vector3(radius,1,radius);
-            float opacity=VisualDepthRules.ShadowOpacity(Game.Renderer.Quality,p.y-ground);
-            if(Mathf.Abs(opacity-contactOpacity)>.01f){contactOpacity=opacity;contactBlock.SetFloat(ContactOpacityId,opacity);contact.SetPropertyBlock(contactBlock);}
+            float opacity=VisualDepthRules.ShadowOpacity(Game.Renderer.Quality,altitude);float penumbra=SurfaceClarityRules.HeightPenumbra(altitude);
+            if(Mathf.Abs(opacity-contactOpacity)>.01f||Mathf.Abs(penumbra-contactPenumbra)>.01f){contactOpacity=opacity;contactPenumbra=penumbra;contactBlock.SetFloat(ContactOpacityId,opacity);contactBlock.SetFloat(ContactPenumbraId,penumbra);contact.SetPropertyBlock(contactBlock);}
         }
         public bool VerifySmokeContact(){
             if(!Game.SmokeMode||!contact)return false;
             UpdateContact();
             return Active&&contact.enabled&&contact.sharedMaterial==Assets.ContactShadow&&contact.GetComponent<MeshFilter>().sharedMesh==Assets.ContactQuad&&
-                Mathf.Abs(contact.transform.position.y-.047f)<.001f&&contactOpacity>.05f&&contactOpacity<=.40f&&
+                Mathf.Abs(contact.transform.position.y-Game.ArenaGround(transform.position.x,transform.position.z)-.047f)<.001f&&contactOpacity>.05f&&contactOpacity<=.40f&&Mathf.Abs(contactPenumbra-SurfaceClarityRules.HeightPenumbra(transform.position.y-Game.ArenaGround(transform.position.x,transform.position.z)))<=.011f&&
                 !contact.GetComponent<Collider>()&&!contact.GetComponent<Light>()&&contact.shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         protected abstract void Build();

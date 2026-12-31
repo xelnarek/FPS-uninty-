@@ -16,8 +16,8 @@ namespace EmberArena
         public override bool WindingUp=>Armed&&cycle>=2.6f&&cycle<3.45f;
         public override Vector3 Aim=>core?core.position:transform.position;
         protected override void Build(){
-            var thorax=Assets.MeshObject(Visual,"Moth thorax",Assets.SpiderShell,Assets.Obsidian,Vector3.zero);
-            thorax.transform.localScale=new Vector3(.56f,.76f,1.08f);MainRenderer=thorax.GetComponent<Renderer>();
+            var thorax=Assets.MeshObject(Visual,"Moth segmented thorax",Assets.MothShell,Assets.SpiderPlating,Vector3.zero);
+            MainRenderer=thorax.GetComponent<Renderer>();
             core=Assets.MeshObject(Visual,"Viridian eye",Assets.Gem,Assets.ProjectileGreen,new Vector3(0,.12f,.4f)).transform;
             core.localScale=Vector3.one*1.35f;
             AttachHit(Visual.gameObject,.58f);
@@ -25,8 +25,8 @@ namespace EmberArena
             for(int i=0;i<2;i++){
                 float sign=i==0?-1:1;
                 var pivot=wings[i]=new GameObject("Wing hinge").transform;pivot.SetParent(Visual,false);pivot.localPosition=new Vector3(sign*.19f,.04f,0);
-                var wing=Assets.MeshObject(pivot,"Chitin crescent wing",Assets.Crescent,Assets.Verdigris,new Vector3(sign*.76f,0,.06f)).transform;
-                wing.localRotation=Quaternion.Euler(90,sign*25,sign*90);wing.localScale=new Vector3(4.4f,3.8f,1);
+                var wing=Assets.MeshObject(pivot,"Corrugated chitin wing",i==0?Assets.MothWingLeft:Assets.MothWingRight,Assets.SquidPlating,Vector3.zero).transform;
+                wing.localRotation=Quaternion.Euler(0,0,sign*7);
                 var rib=Assets.MeshObject(pivot,"Ivory wing rib",Assets.Dagger,Assets.Bone,new Vector3(sign*.59f,0,-.17f)).transform;
                 rib.localRotation=Quaternion.Euler(sign*90,0,-sign*70);rib.localScale=new Vector3(.65f,2.1f,.65f);
                 tips[i]=Assets.MeshObject(pivot,"Wing signal",Assets.Gem,Assets.ProjectileGreen,new Vector3(sign*1.38f,0,.12f)).transform;
