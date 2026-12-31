@@ -55,7 +55,6 @@ def install():
     library=unreal.EditorAssetLibrary
     assets=unreal.AssetToolsHelpers.get_asset_tools()
     editing=unreal.MaterialEditingLibrary
-    subsystem=unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     prefix="/Game/Ember/ObserverEye/"
     final_folder=prefix+"Meshes"
     library.make_directory(final_folder)
@@ -66,23 +65,23 @@ def install():
         material=mesh.get_material(0)
         if not material or not material.get_path_name().startswith(prefix):
             raise RuntimeError("ObserverEye unexpected material or fallback "+name)
-        # Interchange can enable Nanite by default. Persist the actual project-owned
-        # material permutation before rendering/cooking; never edit a shared parent.
-        if subsystem.get_nanite_settings(mesh).get_editor_property("enabled"):
-            usage=unreal.MaterialUsage.MATUSAGE_NANITE
-            if not editing.has_material_usage(material,usage):
-                if isinstance(material,unreal.MaterialInstanceConstant):
-                    editing.set_material_usage_override(material,usage,True,True)
-                    editing.update_material_instance(material)
-                elif isinstance(material,unreal.Material):
-                    editing.set_base_material_usage(material,usage,True)
-                    editing.recompile_material(material)
-                else:
-                    raise RuntimeError("ObserverEye unsupported material class "+name)
-                if not library.save_loaded_asset(material,False):
-                    raise RuntimeError("ObserverEye Nanite material usage save failed "+name)
-            if not editing.has_material_usage(material,usage):
-                raise RuntimeError("ObserverEye missing Nanite shader permutation "+name)
+        # Interchange may finalize Nanite after the first verification call on a
+        # freshly imported mesh. Persist the usage permutation for each of the
+        # three project-owned Eye materials without enabling Nanite on any mesh.
+        usage=unreal.MaterialUsage.MATUSAGE_NANITE
+        if not editing.has_material_usage(material,usage):
+            if isinstance(material,unreal.MaterialInstanceConstant):
+                editing.set_material_usage_override(material,usage,True,True)
+                editing.update_material_instance(material)
+            elif isinstance(material,unreal.Material):
+                editing.set_base_material_usage(material,usage,True)
+                editing.recompile_material(material)
+            else:
+                raise RuntimeError("ObserverEye unsupported material class "+name)
+            if not library.save_loaded_asset(material,False):
+                raise RuntimeError("ObserverEye Nanite material usage save failed "+name)
+        if not editing.has_material_usage(material,usage):
+            raise RuntimeError("ObserverEye missing Nanite shader permutation "+name)
         base=material.get_base_material()
         if not base or base.get_editor_property("shading_model")==unreal.MaterialShadingModel.MSM_UNLIT:
             raise RuntimeError("ObserverEye actual material is unlit "+name)
