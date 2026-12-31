@@ -3,6 +3,7 @@ var oldGraphics=UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline;
 var oldQuality=UnityEngine.QualitySettings.renderPipeline;
 var oldSky=UnityEngine.RenderSettings.skybox;
 var oldActive=UnityEngine.RenderTexture.active;
+var oldContactAtmosphere=UnityEngine.Shader.GetGlobalVector("_EmberContactAtmosphere");
 var target=UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>("Assets/Graphics/EmberURP.asset");
 var names=new[]{"UI/EmberAbyss/CinematicGrade","Ember/AbyssHorizon","Ember/ContactShadow","Ember/Knell","Ember/LivingCathedral","Ember/PhantomVeil","Ember/UndertowFog","Ember/WatcherSkin"};
 var failures=new System.Collections.Generic.List<string>();var results=new System.Collections.Generic.List<string>();
@@ -20,6 +21,7 @@ try {
     await System.Threading.Tasks.Task.Delay(500);
     UnityEngine.Color Sample(){if(!UnityEngine.Rendering.RenderPipeline.SupportsRenderRequest(camera,req))throw new System.Exception("Render request unsupported");camera.SubmitRenderRequest(req);UnityEngine.RenderTexture.active=rt;pixels.ReadPixels(new UnityEngine.Rect(0,0,64,64),0,0);pixels.Apply();return pixels.GetPixel(32,32);}
     var baseline=Sample();
+    UnityEngine.Shader.SetGlobalVector("_EmberContactAtmosphere",UnityEngine.Vector4.zero);
     foreach(var name in names){
         var shader=UnityEngine.Shader.Find(name);if(shader==null){failures.Add(name+": missing");continue;}
         var material=new UnityEngine.Material(shader);
@@ -33,6 +35,19 @@ try {
             UnityEditor.ShaderUtil.CompilePass(material,0,true);
             var center=Sample();
             if(name=="UI/EmberAbyss/CinematicGrade"){material.EnableKeyword("EMBER_DESKTOP_GLOW");material.SetFloat("_BloomStrength",.12f);UnityEditor.ShaderUtil.CompilePass(material,0,true);var glow=Sample();if(glow.r>.9f&&glow.b>.9f&&glow.g<.1f)failures.Add(name+": pink desktop variant");}
+            if(name=="UI/EmberAbyss/CinematicGrade"){
+                material.DisableKeyword("EMBER_DESKTOP_GLOW");material.SetFloat("_BloomStrength",0);material.EnableKeyword("EMBER_SURFACE_DETAIL");material.SetFloat("_SurfaceDetail",.26f);
+                UnityEditor.ShaderUtil.CompilePass(material,0,true);var detail=Sample();
+                if(detail.r>.9f&&detail.b>.9f&&detail.g<.1f)failures.Add(name+": pink surface detail variant");
+                if(UnityEngine.Mathf.Abs(detail.r-center.r)+UnityEngine.Mathf.Abs(detail.g-center.g)+UnityEngine.Mathf.Abs(detail.b-center.b)>.04f)failures.Add(name+": flat detail sample changed");
+            }
+            if(name=="Ember/ContactShadow"){
+                UnityEngine.Shader.SetGlobalVector("_EmberContactAtmosphere",new UnityEngine.Vector4(.75f,1,1,0));
+                var fogged=Sample();UnityEngine.Shader.SetGlobalVector("_EmberContactAtmosphere",UnityEngine.Vector4.zero);
+                float close=UnityEngine.Mathf.Abs(center.r-baseline.r)+UnityEngine.Mathf.Abs(center.g-baseline.g)+UnityEngine.Mathf.Abs(center.b-baseline.b);
+                float distant=UnityEngine.Mathf.Abs(fogged.r-baseline.r)+UnityEngine.Mathf.Abs(fogged.g-baseline.g)+UnityEngine.Mathf.Abs(fogged.b-baseline.b);
+                if(close<.025f||distant>close*.20f)failures.Add(name+": fog attenuation missing");
+            }
             if(material.GetTag("RenderPipeline",false,"")!="UniversalPipeline"||material.FindPass("EmberURP")!=0)failures.Add(name+": URP pass not selected after actual render");
             foreach(var msg in UnityEditor.ShaderUtil.GetShaderMessages(shader))if(msg.severity.ToString()=="Error")failures.Add(name+": "+msg.message);
             if(UnityEditor.ShaderUtil.ShaderHasError(shader))failures.Add(name+": shader compile error");
@@ -42,4 +57,4 @@ try {
         }finally{rend.enabled=false;UnityEngine.RenderSettings.skybox=oldSky;UnityEngine.Object.DestroyImmediate(material);}
     }
     return new {status=failures.Count==0?"PASS":"FAIL",checks=names.Length,device=UnityEngine.SystemInfo.graphicsDeviceType.ToString(),baseline=baseline.ToString(),failures=failures.ToArray(),results=results.ToArray()};
-} finally { UnityEngine.RenderSettings.skybox=oldSky;UnityEngine.RenderTexture.active=oldActive;if(pixels!=null)UnityEngine.Object.DestroyImmediate(pixels);if(rt!=null){rt.Release();UnityEngine.Object.DestroyImmediate(rt);}if(quad!=null)UnityEngine.Object.DestroyImmediate(quad);if(cameraObject!=null)UnityEngine.Object.DestroyImmediate(cameraObject);UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline=oldGraphics;UnityEngine.QualitySettings.renderPipeline=oldQuality; }
+} finally { UnityEngine.Shader.SetGlobalVector("_EmberContactAtmosphere",oldContactAtmosphere);UnityEngine.RenderSettings.skybox=oldSky;UnityEngine.RenderTexture.active=oldActive;if(pixels!=null)UnityEngine.Object.DestroyImmediate(pixels);if(rt!=null){rt.Release();UnityEngine.Object.DestroyImmediate(rt);}if(quad!=null)UnityEngine.Object.DestroyImmediate(quad);if(cameraObject!=null)UnityEngine.Object.DestroyImmediate(cameraObject);UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline=oldGraphics;UnityEngine.QualitySettings.renderPipeline=oldQuality; }

@@ -645,6 +645,15 @@ static class RulesTests
         Check(VisualDepthRules.ShadowDistance(0,true)==0&&VisualDepthRules.ShadowDistance(1,true)==0&&VisualDepthRules.ShadowDistance(2,true)==18,"mobile renderer shadow budget");
         Check(VisualDepthRules.UrpLightBudget(0,true)==1&&VisualDepthRules.UrpLightBudget(1,true)==2&&VisualDepthRules.UrpLightBudget(2,true)==4&&VisualDepthRules.UrpLightBudget(2,false)==4,"URP light budget never exceeds four");
         Check(VisualDepthRules.DepthBits(0,true,true)==16&&VisualDepthRules.DepthBits(1,true,true)==24&&VisualDepthRules.DepthBits(1,false,true)==16&&VisualDepthRules.DepthBits(2,false,false)==24,"URP medium depth precision, preserve built-in and mobile low");
+        Check(SurfaceClarityRules.DetailStrength(2,false,true,2560,1440,2560,1440)>.1f&&SurfaceClarityRules.DetailStrength(2,false,true,1280,720,1920,1080)>.2f,"desktop midtone clarity increases when upscaled");
+        Check(SurfaceClarityRules.DetailStrength(2,true,true,1920,1080,1920,1080)==0&&SurfaceClarityRules.DetailStrength(2,false,true,3840,2160,3840,2160)==0&&SurfaceClarityRules.DetailStrength(1,false,true,1920,1080,1920,1080)==0&&SurfaceClarityRules.DetailStrength(2,false,false,1920,1080,1920,1080)==0,"no extra detail samples on mobile, low/medium, 4K or built-in");
+        float sharpened=SurfaceClarityRules.DetailLuma(.31f,.36f,.25f,.2f,.32f,.26f);
+        Check(sharpened>.31f&&sharpened<=.33201f,"enhance restrained midtone texture");
+        Check(Math.Abs(SurfaceClarityRules.DetailLuma(.01f,.02f,.02f,.01f,.03f,.26f)-.01f)<.00001f&&Math.Abs(SurfaceClarityRules.DetailLuma(.4f,.9f,.2f,.2f,.4f,.26f)-.4f)<.00001f,"preserve near-black fog and bright emitter color");
+        Check(Math.Abs(SurfaceClarityRules.DetailLuma(.3f,.3f,.1f,.05f,.5f,.26f)-.3f)<.00001f&&Math.Abs(SurfaceClarityRules.DetailLuma(.2f,.2f,.2f,.2f,.2f,.26f)-.2f)<.00001f,"strong silhouette edges and flat pixels unchanged");
+        Check(SurfaceClarityRules.ContactProfile(0,0)==1&&SurfaceClarityRules.ContactProfile(1,1)==0&&SurfaceClarityRules.ContactProfile(.3f,1)>SurfaceClarityRules.ContactProfile(.3f,0),"low close core and softer airborne penumbra");
+        Check(SurfaceClarityRules.HeightPenumbra(-3)==0&&SurfaceClarityRules.HeightPenumbra(12)==1&&SurfaceClarityRules.HeightPenumbra(3)==.5f,"bounded altitude from actual floor");
+        Check(SurfaceClarityRules.FogTransmission(.1f,0,true)==1&&SurfaceClarityRules.FogTransmission(.1f,20,true)<.02f&&SurfaceClarityRules.FogTransmission(.1f,20,false)>.13f,"contact shadow fades with the same fog law");
         float contact=VisualDepthRules.ShadowRadius(.7f,.8f);
         Check(contact>.7f&&contact<=2.2f&&VisualDepthRules.ShadowRadius(4,8)<=2.2f,"bounded shared contact shadow");
         Check(VisualDepthRules.ShadowOpacity(1,.8f)>VisualDepthRules.ShadowOpacity(1,4)&&VisualDepthRules.ShadowOpacity(2,.8f)<VisualDepthRules.ShadowOpacity(1,.8f),"soft shadows respect altitude and real high shadows");

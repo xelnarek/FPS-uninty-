@@ -1,0 +1,245 @@
+[
+  {
+    "name": "Squid",
+    "dimensions": [
+      256,
+      256
+    ],
+    "channelMin": [
+      0,
+      76,
+      0,
+      0
+    ],
+    "channelMax": [
+      207,
+      245,
+      0,
+      184
+    ],
+    "channelMean": [
+      59.08,
+      229.49,
+      0,
+      96.65
+    ],
+    "bytes": 141493,
+    "sha256": "99b6175bed29e722cfabedbce8a1793c93c1927980a03d468bd8a2dab31182ea"
+  },
+  {
+    "name": "Spider",
+    "dimensions": [
+      256,
+      256
+    ],
+    "channelMin": [
+      0,
+      58,
+      0,
+      0
+    ],
+    "channelMax": [
+      186,
+      245,
+      0,
+      172
+    ],
+    "channelMean": [
+      39.21,
+      229.5,
+      0,
+      86.45
+    ],
+    "bytes": 123963,
+    "sha256": "5616b45c85688061e2e7aec1e029f8861f80e04c54f42f93a5e48ea0e2c6bd26"
+  },
+  {
+    "name": "Oracle",
+    "dimensions": [
+      512,
+      512
+    ],
+    "channelMin": [
+      0,
+      52,
+      0,
+      0
+    ],
+    "channelMax": [
+      228,
+      245,
+      0,
+      213
+    ],
+    "channelMean": [
+      84.52,
+      229.49,
+      0,
+      104.29
+    ],
+    "bytes": 501070,
+    "sha256": "f88826aff33374ce2b31bec940e9a4cc922d219b7e2ef0a7ea6fd02781b27091"
+  },
+  {
+    "name": "Veil",
+    "dimensions": [
+      512,
+      512
+    ],
+    "channelMin": [
+      0,
+      61,
+      0,
+      0
+    ],
+    "channelMax": [
+      247,
+      245,
+      0,
+      191
+    ],
+    "channelMean": [
+      119.7,
+      229.5,
+      0,
+      97.27
+    ],
+    "bytes": 487082,
+    "sha256": "943cf9798e1b05dad2e8ae0c847e0182ec598a8f29b5c974fc34cb7b21344bf5"
+  },
+  {
+    "name": "Tide",
+    "dimensions": [
+      512,
+      512
+    ],
+    "channelMin": [
+      0,
+      66,
+      0,
+      0
+    ],
+    "channelMax": [
+      216,
+      245,
+      0,
+      201
+    ],
+    "channelMean": [
+      79.39,
+      229.49,
+      0,
+      97.82
+    ],
+    "bytes": 490628,
+    "sha256": "4bc6767e45430b174450b1c18287ae9c0b361229754c9644f96bf14f60887950"
+  },
+  {
+    "name": "Centipede",
+    "dimensions": [
+      256,
+      256
+    ],
+    "channelMin": [
+      0,
+      67,
+      0,
+      0
+    ],
+    "channelMax": [
+      220,
+      245,
+      0,
+      174
+    ],
+    "channelMean": [
+      73.36,
+      229.5,
+      0,
+      86.45
+    ],
+    "bytes": 139147,
+    "sha256": "bf27153e2f68d84b15607bed39f015ee6d3f4045086c54c86f063ffe5d9bf2a4"
+  },
+  {
+    "name": "Maw",
+    "dimensions": [
+      256,
+      256
+    ],
+    "channelMin": [
+      0,
+      57,
+      0,
+      0
+    ],
+    "channelMax": [
+      229,
+      245,
+      0,
+      204
+    ],
+    "channelMean": [
+      59.1,
+      229.24,
+      0,
+      94.94
+    ],
+    "bytes": 151360,
+    "sha256": "d8b90bbc81c61f03557dc638367cd8eb61ac906d3daefaeaa20d8b2e6f54d329"
+  },
+  {
+    "name": "Knight",
+    "dimensions": [
+      256,
+      256
+    ],
+    "channelMin": [
+      0,
+      70,
+      0,
+      1
+    ],
+    "channelMax": [
+      255,
+      245,
+      0,
+      217
+    ],
+    "channelMean": [
+      110.71,
+      229.94,
+      0,
+      107
+    ],
+    "bytes": 146058,
+    "sha256": "9f73c888bceb8306b2c32444aee55357bf26994b13cbe516adedcb89c2cf507b"
+  },
+  {
+    "name": "KnightGuard",
+    "dimensions": [
+      256,
+      256
+    ],
+    "channelMin": [
+      0,
+      71,
+      0,
+      8
+    ],
+    "channelMax": [
+      255,
+      245,
+      0,
+      217
+    ],
+    "channelMean": [
+      133.96,
+      230.6,
+      0,
+      109.51
+    ],
+    "bytes": 137566,
+    "sha256": "a4524528d7184afa2aa3b14f6cb42e5d9a41caba9742a0ed16ce0fd2939c65f3"
+  }
+]

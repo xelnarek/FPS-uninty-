@@ -654,6 +654,33 @@ namespace EmberArena
         public static bool FullHdrPrecision(bool hdr,int quality,bool mobile,int w,int h,int ramMb)
             =>hdr&&quality>=2&&(!mobile||(ramMb>=4096&&(long)Math.Max(2,w)*Math.Max(2,h)<=2400000));
     }
+    // Presentation only; mirrors the math used in the contact and grade shaders.
+    public static class SurfaceClarityRules
+    {
+        static float Unit(float x)=>float.IsNaN(x)?0:Math.Max(0,Math.Min(1,x));
+        static float Smooth(float a,float b,float x){float t=Unit((x-a)/(b-a));return t*t*(3-2*t);}
+        public static float DetailStrength(int quality,bool mobile,bool universal,int w,int h,int displayW,int displayH)
+            =>quality>=2&&!mobile&&universal&&w>=2&&h>=2&&(long)w*h<=4200000?
+                ((long)w*h<(long)Math.Max(2,displayW)*Math.Max(2,displayH)?.26f:.16f):0;
+        public static float DetailLuma(float center,float peak,float mean,float low,float high,float strength){
+            if(center<=0||strength<=0)return center;
+            float range=Math.Max(0,high-low);
+            float mask=Smooth(.005f,.025f,range)*(1-Smooth(.15f,.32f,range))*Smooth(.035f,.12f,center)*(1-Smooth(.50f,.83f,peak));
+            float delta=Math.Max(-.025f,Math.Min(.025f,(center-mean)*strength*mask));
+            return Math.Max(0,Math.Min(high+.012f,Math.Max(low-.012f,center+delta)));
+        }
+        public static float HeightPenumbra(float altitude)=>Unit(altitude/6f);
+        public static float ContactProfile(float radialSquared,float height){
+            float outer=Unit(1-radialSquared);outer*=outer;
+            float inner=Unit(1-radialSquared*2.7f);inner*=inner;
+            return outer+(inner-outer)*(.62f-.42f*Unit(height));
+        }
+        public static float FogTransmission(float density,float distance,bool squared){
+            if(float.IsNaN(density)||float.IsNaN(distance))return 0;
+            double x=Math.Max(0,density)*Math.Max(0,distance);
+            return (float)Math.Exp(-(squared?x*x:x));
+        }
+    }
     public static class VisualDepthRules
     {
         public const int MobilePixels=2400000;

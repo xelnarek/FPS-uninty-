@@ -71,6 +71,8 @@ namespace EmberArena
         static readonly int EclipseId=Shader.PropertyToID("_Eclipse");
         static readonly int HdrEnabledId=Shader.PropertyToID("_HdrEnabled");
         static readonly int GradeStrengthId=Shader.PropertyToID("_GradeStrength");
+        static readonly int DetailStrengthId=Shader.PropertyToID("_SurfaceDetail"),ContactAtmosphereId=Shader.PropertyToID("_EmberContactAtmosphere");
+        Vector4 previousContactAtmosphere;
         static readonly int VignetteStrengthId=Shader.PropertyToID("_VignetteStrength");
         static readonly int BloomStrengthId=Shader.PropertyToID("_BloomStrength");
         static readonly int AbyssToneId=Shader.PropertyToID("_AbyssTone");
@@ -379,6 +381,7 @@ namespace EmberArena
                 Color tint=game.Weather.Kind==AbyssWeatherKind.BloodRain?new Color(.040f,.007f,.009f):new Color(.029f,.027f,.030f);
                 RenderSettings.fogColor=Color.Lerp(RenderSettings.fogColor,tint,game.Weather.Intensity*.36f);
             }
+            Shader.SetGlobalVector(ContactAtmosphereId,new Vector4(RenderSettings.fogDensity,RenderSettings.fogMode==FogMode.ExponentialSquared?1f:0f,RenderSettings.fog?1f:0f,0));
             if(world&&world.clearFlags==CameraClearFlags.SolidColor)world.backgroundColor=RenderSettings.fogColor;
             if(sky){
                 sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat(OpenArenaId,open?1f:0f);sky.SetFloat("_SunkenCity",sunken?1f:0f);sky.SetFloat("_Library",library?1f:0f);
@@ -438,6 +441,7 @@ namespace EmberArena
         public void Setup(Camera camera)
         {
             world=camera;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();aaChoice=game.SmokeMode?ClarityRules.Auto:ClarityRules.Choice(PlayerPrefs.GetInt("emberarena.aa",ClarityRules.Auto));weatherFx=new AbyssWeatherEffects();Darkness=game.SmokeMode?1:AbyssLightRules.Preset(PlayerPrefs.GetInt("emberarena.darkness",1));var lights=GetComponentsInChildren<Light>(true);var list=new System.Collections.Generic.List<Light>();foreach(var l in lights)if(l.transform.parent==transform)list.Add(l);arenaLights=list.ToArray();arenaIntensities=new float[arenaLights.Length];for(int i=0;i<arenaLights.Length;i++)arenaIntensities[i]=arenaLights[i].intensity;
+            previousContactAtmosphere=Shader.GetGlobalVector(ContactAtmosphereId);
             previousShadows=QualitySettings.shadows;previousShadowDistance=QualitySettings.shadowDistance;
             previousShadowResolution=QualitySettings.shadowResolution;previousShadowCascades=QualitySettings.shadowCascades;
             previousAntiAliasing=QualitySettings.antiAliasing;previousPixelLights=QualitySettings.pixelLightCount;
@@ -591,6 +595,9 @@ namespace EmberArena
             bool urpPost=urpCamera&&urpCamera.renderPostProcessing&&postBloom;
             float bloom=!urpPost&&!forMobile&&Quality==2?.15f:0f;
             gradeMaterial.SetFloat(GradeStrengthId,strength);
+            float detail=SurfaceClarityRules.DetailStrength(Quality,forMobile,urpPost,Width,Height,screenW,screenH);
+            gradeMaterial.SetFloat(DetailStrengthId,detail);
+            if(detail>0)gradeMaterial.EnableKeyword("EMBER_SURFACE_DETAIL");else gradeMaterial.DisableKeyword("EMBER_SURFACE_DETAIL");
             gradeMaterial.SetFloat(VignetteStrengthId,vignette);
             gradeMaterial.SetFloat(BloomStrengthId,bloom);
             gradeMaterial.SetFloat(HdrEnabledId,world&&world.allowHDR&&!(urpPost&&postTone&&postTone.mode.value==TonemappingMode.ACES)?1f:0f);
@@ -696,21 +703,25 @@ namespace EmberArena
             int previous=Quality;
             SetQuality(0);
             bool low=Mathf.Abs(gradeMaterial.GetFloat(GradeStrengthId)-.42f)<.001f&&
-                Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f;
+                Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f&&gradeMaterial.GetFloat(DetailStrengthId)==0&&!gradeMaterial.IsKeywordEnabled("EMBER_SURFACE_DETAIL");
             SetQuality(1);
             bool medium=Mathf.Abs(gradeMaterial.GetFloat(GradeStrengthId)-.72f)<.001f&&
                 Mathf.Abs(gradeMaterial.GetFloat(VignetteStrengthId)-.040f)<.001f&&
-                Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f;
+                Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f&&gradeMaterial.GetFloat(DetailStrengthId)==0;
             SetQuality(2);
             bool high=Mathf.Abs(gradeMaterial.GetFloat(GradeStrengthId)-1f)<.001f&&
                 Mathf.Abs(gradeMaterial.GetFloat(VignetteStrengthId)-.058f)<.001f;
             bool bloom=urpCamera&&postBloom?urpCamera.renderPostProcessing&&postBloom.intensity.value>0&&Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f:
                 adaptive?Mathf.Abs(gradeMaterial.GetFloat(BloomStrengthId))<.001f:gradeMaterial.GetFloat(BloomStrengthId)>=.14f;
-            ApplyColorGrade(true);bool mobileBypass=gradeMaterial.GetFloat(BloomStrengthId)==0&&!gradeMaterial.IsKeywordEnabled("EMBER_DESKTOP_GLOW");ApplyColorGrade(adaptive);
+            float expectedDetail=SurfaceClarityRules.DetailStrength(Quality,adaptive,urpCamera&&urpCamera.renderPostProcessing&&postBloom,Width,Height,screenW,screenH);
+            bool detail=Mathf.Abs(gradeMaterial.GetFloat(DetailStrengthId)-expectedDetail)<.001f&&gradeMaterial.IsKeywordEnabled("EMBER_SURFACE_DETAIL")== (expectedDetail>0);
+            ApplyColorGrade(true);bool mobileBypass=gradeMaterial.GetFloat(DetailStrengthId)==0&&!gradeMaterial.IsKeywordEnabled("EMBER_SURFACE_DETAIL")&&gradeMaterial.GetFloat(BloomStrengthId)==0&&!gradeMaterial.IsKeywordEnabled("EMBER_DESKTOP_GLOW");ApplyColorGrade(adaptive);
             bool mood=Mathf.Abs(gradeMaterial.GetFloat(AbyssToneId)-ActiveDarkness*.5f)<.001f&&
                 Mathf.Abs(gradeMaterial.GetFloat(EmberHeatId)-heat)<.001f;
             SetQuality(previous);
-            return low&&medium&&high&&bloom&&mood&&mobileBypass;
+            var fog=Shader.GetGlobalVector(ContactAtmosphereId);bool contactFog=Mathf.Abs(fog.x-RenderSettings.fogDensity)<.0001f&&fog.y==(RenderSettings.fogMode==FogMode.ExponentialSquared?1f:0f);
+            bool pass=low&&medium&&high&&bloom&&mood&&mobileBypass&&detail&&contactFog;
+            if(pass)Debug.Log("EMBER SURFACE CLARITY PASS: actual grade keyword, mobile bypass and world fog sync");return pass;
         }
         public bool VerifySmokePostEffects(){
             if(!game.SmokeMode||!urpCamera||!postVolume||!postProfile||!postBloom||!postTone||!postGrain)return false;
@@ -764,6 +775,7 @@ namespace EmberArena
             }
             if(postVolume)Destroy(postVolume.gameObject);
             if(postProfile){foreach(var effect in postProfile.components)if(effect)Destroy(effect);Destroy(postProfile);}
+            Shader.SetGlobalVector(ContactAtmosphereId,previousContactAtmosphere);
             if(capturedQuality){
                 QualitySettings.shadows=previousShadows;QualitySettings.shadowDistance=previousShadowDistance;
                 QualitySettings.shadowResolution=previousShadowResolution;QualitySettings.shadowCascades=previousShadowCascades;

@@ -14,6 +14,7 @@ namespace EmberArena
         public Material SquidPlating,SpiderPlating,OraclePlating,VeilPlating,TidePlating,CentipedePlating;
         public Material MawPlating,KnightPlating,KnightGuardPlating;
         public Mesh MawShell,KnightShell,KnightGuardShell;
+        public Mesh MothShell,MothWingLeft,MothWingRight;
         public Mesh StitcherShell,FissionShell;public Material StitcherPlating,FissionPlating;public bool ImportedCovenantEnemies{get;private set;}
         public bool ImportedCombatArmor{get;private set;}
         public bool ImportedBlenderShells{get;private set;}
@@ -118,6 +119,7 @@ namespace EmberArena
             var frenzy=BlenderEnemyArt.Load("EliteFrenzy",700,new Vector3(.33f,.34f,.12f));
             var blood=BlenderEnemyArt.Load("EliteBlood",700,new Vector3(.33f,.34f,.12f));
             EliteArmorGlyph=armor?Own(armor):Gem;EliteFrenzyGlyph=frenzy?Own(frenzy):Dagger;EliteBloodGlyph=blood?Own(blood):ImpactStar;
+            MothShell=Own(EldritchModels.MothThorax());MothWingLeft=Own(EldritchModels.MothWing(-1));MothWingRight=Own(EldritchModels.MothWing(1));
             Tendril=Own(EldritchModels.Tendril());StoneRim=Own(EldritchModels.PlatformEdge(ArenaRules.Radius));
         }
         Material Plating(string resource,Texture2D atlas,Color glow,float metallic,float gloss){
@@ -129,11 +131,50 @@ namespace EmberArena
                 mat.SetTexture("_BumpMap",normal);mat.EnableKeyword("_NORMALMAP");
                 mat.SetFloat("_BumpScale",.72f);
             }
+            var packed=Resources.Load<Texture2D>("BlenderEnemies/"+resource+"Packed");
+            if(packed&&packed.width==packed.height&&(packed.width==256||packed.width==512)&&mat.HasProperty("_MetallicGlossMap")&&mat.HasProperty("_OcclusionMap")){
+                // Packed map authored from the original atlas's groove/inlay UVs.
+                // Its alpha is already authored as actual smoothness; no extra fixed multiplier.
+                ArenaMaterialPipeline.ApplyPackedSurface(mat,packed,1,.75f);
+            }
             return mat;
+        }
+        static bool VerifyPackedArmor(Material material,int expected){
+            if(!material||!material.HasProperty("_MetallicGlossMap")||!material.HasProperty("_OcclusionMap"))return false;
+            var map=material.GetTexture("_MetallicGlossMap");
+            return map&&map==material.GetTexture("_OcclusionMap")&&map.width==expected&&map.height==expected&&
+                material.IsKeywordEnabled(ArenaMaterialPipeline.IsUniversalMaterial(material)?"_METALLICSPECGLOSSMAP":"_METALLICGLOSSMAP");
+        }
+        // Native smoke verifies that the authored membrane is actually closed,
+        // manifold and finite, not two coincident planes.
+        static bool ClosedMothWing(Mesh mesh){
+            var v=mesh.vertices;var triangles=mesh.triangles;var edges=new Dictionary<long,int>();
+            var directions=new Dictionary<long,int>();
+            foreach(var p in v)if(float.IsNaN(p.x)||float.IsNaN(p.y)||float.IsNaN(p.z)||float.IsInfinity(p.x)||float.IsInfinity(p.y)||float.IsInfinity(p.z))return false;
+            for(int i=0;i<triangles.Length;i+=3){
+                int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+                if(Vector3.Cross(v[b]-v[a],v[c]-v[a]).sqrMagnitude<1e-12f)return false;
+                for(int j=0;j<3;j++){
+                    int from=triangles[i+j],to=triangles[i+(j+1)%3];long key=((long)Mathf.Min(from,to)<<32)|((uint)Mathf.Max(from,to));
+                    edges.TryGetValue(key,out int n);directions.TryGetValue(key,out int d);
+                    edges[key]=n+1;directions[key]=d+(from<to?1:-1);
+                }
+            }
+            foreach(var edge in edges)if(edge.Value!=2||directions[edge.Key]!=0)return false;return true;
+        }
+        bool VerifyMothArt(){
+            return MothShell&&MothShell!=SpiderShell&&MothShell.vertexCount<1200&&MothWingLeft&&MothWingRight&&
+                MothWingLeft!=MothWingRight&&MothWingLeft.vertexCount==374&&MothWingRight.vertexCount==374&&
+                MothWingLeft.GetIndexCount(0)==2232&&MothWingRight.GetIndexCount(0)==2232&&
+                MothWingLeft.bounds.max.x<.002f&&MothWingRight.bounds.min.x>-.002f&&
+                Mathf.Abs(MothWingRight.bounds.max.x-1.4f)<.002f&&ClosedMothWing(MothWingLeft)&&ClosedMothWing(MothWingRight);
         }
         public bool VerifyBlenderArt(){
             int bossAtlas=Application.isMobilePlatform?512:1024;
-            return ImportedBlenderShells&&ImportedCombatArmor&&MawShell!=SpiderShell&&KnightShell!=VeilShell&&KnightGuardShell&&
+            return VerifyMothArt()&&VerifyPackedArmor(SquidPlating,256)&&VerifyPackedArmor(SpiderPlating,256)&&VerifyPackedArmor(CentipedePlating,256)&&
+                VerifyPackedArmor(MawPlating,256)&&VerifyPackedArmor(KnightPlating,256)&&VerifyPackedArmor(KnightGuardPlating,256)&&
+                VerifyPackedArmor(OraclePlating,512)&&VerifyPackedArmor(VeilPlating,512)&&VerifyPackedArmor(TidePlating,512)&&
+                ImportedBlenderShells&&ImportedCombatArmor&&MawShell!=SpiderShell&&KnightShell!=VeilShell&&KnightGuardShell&&
                 MawShell.vertexCount==1562&&KnightShell.vertexCount==1496&&KnightGuardShell.vertexCount==778&&
                 VerifyArmorTexture(MawPlating,512)&&VerifyArmorTexture(KnightPlating,512)&&VerifyArmorTexture(KnightGuardPlating,512)&&SquidShell.vertexCount==1662&&SpiderShell.vertexCount==1452&&OracleShell.vertexCount==1980&&
                 VeilShell.vertexCount==2133&&TideShell.vertexCount==1806&&CentipedeShell.vertexCount==805&&TideShell!=SquidShell&&

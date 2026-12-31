@@ -12,6 +12,7 @@ Shader "UI/EmberAbyss/CinematicGrade"
         _ColorMask ("Color Mask", Float) = 15
         _HdrEnabled ("FP16 tonemap", Float) = 0
         _GradeStrength ("Grade Strength", Range(0,1)) = 0.72
+        [HideInInspector] _SurfaceDetail ("Surface clarity", Range(0,.3)) = 0
         _VignetteStrength ("Vignette Strength", Range(0,0.12)) = 0.045
         _BloomStrength ("Bloom Strength", Range(0,0.25)) = 0
         _AbyssTone ("Abyss Tone", Range(0,1)) = 0.5
@@ -56,11 +57,12 @@ Shader "UI/EmberAbyss/CinematicGrade"
             #pragma fragment frag
             #pragma target 3.0
             #pragma multi_compile_local __ EMBER_DESKTOP_GLOW
+            #pragma multi_compile_local __ EMBER_SURFACE_DETAIL
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
-            float4 _MainTex_TexelSize; float4 _Color; float _HdrEnabled, _GradeStrength, _VignetteStrength, _BloomStrength, _AbyssTone, _EmberHeat, _OpenArena, _OpenShadowGrade, _SanityVeil;
+            float4 _MainTex_TexelSize; float4 _Color; float _HdrEnabled, _GradeStrength, _VignetteStrength, _BloomStrength, _AbyssTone, _EmberHeat, _OpenArena, _OpenShadowGrade, _SanityVeil, _SurfaceDetail;
             float4 _ShotLens, _HitLens, _ShotHue, _HitHue;
             CBUFFER_END
 
@@ -105,10 +107,36 @@ Shader "UI/EmberAbyss/CinematicGrade"
                 return sampleColor * smoothstep(0.72, 0.96, peak);
             }
 
+            #if defined(EMBER_SURFACE_DETAIL)
+            float surfaceLuma(float3 c){return dot(max(c,0),float3(.2126,.7152,.0722));}
+            float3 clarifySurface(float3 color,float2 uv)
+            {
+                float2 t=_MainTex_TexelSize.xy;
+                float c=surfaceLuma(color);
+                float peak=max(color.r,max(color.g,color.b));
+                float a=surfaceLuma(SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,saturate(uv+float2(t.x,0))).rgb);
+                float b=surfaceLuma(SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,saturate(uv-float2(t.x,0))).rgb);
+                float d=surfaceLuma(SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,saturate(uv+float2(0,t.y))).rgb);
+                float e=surfaceLuma(SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,saturate(uv-float2(0,t.y))).rgb);
+                float mean=.25*(a+b+d+e);
+                float lo=min(c,min(min(a,b),min(d,e)));
+                float hi=max(c,max(max(a,b),max(d,e)));
+                float localRange=max(0,hi-lo);
+                // Only texture/midtone contrast: no sharpening of near-black
+                // fog, strong silhouettes or emissive spell cores. Hue retained.
+                float mask=smoothstep(.005,.025,localRange)*(1-smoothstep(.15,.32,localRange))*smoothstep(.035,.12,c)*(1-smoothstep(.50,.83,peak));
+                float delta=clamp((c-mean)*_SurfaceDetail*mask,-.025,.025);
+                float outLuma=max(0,min(hi+.012,max(lo-.012,c+delta)));
+                return color*(c>1e-5?outLuma/c:1);
+            }
+            #endif
             float4 frag(v2f i) : SV_Target
             {
                 float4 source = SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex, i.uv);
                 float3 color = max(source.rgb, float3(0.0, 0.0, 0.0));
+                #if defined(EMBER_SURFACE_DETAIL)
+                color=clarifySurface(color,i.uv);
+                #endif
                 float grade = saturate(_GradeStrength);
                 float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
 

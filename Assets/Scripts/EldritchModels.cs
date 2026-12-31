@@ -31,6 +31,44 @@ namespace EmberArena
             new Vector3(.10f,-.95f,.13f),new Vector3(.49f,-.76f,.44f),new Vector3(.80f,-.39f,.64f),
             new Vector3(.87f,.0f,.74f),new Vector3(.78f,.40f,.60f),new Vector3(.45f,.73f,.39f),new Vector3(.05f,.93f,.05f)
         },48,.12f,7,.055f,false);
+        // A genuine flying creature profile, no weapon crescent or spider-body reuse.
+        public static Mesh MothThorax()=>Lathe("Rift moth segmented thorax",new[]{
+            new Vector3(.045f,-.27f,.10f),new Vector3(.18f,-.21f,.31f),new Vector3(.25f,-.10f,.42f),
+            new Vector3(.29f,.015f,.44f),new Vector3(.24f,.13f,.37f),new Vector3(.16f,.22f,.26f),new Vector3(.035f,.27f,.08f)
+        },24,.082f,7,.035f,false);
+        // Closed corrugated chitin membrane. Each mirrored side is authored
+        // once and shared by every pooled moth, with UVs for the existing carapace.
+        public static Mesh MothWing(float sign)
+        {
+            sign=sign<0?-1:1;
+            const int span=16,chord=10,stride=chord+1,count=(span+1)*stride;
+            var v=new Vector3[count*2];var uv=new Vector2[v.Length];
+            var tris=new System.Collections.Generic.List<int>(2200);
+            for(int i=0;i<=span;i++)for(int j=0;j<=chord;j++){
+                float u=i/(float)span,t=j/(float)chord,q=t*2-1;
+                float plume=Mathf.Pow(Mathf.Max(0,Mathf.Sin(Mathf.PI*u)),.62f);
+                float width=.075f+.46f*plume;
+                // Swept blade edge and trailing scallops, but no detached tip.
+                float center=-.05f-.23f*u+.10f*Mathf.Sin(Mathf.PI*u);
+                float rear=q<0?1+.13f*Mathf.Sin(u*Mathf.PI*7f):1f;
+                float z=center+q*width*rear;
+                float y=.17f*plume*(1-q*q)+.07f*u*u+.035f*Mathf.Cos((u*8+q*.5f)*Mathf.PI)*plume;
+                float thickness=.013f+.024f*plume*(1-q*q);
+                int k=i*stride+j;v[k]=new Vector3(sign*1.40f*u,y+thickness,z);v[k+count]=new Vector3(sign*1.40f*u,y-thickness,z);
+                uv[k]=uv[k+count]=new Vector2(u,t);
+            }
+            void Tri(int a,int b,int c,bool reverse){tris.Add(a);tris.Add(reverse?c:b);tris.Add(reverse?b:c);}
+            void Rim(int a,int b){Tri(a,b,a+count,sign<0);Tri(b,b+count,a+count,sign<0);}
+            for(int i=0;i<span;i++)for(int j=0;j<chord;j++){
+                int a=i*stride+j,b=a+1,c=a+stride,d=c+1;
+                Tri(a,b,c,sign<0);Tri(b,d,c,sign<0);
+                Tri(a+count,c+count,b+count,sign<0);Tri(b+count,c+count,d+count,sign<0);
+            }
+            for(int i=0;i<span;i++){Rim(i*stride,(i+1)*stride);Rim((i+1)*stride+chord,i*stride+chord);}
+            for(int j=0;j<chord;j++){Rim(j+1,j);Rim(span*stride+j,span*stride+j+1);}
+            var mesh=new Mesh{name=sign<0?"Moth left chitin membrane":"Moth right chitin membrane"};
+            mesh.vertices=v;mesh.uv=uv;mesh.SetTriangles(tris,0);mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
+        }
         static Mesh Lathe(string name,Vector3[] profile,int sides,float lobe,int harmonics,float twist,bool skull)
         {
             // Bounded cubic radius interpolation and a duplicated UV seam with welded
