@@ -179,7 +179,7 @@ namespace EmberArena
         public void RefreshPresentation(){ApplyAtmosphere();}
         void ApplyAtmosphere(bool staticLights=true){
             int mode=ActiveDarkness;bool open=IsOpen,sunken=IsSunken;
-            float ambient=open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
+            float ambient=sunken?(mode==0?.90f:mode==1?.40f:.20f):open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
             if(staticLights){
                 // Open arena is neutral charcoal, not a blue exterior daytime fill.
                 RenderSettings.ambientSkyColor=(sunken?new Color(.28f,.52f,.54f):open?new Color(.43f,.40f,.38f):new Color(.49f,.52f,.63f))*ambient;
@@ -191,7 +191,7 @@ namespace EmberArena
             if(open&&curtain&&curtain.gameObject.activeSelf)curtain.gameObject.SetActive(false);
             RenderSettings.fogMode=open?FogMode.ExponentialSquared:FogMode.Exponential;
             RenderSettings.fogColor=sunken?(mode==0?new Color(.012f,.043f,.047f):mode==1?new Color(.006f,.020f,.024f):new Color(.003f,.010f,.013f)):open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.007f,.006f,.009f):new Color(.0035f,.003f,.005f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
-            RenderSettings.fogDensity=sunken?(mode==0?.032f:mode==1?.065f+heat*.008f:.094f+heat*.010f):open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
+            RenderSettings.fogDensity=sunken?(mode==0?.030f:mode==1?.050f+heat*.006f:.082f+heat*.010f):open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
             if(world&&world.clearFlags==CameraClearFlags.SolidColor)world.backgroundColor=RenderSettings.fogColor;
             if(sky){
                 sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat(OpenArenaId,open?1f:0f);sky.SetFloat("_SunkenCity",sunken?1f:0f);

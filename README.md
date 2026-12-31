@@ -2,7 +2,7 @@
 
 ## 1.37.0 - Zatopione Miasto
 
-- Trzecia oprawa areny: oryginalne zalane ruiny, osiem popękanych bram w jednym meshu i przytłumiona morska poświata. Wykorzystano istniejące kolumny z Blendera, bez dodatkowych kolizji ani świateł. Ustawienia → rozgrywka → styl areny. Pierwotne Katedra i Otchłań pozostają dostępne.
+- Trzecia oprawa areny: oryginalne zalane ruiny, osiem popękanych bram w jednym meshu i przytłumiona morska poświata. Wykorzystano istniejące kolumny z Blendera, bez dodatkowych kolizji ani świateł. Ustawienia → Obraz / Efekty → Scenografia areny. Pierwotne Katedra i Otchłań pozostają dostępne.
 - Dziesiąte zdarzenie: Czarny Przypływ. Wrogowie poruszają się o 12% szybciej; maksymalnie trzy ryzykowne klejnoty przywracają po 6 PŻ. Ostrzeżenie, pauza, reset i limit działają zgodnie z poprzednimi regułami.
 ## 1.36.0 - Mobilna walka i poprawka intro
 

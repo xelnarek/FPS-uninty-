@@ -773,15 +773,15 @@ namespace EmberArena
             Debug.Log("EMBER IMPACT LIGHT PASS: pooled light, color, fade, low quality and reduced motion");
             Debug.Log("EMBER RELIC BURST PASS: three pooled pickup effects");
             Debug.Log("EMBER OPEN FOG PASS: all three real presets, HDR/SDR, same scene, authored relics");
-            Presentation.SetMode(2);Player.ResetPlayer();Pool.ResetAll();Physics.SyncTransforms();Renderer.SetDarkness(1);
+            ResetRun();Presentation.SetMode(2);Player.ResetPlayer();Pool.ResetAll();Physics.SyncTransforms();Renderer.SetDarkness(1);
             if(!Presentation.VerifySmokeSunken()||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: sunken city geometry or guard");Application.Quit(252);yield break;}
             if(!Pool.SpawnEnemy(EnemyKind.SkullI,new Vector3(-1,1.1f,5))){Debug.LogError("EMBER SMOKE FAIL: sunken city spawn");Application.Quit(253);yield break;}
             var drownedTarget=FindAnyObjectByType<EnemyBase>();for(int i=0;i<32&&drownedTarget&&!drownedTarget.Armed;i++)drownedTarget.Tick(.05f);
             if(!drownedTarget||!drownedTarget.Armed){Debug.LogError("EMBER SMOKE FAIL: sunken city combat");Application.Quit(254);yield break;}
             drownedTarget.transform.position=new Vector3(-1,1.1f,5);Player.transform.rotation=Quaternion.identity;Player.View.transform.localRotation=Quaternion.identity;hud.Tick(GameTime,CurrentRecord);
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"83-sunken-city-combat.png"));
-            Player.transform.rotation=Quaternion.Euler(0,90,0);hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"84-sunken-city-ruins.png"));
-            Debug.Log("EMBER SUNKEN CITY PASS: two batched meshes, authored Blender pillars, distinct atmosphere, same collider and live target");
+            Renderer.SetDarkness(0);Player.transform.rotation=Quaternion.Euler(0,90,0);hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"84-sunken-city-ruins.png"));Renderer.SetDarkness(1);
+            Debug.Log("EMBER SUNKEN CITY PASS: three batched meshes, authored Blender pillars, textured arches, floor ripple marks, same collider and live target");
             Pool.ResetAll();Player.ResetPlayer();Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}
             Debug.Log("EMBER OPEN ARENA PASS: four cardinal target views, same physical floor and guard, reversible cathedral presentation");Pool.ResetAll();
 

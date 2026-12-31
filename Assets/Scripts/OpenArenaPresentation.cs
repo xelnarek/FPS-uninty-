@@ -37,7 +37,7 @@ namespace EmberArena
             openStone.SetFloat("_Metallic",0f);
             ArenaMaterialPipeline.DisableEnvironmentReflections(openStone);
                         sunkenStone=assets.Own(new Material(openStone){name="Flooded city sea-slate"});
-            sunkenStone.color=new Color(.40f,.69f,.67f,1);sunkenStone.SetColor("_EmissionColor",Color.black);sunkenStone.DisableKeyword("_EMISSION");
+            sunkenStone.color=new Color(.78f,.94f,.90f,1);sunkenStone.EnableKeyword("_EMISSION");sunkenStone.SetColor("_EmissionColor",new Color(.017f,.039f,.037f));
             SetSurfaceQuality(game.Renderer.Quality,Application.isMobilePlatform);
             sunkenCity=new GameObject("Sunken city skyline");sunkenCity.transform.SetParent(transform,false);
             openMarks=new GameObject("Open abyss flat markings");openMarks.transform.SetParent(transform,false);
@@ -63,7 +63,7 @@ namespace EmberArena
                     var pillarRenderer=sunkenPillars.GetComponent<MeshRenderer>();pillarRenderer.sharedMaterial.color=new Color(.30f,.58f,.56f);pillarRenderer.sharedMaterial.EnableKeyword("_EMISSION");pillarRenderer.sharedMaterial.SetColor("_EmissionColor",new Color(.018f,.12f,.10f));pillarRenderer.shadowCastingMode=ShadowCastingMode.Off;pillarRenderer.receiveShadows=false;
                 }
             }
-            sunkenGates=BuildSunkenGates(sunkenCity.transform,assets);Mode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));
+            sunkenGates=BuildSunkenGates(sunkenCity.transform,assets,openStone);var tideLine=assets.Surface(new Color(.07f,.25f,.22f),new Color(.013f,.064f,.057f));MakeRibbons(assets,sunkenCity.transform,"Submerged ripple rings",tideLine,new[]{5.8f,11.8f,17.8f},.047f);Mode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));
             Refresh();
         }
         static void MakeRibbons(RetroAssets assets,Transform parent,string name,Material material,float[] radii,float halfWidth)
@@ -87,7 +87,7 @@ namespace EmberArena
         }
         // Closed, fractured waterfront arches and uneven towers in one static batch.
         // Authored positions never enter the playable disk; no physics or lights.
-        static GameObject BuildSunkenGates(Transform parent,RetroAssets assets){
+        static GameObject BuildSunkenGates(Transform parent,RetroAssets assets,Material stone){
             var verts=new List<Vector3>(4096);var uv=new List<Vector2>(4096);var indices=new List<int>(6144);
             void Prism(Vector3[] p){
                 var center=Vector3.zero;foreach(var v in p)center+=v;center/=8;
@@ -124,7 +124,7 @@ namespace EmberArena
                 }
             }
             var mesh=assets.Own(new Mesh{name="Eight fractured gates of the drowned city"});mesh.SetVertices(verts);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
-            var mat=assets.Surface(new Color(.17f,.35f,.37f),new Color(.014f,.11f,.12f));ArenaMaterialPipeline.SetSmoothness(mat,.32f);
+            var mat=assets.Own(new Material(stone){name="Drowned carved basalt arches"});mat.color=new Color(.39f,.66f,.62f);mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",new Color(.025f,.14f,.13f));ArenaMaterialPipeline.SetSmoothness(mat,.24f);
             var gates=assets.MeshObject(parent,"Drowned waterfront arch batch",mesh,mat,Vector3.zero);
             gates.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;gates.GetComponent<MeshRenderer>().receiveShadows=false;
             return gates;
@@ -148,7 +148,7 @@ namespace EmberArena
         }
         public bool VerifySmokeSunken(){
             if(!game.SmokeMode||!SunkenActive||!OpenActive||!sunkenCity||!sunkenPillars||!sunkenGates||!sunkenCity.activeSelf||openRuins.activeSelf||cathedral.activeSelf||dressing.activeSelf||floor.sharedMaterial!=sunkenStone)return false;
-            if(sunkenCity.GetComponentsInChildren<Collider>(true).Length!=0||sunkenCity.GetComponentsInChildren<Light>(true).Length!=0||sunkenCity.GetComponentsInChildren<MeshRenderer>(true).Length!=2)return false;
+            if(sunkenCity.GetComponentsInChildren<Collider>(true).Length!=0||sunkenCity.GetComponentsInChildren<Light>(true).Length!=0||sunkenCity.GetComponentsInChildren<MeshRenderer>(true).Length!=3)return false;
             var mesh=sunkenGates.GetComponent<MeshFilter>().sharedMesh;if(!mesh||mesh.vertexCount<1000||mesh.vertexCount>7000)return false;
             foreach(var v in mesh.vertices)if(v.x*v.x+v.z*v.z<(ArenaRules.Radius+1)*(ArenaRules.Radius+1))return false;
             return floor.GetComponent<MeshCollider>().sharedMesh==game.Assets.Platform&&RenderSettings.fogColor.g>RenderSettings.fogColor.r&&RenderSettings.fogColor.b>RenderSettings.fogColor.r;
