@@ -379,6 +379,23 @@ static class RulesTests
         Check(CombatBellRules.Amplify(.5f,4)==.625f&&CombatBellRules.Amplify(.5f,0)==.5f&&CombatBellRules.Amplify(0,4)==0,"mark amplifies accepted damage only");
         var bellSanity=new SanityClock();bellSanity.SpendResonance();Check(bellSanity.Value==92,"ring has real sanity cost");
         for(int i=0;i<5;i++)combatBell.Kill(false);combatBell.Reset();Check(combatBell.Charge==0&&combatBell.Affected==0&&!combatBell.FeedbackActive(0),"bell reset");
+        var expedition=new ExpeditionFlow();
+        Check(RunOptions.ModeCount==4&&RunOptions.ClampMode(3)==RunOptions.Expedition&&RunOptions.Clamp(3)==2,"separate fourth mode without changing difficulty clamp");
+        expedition.Reset(false);Check(!expedition.Enabled&&!expedition.Advance(100,999,999),"old modes unaffected");
+        expedition.Reset(true);Check(expedition.Act==1&&expedition.Phase==ExpeditionPhase.Hunt&&expedition.Scene==0&&expedition.Boss==EnemyKind.VeilBoss,"first real act");
+        Check(!expedition.Advance(14,8,0)&&!expedition.Advance(15,7,0),"invalid decreasing totals cannot bypass gates");
+        Check(expedition.Advance(15,8,0)&&expedition.Phase==ExpeditionPhase.Boss,"time and kill gate both required");
+        Check(!expedition.Advance(17,9,0)&&!expedition.TryChoose(ExpeditionRoute.Safe,out _,out _),"no portal before defeating boss");
+        Check(expedition.Advance(20,10,1)&&expedition.Phase==ExpeditionPhase.Portal,"boss victory opens physical route");
+        Check(!expedition.TryChoose(ExpeditionRoute.Extract,out _,out _),"no false final extraction");
+        Check(expedition.TryChoose(ExpeditionRoute.Peril,out int safeHeal,out int perilXp)&&safeHeal==0&&perilXp==40&&expedition.Act==2&&expedition.Scene==2&&expedition.Risky&&expedition.Incoming(34)==39,"peril route trades safety for XP");
+        Check(!expedition.TryChoose(ExpeditionRoute.Peril,out _,out _)&&!expedition.Advance(30,24,1),"route cannot be collected twice or skip act time");
+        Check(expedition.Advance(45,24,1)&&expedition.Boss==EnemyKind.TideLord&&expedition.Advance(46,25,2),"second act boss gate");
+        Check(expedition.TryChoose(ExpeditionRoute.Safe,out int heal,out int xp)&&heal==20&&xp==10&&expedition.Act==3&&expedition.Scene==1&&!expedition.Risky&&expedition.Incoming(34)==34,"sanctuary route heals and clears peril");
+        Check(!expedition.Advance(float.PositiveInfinity,100,2)&&expedition.Advance(81,45,2)&&expedition.Boss==EnemyKind.OracleBoss&&expedition.Advance(82,46,3),"third act and finite clock");
+        Check(!expedition.TryChoose(ExpeditionRoute.Peril,out _,out _)&&expedition.TryChoose(ExpeditionRoute.Extract,out heal,out xp)&&xp==60&&expedition.Phase==ExpeditionPhase.Complete,"single final extraction and reward");
+        var expeditionProfile=new EmberProfile();var expeditionRewards=new RunRewards();expeditionRewards.Begin();expeditionRewards.Checkpoint(60);Check(expeditionRewards.Bank(expeditionProfile,82,1,false)&&expeditionProfile.deaths==0&&expeditionProfile.credits>0&&!expeditionRewards.Bank(expeditionProfile,82,1,false),"successful extraction banks once without death");
+        expeditionProfile.AddRecord(new ArenaRunRecord{seconds=82,score=100,mode=RunOptions.Expedition,difficulty=0,hero=0,stage=4});Check(expeditionProfile.Records(RunOptions.Expedition,0).Length==1&&expeditionProfile.Records(0,0).Length==0,"expedition ranking separated");
         var rngA=new ArenaRandom(123456);
         var rngB=new ArenaRandom(123456);
         bool same=true;for(int i=0;i<64;i++){same&=rngA.Range(0,100000)==rngB.Range(0,100000);}

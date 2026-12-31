@@ -29,14 +29,15 @@ namespace EmberArena
             new SpawnEvent(105,EnemyKind.OracleBoss,70),new SpawnEvent(113,EnemyKind.Spider,210,2),new SpawnEvent(119,EnemyKind.Squid,15),
             new SpawnEvent(125,EnemyKind.Centipede,340,1),new SpawnEvent(132,EnemyKind.SkullII,120,7)};
         readonly Queue<Pending> waiting=new Queue<Pending>(28);
-        int at,wave,rushDefeated;float next,nextRelease,nextReinforcement,rushNext;bool pendingVeil,tideDue,tideSeen;readonly BossDebutQueue oracle=new BossDebutQueue();
+        int at,wave,rushDefeated,expeditionAct;float expeditionNext;float next,nextRelease,nextReinforcement,rushNext;bool pendingVeil,tideDue,tideSeen;readonly BossDebutQueue oracle=new BossDebutQueue();
         public bool PendingOracle=>oracle.Pending;
         public int PendingCount=>waiting.Count;
-        public int WaveNumber=>game.RunMode==RunOptions.Rush?1+game.Rewards.Bosses:Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
+        public int WaveNumber=>game.Expedition.Enabled?game.Expedition.Act:game.RunMode==RunOptions.Rush?1+game.Rewards.Bosses:Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
         public SpawnDirector(GameLoopManager owner){game=owner;Reset();}
-        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);elites=new EliteDeck(runSeed^0x454c4954);at=wave=rushDefeated=0;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=tideSeen=tideDue=false;waiting.Clear();oracle.Reset();}
+        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);elites=new EliteDeck(runSeed^0x454c4954);at=wave=rushDefeated=expeditionAct=0;expeditionNext=0;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=tideSeen=tideDue=false;waiting.Clear();oracle.Reset();}
         public void Tick(float time)
         {
+            if(game.Expedition.Enabled){TickExpedition(time);return;}
             if(game.RunMode==RunOptions.Rush){
                 int defeated=game.Rewards.Bosses;
                 if(defeated!=rushDefeated){rushDefeated=defeated;rushNext=time+RunOptions.BossDelay(defeated);}
@@ -74,6 +75,20 @@ namespace EmberArena
                 var theme=deck.NextWaveTheme();
                 for(int i=0;i<count;i++)Enqueue(deck.PickForWave(time,theme,i),angle+i*137.5f+deck.Jitter(45),1,time);
                 if(wave%5==0&&!game.Pool.ActiveBoss)SpawnBoss(wave%15==0?EnemyKind.TideLord:wave%10==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss,angle+200);
+            }
+            Release(time);
+        }
+        // Bounded act-specific horde director, independent of the legacy survival timeline.
+        void TickExpedition(float time){
+            var act=game.Expedition;if(act.Phase==ExpeditionPhase.Portal||act.Phase==ExpeditionPhase.Complete)return;
+            if(expeditionAct!=act.Act){expeditionAct=act.Act;waiting.Clear();deck=new EncounterDeck(runSeed^(act.Act*131));elites=new EliteDeck(runSeed^0x454c4954^act.Act);nextRelease=time;expeditionNext=time+1;}
+            if(act.Phase==ExpeditionPhase.Boss&&!game.Pool.ActiveBoss)SpawnBoss(act.Boss,70+act.Act*137.5f);
+            int cap=act.Phase==ExpeditionPhase.Boss?4:Mathf.Min(6+act.Act*2,WaveBudget.Cap(time));
+            if(time>=expeditionNext&&waiting.Count==0&&game.Pool.ActiveEnemies<cap){
+                expeditionNext=time+(act.Phase==ExpeditionPhase.Boss?6:3.2f);
+                var theme=act.Act==1?WaveTheme.Ritual:act.Act==2?WaveTheme.Siege:WaveTheme.Hunt;
+                int count=Mathf.Min(cap-game.Pool.ActiveEnemies,act.Phase==ExpeditionPhase.Boss?1:2+act.Act);
+                for(int i=0;i<count;i++)Enqueue(deck.PickForWave(15+act.Act*36+act.ActAge,theme,i),time*83+i*137.5f,1,time);
             }
             Release(time);
         }

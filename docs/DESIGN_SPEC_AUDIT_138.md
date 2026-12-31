@@ -18,3 +18,6 @@ Priorytet: mała partia, testy reguł C#, native Windows/Android, rzeczywisty sm
 
 ## Etap 1.40 (kandydat)
 - Dzwon bojowy: osobne ładowanie, 7 m, 8 pkt poczytalności, zatrzymanie zwykłych wrogów i znak elit/bossów, własny HUD, bez duplikacji BellHunt. Rozbudowa klasowych wariantów Dzwonu w późniejszym etapie.
+
+## Etap 1.41 (kandydat)
+- Odrębny tryb Pielgrzymka z rzeczywistymi bossami i fizycznymi portalami; 3 istniejące scenografie, odrębne bramki wygranej/ryzyka, atomowe usunięcie wrogich pocisków i odrębny ranking. Nie udajemy jeszcze czwartej odrębnej mapy; Biblioteka i jej unikatowe pułapki są kolejnym etapem.

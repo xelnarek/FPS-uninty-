@@ -14,7 +14,7 @@ namespace EmberArena
         Material originalFloor,originalRim,openStone,sunkenStone;
         readonly List<GameObject> beacons=new List<GameObject>(4);
         int appliedMode=-1;
-        public int Mode {get;private set;}
+        int preferredMode,expeditionStyle=-1;public int Mode=>expeditionStyle>=0?expeditionStyle:preferredMode;
         public bool OpenActive {get;private set;} public bool SunkenActive {get;private set;}
         public bool HasBasaltPbr {get;private set;}
         public string Name=>Mode==2?"ZATOPIONE MIASTO":Mode==1?"OTCHŁAŃ":"KATEDRA";
@@ -63,7 +63,7 @@ namespace EmberArena
                     var pillarRenderer=sunkenPillars.GetComponent<MeshRenderer>();pillarRenderer.sharedMaterial.color=new Color(.30f,.58f,.56f);pillarRenderer.sharedMaterial.EnableKeyword("_EMISSION");pillarRenderer.sharedMaterial.SetColor("_EmissionColor",new Color(.018f,.12f,.10f));pillarRenderer.shadowCastingMode=ShadowCastingMode.Off;pillarRenderer.receiveShadows=false;
                 }
             }
-            sunkenGates=BuildSunkenGates(sunkenCity.transform,assets,openStone);var tideLine=assets.Surface(new Color(.07f,.25f,.22f),new Color(.013f,.064f,.057f));MakeRibbons(assets,sunkenCity.transform,"Submerged ripple rings",tideLine,new[]{5.8f,11.8f,17.8f},.047f);Mode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));
+            sunkenGates=BuildSunkenGates(sunkenCity.transform,assets,openStone);var tideLine=assets.Surface(new Color(.07f,.25f,.22f),new Color(.013f,.064f,.057f));MakeRibbons(assets,sunkenCity.transform,"Submerged ripple rings",tideLine,new[]{5.8f,11.8f,17.8f},.047f);preferredMode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));
             Refresh();
         }
         static void MakeRibbons(RetroAssets assets,Transform parent,string name,Material material,float[] radii,float halfWidth)
@@ -129,7 +129,8 @@ namespace EmberArena
             gates.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;gates.GetComponent<MeshRenderer>().receiveShadows=false;
             return gates;
         }
-        public void SetMode(int mode){Mode=OpenArenaRules.Mode(mode);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.arenaStyle",Mode);PlayerPrefs.Save();}Refresh();}
+        public void SetMode(int mode){preferredMode=OpenArenaRules.Mode(mode);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.arenaStyle",preferredMode);PlayerPrefs.Save();}Refresh();}
+        public void SetExpeditionStyle(int mode){expeditionStyle=mode<0?-1:OpenArenaRules.Mode(mode);Refresh();}
         public void SetSurfaceQuality(int quality,bool mobile){
             if(!openStone)return;
             bool specular=quality>=2;
