@@ -10,6 +10,10 @@ $runner=Join-Path $ProjectDir 'Tools/Run-EmberAbyssNativeQA.ps1'
 $runnerErrors=$null
 $null=[Management.Automation.Language.Parser]::ParseFile($runner,[ref]$null,[ref]$runnerErrors)
 if($runnerErrors.Count){throw $runnerErrors[0]}
+$bootstrap=Join-Path (Split-Path -Parent $ProjectDir) 'Start-EmberAbyssNativeBuild.ps1'
+$bootstrapErrors=$null
+$null=[Management.Automation.Language.Parser]::ParseFile($bootstrap,[ref]$null,[ref]$bootstrapErrors)
+if($bootstrapErrors.Count){throw $bootstrapErrors[0]}
 $sourceText=Get-Content -Raw -LiteralPath $script
 $meshMatch=[regex]::Match($sourceText,'(?s)\$requiredMesh=@\((?<items>.*?)\)\s*function')
 if(!$meshMatch.Success){throw 'Native QA required mesh list missing'}
