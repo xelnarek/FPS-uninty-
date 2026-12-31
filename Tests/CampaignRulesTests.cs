@@ -23,7 +23,7 @@ static class CampaignRulesTests
             Check(CampaignWideRules.TrySpawn(i, x,z,null,out float sx,out float sz)&&CampaignWideRules.AtFloor(sx,sz)&&(sx-x)*(sx-x)+(sz-z)*(sz-z)>=144,"safe wider spawn "+i);
         }
         for(int scene=0;scene<4;scene++)for(double angle=0;angle<Math.PI*2;angle+=Math.PI/12){
-            double prior=CampaignWideRules.Height(10*Math.Cos(angle),10*Math.Sin(angle),scene);
+            double prior=CampaignWideRules.Height((float)(10*Math.Cos(angle)),(float)(10*Math.Sin(angle)),scene);
             for(double radius=10.25;radius<=35;radius+=.25){
                 double h=CampaignWideRules.Height((float)(radius*Math.Cos(angle)),(float)(radius*Math.Sin(angle)),scene);
                 Check(h>=0&&h<=.73&&Math.Abs(h-prior)/.25<=.31,"continuous ramp slope scene="+scene+" radius="+radius);
