@@ -90,7 +90,7 @@ try {
         }
         Write-Host "Asset archive verified: SHA256=$actualAssetSha256; $meshCount models; $textureCount texture bindings." -ForegroundColor Green
 
-        # Inspect every destination before copying any file. This avoids partial staging
+        # Preflight every asset destination before copying any file. This avoids partial staging
         # when a later archive entry conflicts with local project data.
         $repoRoot = [IO.Path]::GetFullPath($RepoPath)
         $repoPrefix = [IO.Path]::TrimEndingDirectorySeparator($repoRoot) + [IO.Path]::DirectorySeparatorChar
