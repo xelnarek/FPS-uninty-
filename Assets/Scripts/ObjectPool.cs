@@ -289,7 +289,7 @@ namespace EmberArena
         public int DeathBurstCount{get;private set;}
         int flashIndex;
         GameObject skillSigil;Transform skillRing;readonly Transform[] skillMarks=new Transform[8];float skillLeft;int skillHero;
-        Transform bellRing;float bellRingLeft;Light impactLight;readonly Transform[] expeditionPortals=new Transform[3];
+        Transform bellRing;float bellRingLeft;Material bellWave;static readonly int BellWaveAge=Shader.PropertyToID("_PulseAge"),BellWaveReduced=Shader.PropertyToID("_ReducedMotion");Light impactLight;readonly Transform[] expeditionPortals=new Transform[3];
         float impactLightLeft,impactLightStart;
         Material boneDebris,rustDebris,voidDebris;
         public void Impact(Vector3 where,Material tint,float size,bool hit=false,bool dark=false){
@@ -339,7 +339,11 @@ namespace EmberArena
         void AnimateImpacts(float dt){
             if(bellRing&&bellRing.gameObject.activeSelf){
                 bellRingLeft-=dt;if(bellRingLeft<=0)bellRing.gameObject.SetActive(false);
-                else if(!game.Player.ReduceMotion)bellRing.localScale=Vector3.one*Mathf.Lerp(1f,CombatBellRules.Radius,1-Mathf.Pow(bellRingLeft/CombatBellRules.FeedbackSeconds,2));
+                else{
+                    bool reduced=game.Player.ReduceMotion;
+                    bellRing.localScale=Vector3.one*(reduced?CombatBellRules.Radius:Mathf.Lerp(1f,CombatBellRules.Radius,1-Mathf.Pow(bellRingLeft/CombatBellRules.FeedbackSeconds,2)));
+                    if(bellWave){bellWave.SetFloat(BellWaveAge,1-bellRingLeft/CombatBellRules.FeedbackSeconds);bellWave.SetFloat(BellWaveReduced,reduced?1:0);}
+                }
             }
             if(skillSigil&&skillSigil.activeSelf){
                 skillLeft-=dt;
@@ -440,8 +444,11 @@ namespace EmberArena
             skillRing.localRotation=Quaternion.Euler(-90,0,0);
             for(int i=0;i<skillMarks.Length;i++)skillMarks[i]=assets.MeshObject(skillSigil.transform,"Class rune "+i,assets.ImpactStar,assets.ProjectileAmber,Vector3.zero).transform;
             skillSigil.SetActive(false);
-            bellRing=assets.MeshObject(transform,"Combat bell resonance",assets.Ring,assets.ProjectileAmber,Vector3.zero).transform;
-            bellRing.localRotation=Quaternion.Euler(-90,0,0);bellRing.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;bellRing.gameObject.SetActive(false);
+            var bellShader=Resources.Load<Shader>("BellWave");
+            if(bellShader&&bellShader.isSupported)bellWave=assets.Own(new Material(bellShader){name="Combat bell / ground wave"});
+            bellRing=assets.MeshObject(transform,"Combat bell resonance",assets.Ring,bellWave?bellWave:assets.ProjectileAmber,Vector3.zero).transform;
+            // Annulus is authored in XZ; identity keeps the telegraph on the floor.
+            bellRing.localRotation=Quaternion.identity;bellRing.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;bellRing.gameObject.SetActive(false);
             for(int i=0;i<expeditionPortals.Length;i++){
                 var portal=New("Expedition portal "+i).transform;expeditionPortals[i]=portal;
                 var material=i==1?assets.ProjectileAmber:assets.ProjectileCyan;
@@ -537,9 +544,9 @@ namespace EmberArena
         public void RingBell(Vector3 point){
             foreach(var e in enemies)if(e.CanResonate&&CombatBellRules.Within((e.Aim-point).sqrMagnitude))e.Resonate();
             foreach(var bolt in bolts)if(bolt.Active&&CombatBellRules.Within((bolt.Position-point).sqrMagnitude)){Sparks(bolt.Position,3);bolt.Hide();}
-            if(bellRing){bellRing.position=new Vector3(point.x,.14f,point.z);bellRing.localScale=Vector3.one*(game.Player.ReduceMotion?CombatBellRules.Radius:1f);bellRingLeft=CombatBellRules.FeedbackSeconds;bellRing.gameObject.SetActive(true);}
+            if(bellRing){bellRing.position=new Vector3(point.x,.14f,point.z);bellRing.localScale=Vector3.one*(game.Player.ReduceMotion?CombatBellRules.Radius:1f);bellRingLeft=CombatBellRules.FeedbackSeconds;if(bellWave){bellWave.SetFloat(BellWaveAge,0);bellWave.SetFloat(BellWaveReduced,game.Player.ReduceMotion?1:0);}bellRing.gameObject.SetActive(true);}
         }
-        public bool VerifySmokeBellRing()=>game.SmokeMode&&bellRing&&bellRing.gameObject.activeSelf&&!bellRing.GetComponent<Collider>()&&!bellRing.GetComponent<Light>();
+        public bool VerifySmokeBellRing()=>game.SmokeMode&&bellRing&&bellRing.gameObject.activeSelf&&!bellRing.GetComponent<Collider>()&&!bellRing.GetComponent<Light>()&&Vector3.Dot(bellRing.up,Vector3.up)>.99f;
         public void SoulPulse(Vector3 p){foreach(var bolt in bolts)if(bolt.Active&&(bolt.Position-p).sqrMagnitude<100){Sparks(bolt.Position,5);bolt.Hide();}Impact(p+Vector3.up*.5f,game.Assets.ProjectileViolet,1.3f);}
         public void OrbSplash(Vector3 p,EnemyBase direct,float amount,float radius=2.4f){
             radius=Mathf.Clamp(radius,2.4f,3.2f);

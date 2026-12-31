@@ -19,6 +19,8 @@ namespace EmberArena
         GameLoopManager game;
         Material skin,veins,eyeMaterial;
         bool ready;
+        static readonly int SkyEyeId=Shader.PropertyToID("_EyePose");
+        Material skyEyeMaterial;Vector4 skyEye;bool skyEyeSet;
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {
             game=owner;
@@ -67,7 +69,31 @@ namespace EmberArena
             }
             f.renderers=f.root.GetComponentsInChildren<MeshRenderer>(true);f.root.gameObject.SetActive(false);return f;
         }
-        void LateUpdate(){if(ready)Pose();}
+        void LateUpdate(){UpdateSkyEye();if(ready)Pose();}
+        // Tiny shader-only gaze derived from bounded arena position and run state.
+        // No camera rotation coupling, new object, light or framebuffer effect.
+        public static Vector4 SkyEyePose(Vector3 position,float sanity,int wave,bool reduced,bool desktopDetail){
+            Vector2 gaze=new Vector2(.986f*position.x-.166f*position.z,.96f*(position.y-1.6f)-.27f*(.166f*position.x+.986f*position.z));
+            gaze=Vector2.ClampMagnitude(gaze*(.175f/ArenaRules.Radius),.175f);
+            float threat=Mathf.Clamp01((1-Mathf.Clamp01(sanity/100f))*.76f+Mathf.Clamp01((wave-1)/12f)*.24f);
+            return new Vector4(reduced?0:gaze.x,reduced?0:gaze.y,threat,desktopDetail?1:0);
+        }
+        void UpdateSkyEye(){
+            if(!game||!game.Player||!game.Renderer)return;
+            Material sky=RenderSettings.skybox;if(!sky||!sky.HasProperty(SkyEyeId))return;
+            bool detail=!Application.isMobilePlatform&&game.Renderer.Quality>=2;
+            bool reduced=game.Player.ReduceMotion;
+            bool active=game.Playing&&(!game.Prologue||!game.Prologue.Active);
+            Vector4 next=active?SkyEyePose(game.Player.transform.position,game.Sanity.Value,game.WaveNumber,reduced,detail):
+                game.MainMenu||!skyEyeSet?new Vector4(0,0,0,detail?1:0):new Vector4(reduced?0:skyEye.x,reduced?0:skyEye.y,skyEye.z,detail?1:0);
+            if(active&&skyEyeSet&&!reduced){float k=Mathf.Clamp01(Time.deltaTime*6);next.x=Mathf.Lerp(skyEye.x,next.x,k);next.y=Mathf.Lerp(skyEye.y,next.y,k);next.z=Mathf.Lerp(skyEye.z,next.z,k);}
+            if(sky!=skyEyeMaterial||!skyEyeSet||(next-skyEye).sqrMagnitude>.000002f){skyEyeMaterial=sky;skyEye=next;skyEyeSet=true;sky.SetVector(SkyEyeId,next);}
+        }
+        public bool VerifySmokeSkyEye(){
+            UpdateSkyEye();if(!game.SmokeMode||!skyEyeSet||!skyEyeMaterial)return false;
+            Vector4 v=skyEyeMaterial.GetVector(SkyEyeId);
+            return v.x*v.x+v.y*v.y<=.175f*.175f+.0001f&&v.z>=0&&v.z<=1&&(!game.Player.ReduceMotion||Mathf.Abs(v.x)+Mathf.Abs(v.y)<.0001f)&&(!Application.isMobilePlatform||v.w==0);
+        }
         void Pose()
         {
             bool visible=game.Playing&&!game.Prologue.Active&&(!game.Presentation||!game.Presentation.OpenActive);

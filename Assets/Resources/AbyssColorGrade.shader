@@ -131,10 +131,21 @@ Shader "UI/EmberAbyss/CinematicGrade"
 
                 #endif
 
-                // Preserve chroma using a smooth highlight shoulder only for HDR input.
+                // URP already applies its ACES transform. Only a raw FP16 input
+                // gets an ACES-inspired shoulder; do not tone-map URP a second time.
+                color=max(color,0.0);
+                float peak=max(color.r,max(color.g,color.b));
                 if(_HdrEnabled>.5) {
-                    color=max(color,0.0);float peak=max(color.r,max(color.g,color.b));
-                    float extra=max(0.0,peak-0.82);float mapped=peak<=0.82?peak:0.82+0.18*extra/(extra+0.18);
+                    // ACES fit at the peak, preserving ember and ward hue without
+                    // crushing shadow detail or changing the authored midtones.
+                    float x=min(peak,64.0);
+                    float aces=saturate((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14));
+                    float mapped=lerp(peak,aces,smoothstep(.35,.85,peak));
+                    color *= peak>0.00001?mapped/peak:1.0;
+                } else {
+                    // Grade additions must not clip already display-referred input.
+                    float excess=max(0.0,peak-.90);
+                    float mapped=peak<=.90?peak:.90+.10*excess/(excess+.10);
                     color *= peak>0.00001?mapped/peak:1.0;
                 }
                 float aspect = _MainTex_TexelSize.z / max(_MainTex_TexelSize.w, 1.0);
@@ -270,10 +281,21 @@ Shader "UI/EmberAbyss/CinematicGrade"
 
                 #endif
 
-                // Preserve chroma using a smooth highlight shoulder only for HDR input.
+                // URP already applies its ACES transform. Only a raw FP16 input
+                // gets an ACES-inspired shoulder; do not tone-map URP a second time.
+                color=max(color,0.0);
+                float peak=max(color.r,max(color.g,color.b));
                 if(_HdrEnabled>.5) {
-                    color=max(color,0.0);float peak=max(color.r,max(color.g,color.b));
-                    float extra=max(0.0,peak-0.82);float mapped=peak<=0.82?peak:0.82+0.18*extra/(extra+0.18);
+                    // ACES fit at the peak, preserving ember and ward hue without
+                    // crushing shadow detail or changing the authored midtones.
+                    float x=min(peak,64.0);
+                    float aces=saturate((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14));
+                    float mapped=lerp(peak,aces,smoothstep(.35,.85,peak));
+                    color *= peak>0.00001?mapped/peak:1.0;
+                } else {
+                    // Grade additions must not clip already display-referred input.
+                    float excess=max(0.0,peak-.90);
+                    float mapped=peak<=.90?peak:.90+.10*excess/(excess+.10);
                     color *= peak>0.00001?mapped/peak:1.0;
                 }
                 float aspect = _MainTex_TexelSize.z / max(_MainTex_TexelSize.w, 1.0);

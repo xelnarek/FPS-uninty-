@@ -81,7 +81,7 @@ static class RulesTests
             float abyss=OpenAtmosphereRules.Transmission(2,8,pressure);
             Check(clear>fog&&fog>abyss&&abyss>.24f,"medium-range threats remain legible across open fog presets");
             Check(OpenAtmosphereRules.Transmission(2,3,pressure)>.80f,"immediate threat and playable rim remain readable");
-            Check(OpenAtmosphereRules.Transmission(1,24,pressure)<.001f&&OpenAtmosphereRules.Transmission(2,24,pressure)<.0001f,"far floor fades to background at arena radius");
+            Check(OpenAtmosphereRules.Transmission(1,24,pressure)<.06f&&OpenAtmosphereRules.Transmission(2,24,pressure)<.015f&&OpenAtmosphereRules.Transmission(1,24,pressure)>.01f,"far floor falls into haze without a hard black horizon");
             Check(OpenAtmosphereRules.Transmission(0,24,pressure)>.30f,"accessible preset retains long-range visibility");
             for(int mode=0;mode<3;mode++)for(int d=0;d<32;d++)
                 Check(OpenAtmosphereRules.Transmission(mode,d,pressure)>=OpenAtmosphereRules.Transmission(mode,d+1,pressure),"no fog visibility jumps with depth");

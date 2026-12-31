@@ -206,7 +206,7 @@ namespace EmberArena
         Material veil;
         Texture2D mist;
         float illumination,drift;
-        static readonly int DriftId=Shader.PropertyToID("_Drift"),TideId=Shader.PropertyToID("_Tide");
+        static readonly int DriftId=Shader.PropertyToID("_Drift"),TideId=Shader.PropertyToID("_Tide"),GroundBankId=Shader.PropertyToID("_GroundBank");
         public float Sight=>IsOpen?Mathf.Sqrt(-Mathf.Log(.15f))/OpenAtmosphereRules.Density(ActiveDarkness,heat):curtain?AbyssLightRules.FogSight(ActiveDarkness,heat,illumination):30f;
         void BuildCurtain(){
             var shader=Resources.Load<Shader>("UndertowFog");
@@ -244,7 +244,7 @@ namespace EmberArena
         void LateUpdate(){
             if(game&&(phantomShown||sanityTint>0)&&(!game.Playing||game.Player.ReduceMotion))ClearSanityEffects();
             if(!curtain||!world)return;
-            bool show=ActiveDarkness>0&&!IsOpen;
+            bool show=ActiveDarkness>0;
             if(show!=curtain.gameObject.activeSelf)curtain.gameObject.SetActive(show);
             if(!show||!game.Player)return;
             if(game.Playing){
@@ -255,7 +255,9 @@ namespace EmberArena
             }
             Vector3 p=world.transform.position;
             curtain.position=new Vector3(p.x,0,p.z);
-            curtain.localScale=new Vector3(Sight,1,Sight);
+            float radius=IsOpen?Mathf.Max(13f,Sight*.88f):Sight;
+            curtain.localScale=new Vector3(radius,IsOpen?.19f:1f,radius);
+            veil.SetFloat(GroundBankId,IsOpen?1f:0f);
             veil.SetFloat(DriftId,drift);veil.SetFloat(TideId,heat);
         }
         public void ResetEclipse(){
@@ -276,9 +278,15 @@ namespace EmberArena
             }
             RenderSettings.ambientIntensity=ambientBase*(1f-heat*.18f);
             // Same fog color reaches the sky shader, so no artificial skyline.
-            if(open&&curtain&&curtain.gameObject.activeSelf)curtain.gameObject.SetActive(false);
+            if(curtain&&veil){
+                curtain.gameObject.SetActive(mode>0);
+                veil.SetFloat(GroundBankId,open?1f:0f);
+                if(open)curtain.localScale=new Vector3(Mathf.Max(13f,Sight*.88f),.19f,Mathf.Max(13f,Sight*.88f));
+                if(Quality==2&&!adaptive)veil.EnableKeyword("EMBER_FOG_DESKTOP");
+                else veil.DisableKeyword("EMBER_FOG_DESKTOP");
+            }
             RenderSettings.fogMode=open?FogMode.ExponentialSquared:FogMode.Exponential;
-            RenderSettings.fogColor=library?(mode==0?new Color(.037f,.021f,.055f):mode==1?new Color(.016f,.007f,.028f):new Color(.007f,.003f,.012f)):sunken?(mode==0?new Color(.012f,.043f,.047f):mode==1?new Color(.006f,.020f,.024f):new Color(.003f,.010f,.013f)):open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.007f,.006f,.009f):new Color(.0035f,.003f,.005f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
+            RenderSettings.fogColor=library?(mode==0?new Color(.037f,.021f,.055f):mode==1?new Color(.016f,.007f,.028f):new Color(.007f,.003f,.012f)):sunken?(mode==0?new Color(.012f,.043f,.047f):mode==1?new Color(.006f,.020f,.024f):new Color(.003f,.010f,.013f)):open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.012f,.010f,.014f):new Color(.008f,.006f,.010f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
             RenderSettings.fogDensity=library?(mode==0?.028f:mode==1?.049f+heat*.006f:.080f+heat*.010f):sunken?(mode==0?.030f:mode==1?.050f+heat*.006f:.082f+heat*.010f):open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
             if(world&&world.clearFlags==CameraClearFlags.SolidColor)world.backgroundColor=RenderSettings.fogColor;
             if(sky){
@@ -306,7 +314,7 @@ namespace EmberArena
         public bool VerifySmokeDarkness(){int saved=Darkness;bool context=nightContext;SetNightContext(true);SetDarkness(0);float old=RenderSettings.fogDensity;SetDarkness(1);float mid=RenderSettings.fogDensity;SetDarkness(2);bool valid=curtain&&veil&&Sight<=13&&RenderSettings.fogDensity>mid&&mid>old&&sky&&sky.GetFloat(AbyssId)>.9f;SetDarkness(saved);SetNightContext(context);return valid;}
         // Invoked by the existing real arena smoke fixture for each cardinal
         // view, and again after restoring Cathedral. Validates applied globals,
-        // actual scene lights, grade material, and absence of a fake cyan shell.
+        // actual scene lights, grade material, and the low neutral ground bank.
         public bool VerifySmokeOpenAtmosphere(bool expected){
             if(!game.SmokeMode||IsOpen!=expected||!sky||!gradeMaterial||!curtain)return false;
             int mode=ActiveDarkness;
@@ -316,7 +324,7 @@ namespace EmberArena
                 &&Mathf.Abs(sky.GetFloat(OpenArenaId)-(expected?1f:0f))<.001f
                 &&Mathf.Abs(gradeMaterial.GetFloat(OpenArenaId)-(expected?1f:0f))<.001f
                 &&Mathf.Abs(gradeMaterial.GetFloat(OpenShadowGradeId)-(expected?OpenAtmosphereRules.ShadowGrade(mode):1f))<.001f;
-            if(expected)pass&=!curtain.gameObject.activeSelf&&Mathf.Max(RenderSettings.fogColor.r,Mathf.Max(RenderSettings.fogColor.g,RenderSettings.fogColor.b))<.024f;
+            if(expected)pass&=curtain.gameObject.activeSelf==(mode>0)&&veil.GetFloat(GroundBankId)>.99f&&Mathf.Abs(curtain.localScale.y-.19f)<.001f&&Mathf.Max(RenderSettings.fogColor.r,Mathf.Max(RenderSettings.fogColor.g,RenderSettings.fogColor.b))<.024f;
             for(int i=0;i<arenaLights.Length;i++){
                 var l=arenaLights[i];if(!l||l.type!=LightType.Directional)continue;
                 bool rim=l.name=="Cold rim light";
@@ -421,9 +429,10 @@ namespace EmberArena
             bool smaa=enabled&&forMobile&&Quality==2&&target&&(long)Width*Height<=2400000;
             urpCamera.antialiasing=enabled&&forMobile?(smaa?AntialiasingMode.SubpixelMorphologicalAntiAliasing:AntialiasingMode.FastApproximateAntialiasing):AntialiasingMode.None;
             urpCamera.antialiasingQuality=AntialiasingQuality.Medium;
-            postBloom.threshold.Override(world&&world.allowHDR?.95f:.78f);
-            postBloom.intensity.Override(!enabled?0f:forMobile?(Quality==2?.20f:.10f):(Quality==2?.30f:.14f));
-            postBloom.scatter.Override(.68f);
+            postBloom.threshold.Override(world&&world.allowHDR?1.12f:.86f);
+            postBloom.clamp.Override(4f);
+            postBloom.intensity.Override(!enabled?0f:forMobile?(Quality==2?.14f:.08f):(Quality==2?.24f:.12f));
+            postBloom.scatter.Override(.59f);
             postBloom.maxIterations.Override(forMobile?2:Quality==2?4:3);
             postBloom.downscale.Override(forMobile?BloomDownscaleMode.Quarter:BloomDownscaleMode.Half);
             postBloom.highQualityFiltering.Override(!forMobile&&Quality==2);
@@ -434,8 +443,8 @@ namespace EmberArena
         }
         public bool VerifySmokeRichSurface(){
             if(!game.SmokeMode||!cinematicAo||!DesktopUltra)return false;
-            ApplyPostEffects(false);game.Presentation.SetSurfaceQuality(2,false);bool desktop=cinematicAo.isActive&&game.Presentation.VerifySmokeSurfaceRelief(true);
-            ApplyPostEffects(true);game.Presentation.SetSurfaceQuality(2,true);bool mobile=!cinematicAo.isActive&&game.Presentation.VerifySmokeSurfaceRelief(false);
+            ApplyPostEffects(false);game.Presentation.SetSurfaceQuality(2,false);bool desktop=cinematicAo.isActive&&game.Presentation.VerifySmokeSurfaceRelief(true)&&game.Presentation.VerifySmokeBasaltPom(SystemInfo.graphicsShaderLevel>=45&&ArenaMaterialPipeline.IsUniversal);
+            ApplyPostEffects(true);game.Presentation.SetSurfaceQuality(2,true);bool mobile=!cinematicAo.isActive&&game.Presentation.VerifySmokeSurfaceRelief(false)&&game.Presentation.VerifySmokeBasaltPom(false);
             ApplyPostEffects(adaptive);game.Presentation.SetSurfaceQuality(Quality,adaptive);return desktop&&mobile;
         }
         bool VerifyUniversalBudget(){

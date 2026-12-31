@@ -1142,7 +1142,7 @@ namespace EmberArena
     {
         static int Preset(int value)=>AbyssLightRules.Preset(value);
         static float Unit(float value)=>float.IsNaN(value)?0:Math.Max(0,Math.Min(1,value));
-        public static float Density(int preset,float pressure)=>Preset(preset)==0?.045f:Preset(preset)==1?.112f+Unit(pressure)*.010f:.137f+Unit(pressure)*.012f;
+        public static float Density(int preset,float pressure)=>Preset(preset)==0?.045f:Preset(preset)==1?.073f+Unit(pressure)*.010f:.090f+Unit(pressure)*.012f;
         public static float Transmission(int preset,float distance,float pressure){
             if(float.IsNaN(distance))return 0;
             double x=Math.Max(0,distance)*Density(preset,pressure);return (float)Math.Exp(-x*x);
@@ -1150,7 +1150,7 @@ namespace EmberArena
         public static float Ambient(int preset)=>Preset(preset)==0?.84f:Preset(preset)==1?.24f:.13f;
         public static float Key(int preset)=>Preset(preset)==0?.86f:Preset(preset)==1?.21f:.12f;
         public static float Rim(int preset)=>Preset(preset)==0?.92f:Preset(preset)==1?.44f:.30f;
-        public static float ShadowGrade(int preset)=>Preset(preset)==0?1f:Preset(preset)==1?.80f:.62f;
+        public static float ShadowGrade(int preset)=>Preset(preset)==0?1f:Preset(preset)==1?.86f:.72f;
         public static float BasaltSmoothness(int quality,bool mobile)=>quality<2?.08f:mobile?.14f:.22f;
     }
     // One recycled, unshadowed light for large impacts. Ordinary rapid hits do

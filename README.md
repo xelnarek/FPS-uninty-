@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.44.0 - Oko w mroku i filmowy kontrast
+
+- PC Ultra z wymaganą obsługą GPU: WetBasalt POM 8–20 kroków próbkowania z interpolacją, ograniczona głębia, lokalne samocieniowanie i żar szczelin podczas Dzwonu. Zachowana fizyczna siatka podłoża, standardowy Lit dla telefonu i niższej jakości.
+- Istniejące niebo z ruchomą źrenicą, koroną Fresnela i barwą zależną od zagrożenia. Redukcja ruchu zatrzymuje spojrzenie. Fala Dzwonu biegnie poziomo po ziemi i zanika; nie jest to refrakcja bufora obrazu.
+- Jeden ACES w URP, łagodniejszy bloom i ograniczenie przepaleń, niska mgła przy posadzce z tańszą wersją mobilną. Widoczne sylwetki bez rozświetlania całego świata. Brak nowych colliderów i mechanik walki.
+
 ## 1.43.0 - Rytuał strzału, omamy i ciężar walki
 
 - Pięć istniejących form broni ma animowane wieko komory, żar run, sprężyste cofnięcie dłoni, ruch palców i drżenie przy niskiej poczytalności. Ruch wizualny nie odchyla faktycznego celowania.
