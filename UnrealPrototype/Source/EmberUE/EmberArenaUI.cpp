@@ -133,6 +133,7 @@ void AEmberArenaMode::ResetArenaRun(AEmberRunner* Runner)
     Age=0.f;Wave=1;ActiveWraiths=0;SpawnNumber=0;NextSpawn=1.f;
     Runner->ResetRunState();
     ResetWeather();
+    ResetRitual();
 }
 void AEmberArenaMode::MenuNavigate(int32 Direction){Flow.Move(Direction);}
 void AEmberArenaMode::MenuConfirm(){HandleMenu(Flow.Page==EmberFlow::Screen::Intro?EmberFlow::Command::Escape:Flow.Current());}
@@ -322,6 +323,17 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
     if(!Runner)return;
     const auto Before=Flow.Page;
     const int32 Pick=Flow.Selected;
+    if(Before==EmberFlow::Screen::Main&&(Command==EmberFlow::Command::Start||Command==EmberFlow::Command::StartRitual))bRitual=Command==EmberFlow::Command::StartRitual;
+    if(Before==EmberFlow::Screen::RitualUrn){
+        if(Command==EmberFlow::Command::Choose)ChooseRitual(Runner,Pick);
+        else if(Command==EmberFlow::Command::Escape){Ritual.Fail();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
+        return;
+    }
+    if(Before==EmberFlow::Screen::RitualCleared){
+        if(Command==EmberFlow::Command::EnterEndless&&Ritual.BeginEndless()){Flow.Page=EmberFlow::Screen::Running;Flow.Selected=0;ApplyFlowInput(Runner);}
+        else if(Command==EmberFlow::Command::Finish||Command==EmberFlow::Command::Escape){Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
+        return;
+    }
     const auto Effect=Flow.Apply(Command);
     if(Before==EmberFlow::Screen::Intro&&Before!=Flow.Page){Runner->SetIntroCamera(1.f);UE_LOG(LogTemp,Display,TEXT("EMBER INTRO END at %.2f sec"),IntroTime);}
     if(Command!=EmberFlow::Command::Finish&&Command!=EmberFlow::Command::LevelUp&&
@@ -361,8 +373,8 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
         case EmberFlow::Effect::ResetRun:
             if(Before==EmberFlow::Screen::Calling)Runner->Trial.Role=EmberRun::Calling(Pick);
             ResetArenaRun(Runner);break;
-        case EmberFlow::Effect::ResetMenu:ResetArenaRun(Runner);break;
-        case EmberFlow::Effect::RecordResult:Best.Record(Age,Runner->Kills);break;
+        case EmberFlow::Effect::ResetMenu:bRitual=false;ResetArenaRun(Runner);break;
+        case EmberFlow::Effect::RecordResult:if(bRitual)Ritual.Fail();else Best.Record(Age,Runner->Kills);break;
         case EmberFlow::Effect::Quit:UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return;
         case EmberFlow::Effect::Sensitivity:Sensitivity=EmberFlow::CycleValue(Sensitivity,EmberFlow::Sensitivities,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
         case EmberFlow::Effect::Fov:CameraFov=EmberFlow::CycleValue(CameraFov,EmberFlow::Fovs,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
@@ -414,7 +426,14 @@ FString AEmberArenaMode::MenuLabel(EmberFlow::Command Command,int32 Index)const
             return !Settings||!Settings->SupportsHDRDisplayOutput()?TEXT("HDR / NIEDOSTĘPNY (SDR ACES)"):Settings->IsHDREnabled()?TEXT("HDR / WŁ."):TEXT("HDR / WYŁ. (SDR ACES)");
         case EmberFlow::Command::Tempo:return FString::Printf(TEXT("TEMPO WALKI / %.0f%%"),100.f*Tempo);
         case EmberFlow::Command::Volume:return FString::Printf(TEXT("DŹWIĘK / %.0f%%"),100.f*Volume);
+        case EmberFlow::Command::StartRitual:return TEXT("RYTUAŁ ZAĆMIENIA");
+        case EmberFlow::Command::EnterEndless:return TEXT("WALCZ DALEJ / ENDLESS");
+        case EmberFlow::Command::Finish:return TEXT("ZAKOŃCZ RYTUAŁ");
         case EmberFlow::Command::Choose:
+            if(Flow.Page==EmberFlow::Screen::RitualUrn){
+                const TCHAR* Pacts[]={TEXT("KRWAWY DŁUG / +1 REGENERACJA / -10% PŻ"),TEXT("POPIÓŁ / +1 TEMPO / +20 OBŁĘD"),TEXT("PUSTA TARCZA / +1 OCHRONA / +20 OBŁĘD"),TEXT("OKO GROBU / +1 MOC / -15% PŻ"),TEXT("CICHY DZWON / +1 UNIK / +15 OBŁĘD"),TEXT("ZIMNY ŻAR / +1 POCZYTALNOŚĆ / -15% PŻ, -20 OBŁĘD")};
+                const int32 Id=int32(Ritual.Offer()[FMath::Clamp(Index,0,2)]);return Id<6?Pacts[Id]:TEXT("");
+            }
             if(Flow.Page==EmberFlow::Screen::Calling)return Callings[Index];
             if(FlowRunner.IsValid())return Gifts[int(FlowRunner->Trial.Choices[Index])];
             return TEXT("");
@@ -533,6 +552,7 @@ void AEmberArenaHud::DrawHUD()
         if(Trial.Combo>=5)Center(TEXT("SZAŁ  +25%"),{392,40,176,32},1.f,Red);
         const FString Forecast=G->WeatherNotice();
         if(!Forecast.IsEmpty())Center(Forecast,{296,77,368,27},.79f,Muted);
+        const FString RitualText=G->RitualNotice();if(!RitualText.IsEmpty()){Plate(250,109,460,28,Ink);Center(RitualText,{250,109,460,28},.80f,Ice);}
         if(R->HitMarker>0){
             for(int32 I=0;I<4;++I){
                 const float X=I%2?1.f:-1.f,Y=I<2?1.f:-1.f;
@@ -634,8 +654,8 @@ void AEmberArenaHud::DrawHUD()
         Rule(69,193,307,Gold);
         Text(LOCTEXT("MainSubtitle","Próba przetrwania  /  wybierz powołanie").ToString(),69,200,.79f,Muted,335);
         const FText Notes[]={LOCTEXT("StartNote","Wybór bohatera i wejście na arenę"),
-            LOCTEXT("SettingsNote","Obraz, wydajność, sterowanie i dźwięk"),LOCTEXT("QuitNote","Powrót do pulpitu")};
-        for(int32 I=0;I<3;++I){
+            LOCTEXT("SettingsNote","Obraz, wydajność, sterowanie i dźwięk"),LOCTEXT("QuitNote","Powrót do pulpitu"),LOCTEXT("RitualNote","Pięć etapów i dwie bramy")};
+        for(int32 I=0;I<EmberFlow::MenuCount(Flow.Page);++I){
             const auto Box=EmberFlow::MenuRect(Flow.Page,I);
             const bool Active=Flow.Selected==I;
             if(Active){Plate(Box.X,Box.Y,Box.W,Box.H,FLinearColor(.21f,.052f,.042f,.85f));Plate(Box.X,Box.Y,3,Box.H,Gold);}
@@ -747,8 +767,8 @@ void AEmberArenaHud::DrawHUD()
     }
     Frame({32,32,418,476},false);Rule(56,62,368,Gold);
     Center(TEXT("EMBER ABYSS"),{56.f,71.f,368.f,42.f},1.6f,Gold,Large);
-    const TCHAR* Subtitle=Flow.Page==EmberFlow::Screen::VideoConfirm?TEXT("POTWIERDŹ OBRAZ"):Flow.Page==EmberFlow::Screen::Paused?TEXT("PRÓBA WSTRZYMANA"):
-        Flow.Page==EmberFlow::Screen::Results?TEXT("OTCHŁAŃ CIĘ POCHŁONĘŁA"):TEXT("USTAWIENIA PC");
+    const TCHAR* Subtitle=Flow.Page==EmberFlow::Screen::RitualUrn?TEXT("WYBIERZ PAKT / URNA"):Flow.Page==EmberFlow::Screen::RitualCleared?TEXT("RYTUAŁ ZAKOŃCZONY"):Flow.Page==EmberFlow::Screen::VideoConfirm?TEXT("POTWIERDŹ OBRAZ"):Flow.Page==EmberFlow::Screen::Paused?TEXT("PRÓBA WSTRZYMANA"):
+        Flow.Page==EmberFlow::Screen::Results?(G->IsRitual()?TEXT("WYNIK RYTUAŁU"):TEXT("OTCHŁAŃ CIĘ POCHŁONĘŁA")):TEXT("USTAWIENIA PC");
     Text(Subtitle,56,117,.85f,Ivory,368);
     float MouseX=0,MouseY=0;const int32 Hover=PC->GetMousePosition(MouseX,MouseY)?EmberFlow::Hit(Flow.Page,V,MouseX,MouseY):-1;
     for(int32 I=0;I<EmberFlow::MenuCount(Flow.Page);++I){
@@ -776,9 +796,10 @@ void AEmberArenaHud::DrawHUD()
         Text(FString::Printf(TEXT("POKONANI %d   /   ŻYCIE %.0f"),R->Kills,R->Health),510,391,.95f,Ice,394);
         if(Flow.Page==EmberFlow::Screen::Results&&R->LastThreat>=0&&R->LastThreat<EmberEnemyRules::VariantCount)
             Text(FString::Printf(TEXT("Ostatni cios   /   %s   −%.1f PŻ"),Threats[R->LastThreat],R->LastDamage),510,424,.92f,Red,394);
+        else if(G->IsRitual())Text(G->RitualNotice(),510,424,.83f,Muted,394);
         else Text(FString::Printf(TEXT("REKORD SESJI %.1f s   /   %d POKONANYCH"),G->GetBest().Seconds,G->GetBest().Kills),510,424,.83f,Muted,394);
     }
-    Text(TEXT("MYSZ / STRZAŁKI / ENTER / ESC"),56,477,.78f,Muted,368);
+    Text(Flow.Page==EmberFlow::Screen::RitualUrn?TEXT("ENTER / PAKT  |  ESC / PORZUĆ RYTUAŁ"):TEXT("MYSZ / STRZAŁKI / ENTER / ESC"),56,477,.78f,Muted,368);
 }
 
 #undef LOCTEXT_NAMESPACE

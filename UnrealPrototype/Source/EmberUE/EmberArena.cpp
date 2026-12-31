@@ -367,7 +367,7 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
         Shape->SetRelativeLocation(FVector::ZeroVector);
     }
     RestLocation=Shape->GetRelativeLocation();RestScale=Shape->GetRelativeScale3D();RestRotation=Shape->GetRelativeRotation();
-    Durability=EmberEnemyRules::Get(KindId).Health;Attack.Reset();HitFlash=DeathLeft=0.f;bDying=false;MotionBlend=0.f;
+    Durability=EmberEnemyRules::Get(KindId).Health;Attack.Reset();HitFlash=DeathLeft=0.f;bDying=false;bRitualDefeatReported=false;MotionBlend=0.f;
     // Rendering benchmark preserves its original three static meshes and allocates no combat effects.
     if(bEffects){
         if(auto* Mode=GetWorld()->GetAuthGameMode<AEmberArenaMode>())
@@ -411,7 +411,7 @@ void AEmberWraith::MoveSwept(const FVector& Delta)
 }
 void AEmberWraith::StartTell(AEmberRunner* Target)
 {
-    if(!Target||!Attack.Begin(EmberEnemyRules::Get(KindId)))return;
+    if(!Target||!Attack.Begin(CombatSpec()))return;
     const FVector P=GetActorLocation();FVector Delta=Target->GetActorLocation()-P;Delta.Z=0;
     LockedDirection=Delta.GetSafeNormal();if(LockedDirection.IsNearlyZero())LockedDirection=GetActorForwardVector();
     SetActorRotation(LockedDirection.Rotation());
@@ -426,7 +426,7 @@ void AEmberWraith::StartTell(AEmberRunner* Target)
 void AEmberWraith::ApplyImpact(AEmberRunner* Target,const FVector& Center)
 {
     if(!Target||Target->Health<=0)return;
-    const auto S=EmberEnemyRules::Get(KindId);const FVector P=Target->GetActorLocation();
+    const auto S=CombatSpec();const FVector P=Target->GetActorLocation();
     if(EmberEnemyRules::Within((P-Center).SizeSquared2D(),P.Z-Center.Z,S.ImpactRadius,S.Vertical)&&Attack.ConsumeImpact())Target->Hurt(S.Damage,KindId,GetActorLocation());
 }
 void AEmberWraith::BeginDeath()
@@ -443,7 +443,7 @@ void AEmberWraith::UpdateEffects(float Dt)
     using namespace EmberEnemyRules;
     HitFlash=FMath::Max(0.f,HitFlash-Dt);
     const float Hit=FMath::Clamp(HitFlash/.15f,0.f,1.f);
-    const float Tell=Attack.State==Phase::Tell?1.f-FMath::Clamp(Attack.Left/Get(KindId).Windup,0.f,1.f):0.f;
+    const float Tell=Attack.State==Phase::Tell?1.f-FMath::Clamp(Attack.Left/CombatSpec().Windup,0.f,1.f):0.f;
     const float Death=bDying?1.f-FMath::Clamp(DeathLeft/.42f,0.f,1.f):0.f;
     if(Shape){
         Stride+=Dt*(KindId==2?3.2f:Get(KindId).Speed*.048f)*FMath::Lerp(.15f,1.f,MotionBlend);
@@ -467,7 +467,7 @@ void AEmberWraith::UpdateEffects(float Dt)
     if(Style<0){HideMarks();return;}
     if(Style!=LastMarkStyle){
         const FLinearColor Tints[]={FLinearColor(.85f,.50f,.12f),FLinearColor(.95f,.16f,.08f),FLinearColor(.60f,.18f,.89f),FLinearColor(.14f,.72f,.91f),FLinearColor(.95f,.32f,.11f),FLinearColor(1.f,.72f,.36f),FLinearColor(1.f,.31f,.10f),FLinearColor(.55f,.13f,.08f)};
-        if(MarkInk)MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tints[bCrest?KindId:Style]*(bCrest?1.35f:bStrike?5.4f:3.2f));
+        if(MarkInk){const auto Tint=GateRole==EmberEclipse::Gate::None?Tints[bCrest?KindId:Style]:GateRole==EmberEclipse::Gate::Boss?FLinearColor(.94f,.18f,.08f):FLinearColor(.91f,.48f,.12f);MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tint*(bCrest?1.35f:bStrike?5.4f:3.2f));}
         for(UStaticMeshComponent* C:Marks)if(C)C->SetVisibility(true);LastMarkStyle=Style;
     }
     const FVector P=GetActorLocation();
@@ -510,7 +510,7 @@ void AEmberWraith::UpdateEffects(float Dt)
             const float Pulse=bStrike?1.f:EmberViewMotion::Smooth(Tell);
             // Fixed destination marks, with a different committed route warning for the Maw.
             if(KindId==1){Loc=P+LockedDirection*(50.f+I*55.f);Rot=LockedDirection.Rotation();Scale=FVector(.25f,.055f,.15f+.28f*Pulse);}
-            else {Loc=WarningCenter+Radial*Get(KindId).ImpactRadius;Scale=FVector(.09f,.09f,.16f+.33f*Pulse);}
+            else {Loc=WarningCenter+Radial*CombatSpec().ImpactRadius;Scale=FVector(.09f,.09f,.16f+.33f*Pulse);}
             Loc.Z=16.f+Scale.Z*50.f;
         }else{Loc=P+Radial*(48.f+18.f*(1.f-Hit))+FVector(0,0,32.f);Scale=FVector(.16f,.09f,.23f)*Hit;}
         C->SetWorldLocation(Loc);C->SetWorldRotation(Rot);C->SetWorldScale3D(Scale);
@@ -527,7 +527,7 @@ void AEmberWraith::Tick(float Dt)
     auto* PC=GetWorld()->GetFirstPlayerController();
     auto* Target=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Target||Target->Health<=0)return;
-    const auto S=Get(KindId);
+    const auto S=CombatSpec();
     if(!PushLeft.IsNearlyZero()){
         const FVector Delta=PushLeft*(1.f-FMath::Exp(-20.f*Dt));
         if(Attack.State==Phase::Pursuit||Attack.State==Phase::Recovery)MoveSwept(Delta);
@@ -586,7 +586,7 @@ void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power,const FVector& 
     Durability-=Power;
     if(Source)Durability=Source->Trial.Execute(Durability);
     HitFlash=.15f;
-    if(Durability<=0.f){BeginDeath();if(Source)Source->Reward(KindId);}
+    if(Durability<=0.f){BeginDeath();if(Source){G->RecordRitualDefeat(this);Source->Reward(KindId);}}
 }
 AEmberArenaMode::AEmberArenaMode()
 {
@@ -733,6 +733,7 @@ void AEmberArenaMode::Tick(float Dt)
     if(bCombatProfile)SampleCombat();
     if(!CanPlay()||Runner->Health<=0)return;
     Age+=Dt;Wave=EmberPressure::Wave(Age);
+    if(bRitual){UpdateRitual(Runner,Dt);if(!CanPlay()||Ritual.NeedsGate())return;}
     if(Age<NextSpawn) return;
     ActiveWraiths=0;for(TActorIterator<AEmberWraith> It(GetWorld());It;++It)++ActiveWraiths;
     if(ActiveWraiths<EmberPressure::HordeCap(Age))SpawnWraith();
@@ -809,6 +810,7 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     }
     if(SmokeStage==-6){
         if(!VerifyAdaptiveScaleRuntime())return Fail(TEXT("adaptive render scale restore"));
+        if(FParse::Param(FCommandLine::Get(),TEXT("EmberRitualSmoke"))&&!VerifyRitualRuntime(Runner))return Fail(TEXT("ritual runtime fixture"));
         HandleMenu(Command::Start);
         if(Flow.Page!=Screen::Calling)return Fail(TEXT("class selection"));
         MenuConfirm();

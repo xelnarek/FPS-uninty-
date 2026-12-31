@@ -3,7 +3,7 @@
 #include <cstdio>
 constexpr bool Layout(){
     using namespace EmberFlow;
-    for(Screen Page:{Screen::Calling,Screen::Draft,Screen::Talents,Screen::Main,Screen::Paused,Screen::Results,Screen::Settings,Screen::VideoConfirm}){
+    for(Screen Page:{Screen::Calling,Screen::Draft,Screen::Talents,Screen::Main,Screen::Paused,Screen::Results,Screen::Settings,Screen::VideoConfirm,Screen::RitualUrn,Screen::RitualCleared}){
         for(int I=0;I<MenuCount(Page);++I){
             const auto B=MenuRect(Page,I);
             if(!B.Inside(960,540))return false;
