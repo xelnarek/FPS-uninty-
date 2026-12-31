@@ -48,6 +48,13 @@ public static class EditorialUiTests
             for(int page=0;page<5;page++)for(int j=0;j<EditorialUi.SettingCount(page);j++)Check(EditorialUi.SettingRow(j,tall).Inside(width,height),"Setting bounds");
             for(int i=0;i<HeroRules.Count;i++)Check(EditorialUi.HeroRow(i,tall).Inside(tall?520:800,tall?900:500),"Hero roster bounds");
         }
+        for(int i=0;i<EvolutionRules.Forms;i++){
+            var mode=(FocusMode)i;int tier=EditorialUi.UnlockTier(mode);
+            Check(tier>=1&&tier<=4&&FocusRules.Unlocked(mode,tier)&&(tier==1||!FocusRules.Unlocked(mode,tier-1)),"Weapon unlock real rule "+mode);
+            Check(EditorialUi.WeaponStats(mode).Length>20&&EditorialUi.WeaponEvolution(mode).Length>15&&EditorialUi.WeaponUse(mode).Length>10,"Complete arsenal card "+mode);
+        }
+        Check(EditorialUi.WeaponStats(FocusMode.Lance).Contains("4,8")&&EditorialUi.WeaponStats(FocusMode.Scythe).Contains("7")&&EditorialUi.WeaponEvolution(FocusMode.StormOrb).Contains("3,2"),"Actual weapon stats and recipes");
+        for(int i=0;i<HeroRules.Count;i++)Check(EditorialUi.HeroTactic(i).Length>15,"Class tactic "+i);
         Console.WriteLine("EDITORIAL UI PASS "+checks+" checks");
     }
 }

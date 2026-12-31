@@ -16,8 +16,37 @@ namespace EmberArena.Editor
 {
     public sealed class ArenaTextureImport:AssetPostprocessor
     {
+        // Apply platform formats to checked-in 3D surface textures only.
+        internal static bool IsSurface(string path){
+            return path.StartsWith("Assets/Art/MaterialLibrary/",StringComparison.Ordinal)||
+                path.StartsWith("Assets/Resources/BlenderWorld/",StringComparison.Ordinal)||
+                path.StartsWith("Assets/Resources/BlenderEnemies/",StringComparison.Ordinal)||
+                path.StartsWith("Assets/Resources/BlenderRitual/",StringComparison.Ordinal);
+        }
+        internal static bool ConfigureSurface(TextureImporter t,string path){
+            if(!IsSurface(path))return false;
+            bool normal=t.textureType==TextureImporterType.NormalMap;
+            // POM maps stay resident together; distant world meshes stream.
+            bool stream=path.StartsWith("Assets/Resources/BlenderWorld/",StringComparison.Ordinal);
+            bool changed=false;
+            if(!t.mipmapEnabled){t.mipmapEnabled=true;changed=true;}
+            if(t.streamingMipmaps!=stream){t.streamingMipmaps=stream;changed=true;}
+            if(t.filterMode!=FilterMode.Trilinear){t.filterMode=FilterMode.Trilinear;changed=true;}
+            int desktop=Mathf.Clamp(t.maxTextureSize,256,2048);
+            int mobile=Mathf.Min(desktop,path.EndsWith("WetBasalt_Height.png",StringComparison.Ordinal)?256:1024);
+            var formats=new[]{normal?TextureImporterFormat.BC5:TextureImporterFormat.BC7,TextureImporterFormat.ASTC_6x6};
+            var names=new[]{"Standalone","Android"};
+            for(int i=0;i<names.Length;i++){
+                var p=t.GetPlatformTextureSettings(names[i]);int size=i==0?desktop:mobile;
+                if(p.overridden&&p.format==formats[i]&&p.maxTextureSize==size&&p.textureCompression==TextureImporterCompression.Compressed&&p.compressionQuality==100)continue;
+                p.name=names[i];p.overridden=true;p.format=formats[i];p.maxTextureSize=size;p.textureCompression=TextureImporterCompression.Compressed;p.compressionQuality=100;
+                t.SetPlatformTextureSettings(p);changed=true;
+            }
+            return changed;
+        }
         void OnPreprocessTexture()
         {
+            if(IsSurface(assetPath)){ConfigureSurface((TextureImporter)assetImporter,assetPath);return;}
             if(!assetPath.StartsWith("Assets/Resources/ArenaStone")&&!assetPath.StartsWith("Assets/Resources/RelicSkull")&&!assetPath.StartsWith("Assets/Resources/ElderMetal"))return;
             var t=(TextureImporter)assetImporter;
             t.textureType=assetPath.Contains("Normal")?TextureImporterType.NormalMap:TextureImporterType.Default;
@@ -55,7 +84,7 @@ namespace EmberArena.Editor
             if(!File.Exists(ScenePath)) { Directory.CreateDirectory("Assets/Scenes");var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);EditorSceneManager.SaveScene(scene,ScenePath); }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.productName="Ember Abyss";PlayerSettings.companyName="Xelnarek";
-            PlayerSettings.bundleVersion="1.44.0";
+            PlayerSettings.bundleVersion="1.45.0";
             PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
@@ -98,6 +127,11 @@ namespace EmberArena.Editor
             }
             if(!ArenaMaterialPipeline.MatchesLit(anchor)){var current=ArenaMaterialPipeline.LitShader();if(!current)throw new BuildFailedException("Selected Lit shader not found.");anchor.shader=current;}
             anchor.EnableKeyword("_EMISSION");anchor.EnableKeyword("_NORMALMAP");anchor.SetTexture("_BumpMap",Resources.Load<Texture2D>("ArenaStoneNormal"));anchor.SetColor("_EmissionColor",Color.white);EditorUtility.SetDirty(anchor);
+            foreach(var guid in AssetDatabase.FindAssets("t:Texture2D",new[]{"Assets/Art/MaterialLibrary","Assets/Resources/BlenderWorld","Assets/Resources/BlenderEnemies","Assets/Resources/BlenderRitual"})){
+                string path=AssetDatabase.GUIDToAssetPath(guid);var tex=AssetImporter.GetAtPath(path) as TextureImporter;
+                if(tex&&ArenaTextureImport.ConfigureSurface(tex,path))tex.SaveAndReimport();
+            }
+            Debug.Log("EMBER TEXTURE IMPORT: BC7/BC5 standalone; ASTC6x6 Android; distant world mip streaming.");
             // Keep the original PBR maps referenced by one build-generated material.
             // Their tracked import settings carry platform-specific texture limits.
             var basaltPath="Assets/Resources/OpenBasaltAnchor.mat";
@@ -133,7 +167,7 @@ namespace EmberArena.Editor
         static void Build(BuildTarget target,string path)
         {
             Setup();string parent=Path.GetDirectoryName(path);if(!string.IsNullOrEmpty(parent))Directory.CreateDirectory(parent);
-            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=target,options=BuildOptions.None});
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=target,options=BuildOptions.CompressWithLz4HC});
             if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Arena build: "+report.summary.result+" / errors "+report.summary.totalErrors);
             Debug.Log("VERIFIED BUILD "+target+" "+path+" bytes="+report.summary.totalSize);
         }
@@ -151,7 +185,7 @@ namespace EmberArena.Editor
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
-            PlayerSettings.Android.bundleVersionCode=62;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
+            PlayerSettings.Android.bundleVersionCode=63;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
             EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,"Builds/Android/EmberAbyss.apk");
         }

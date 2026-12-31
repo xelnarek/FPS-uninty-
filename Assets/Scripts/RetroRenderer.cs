@@ -13,6 +13,7 @@ namespace EmberArena
         readonly MobileRenderGovernor governor=new MobileRenderGovernor();GameLoopManager game;RenderTexture target;Material sky;Camera world;GameObject canvasObject;RawImage output;AspectRatioFitter fit;int screenW,screenH;bool adaptive;
         UniversalRenderPipelineAsset runtimeUrp; RenderPipelineAsset previousQualityPipeline; UniversalAdditionalCameraData urpCamera; bool previousUrpShadows,previousPostProcessing; AntialiasingMode previousAntialiasing;LayerMask previousVolumeMask;
         ScreenSpaceAmbientOcclusion cinematicAo;bool previousAo;Volume postVolume;VolumeProfile postProfile;Bloom postBloom;Tonemapping postTone;FilmGrain postGrain;
+        bool previousStreaming;float previousStreamingBudget;
         ShadowQuality previousShadows;ShadowResolution previousShadowResolution;AnisotropicFiltering previousAnisotropic;
         AmbientMode previousAmbientMode;FogMode previousFogMode;Material previousSkybox;
         Color previousAmbientSky,previousAmbientEquator,previousAmbientGround,previousFogColor;
@@ -345,6 +346,7 @@ namespace EmberArena
             previousAmbientIntensity=RenderSettings.ambientIntensity;previousReflectionIntensity=RenderSettings.reflectionIntensity;
             previousFog=RenderSettings.fog;previousFogMode=RenderSettings.fogMode;previousFogColor=RenderSettings.fogColor;
             previousFogDensity=RenderSettings.fogDensity;previousSkybox=RenderSettings.skybox;capturedRenderSettings=true;
+            previousStreaming=QualitySettings.streamingMipmapsActive;previousStreamingBudget=QualitySettings.streamingMipmapsMemoryBudget;if(SystemInfo.supportsMipStreaming){QualitySettings.streamingMipmapsActive=true;QualitySettings.streamingMipmapsMemoryBudget=Application.isMobilePlatform?96:256;}
             BuildCurtain();SanityEffects=game.SmokeMode||PlayerPrefs.GetInt("emberarena.sanityfx",1)!=0;BuildPhantoms();
                         // Apply the requested mobile quality defaults once per installation/update;
             // subsequent user choices remain respected. Keep the hardware memory guard.
@@ -440,6 +442,17 @@ namespace EmberArena
             bool reduced=game&&game.Player&&game.Player.ReduceMotion;
             postGrain.type.Override(FilmGrainLookup.Thin1);
             postGrain.intensity.Override(!enabled||reduced?0f:forMobile?0f:Quality==2?.09f:.035f);
+        }
+        public bool VerifySmokeTextureFormats(){
+            if(!game.SmokeMode)return false;
+            var albedo=Resources.Load<Texture2D>("BlenderWorld/LibraryShelfAlbedo");
+            var normal=Resources.Load<Texture2D>("BlenderWorld/LibraryShelfNormal");
+            if(!albedo||!normal||albedo.mipmapCount<2||normal.mipmapCount<2||!albedo.streamingMipmaps||!normal.streamingMipmaps)return false;
+            if(SystemInfo.supportsMipStreaming&&!QualitySettings.streamingMipmapsActive)return false;
+            if(Application.isMobilePlatform){
+                return !SystemInfo.SupportsTextureFormat(TextureFormat.ASTC_6x6)||(albedo.format==TextureFormat.ASTC_6x6&&normal.format==TextureFormat.ASTC_6x6);
+            }
+            return (!SystemInfo.SupportsTextureFormat(TextureFormat.BC7)||albedo.format==TextureFormat.BC7)&&(!SystemInfo.SupportsTextureFormat(TextureFormat.BC5)||normal.format==TextureFormat.BC5);
         }
         public bool VerifySmokeRichSurface(){
             if(!game.SmokeMode||!cinematicAo||!DesktopUltra)return false;
@@ -626,7 +639,7 @@ namespace EmberArena
                 RenderSettings.ambientEquatorColor=previousAmbientEquator;RenderSettings.ambientGroundColor=previousAmbientGround;
                 RenderSettings.ambientIntensity=previousAmbientIntensity;RenderSettings.reflectionIntensity=previousReflectionIntensity;
                 RenderSettings.fog=previousFog;RenderSettings.fogMode=previousFogMode;RenderSettings.fogColor=previousFogColor;
-                RenderSettings.fogDensity=previousFogDensity;RenderSettings.skybox=previousSkybox;
+                RenderSettings.fogDensity=previousFogDensity;RenderSettings.skybox=previousSkybox;QualitySettings.streamingMipmapsActive=previousStreaming;QualitySettings.streamingMipmapsMemoryBudget=previousStreamingBudget;
             }
         }
     }
