@@ -533,7 +533,7 @@ void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power,const FVector& 
     const bool bFatal=Durability<=0.f;
     if(Source){
         const FVector Point=HitPoint.IsNearlyZero()?GetActorLocation()+FVector(0,0,48.f):HitPoint;
-        FVector Spray=-Force.GetSafeNormal();
+        FVector Spray=Force.GetSafeNormal();
         if(Spray.IsNearlyZero())Spray=GetActorForwardVector();
         Source->SpawnBloodBurst(Point,Spray,Form,bFatal);
     }
