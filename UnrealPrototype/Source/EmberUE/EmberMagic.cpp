@@ -277,6 +277,22 @@ void AEmberRunner::TickBlood(float Dt)
     if(bStainsDirty)BloodStains->MarkRenderStateDirty();
 }
 
+void AEmberRunner::ResetBloodFX()
+{
+    BloodIndex=0;
+    BloodMarkIndex=0;
+    for(int32 I=0;I<BloodParticleCount;++I){
+        BloodParticles[I]=FEmberBloodParticle{};
+        if(BloodDrops)BloodDrops->UpdateInstanceTransform(I,HiddenInstance(),true,false,true);
+    }
+    for(int32 I=0;I<BloodStainCount;++I){
+        BloodMarks[I]=FEmberBloodStain{};
+        if(BloodStains)BloodStains->UpdateInstanceTransform(I,HiddenInstance(),true,false,true);
+    }
+    if(BloodDrops)BloodDrops->MarkRenderStateDirty();
+    if(BloodStains)BloodStains->MarkRenderStateDirty();
+}
+
 void AEmberRunner::TickSparks(float Dt)
 {
     for(int32 Slot=0;Slot<3;++Slot){
