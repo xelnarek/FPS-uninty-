@@ -25,7 +25,7 @@
           1.76942
         ]
       ],
-      "sha256": "78d9f791205b528f0fbb36e6a6a5ed33cc618ee1f92b28170142ef17f1c7a891",
+      "sha256": "27ec3ed6dfa4c79708ca90aef2cf1d207bb93a8ff7fd980b238d9f70fb33a2c7",
       "material": "enemy"
     },
     {
@@ -48,7 +48,7 @@
           1.05
         ]
       ],
-      "sha256": "40d6b627e81a55b9c155b486d2cb208ba764e4d9fec7be79d99d530c29e47305",
+      "sha256": "2f939625f449b8f0370e3d106505969fb6496143e9f61c849e2cdcf57c191377",
       "material": "enemy"
     },
     {
@@ -71,7 +71,7 @@
           1.73003
         ]
       ],
-      "sha256": "3aa9195beed0c79ef6084eabd965a37d07d9b4dbe52d6c472b7b874dd18aeaf9",
+      "sha256": "74ec63611dfc8e6d6f3061d581363ace7d00837c551319813007efb21e491b4b",
       "material": "relic"
     },
     {
@@ -94,7 +94,7 @@
           1.1614
         ]
       ],
-      "sha256": "054a42d013464bcb7fc805eac12d6788ac45a7e7c471fd0bc2d62950d467a437",
+      "sha256": "f9fd04e6f31352e7bf611c17797961dfed8717702aca332f90d8040eda95cbc0",
       "material": "relic"
     },
     {
@@ -140,7 +140,7 @@
           1.08686
         ]
       ],
-      "sha256": "6ddce67be3dc4e1799f7e9e5ba5955758a243ef149a2d6033eccef38a680c80e",
+      "sha256": "76f449aac4ed45fe3a20d41f9520fa07d038f64008d06273046e0c320f3b2888",
       "material": "relic"
     },
     {
@@ -163,7 +163,7 @@
           0.975
         ]
       ],
-      "sha256": "93d4c82130782748b84270d317c4efae614b005e641b25deaaa6023f23a05400",
+      "sha256": "13d4f497f706f117b380a73db60bdb5780d981da522f83f37fe82b341afb6e31",
       "material": "stone"
     },
     {
@@ -209,7 +209,7 @@
           0.77297
         ]
       ],
-      "sha256": "3f724ec56bb6255311e99e3280e0688cb35ad2bf5daa4fae3760af0b886048a6",
+      "sha256": "95681740d9e9c3a67b0af0ff7c705c67534e7379c1079ff0532275b4c3095065",
       "material": "stone"
     },
     {
@@ -232,7 +232,7 @@
           0.69
         ]
       ],
-      "sha256": "613aa8e70ec03d0c5b5aba6b139c9bec0d72814e2f5fcd577551832601ef5288",
+      "sha256": "e2106f3aa8ac11872d19bec40da01ec5acb34f27e35977887489b90567be4415",
       "material": "stone"
     },
     {
@@ -255,7 +255,7 @@
           0.72
         ]
       ],
-      "sha256": "200303e238fec2848f399cbc6ab02e09ad6681e130e385c8efd22e8d94e5c0ef",
+      "sha256": "cb48da73f8bf596b31380db2f320f2df0f5e47892ce20f001c51946203648b04",
       "material": "stone"
     },
     {
@@ -301,7 +301,7 @@
           0.7375
         ]
       ],
-      "sha256": "105b4ca324cd8afecfdcb5c4ffe67e4f3f260495d55ed0c82d007c32bbe643fd",
+      "sha256": "8a0d55dc9be743ac0dcd175508c5c57a976731cd2ef49329a7fc8f3d40e17ce5",
       "material": "relic"
     },
     {
@@ -347,7 +347,7 @@
           0.7083
         ]
       ],
-      "sha256": "8b57a884b5cc6643c5ea6248b04dd21bd2ac34ea27a539f01f8ba88dd993fdaa",
+      "sha256": "889479d076dc4577e5f6b59e479dd8c522aaaf6665a9b9a0fe49e76c8f770a1c",
       "material": "relic"
     }
   ],
