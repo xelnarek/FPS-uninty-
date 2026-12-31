@@ -45,6 +45,14 @@ for(const item of report){
   }else if(entry.role==='normal'){
    if(original)assert.deepEqual(payload,original);
    assert.equal(texUri(mat.normalTexture.index),entry.filename);
+  }else if(entry.role==='ao'){
+   assert.equal(item.name,'SM_Orb');
+   assert.equal(texUri(mat.occlusionTexture.index),entry.filename);
+   assert.equal(mat.occlusionTexture.strength,.78);
+   assert.equal(mat.normalTexture.scale,.65);
+   assert.equal(mat.pbrMetallicRoughness.metallicFactor,.64);
+   assert.equal(mat.pbrMetallicRoughness.roughnessFactor,.64);
+   if(original)assert.deepEqual(payload,original);
   }else if(entry.role==='orm'){
    const src=original?readPng(original):null,dst=readPng(payload);
    assert.equal(dst.channels,3);if(src)assert.equal(src.channels,4);
@@ -109,5 +117,6 @@ for(const item of report){
  vcount+=item.vertices;tcount+=item.triangles;
 }
 assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-36,36],[0,0],[-36,36]]);
-assert.equal(texcount,26);
+assert.deepEqual(report.find(r=>r.name==='SM_Orb').images.map(x=>x.role),['base','normal','ao']);
+assert.equal(texcount,29);
 console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' exact source channel comparisons'+(staged?' (remaining staged textures verified against committed hashes).':'.'));

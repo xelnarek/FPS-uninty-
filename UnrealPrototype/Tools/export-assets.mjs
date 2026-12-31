@@ -41,7 +41,7 @@ function floor(){
  for(let i=0;i<N;i++)idx.push(0,1+(i+1)%N,1+i);
  return {p,norm,uv,idx,sourceSha:'procedural matching 36m radius',reordered:0,degenerate:0};
 }
-function write(name,mesh,albedo,normal,metal,rough,packed=null){
+function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
  const dir=path.join(out,name);fs.mkdirSync(dir,{recursive:true});
  const parts=[],views=[],accessors=[];let offset=0;
  const add=(arr,type,target,component,components)=>{
@@ -75,7 +75,14 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null){
   mat.normalTexture.scale=.65;
   imageInfo.push({role:'orm',filename:'orm.png',source:packed,sourceSha:sha(packedBytes),sha:sha(orm),width:meta.width,height:meta.height,channels:'R=AO,G=255-smoothness,B=metal'});
  }
- if(!images.length)mat.pbrMetallicRoughness.baseColorFactor=[.34,.14,.05,1];
+ if(ao){
+  const payload=fs.readFileSync(source(ao)),filename='ao.png';
+  fs.writeFileSync(path.join(dir,filename),payload);
+  const image=images.push({uri:filename})-1,tex=textures.push({sampler:0,source:image})-1;
+  mat.occlusionTexture={index:tex,texCoord:0,strength:.78};
+  mat.normalTexture.scale=.65;
+  imageInfo.push({role:'ao',filename,source:ao,sourceSha:sha(payload),sha:sha(payload)});
+ }
  const binary=Buffer.concat(parts);fs.writeFileSync(path.join(dir,name+'.bin'),binary);
  const gltf={asset:{version:'2.0',generator:'Ember Abyss Unity source converter'},scene:0,scenes:[{nodes:[0]}],nodes:[{name,mesh:0}],meshes:[{name,primitives:[{attributes:{POSITION:position,NORMAL:n,TEXCOORD_0:u},indices:i,material:0}]}],materials:[mat],buffers:[{uri:name+'.bin',byteLength:binary.length}],bufferViews:views,accessors};
  if(images.length){gltf.images=images;gltf.textures=textures;gltf.samplers=[{wrapS:10497,wrapT:10497,minFilter:9987,magFilter:9729}];}
@@ -83,6 +90,7 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null){
  return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,bufferSha:sha(binary),images:imageInfo,bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
 }
 const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/',threats='UnrealPrototype/SourceAssets/Threats159/';
+const focus=r+'BlenderFocus/';
 const specs=[
  ['SM_AbyssFloor',floor(),pbr+'WetBasalt_Albedo.png',pbr+'WetBasalt_Normal.png',.04,.78,pbr+'WetBasalt_MetalAO_Smooth.png'],
  ['SM_AbyssFoundation',foundations(),pbr+'OssifiedStone_Albedo.png',pbr+'OssifiedStone_Normal.png',.04,.78,pbr+'OssifiedStone_MetalAO_Smooth.png'],
@@ -91,7 +99,7 @@ const specs=[
  ['SM_RivenColumn',decode(source(world+'RivenColumn.bytes')),world+'RivenColumnAlbedo.jpg',world+'RivenColumnNormal.png',.08,.79],
  ...['Knight','Maw','Oracle'].map(name=>['SM_'+name,decode(source(enemies+name+'.bytes')),enemies+name+'Plating.jpg',enemies+name+'Normal.png',.18,.74]),
  ...['BellPriest','Shatterling'].map(name=>['SM_'+name,decode(source(threats+name+'High.bytes')),threats+name+'Plating.jpg',threats+name+'Normal.png',.32,.56,threats+name+'Packed.png']),
- ['SM_Orb',decode(source(r+'BlenderFocus/OrbHigh.bytes')),null,null,.55,.3]
+ ['SM_Orb',decode(source(focus+'OrbHigh.bytes')),focus+'FocusAlbedo.png',focus+'FocusNormal.png',.64,.64,null,focus+'FocusAO.png']
 ];
 const report=specs.map(s=>write(...s));
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2));

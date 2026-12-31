@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "EmberFlow.h"
+#include "EmberRun.h"
 #include "EmberEnemyRules.h"
 #include "EmberArena.generated.h"
 
@@ -13,6 +14,15 @@ class UStaticMeshComponent;
 class UStaticMesh;
 class UCapsuleComponent;
 class UMaterialInstanceDynamic;
+class USoundWave;
+class USoundAttenuation;
+class UAudioComponent;
+
+struct FEmberBolt
+{
+    FVector Position=FVector::ZeroVector,Direction=FVector::ForwardVector;
+    float Range=0, Flash=0, Power=0;
+};
 
 UCLASS()
 class EMBERUE_API AEmberRunner : public ACharacter
@@ -29,10 +39,25 @@ public:
     void ApplyControlSettings(float Sensitivity,float Fov);
     float Health=100.f;
     int32 Kills=0;
+    EmberRun::Trial Trial;
+    void SetIntroCamera(float Progress);
+    void Reward(int32 Kind);
+    float HitMarker=0.f, DamageFlash=0.f;
+    bool ShootForSmoke();
+    bool HasBolt() const;
 private:
     UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Relic;
     UPROPERTY() TObjectPtr<UPointLightComponent> PulseGlow;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BoltMeshes;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Core;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Flame;
+    static constexpr int32 BoltCount=10;
+    FEmberBolt Bolts[BoltCount];
+    FVector StepDirection=FVector::ZeroVector;
+    void RiftStep();
+    void TickBolts(float Dt);
+    void SetupMagic();
     float NextPulse=0.f, GlowUntil=0.f;
     bool bFallen=false; bool bPulseHeld=false; bool bFlowActive=true;
     float MouseSensitivity=1.f;
@@ -56,7 +81,7 @@ public:
     AEmberWraith();
     virtual void Tick(float DeltaSeconds) override;
     void Configure(UStaticMesh* Mesh,int32 Kind,bool bEffects=true);
-    void ReceivePulse(AEmberRunner* Source);
+    void ReceivePulse(AEmberRunner* Source,float Power);
 private:
     UPROPERTY() TObjectPtr<UCapsuleComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Shape;
@@ -64,6 +89,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MarkInk;
     EmberEnemyRules::AttackClock Attack;
     int32 KindId=0, LastMarkStyle=-1;
+    float Stride=0.f;
     float Durability=3.f, HitFlash=0.f, DeathLeft=0.f;
     bool bDying=false;
     FVector RestLocation=FVector::ZeroVector, RestScale=FVector::OneVector;
@@ -87,6 +113,7 @@ public:
     virtual void InitGame(const FString& MapName,const FString& Options,FString& ErrorMessage) override;
     virtual void StartPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+    float IntroTime=0.f;
     float Age=0.f;
     int32 Wave=1;
     int32 ActiveWraiths=0, BenchmarkCount=0;
@@ -99,11 +126,23 @@ public:
     void MenuClick();
     void WraithDefeated(){if(CanPlay()&&ActiveWraiths>0)--ActiveWraiths;}
     void HandleMenu(EmberFlow::Command Command);
-    FString MenuLabel(EmberFlow::Command Command)const;
+    FString MenuLabel(EmberFlow::Command Command,int32 Index)const;
+    void Cue(FName Name, const FVector* Position=nullptr, float Gain=1.f);
+    float Volume=.7f;
 private:
     EmberFlow::State Flow; EmberFlow::SessionBest Best;
     TWeakObjectPtr<AEmberRunner> FlowRunner;
+    UPROPERTY() TMap<FName,TObjectPtr<USoundWave>> Sounds;
+    UPROPERTY() TObjectPtr<USoundAttenuation> Attenuation;
+    UPROPERTY() TObjectPtr<UAudioComponent> Wind;
+    UPROPERTY() TObjectPtr<UAudioComponent> Heart;
+    void SetupAudio();
+    void StartIntro();
+    void TickIntro(AEmberRunner* Runner,float Dt);
+    void MixAudio(AEmberRunner* Runner);
     float Sensitivity=1.f, CameraFov=95.f;
+    FVector2D LastCursor=FVector2D(-1,-1);
+    void TrackCursor(APlayerController* PC);
     void ApplyFlowInput(AEmberRunner* Runner);
     void ResetArenaRun(AEmberRunner* Runner);
     void LoadControls(); void SaveControls()const;
@@ -114,6 +153,9 @@ private:
     void SpawnWraith();
     void BuildBenchmark(AEmberRunner* Runner);
     void SampleBenchmark();
+    void LogRenderProfile();
+    uint64 BaselineMemory=0, LastMemory=0, HighMemory=0;
+    double MemoryTime=0;
     double BenchmarkStart=0, BenchmarkPrevious=0;
     TArray<double> BenchmarkSamples;
     bool bBenchmarkLogged=false;

@@ -4,20 +4,21 @@
 // for mouse hit tests, so scaling cannot diverge from interactive controls.
 namespace EmberFlow
 {
-enum class Screen { Main, Running, Paused, Results, Settings, Benchmark };
-enum class Command { None, Start, Resume, Retry, Settings, MainMenu, Quit, Back, Escape, Finish, Quality, Sensitivity, Fov, FrameCap, VSync };
-enum class Effect { None, ResetRun, ResetMenu, RecordResult, Quit, Quality, Sensitivity, Fov, FrameCap, VSync };
+enum class Screen { Intro, Main, Calling, Draft, Running, Paused, Results, Settings, Benchmark };
+enum class Command { None, Start, Choose, LevelUp, Resume, Retry, Settings, MainMenu, Quit, Back, Escape, Finish, Quality, Sensitivity, Fov, FrameCap, VSync, Volume };
+enum class Effect { None, AcceptGift, ResetRun, ResetMenu, RecordResult, Quit, Quality, Sensitivity, Fov, FrameCap, VSync, Volume };
 
 constexpr int MenuCount(Screen P){
-    return P==Screen::Main?3:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?6:0;
+    return P==Screen::Calling||P==Screen::Draft?3:P==Screen::Main?3:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?7:0;
 }
 constexpr Command Item(Screen P,int I){
     if(I<0||I>=MenuCount(P))return Command::None;
     switch(P){
+        case Screen::Calling:case Screen::Draft:return Command::Choose;
         case Screen::Main: return I==0?Command::Start:I==1?Command::Settings:Command::Quit;
         case Screen::Paused: return I==0?Command::Resume:I==1?Command::Retry:I==2?Command::Settings:Command::MainMenu;
         case Screen::Results:return I==0?Command::Retry:I==1?Command::MainMenu:Command::Settings;
-        case Screen::Settings:return I==0?Command::Quality:I==1?Command::Sensitivity:I==2?Command::Fov:I==3?Command::FrameCap:I==4?Command::VSync:Command::Back;
+        case Screen::Settings:return I==0?Command::Quality:I==1?Command::Sensitivity:I==2?Command::Fov:I==3?Command::FrameCap:I==4?Command::VSync:I==5?Command::Volume:Command::Back;
         default:return Command::None;
     }
 }
@@ -47,14 +48,24 @@ struct State
     constexpr Command Current()const{return Item(Page,Selected);}
     constexpr Effect Apply(Command C){
         if(Page==Screen::Benchmark)return Effect::None;
+        if(Page==Screen::Intro){
+            if(C==Command::Escape)Page=Screen::Main;
+            return Effect::None;
+        }
         if(C==Command::Escape){
+            if(Page==Screen::Calling){Page=Screen::Main;Selected=0;return Effect::None;}
             if(Page==Screen::Running){Page=Screen::Paused;Selected=0;return Effect::None;}
             if(Page==Screen::Paused)C=Command::Resume;
             else if(Page==Screen::Settings)C=Command::Back;
             else if(Page==Screen::Results)C=Command::MainMenu;
         }
         if(C==Command::Finish&&Page==Screen::Running){Page=Screen::Results;Selected=0;return Effect::RecordResult;}
-        if(C==Command::Start&&Page==Screen::Main){Page=Screen::Running;Selected=0;return Effect::ResetRun;}
+        if(C==Command::Start&&Page==Screen::Main){Page=Screen::Calling;Selected=0;return Effect::None;}
+        if(C==Command::LevelUp&&Page==Screen::Running){Page=Screen::Draft;Selected=0;return Effect::None;}
+        if(C==Command::Choose&&Current()==Command::Choose){
+            const auto Result=Page==Screen::Calling?Effect::ResetRun:Effect::AcceptGift;
+            Page=Screen::Running;Selected=0;return Result;
+        }
         if(C==Command::Resume&&Page==Screen::Paused){Page=Screen::Running;Selected=0;return Effect::None;}
         if(C==Command::Retry&&(Page==Screen::Paused||Page==Screen::Results)){Page=Screen::Running;Selected=0;return Effect::ResetRun;}
         if(C==Command::Settings&&(Page==Screen::Main||Page==Screen::Paused||Page==Screen::Results)){
@@ -72,6 +83,7 @@ struct State
                 case Command::Fov:return Effect::Fov;
                 case Command::FrameCap:return Effect::FrameCap;
                 case Command::VSync:return Effect::VSync;
+                case Command::Volume:return Effect::Volume;
                 default:break;
             }
         }
@@ -96,7 +108,7 @@ struct Viewport{
     constexpr float Y(float V)const{return OffsetY+V*Scale;}
 };
 constexpr Rect MenuRect(Screen P,int Index){
-    if(P==Screen::Settings)return {56.f,142.f+Index*52.f,368.f,44.f};
+    if(P==Screen::Settings)return {56.f,142.f+Index*46.f,368.f,39.f};
     return {56.f,178.f+Index*56.f,368.f,48.f};
 }
 constexpr int Hit(Screen P,Viewport V,float MouseX,float MouseY){

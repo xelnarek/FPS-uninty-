@@ -5,11 +5,17 @@ constexpr bool Flow(){
     if(S.Page!=Screen::Main||S.CanSimulate()||MenuCount(S.Page)!=3)return false;
     if(S.Apply(Command::Resume)!=Effect::None||S.Page!=Screen::Main)return false;
     if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Main)return false;
-    if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=6)return false;
+    if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=7)return false;
     if(S.Apply(Command::Quality)!=Effect::Quality||S.Apply(Command::Sensitivity)!=Effect::Sensitivity)return false;
     if(S.Apply(Command::Start)!=Effect::None||S.Page!=Screen::Settings)return false;
     if(S.Apply(Command::Back)!=Effect::None||S.Page!=Screen::Main)return false;
-    if(S.Apply(Command::Start)!=Effect::ResetRun||!S.CanSimulate())return false;
+    if(S.Apply(Command::Start)!=Effect::None||S.Page!=Screen::Calling||S.CanSimulate())return false;
+    if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Main)return false;
+    S.Apply(Command::Start);S.Move(2);
+    if(S.Apply(S.Current())!=Effect::ResetRun||!S.CanSimulate())return false;
+    if(S.Apply(Command::LevelUp)!=Effect::None||S.CanSimulate()||S.Page!=Screen::Draft)return false;
+    S.Apply(Command::Escape);S.Apply(Command::Retry);
+    if(S.Page!=Screen::Draft||S.Apply(S.Current())!=Effect::AcceptGift||!S.CanSimulate())return false;
     if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Paused||S.CanSimulate())return false;
     if(S.Apply(Command::Settings)!=Effect::None||S.CanSimulate()||S.Page!=Screen::Settings)return false;
     if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Paused)return false;
@@ -34,11 +40,11 @@ constexpr bool Navigation(){
     State S;
     S.Move(-1);if(S.Selected!=MenuCount(Screen::Main)-1||S.Current()!=Command::Quit)return false;
     S.Move(1);if(S.Selected!=0||S.Current()!=Command::Start)return false;
-    S.Apply(Command::Settings);S.Move(5);if(S.Current()!=Command::Back)return false;
+    S.Apply(Command::Settings);S.Move(6);if(S.Current()!=Command::Back)return false;
     S.Apply(S.Current());return S.Page==Screen::Main;
 }
 constexpr bool Layout(){
-    constexpr Screen Pages[]={Screen::Main,Screen::Paused,Screen::Results,Screen::Settings};
+    constexpr Screen Pages[]={Screen::Main,Screen::Calling,Screen::Draft,Screen::Paused,Screen::Results,Screen::Settings};
     for(auto P:Pages){
         int Count=MenuCount(P);
         for(int I=0;I<Count;++I){
@@ -64,7 +70,7 @@ constexpr bool GameplayGate(){
         if(S.CanSimulate()){Age+=1.f;++Spawns;++Chase;}
     }
     if(Age!=0||Spawns||Chase)return false;
-    S.Apply(Command::Start);
+    S.Apply(Command::Start);S.Apply(Command::Choose);
     for(int I=0;I<10;++I)if(S.CanSimulate()){Age+=1.f;++Spawns;++Chase;}
     S.Apply(Command::Escape);
     for(int I=0;I<20;++I)if(S.CanSimulate()){Age+=1.f;++Spawns;++Chase;}
@@ -79,3 +85,12 @@ static_assert(NextQuality(2)==3&&NextQuality(3)==0&&NextQuality(-1)==2&&NextQual
 static_assert(CycleValue(95.f,Fovs,1)==105.f&&CycleValue(115.f,Fovs,1)==85.f);
 static_assert(CycleValue(1.f,Sensitivities,1)==1.4f&&CycleValue(1.8f,Sensitivities,1)==.6f);
 static_assert(CycleValue(144.f,FrameCaps,1)==0.f&&CycleValue(0.f,FrameCaps,1)==60.f&&CycleValue(77.f,FrameCaps,1)==60.f);
+
+constexpr bool Intro(){
+    State S;S.Page=Screen::Intro;
+    S.Apply(Command::Start);
+    if(S.Page!=Screen::Intro||S.CanSimulate()||MenuCount(S.Page))return false;
+    S.Apply(Command::Escape);
+    return S.Page==Screen::Main&&!S.CanSimulate();
+}
+static_assert(Intro());

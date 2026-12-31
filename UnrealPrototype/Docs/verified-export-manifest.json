@@ -468,7 +468,29 @@
     "reordered": 1296,
     "degenerate": 0,
     "bufferSha": "700c3ee720b2d6d979be95f03cce45be67e3bb8b828522dcd0f046cdb86f04d0",
-    "images": [],
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAlbedo.png",
+        "sourceSha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f",
+        "sha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderFocus/FocusNormal.png",
+        "sourceSha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f",
+        "sha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f"
+      },
+      {
+        "role": "ao",
+        "filename": "ao.png",
+        "source": "Assets/Resources/BlenderFocus/FocusAO.png",
+        "sourceSha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264",
+        "sha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264"
+      }
+    ],
     "bounds": [
       [
         -0.99,
