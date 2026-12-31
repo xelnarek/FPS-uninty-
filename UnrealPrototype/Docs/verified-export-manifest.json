@@ -1,5 +1,125 @@
 [
   {
+    "name": "SM_Joanna",
+    "file": "SM_Joanna/SM_Joanna.gltf",
+    "vertices": 34146,
+    "triangles": 11382,
+    "sourceSha": "cda1b4381f9dadc6acaa6e0a6cd3c9f1d27abc230b1576991edbbd89380ddffc",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "50c12e3af2289f3ae48368bf0cb3006d75e0f0270e8f954c2c75f4f3248f9894",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Albedo.png",
+        "sourceSha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614",
+        "sha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Normal.png",
+        "sourceSha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7",
+        "sha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7"
+      }
+    ],
+    "bounds": [
+      [
+        -0.5182,
+        0.5182
+      ],
+      [
+        0.002,
+        2.2504
+      ],
+      [
+        -0.4907,
+        0.394
+      ]
+    ]
+  },
+  {
+    "name": "SM_Kluska",
+    "file": "SM_Kluska/SM_Kluska.gltf",
+    "vertices": 22188,
+    "triangles": 7396,
+    "sourceSha": "b7397656e35ed1eb72c7975b10d34bc277e081b65f9c3fb33447009de165ed08",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "f48ed53c522b57e0599874a76dcf875101916c001b893a01453ec6c5886ac6d1",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Albedo.png",
+        "sourceSha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614",
+        "sha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Normal.png",
+        "sourceSha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7",
+        "sha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7"
+      }
+    ],
+    "bounds": [
+      [
+        -0.3225,
+        0.3225
+      ],
+      [
+        0.003,
+        0.933
+      ],
+      [
+        -0.6885,
+        0.622
+      ]
+    ]
+  },
+  {
+    "name": "SM_DarkCrossbow",
+    "file": "SM_DarkCrossbow/SM_DarkCrossbow.gltf",
+    "vertices": 4848,
+    "triangles": 1616,
+    "sourceSha": "988ad5f96e8bfbd36c0a75c75e0efcc28ff4e9f267f7ca4be380208d7ef59d9b",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "dd7397491a686059f1ed9ed0a4de51630c7c25cb43817faaaaecc655d4d4a005",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Albedo.png",
+        "sourceSha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614",
+        "sha": "f0071a1dda573bda93ad4554d166aa6ac71053a27c26a83c5152a90d5b78e614"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/DarkHouse/Normal.png",
+        "sourceSha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7",
+        "sha": "f1866bda65e13733529805246002bc7f7a62bbf5f1ad17f3dc7bb9263c4ec8d7"
+      }
+    ],
+    "bounds": [
+      [
+        -0.5198,
+        0.5198
+      ],
+      [
+        -0.1877,
+        0.1516
+      ],
+      [
+        -0.2502,
+        0.75
+      ]
+    ]
+  },
+  {
     "name": "SM_AbyssFloor",
     "file": "SM_AbyssFloor/SM_AbyssFloor.gltf",
     "vertices": 129,

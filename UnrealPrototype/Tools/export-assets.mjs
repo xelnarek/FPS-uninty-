@@ -91,7 +91,10 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
 }
 const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/',threats='UnrealPrototype/SourceAssets/Threats159/';
 const focus=r+'BlenderFocus/';
+const house='UnrealPrototype/SourceAssets/DarkHouse/';
 const specs=[
+ ...['Joanna','Kluska','DarkCrossbow'].map(name=>['SM_'+name,decode(source(house+name+'.bytes')),
+     house+'Albedo.png',house+'Normal.png',name==='Kluska'?.03:.46,name==='Kluska'?.77:.41]),
  ['SM_AbyssFloor',floor(),pbr+'WetBasalt_Albedo.png',pbr+'WetBasalt_Normal.png',.04,.78,pbr+'WetBasalt_MetalAO_Smooth.png'],
  ['SM_AbyssFoundation',foundations(),pbr+'OssifiedStone_Albedo.png',pbr+'OssifiedStone_Normal.png',.04,.78,pbr+'OssifiedStone_MetalAO_Smooth.png'],
  ['SM_AbyssRimInlay',inlays(),pbr+'PatinatedBronze_Albedo.png',pbr+'PatinatedBronze_Normal.png',.55,.55,pbr+'PatinatedBronze_MetalAO_Smooth.png'],
