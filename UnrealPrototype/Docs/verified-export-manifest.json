@@ -462,19 +462,19 @@
   {
     "name": "SM_Knight",
     "file": "SM_Knight/SM_Knight.gltf",
-    "vertices": 9568,
-    "triangles": 14958,
-    "sourceSha": "d48feea2b1e4729f5c7e7a63645c07917ac5497653ab9a6e4c76e0570159b2a2",
-    "reordered": 14958,
+    "vertices": 8632,
+    "triangles": 12344,
+    "sourceSha": "782a5436008237d3ef6ad5f8027906f9d74e69212a693a047542752d60715233",
+    "reordered": 12344,
     "degenerate": 0,
-    "bufferSha": "ed3c4ec4377796c86aaab23cc448ffc4e4d88adb4008c122c284093fdb99c2ba",
+    "bufferSha": "f31f0787043762049fa3f797bc890b8b667b43d7738d4b36051179fe4051dc1f",
     "images": [
       {
         "role": "base",
         "filename": "base.jpg",
         "source": "UnrealPrototype/SourceAssets/GothicKnight/KnightAlbedo.jpg",
-        "sourceSha": "b836454676421240ca650adc258d34fb14fac240017b732b4053bf9b7ce79339",
-        "sha": "b836454676421240ca650adc258d34fb14fac240017b732b4053bf9b7ce79339"
+        "sourceSha": "e8d9afbeec1bc9bca1952802fa23c814139321a5964c566e40238dfd0b4e7cdd",
+        "sha": "e8d9afbeec1bc9bca1952802fa23c814139321a5964c566e40238dfd0b4e7cdd"
       },
       {
         "role": "normal",

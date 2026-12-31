@@ -1,36 +1,54 @@
 #pragma once
 #include "EmberFlow.h"
 #include "EmberRun.h"
+#include "EmberCalling.h"
 
 namespace EmberCardUI
 {
 // All coordinates share EmberFlow::Viewport and its real click hit rectangles.
-constexpr EmberFlow::Rect TopLeft{18,18,224,64},TopRight{718,18,224,64};
-constexpr EmberFlow::Rect StatusLeft{18,88,224,42},StatusRight{718,88,224,30};
-constexpr EmberFlow::Rect Weapon{718,474,224,42},HuntPanel{718,438,224,30},Hint{18,474,300,42};
-constexpr EmberFlow::Rect MindHealth{28,46,90,20},MindStatus{124,46,108,20};
-static_assert(!MindHealth.Overlap(MindStatus)&&MindHealth.X>=TopLeft.X&&MindStatus.X+MindStatus.W<=TopLeft.X+TopLeft.W&&MindHealth.Y+MindHealth.H<=TopLeft.Y+TopLeft.H&&MindStatus.Y+MindStatus.H<=TopLeft.Y+TopLeft.H);
-constexpr EmberFlow::Rect ForecastPanel{296,77,368,27},RitualGoalPanel{250,109,460,25};
+constexpr EmberFlow::Rect TopLeft{18,18,204,51},TopRight{742,18,200,44};
+constexpr EmberFlow::Rect StatusLeft{18,72,204,47},StatusRight{742,66,200,18};
+constexpr EmberFlow::Rect Weapon{730,480,212,36},HuntPanel{730,455,212,20},Hint{18,464,350,48};
+constexpr EmberFlow::Rect TimerLabel{20,18,202,20},RegularHealth{20,40,200,18},MindHealth{20,40,90,18},MindStatus{114,40,106,18};
+constexpr EmberFlow::Rect HealthTrack{20,61,200,3},KillsLabel{744,18,198,20},WaveLabel{744,40,198,18};
+constexpr EmberFlow::Rect ExperienceLabel{20,72,202,19},ExperienceTrack{20,94,200,2},DreadLabel{20,98,202,20};
+constexpr EmberFlow::Rect EvadeLabel{744,66,198,18},ComboPanel{392,18,176,20};
+constexpr EmberFlow::Rect ForecastPanel{296,48,368,21},RitualGoalPanel{235,73,490,25};
+constexpr EmberFlow::Rect DevelopLabel{20,464,348,16},MovementLabel{20,481,348,14},PauseLabel{20,497,348,15};
+constexpr EmberFlow::Rect WeaponName{730,480,212,18},WeaponStats{730,499,212,17};
 constexpr float Area(EmberFlow::Rect R){return R.W*R.H;}
 constexpr float HudFraction()
 {
+    // Upper-bound footprint of all ordinary labels, including actual key hints.
+    // No filled zones are drawn; only the two narrow meter tracks use rectangles.
     return (Area(TopLeft)+Area(TopRight)+Area(StatusLeft)+Area(StatusRight)+
-            Area(Weapon)+Area(HuntPanel)+Area(Hint)+176*32.f)/(960.f*540.f);
+            Area(Weapon)+Area(HuntPanel)+Area(Hint)+Area(ComboPanel))/(960.f*540.f);
 }
-static_assert(HudFraction()<.20f);
+static_assert(HudFraction()<.15f);
 constexpr bool RitualHudFits(){
-    const EmberFlow::Rect controls[]={TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ForecastPanel,RitualGoalPanel};
-    for(int i=0;i<9;++i){if(!controls[i].Inside(960,540))return false;for(int j=i+1;j<9;++j)if(controls[i].Overlap(controls[j]))return false;}
+    const EmberFlow::Rect controls[]={TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ComboPanel,ForecastPanel,RitualGoalPanel};
+    for(int i=0;i<10;++i){if(!controls[i].Inside(960,540))return false;for(int j=i+1;j<10;++j)if(controls[i].Overlap(controls[j]))return false;}
     return true;
 }
 constexpr float RitualHudFraction(){return HudFraction()+(Area(ForecastPanel)+Area(RitualGoalPanel))/(960.f*540.f);}
-static_assert(RitualHudFits()&&RitualHudFraction()<=.195f);
+constexpr float HudTrackFraction(){return (Area(HealthTrack)+Area(ExperienceTrack))/(960.f*540.f);}
+static_assert(RitualHudFits()&&RitualHudFraction()<=.165f&&HudTrackFraction()<.002f);
 // Main reading slab deliberately leaves the live arena and Book unobstructed.
 constexpr EmberFlow::Rect MainReadingPanel{42,48,372,474},MainBookPanel{550,382,376,126};
 constexpr EmberFlow::Rect MainTitle{66,123,338,62},MainRecord{69,438,335,72};
 constexpr bool ContainsRect(EmberFlow::Rect A,EmberFlow::Rect B){
     return B.X>=A.X&&B.Y>=A.Y&&B.X+B.W<=A.X+A.W&&B.Y+B.H<=A.Y+A.H;
 }
+constexpr bool HudLabelsFit(){
+    return ContainsRect(TopLeft,TimerLabel)&&ContainsRect(TopLeft,RegularHealth)&&ContainsRect(TopLeft,MindHealth)&&ContainsRect(TopLeft,MindStatus)&&
+        !MindHealth.Overlap(MindStatus)&&ContainsRect(TopLeft,HealthTrack)&&
+        ContainsRect(TopRight,KillsLabel)&&ContainsRect(TopRight,WaveLabel)&&
+        ContainsRect(StatusLeft,ExperienceLabel)&&ContainsRect(StatusLeft,ExperienceTrack)&&ContainsRect(StatusLeft,DreadLabel)&&
+        ContainsRect(StatusRight,EvadeLabel)&&ContainsRect(Hint,DevelopLabel)&&ContainsRect(Hint,MovementLabel)&&
+        ContainsRect(Hint,PauseLabel)&&ContainsRect(Weapon,WeaponName)&&ContainsRect(Weapon,WeaponStats)&&
+        !DevelopLabel.Overlap(MovementLabel)&&!MovementLabel.Overlap(PauseLabel)&&!WeaponName.Overlap(WeaponStats);
+}
+static_assert(HudLabelsFit());
 constexpr bool MainMenuFits(){
     using namespace EmberFlow;
     if(!MainReadingPanel.Inside(960,540)||!MainBookPanel.Inside(960,540)||
@@ -56,6 +74,34 @@ constexpr bool SectionsFit(EmberFlow::Rect B)
     return A.Inside(960,540)&&I.Inside(960,540)&&N.Inside(960,540)&&
            S.Inside(960,540)&&E.Inside(960,540)&&F.Inside(960,540)&&
            F.Y+F.H<=B.Y+B.H&&!A.Overlap(I)&&!I.Overlap(N)&&!N.Overlap(S)&&!S.Overlap(E)&&!E.Overlap(F);
+}
+struct DraftLayout {
+    EmberFlow::Rect Type,Name,BeforeTag,AfterTag,BeforeValue,AfterValue,Effect,Context,Rank,Action;
+    constexpr DraftLayout(EmberFlow::Rect B):
+        Type{B.X+65,B.Y+14,B.W-77,34},Name{B.X+10,B.Y+63,B.W-20,34},
+        BeforeTag{B.X+10,B.Y+100,(B.W-30)*.5f,18},AfterTag{B.X+B.W*.5f+5,B.Y+100,(B.W-30)*.5f,18},
+        BeforeValue{BeforeTag.X,B.Y+119,BeforeTag.W,32},AfterValue{AfterTag.X,B.Y+119,AfterTag.W,32},
+        Effect{B.X+10,B.Y+156,B.W-20,23},Context{B.X+10,B.Y+181,B.W-20,21},
+        Rank{B.X+10,B.Y+205,B.W-20,20},Action{B.X+10,B.Y+231,B.W-20,25}{}
+    constexpr bool Fits(EmberFlow::Rect B)const{
+        const EmberFlow::Rect rows[]={Type,Name,BeforeTag,AfterTag,BeforeValue,AfterValue,Effect,Context,Rank,Action};
+        for(int i=0;i<10;++i){if(!ContainsRect(B,rows[i]))return false;
+            for(int j=i+1;j<10;++j)if(rows[i].Overlap(rows[j]))return false;}
+        return true;
+    }
+};
+static_assert(DraftLayout(EmberFlow::MenuRect(EmberFlow::Screen::Draft,0)).Fits(EmberFlow::MenuRect(EmberFlow::Screen::Draft,0)));
+inline float GiftMetric(const EmberRun::Trial& T,EmberRun::Gift G,EmberRun::Focus F,float CastMultiplier=1.f){
+    const auto Spec=EmberCalling::Weapon(T.Role,F);
+    switch(G){
+        case EmberRun::Gift::Blood:return T.Leech();
+        case EmberRun::Gift::Haste:return EmberCalling::CastInterval(T,F);
+        case EmberRun::Gift::Ward:return T.MaxHP();
+        case EmberRun::Gift::Talon:return T.Power()*Spec.Damage*CastMultiplier;
+        case EmberRun::Gift::Step:return T.Cooldown();
+        case EmberRun::Gift::Sanity:return T.Dread;
+        default:return 0.f;
+    }
 }
 inline EmberRun::Trial CallingPreview(int Id)
 {

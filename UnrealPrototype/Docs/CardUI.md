@@ -23,3 +23,25 @@ test 1280x720, 1920x1080 and 2560x1080, verify that every selected state is
 obvious via mouse and keyboard, all Polish glyphs are readable, no label
 clipping or overlap, and combat HUD does not occlude focus or incoming enemies.
 No UE native build from this source-only candidate.
+
+## Gameplay HUD & gift draft (source-only refinement)
+The running HUD now draws shadowed, height/width-fitted labels directly over the
+live scene. No large opaque gameplay boxes. Only the two narrow life/experience
+meter tracks are filled (0.193% of the 960×540 logical viewport). The reserved
+whole-label footprint is bounded at 12.46% for ordinary play and 16.31% with
+all optional Ritual/forecast states, including the actual key hints. The
+directional attack cue, hit marker, mind, Bell, ritual, weapon and hound state
+remain. Damage flash is a separate transient full-screen effect, not counted
+as HUD background. Weapon stats reflect the actual current projectile damage
+with Ritual cast multiplier and actual form-dependent firing interval.
+
+Gift draft is separate from unchanged class selection. Six distinct glyphs and
+category accents, two labeled columns with the current/after actual gameplay
+values, rank before/after, effect description, concrete side information and
+a focused acceptance action. One of three free draft choices; the other two
+are forfeited. No unsupported currency or invented tradeoff. The Talon metric
+reflects the current form, combo/riposte and Ritual cast modifier, not a
+permanent stat; Haste shows actual current weapon delay. Pure tests cover
+every real draft hitbox at four viewports, all label/meter regions, and 360
+actual form/class/rank/gift previews. Native review still required for Polish
+font shaping/contrast under bright and dark scenes.

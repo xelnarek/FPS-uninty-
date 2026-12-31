@@ -1,4 +1,7 @@
 #include "EmberArena.h"
+#include "EmberMagicVisual.h"
+#include "EmberCalling.h"
+#include "EmberKnightVisual.h"
 #include "EmberObserverEye.h"
 #include "EmberPressure.h"
 #include "EmberLighting.h"
@@ -112,7 +115,7 @@ void AEmberRunner::BeginPlay(){
     Kluska=MakeModel(LoadEmberMesh(TEXT("SM_Kluska")));
     Kluska->SetWorldScale3D(FVector(.81f));
     UE_LOG(LogTemp,Display,TEXT("EMBER DARK HOUSE %s"),Witch->GetStaticMesh()&&Kluska->GetStaticMesh()&&Crossbow?TEXT("READY"):TEXT("IMPORT REQUIRED"));
-    Equip(EmberRun::Focus::Orb);
+    Equip(EmberCalling::StartingFocus(Trial.Role));
     // Filmic ACES output: restrained highlight rolloff, readable midtones and
     // less cyan contamination. Keep eye adaptation disabled (project setting).
     auto& Grade=Eyes->PostProcessSettings;
@@ -201,7 +204,7 @@ void AEmberRunner::SetFlowActive(bool bActive){
 }
 void AEmberRunner::ResetRunState(){
     const auto ChosenRole=Trial.Role;Trial=EmberRun::Trial{};Trial.Role=ChosenRole;
-    Equip(EmberRun::Focus::Orb);
+    Equip(EmberCalling::StartingFocus(Trial.Role));
     Hunt={};Marked.Reset();Pursued.Reset();Exposed.Reset();
     Kluska->SetWorldLocationAndRotation(FVector(175,-110,1),FRotator::ZeroRotator);
     LastThreat=-1;LastDamage=DamageBearing=0.f;
@@ -232,7 +235,11 @@ void AEmberRunner::Tick(float Dt)
     DamageFlash=FMath::Max(0.f,DamageFlash-Dt);
     Eyes->PostProcessSettings.VignetteIntensity=.24f+Mode->ObserverStress(this)*.0028f;
     if(bPulseHeld)Pulse();
-    if(GlowUntil>0.f && Age>=GlowUntil){PulseGlow->SetIntensity(0.f);GlowUntil=0.f;}
+    if(GlowUntil>0.f){
+        if(Age>=GlowUntil){PulseGlow->SetIntensity(0.f);GlowUntil=0.f;}
+        else PulseGlow->SetIntensity(EmberMagicVisual::Style(int32(Form)).CastLight*Kickback*
+            EmberMagicVisual::Envelope(1.f-(GlowUntil-Age)/.09f));
+    }
     FVector P=GetActorLocation();
     const float Radius=FVector2D(P.X,P.Y).Size();
     if(Radius>SafeRadius){
@@ -285,9 +292,9 @@ void AEmberRunner::ApplyViewModelPose()
     // Imported pivot can be off-centre. Fit actual mesh bounds, not a guessed scale.
     Relic->SetRelativeLocationAndRotation(FVector(Fit.Distance,Fit.Right,-Fit.Down)-Rotation.RotateVector(Bounds.Origin*Scale),Rotation);
     if(Core){
-        const float CoreLocalScale=FMath::Clamp(float(Bounds.SphereRadius)*(Bow?.055f:.16f)/50.f,.035f,.85f);
+        const float CoreLocalScale=FMath::Clamp(float(Bounds.SphereRadius)*EmberMagicVisual::CoreFraction(int32(Form),Bow,Recoil)/50.f,.015f,.42f);
         Core->SetRelativeLocation(Bounds.Origin);
-        Core->SetRelativeScale3D(FVector(CoreLocalScale*(1.f+.25f*Recoil+.035f*FMath::Sin(ViewMotion.Phase))));
+        Core->SetRelativeScale3D(FVector(CoreLocalScale));
     }
 }
 void AEmberRunner::Hurt(float Amount,int32 SourceKind,const FVector& From)
@@ -361,7 +368,10 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
             WeakPoint->SetSphereRadius(Radius);
             WeakPoint->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
             Eye->SetStaticMesh(EngineMesh(TEXT("Sphere")));
-            Eye->SetRelativeScale3D(FVector(.65,1,.69)*(Radius/50.f));
+            // The visual slit is intentionally much smaller than the unchanged
+            // collision sphere. It is an indication, never the hitbox itself.
+            const FVector EyeScale=KindId==0?FVector(EmberKnightVisual::Depth,EmberKnightVisual::Width,EmberKnightVisual::Height):FVector(.65,1,.69);
+            Eye->SetRelativeScale3D(EyeScale*(Radius/50.f));
         }
         Shape->SetRelativeScale3D(FVector(Size));
         Shape->SetRelativeLocation(FVector(-B.Origin.X*Size,-B.Origin.Y*Size,
@@ -387,9 +397,17 @@ void AEmberWraith::BuildEffects()
     if(Marks.Num())return;
     Shape->SetMobility(EComponentMobility::Movable);
     UStaticMesh* Marker=EngineMesh(TEXT("Sphere"));if(!Marker)return;
-    if(auto* Ink=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance")))
+    if(auto* Ink=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance"))){
         MarkInk=UMaterialInstanceDynamic::Create(Ink,this);
-    if(MarkInk)Eye->SetMaterial(0,MarkInk);
+        if(KindId==0){
+            // Separate muted slit: tell/strike marks still use their original
+            // shared bright warning tint, without blooming the Knight's eye.
+            if(auto* KnightInk=UMaterialInstanceDynamic::Create(Ink,this)){
+                KnightInk->SetVectorParameterValue(FName(TEXT("Color")),FLinearColor(EmberKnightVisual::Red,EmberKnightVisual::Green,EmberKnightVisual::Blue));
+                Eye->SetMaterial(0,KnightInk);Eye->SetVisibility(true);
+            }else Eye->SetVisibility(false);
+        }else if(MarkInk)Eye->SetMaterial(0,MarkInk);
+    }else if(KindId==0)Eye->SetVisibility(false);
     // Four reused mesh marks serve as warning, impact flash and fragments.
     // They never collide, cast shadows, allocate in Tick, or add lights.
     for(int32 I=0;I<4;++I){
@@ -470,6 +488,9 @@ void AEmberWraith::UpdateEffects(float Dt)
     if(!Marks.Num())return;
     const bool bTell=Attack.State==Phase::Tell&&!bDying,bStrike=Attack.State==Phase::Strike&&!bDying;
     const bool bCrest=!bDying&&!bTell&&!bStrike&&Hit<=0&&Attack.State==Phase::Pursuit;
+    // Knight's authored visor and narrow weakpoint slit replace only the
+    // decorative idling spheres, never the actual telegraph or hit/death FX.
+    if(bCrest&&!EmberKnightVisual::ShowIdleCrest(KindId)){HideMarks();return;}
     const int32 Style=VisualStyle(KindId,bDying,bStrike,bTell,Hit>0,bCrest);
     if(Style<0){HideMarks();return;}
     if(Style!=LastMarkStyle){
@@ -552,9 +573,14 @@ void AEmberWraith::Tick(float Dt)
         const float Speed=S.Speed*EmberPressure::Pursuit(G->Age);
         const bool Ranged=KindId==2||KindId==3||KindId==6;
         const FVector Tangent(-Dir.Y,Dir.X,0);
-        const float Lead=EmberPressure::Ramp(G->Age,12,65)*(KindId==1?.46f:.23f);
-        const float Flank=EmberPressure::Ramp(Distance,S.Trigger,530.f)*
-            EmberPressure::Ramp(G->Age,9,24)*(KindId==4?.7f:KindId==0?.36f:.2f);
+        // Preserve the established ritual gate pursuit. Ordinary threats use
+        // earlier role-specific lead/flank, never predict a committed attack.
+        const bool bOrdinary=GateRole==EmberEclipse::Gate::None;
+        const float Lead=bOrdinary?EmberPressure::LeadSeconds(KindId,G->Age):
+            EmberPressure::Ramp(G->Age,12,65)*(KindId==1?.46f:.23f);
+        const float Flank=bOrdinary?EmberPressure::FlankFactor(KindId,G->Age,Distance,S.Trigger):
+            EmberPressure::Ramp(Distance,S.Trigger,530.f)*EmberPressure::Ramp(G->Age,9,24)*
+            (KindId==4?.7f:KindId==0?.36f:.2f);
         const FVector Predict=Target->GetVelocity().GetClampedToMaxSize2D(780.f)*Lead;
         FVector Approach=(D+Predict+Tangent*(Side*Distance*Flank)).GetSafeNormal2D();
         if(Detour>0){
@@ -562,7 +588,8 @@ void AEmberWraith::Tick(float Dt)
             Approach=(Dir*.27f+Tangent*Side).GetSafeNormal2D();
         }
         if(Distance>S.StopRange)MoveSwept(Approach*FMath::Min(Distance-S.StopRange,Speed*Dt));
-        else if(KindId==2&&Distance<450.f)MoveSwept(-Dir*FMath::Min(450.f-Distance,Speed*Dt*.65f));
+        else if(const float Retreat=bOrdinary?EmberPressure::RangedRetreat(KindId):(KindId==2?450.f:0.f);Distance<Retreat)
+            MoveSwept(-Dir*FMath::Min(Retreat-Distance,Speed*Dt*.65f));
         else if(Ranged)MoveSwept(Tangent*(Side*Speed*Dt*.42f));
         if(!Dir.IsNearlyZero()){
             const float CurrentYaw=GetActorRotation().Yaw;
@@ -884,6 +911,38 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     if(SmokeStage==-6){
         if(!VerifyAdaptiveScaleRuntime())return Fail(TEXT("adaptive render scale restore"));
         if((FParse::Param(FCommandLine::Get(),TEXT("EmberRitualSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberMindSmoke")))&&!VerifyRitualRuntime(Runner))return Fail(TEXT("ritual runtime fixture"));
+        // Exercise actual selected class reset, mesh equip, pool cast and focus
+        // cycle before normal Warden flow. Native smoke uses no production saves.
+        for(int32 I=0;I<4;++I){
+            HandleMenu(Command::Start);
+            if(Flow.Page!=Screen::Calling)return Fail(TEXT("calling fixture selection"));
+            Flow.Selected=I;MenuConfirm();
+            const auto CallingId=EmberRun::Calling(I);
+            const auto Signature=EmberCalling::StartingFocus(CallingId);
+            const auto Spec=EmberCalling::Weapon(CallingId,Signature);
+            const int32 Slot=int32(Signature);
+            if(!CanPlay()||Runner->Trial.Role!=CallingId||Runner->Form!=Signature||Runner->Health!=Runner->Trial.MaxHP()||
+                !Runner->Weapons.IsValidIndex(Slot)||!Runner->Weapons[Slot]||!Runner->Relic||
+                Runner->Relic->GetStaticMesh()!=(Runner->IsJoanna()?Runner->Crossbow.Get():Runner->Weapons[Slot].Get())||
+                !Runner->ShootForSmoke())return Fail(TEXT("calling fixture equip/cast"));
+            int32 CastCount=0;
+            for(const auto& Bolt:Runner->Bolts)if(Bolt.Range>0){
+                ++CastCount;
+                if(Bolt.Form!=Signature||!FMath::IsNearlyEqual(Bolt.Range,EmberCalling::Range(CallingId,Signature),.01f)||
+                    !FMath::IsNearlyEqual(Bolt.Power,Runner->Trial.Power()*Spec.Damage,.001f))return Fail(TEXT("calling fixture actual bolt"));
+            }
+            if(CastCount!=Spec.Count||!FMath::IsNearlyEqual(Runner->NextPulse,EmberCalling::CastInterval(Runner->Trial,Signature),.001f))return Fail(TEXT("calling fixture count/cadence"));
+            Runner->SwitchFocus();
+            if(Runner->Form!=EmberRun::Focus((Slot+1)%3))return Fail(TEXT("calling fixture cycle"));
+            Runner->SwitchFocus();Runner->SwitchFocus();
+            if(Runner->Form!=Signature)return Fail(TEXT("calling fixture cycle return"));
+            Runner->SwitchFocus();HandleMenu(Command::Escape);HandleMenu(Command::Retry);
+            if(!CanPlay()||Runner->Trial.Role!=CallingId||Runner->Form!=Signature||Runner->HasBolt()||
+                Runner->Relic->GetStaticMesh()!=(Runner->IsJoanna()?Runner->Crossbow.Get():Runner->Weapons[Slot].Get()))return Fail(TEXT("calling fixture retry reset"));
+            HandleMenu(Command::Escape);HandleMenu(Command::MainMenu);
+            if(Flow.Page!=Screen::Main)return Fail(TEXT("calling fixture reset menu"));
+        }
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE CALLING LOADOUT PASS: all four signature meshes, real casts/count/range/power/cadence, cycle and retry"));
         HandleMenu(Command::Start);
         if(Flow.Page!=Screen::Calling)return Fail(TEXT("class selection"));
         MenuConfirm();
@@ -894,6 +953,16 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     if(SmokeStage==1&&Age>=2.f){
         for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){SmokeEnemy=*It;break;}
         if(!SmokeEnemy.IsValid()||ActiveWraiths<1)return Fail(TEXT("spawn"));
+        if(auto* Knight=SmokeEnemy.Get();Knight&&Knight->KindId==0){
+            // Actual spawned actor: independent visual and query-only hit zone.
+            const float Radius=Knight->WeakPoint?Knight->WeakPoint->GetUnscaledSphereRadius():0.f;
+            const FVector Expected=FVector(EmberKnightVisual::Depth,EmberKnightVisual::Width,EmberKnightVisual::Height)*(Radius/50.f);
+            if(Radius<=0||!Knight->Eye||!Knight->Eye->IsVisible()||!Knight->Eye->GetRelativeScale3D().Equals(Expected,.001)||
+               Knight->Eye->GetCollisionEnabled()!=ECollisionEnabled::NoCollision||Knight->WeakPoint->GetCollisionEnabled()!=ECollisionEnabled::QueryOnly||
+               !Cast<UMaterialInstanceDynamic>(Knight->Eye->GetMaterial(0))||Knight->Eye->GetMaterial(0)==Knight->MarkInk.Get())return Fail(TEXT("Knight visual/hitbox independence"));
+            if(Knight->Attack.State==EmberEnemyRules::Phase::Pursuit)for(const auto& Mark:Knight->Marks)if(Mark&&Mark->IsVisible())return Fail(TEXT("Knight idle crest visible"));
+            UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE KNIGHT VISUAL PASS: narrow independent weakpoint, idle spheres hidden, query unchanged"));
+        }
         if(!Runner->GetController())return Fail(TEXT("missing controller"));
         Runner->GetController()->SetControlRotation((SmokeEnemy->GetActorLocation()-Runner->Eyes->GetComponentLocation()).Rotation());
         if(!Runner->ShootForSmoke())return Fail(TEXT("projectile pool"));
@@ -1111,14 +1180,28 @@ void AEmberArenaMode::SpawnWraith()
 {
     auto* PC=GetWorld()->GetFirstPlayerController();
     APawn* P=PC?PC->GetPawn().Get():nullptr;if(!P)return;
-    for(int32 Try=0;Try<12;++Try)
+    // A failed collision/edge sample cannot skip the opening enemy mix.
+    // The successful ordinary ordinal also preserves the existing gate serial.
+    const int32 Sequence=SpawnNumber+1;
+    const int32 Type=EmberPressure::EnemyKind(Sequence,Age);
+    const FVector Origin=P->GetActorLocation();
+    const float Facing=PC->GetControlRotation().Yaw;
+    for(int32 Try=0;Try<EmberPressure::SpawnAttempts;++Try)
     {
-        float A=FMath::DegreesToRadians(float((SpawnNumber++*137)%360));
-        FVector L(FMath::Cos(A)*2900.f,FMath::Sin(A)*2900.f,75.f);
-        if(FVector::Dist2D(L,P->GetActorLocation())<1200.f)continue;
+        const auto Anchor=EmberPressure::SpawnCandidate(Age,Sequence,Type,Try,float(Origin.X),float(Origin.Y),Facing);
+        if(!Anchor.Valid)continue;
+        const FVector L(Anchor.X,Anchor.Y,75.f);
         FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
-        const int32 Type=EmberPressure::EnemyKind(SpawnNumber,Age);
-        if(auto* E=GetWorld()->SpawnActor<AEmberWraith>(L,FRotator::ZeroRotator,Params)){E->Configure(EnemyMeshes.IsValidIndex(Type)?EnemyMeshes[Type].Get():nullptr,Type);++ActiveWraiths;return;}
+        if(auto* E=GetWorld()->SpawnActor<AEmberWraith>(L,FRotator::ZeroRotator,Params)){
+            UStaticMesh* Mesh=EnemyMeshes.IsValidIndex(Type)?EnemyMeshes[Type].Get():nullptr;
+            E->Configure(Mesh,Type);
+            ++SpawnNumber;++ActiveWraiths;
+            if(Age<60.f&&Sequence<=20){
+                UE_LOG(LogTemp,Display,TEXT("EMBER EARLY ENCOUNTER SPAWN ordinal=%d kind=%d age=%.2f separation=%.0f mesh=%s"),
+                    Sequence,Type,Age,float(FVector::Dist2D(L,Origin)),Mesh?*Mesh->GetName():TEXT("<fallback>"));
+            }
+            return;
+        }
     }
 }
 

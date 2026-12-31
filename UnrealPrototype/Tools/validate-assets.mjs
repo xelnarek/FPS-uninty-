@@ -46,7 +46,7 @@ for(const [mesh,asset] of [['SM_AbyssFloor','monastery_stone_floor'],['SM_AbyssF
 }
 console.log('EMBER CC0 SOURCE PASS: six provenance-bound 2048x2048 runtime textures, 3 unchanged source geometry bindings');
 
-const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[7276,12140],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[9568,14958],SM_Maw:[8647,14352],SM_Oracle:[9229,15636],SM_BellPriest:[7580,12884],SM_Shatterling:[4605,7400],SM_Orb:[9385,15680],SM_Lance:[7643,12744],SM_Star:[8991,15000],SM_CinderGolem:[6366,9316],SM_AshWisp:[9056,14034],SM_OrbBolt:[2773,3476],SM_LanceBolt:[1096,1328],SM_StarBolt:[2361,2876]};
+const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[7276,12140],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[8632,12344],SM_Maw:[8647,14352],SM_Oracle:[9229,15636],SM_BellPriest:[7580,12884],SM_Shatterling:[4605,7400],SM_Orb:[9385,15680],SM_Lance:[7643,12744],SM_Star:[8991,15000],SM_CinderGolem:[6366,9316],SM_AshWisp:[9056,14034],SM_OrbBolt:[2773,3476],SM_LanceBolt:[1096,1328],SM_StarBolt:[2361,2876]};
 assert.equal(report.length,Object.keys(expected).length);
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0,derivedFloorPixels=0; const seenNames=new Set();
 for(const item of report){
@@ -235,14 +235,14 @@ for(const item of report){
    }
    if(item.name==='SM_Knight'){
      const original=fs.readFileSync(originalSource('UnrealPrototype/SourceAssets/GothicKnight/Knight.bytes'));
-     assert.equal(crypto.createHash('sha256').update(original).digest('hex'),'d48feea2b1e4729f5c7e7a63645c07917ac5497653ab9a6e4c76e0570159b2a2');
-     assert.equal(item.sourceSha,'d48feea2b1e4729f5c7e7a63645c07917ac5497653ab9a6e4c76e0570159b2a2');
+     assert.equal(crypto.createHash('sha256').update(original).digest('hex'),'782a5436008237d3ef6ad5f8027906f9d74e69212a693a047542752d60715233');
+     assert.equal(item.sourceSha,'782a5436008237d3ef6ad5f8027906f9d74e69212a693a047542752d60715233');
      assert.deepEqual(item.bounds,[[-1.22,1.22],[-1.13,.81],[-.7002,.6304]]);
      assert.equal(item.images.find(x=>x.role==='orm').width,512);
      const graph=new Map();for(const k of edges.keys()){const [a,b]=k.split('|');if(!graph.has(a))graph.set(a,new Set());if(!graph.has(b))graph.set(b,new Set());graph.get(a).add(b);graph.get(b).add(a);}
      let components=0;const seen=new Set();for(const p of graph.keys())if(!seen.has(p)){components++;const todo=[p];seen.add(p);while(todo.length)for(const other of graph.get(todo.pop()))if(!seen.has(other)){seen.add(other);todo.push(other);}}
-     assert.equal(components,59);
-     assert.equal(edges.size,22437);
+     assert.equal(components,73);
+     assert.equal(edges.size,18516);
    }
    const organic=item.name==='SM_Maw'||item.name==='SM_Oracle';
    if(organic){

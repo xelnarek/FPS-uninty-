@@ -1,4 +1,4 @@
-"""Original Gothic Knight armor anatomy; Blender 4.3.2, no external assets.
+"""Original Gothic Knight: the Hollow Penitent, sculpted armor anatomy; Blender 4.3.2.
 blender -b -t 6 --python UnrealPrototype/Tools/author-gothic-knight.py -- --root . --preview /tmp/gothic-knight.png
 """
 import argparse,sys,math,struct,hashlib,json
@@ -33,8 +33,8 @@ def material(name):
     grain=.035*np.sin(TAU*(37*u+23*q))+.022*np.cos(TAU*(79*u-21*q))+.018*pore
     dark=np.clip(.55*vein+.3*fiss+.11*np.maximum(pore,0),0,.8)
     ridge=np.clip(.51*ribs+.21*fiss+.12*np.maximum(0,pore),0,.8)
-    palette=np.array([[.20,.225,.245],[.34,.235,.12],[.57,.51,.37],[.22,.065,.060]])
-    light=np.array([[.43,.46,.49],[.68,.46,.22],[.79,.72,.56],[.40,.13,.10]])
+    palette=np.array([[.14,.175,.185],[.25,.18,.12],[.42,.39,.33],[.14,.034,.027]])
+    light=np.array([[.35,.39,.41],[.49,.34,.19],[.62,.56,.45],[.28,.065,.042]])
     c=palette[r]*(1+grain[...,None]*1.4);edge=ridge*(r!=3)*.32;c=c*(1-edge[...,None])+light[r]*edge[...,None]
     c*=1-dark[...,None]*np.choose(r,[.54,.72,.28,.18])[...,None]
     relief=.07*ribs*(r==0)-.15*vein-.07*fiss+.04*pore+.20*grain
@@ -121,6 +121,23 @@ class Builder:
                 row.append(self.vert((rx*math.cos(a)*f,depth,rz*math.sin(a)*f)))
             rows.append(row)
         self.rings(rows,region,True)
+    def plate(self,profile,region,sides=20,ridge=.09):
+        """Closed tapered armor loft: horizontal profiles, angular central keel.
+        No spheres; variable section widths form sculpted iron and bone plates.
+        Profile entries are (height, lateral centre, depth centre, half-width, half-depth).
+        """
+        rows=[]
+        for j,(z,cx,cy,rx,ry) in enumerate(profile):
+            row=[]
+            for i in range(sides):
+                a=TAU*i/sides
+                # Narrow raised ridges on broad planes, with a more angular front keel.
+                ca,sa=math.cos(a),math.sin(a)
+                f=1+ridge*(.65*math.cos(4*a)+.35*math.cos(8*a+.15*j))
+                keel=.11*ry*max(0.,-sa)**7
+                row.append(self.vert((cx+rx*ca*f,cy+ry*sa*f-keel,z)))
+            rows.append(row)
+        self.rings(rows,region)
     def normalized_mesh(self,name,mat):
         src=np.asarray(self.v);lo,hi=map(np.asarray,BOUNDS[name]);sp=src.max(0)-src.min(0);assert np.all(sp>.01)
         self.v=(lo+(src-src.min(0))/sp*(hi-lo)).tolist()
@@ -135,42 +152,76 @@ class Builder:
         ob=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(ob);mesh.materials.append(mat);return ob
 
 def knight():
+    # Hollow Penitent. Asymmetric, angular iron over exposed ribs/bone. The
+    # broad original envelope is retained by normalized_mesh; the centre profile
+    # is intentionally narrow so the negative spaces read at arena distances.
     b=Builder()
-    b.ellipsoid((0,.055,-.01),(.36,.245,.39),0,40,22,.065)
-    b.ellipsoid((0,.030,-.35),(.25,.205,.28),3,32,14,.04)
-    b.ellipsoid((0,-.045,.39),(.188,.17,.22),0,36,22,.04)
-    b.ellipsoid((0,-.145,.395),(.135,.082,.135),3,28,16,.035)
-    for s in (-1,1):
+    # Rib cage and tapered waist: overlapping sculpted planes, not round joints.
+    b.plate([(-.46,0,.045,.13,.15),(-.28,0,.045,.18,.18),(-.07,0,.035,.28,.22),(.19,0,.02,.37,.25),(.34,0,.035,.30,.19),(.40,0,.055,.17,.13)],0,28,.14)
+    b.plate([(-.63,0,.03,.16,.13),(-.51,0,.04,.26,.19),(-.38,0,.05,.22,.15),(-.29,0,.05,.15,.13)],1,20,.14)
+    b.plate([(-.43,0,-.17,.085,.045),(-.18,0,-.25,.087,.055),(.11,0,-.32,.08,.063),(.29,0,-.36,.055,.045),(.38,0,-.34,.021,.022)],2,16,.22)
+    # Forward upper sternum weak-point aperture (dark red, no emissive texture).
+    # It reaches in front of the ribs so the unchanged runtime weak-point sits
+    # at an authored narrow recess rather than a floating round gem.
+    b.plate([(.19,0,-.403,.026,.012),(.27,0,-.418,.077,.022),(.38,0,-.426,.034,.015),(.43,0,-.400,.009,.009)],3,16,.15)
+    for side in (-1,1):
+        for j in range(5):
+            z=.26-j*.105
+            b.bezier([(side*.045,-.296,z-.075),(side*.15,-.34,z+.015),(side*(.29-.021*j),-.25,z+.043),(side*(.36-.028*j),-.10,z+.002)],.044-.003*j,.009,12,12,2,.8,.69,.08)
+        # Tattered hanging armor splints; preserve negative space between legs.
+        b.plate([(-.88,side*.26,.08,.027,.035),(-.64,side*.25,.055,.087,.066),(-.40,side*.29,.035,.115,.106),(-.31,side*.24,.06,.073,.064)],0,20,.18)
+    # Narrow wedge helm, sharpened brow with two small non-emissive sockets.
+    b.plate([(.31,0,-.018,.071,.092),(.40,0,-.045,.112,.129),(.50,0,-.055,.16,.145),(.62,0,-.03,.185,.144),(.72,0,.005,.12,.105),(.81,0,.035,.056,.052)],0,24,.13)
+    # Dark iron mask, with narrow irregular bone fangs below the visor instead
+    # of a broad cream faceplate. The left seam is chipped and uneven.
+    b.plate([(.35,0,-.197,.025,.033),(.45,0,-.241,.064,.047),(.57,0,-.25,.098,.039),(.68,0,-.177,.065,.033)],0,20,.18)
+    for side in (-1,1):
         for j in range(3):
-            y=-.221+.012*j;z=.337+.052*j
-            b.bezier([(s*.013,y,z),(s*.058,y-.022,z+.005),(s*.11,y-.01,z+.039),(s*.171,y+.051,z+.018)],.018,.008,8,10,0,.8,.82)
-        b.bezier([(s*.11,-.095,.53),(s*.18,.020,.68),(s*.25,.042,.82),(s*.11,-.035,.74)],.039,.006,12,10,1,.75,.9)
-    b.bezier([(0,-.215,.31),(0,-.254,.40),(0,-.215,.52),(0,-.12,.62)],.025,.012,10,10,1,.9,.70)
-    for s in (-1,1):
-        b.ellipsoid((s*.44,.040,.19),(.23,.213,.19),0,36,18,.08)
+            x=side*(.018+j*.024);z=.45+.012*j
+            b.bezier([(x,-.275,z+.024),(x,-.29,z),(x+side*.008,-.287,z-.029),(x+side*.008,-.263,z-.044-(.012 if side<0 else 0))],.014,.005,7,9,2,.75,.66,.07)
+    b.bezier([(-.085,-.235,.615),(-.057,-.271,.56),(-.072,-.276,.49),(-.034,-.268,.43)],.015,.007,11,10,1,.75,.68,.04)
+    # Tight, slanted black-red eye seams, no ivory hemisphere or painted glow.
+    for side in (-1,1):
+        b.bezier([(side*.032,-.288,.585),(side*.073,-.293,.604),(side*.127,-.265,.622),(side*.153,-.204,.625)],.015,.009,9,10,3,.8,.68,.02)
+        b.bezier([(side*.025,-.278,.622),(side*.081,-.267,.652),(side*.144,-.202,.678),(side*.159,-.10,.66)],.025,.012,10,10,0,.75,.70,.03)
+    # Jagged offset horn splinters: asymmetry beats a symmetrical toy crown.
+    b.bezier([(-.115,.01,.66),(-.21,.06,.78),(-.38,.13,.95),(-.43,.035,.92)],.066,.007,16,12,2,.72,.74,.12)
+    b.bezier([(.12,.03,.65),(.20,.15,.76),(.25,.20,.87),(.19,.16,.88)],.057,.006,14,12,0,.76,.76,.10)
+    b.bezier([(0,.118,.63),(-.07,.20,.77),(.06,.26,.88),(.035,.23,.91)],.040,.006,10,10,1,.85,.66,.08)
+    # Pauldrons have angular hooked silhouettes, not ellipsoidal shoulder balls.
+    for side in (-1,1):
+        wide=.27 if side<0 else .19
+        b.plate([(.03,side*.43,.05,.10,.10),(.16,side*.49,.04,wide,.19),(.29,side*.48,.055,wide*.90,.17),(.40,side*.42,.08,.11,.08)],0,24,.18)
         for j in range(3):
-            z=.18-j*.115;x=s*(.47+.053*j)
-            b.bezier([(s*.29,-.17,z+.035),(x,-.26,z+.14),(s*(.78+.04*j),-.13,z+.055),(s*(.78+.035*j),.11,z-.105)],.073,.022,12,12,1,.74,.72,.03)
-        b.bezier([(s*.57,.025,.27),(s*.76,.062,.36),(s*.91,.06,.47),(s*.96,-.07,.38)],.065,.009,12,12,0,.72,.83)
-        b.bezier([(s*.58,.07,.07),(s*.67,.02,-.10),(s*.70,-.06,-.24),(s*.67,-.14,-.38)],.11,.072,12,14,0,.84,.83)
-        b.ellipsoid((s*.675,-.14,-.40),(.11,.115,.145),0,24,14,.05)
+            x=side*(.41+j*.065);z=.23-j*.065
+            b.bezier([(side*.28,-.11,z),(x,-.23,z+.13),(side*(.73+.065*j),-.12,z+.075),(side*(.79+.045*j),.10,z-.08)],.061-.007*j,.012,12,12,1,.78,.62,.06)
+        # Long angular forearm and exposed bone tendon. Left hangs longer, with a
+        # cruel hook made from existing organic sweep geometry (not a weapon prefab).
+        elbow=side*(.70 if side<0 else .60);hand=side*(.81 if side<0 else .71)
+        b.bezier([(side*.49,.075,.09),(side*.61,.045,-.14),(elbow,.02,-.25),(elbow,-.025,-.34)],.095,.055,14,14,0,.9,.70,.09)
+        b.plate([(-.66 if side<0 else -.54,hand,-.10,.055,.065),(-.51,hand,-.07,.105,.104),(-.37,elbow,-.015,.12,.13),(-.24,elbow,.04,.067,.067)],0,20,.19)
+        b.bezier([(side*.52,-.13,.05),(side*.65,-.18,-.21),(hand,-.20,-.41),(hand,-.18,-.55)],.035,.010,13,10,2,.7,.70,.05)
         for j in range(3):
-            b.bezier([(s*.72,-.22,-.34-j*.043),(s*.78,-.19,-.36-j*.043),(s*.78,-.14,-.37-j*.043),(s*.74,-.08,-.38-j*.043)],.016,.009,6,8,1,.7,.9)
-        for j in range(4):
-            z=.28-j*.100
-            b.bezier([(s*.015,-.246,z-.08),(s*.12,-.272,z),(s*.27,-.23,z+.035),(s*.36,-.13,z+.018)],.026,.007,10,10,1,.85,.85)
-        b.ellipsoid((s*.16,.01,-.53),(.145,.195,.30),0,28,16,.08)
-        b.ellipsoid((s*.17,-.05,-.76),(.135,.145,.25),0,28,16,.065)
-        b.ellipsoid((s*.17,-.11,-.98),(.130,.245,.085),0,28,12,.065)
-        b.bezier([(s*.18,-.21,-.57),(s*.17,-.251,-.68),(s*.16,-.222,-.85),(s*.17,-.24,-.98)],.027,.007,12,10,1,.76,.8)
-        b.bezier([(s*.20,.17,-.40),(s*.31,.26,-.59),(s*.22,.28,-.85),(s*.11,.25,-1.0)],.085,.020,12,11,3,.78,.72)
-    b.torus((0,-.265,.042),.121,.099,.018,1,36,10,.06)
-    b.ellipsoid((0,-.277,.044),(.049,.024,.072),2,24,14)
-    for i in range(4):
-        a=TAU*i/4;x,z=math.cos(a),math.sin(a)
-        b.bezier([(.04*x,-.285,.04+.04*z),(.06*x,-.29,.04+.06*z),(.09*x,-.283,.04+.085*z),(.117*x,-.264,.04+.11*z)],.019,.005,7,9,1,.7,.8)
-    b.torus((0,-.213,-.36),.105,.069,.018,1,32,10)
-    b.ellipsoid((0,-.234,-.36),(.042,.027,.035),2,20,12)
+            z=(-.63 if side<0 else -.55)-j*.040
+            b.bezier([(hand+side*.045,-.15,z+.035),(hand+side*(.075+.05*j),-.18,z-.05),(hand+side*(.09+.05*j),-.13,z-.13),(hand+side*(.045+.045*j),-.07,z-.16)],.030,.006,10,10,2,.76,.65,.06)
+        # Tapered greaves with protruding knee barbs and a skeletal foot profile.
+        xx=side*(.17 if side<0 else .20)
+        b.plate([(-.79,xx,.045,.072,.077),(-.58,xx,.025,.117,.13),(-.44,side*.18,.03,.13,.135),(-.30,side*.16,.05,.085,.092)],0,20,.17)
+        b.plate([(-1.04,xx,-.02,.067,.079),(-.88,xx,-.015,.105,.105),(-.72,xx,.018,.12,.135),(-.62,xx,.045,.073,.069)],0,20,.16)
+        b.bezier([(xx,-.17,-.65),(xx+side*.05,-.225,-.70),(xx,-.21,-.78),(xx,-.18,-.99)],.037,.008,13,10,2,.8,.75,.05)
+        b.plate([(-1.11,xx,-.14,.115,.20),(-1.04,xx,-.135,.121,.22),(-.98,xx,-.065,.085,.12)],0,20,.12)
+        for j in range(2):
+            x=xx+side*(.04+j*.055)
+            b.bezier([(x,-.23,-1.052),(x,-.30,-1.069),(x,-.335,-1.073),(x,-.33,-1.093)],.019,.005,7,9,2,.8,.65)
+    # Jagged asymmetric spine, broken back-banners sculpted as iron spines.
+    for j in range(5):
+        z=.31-j*.155
+        b.bezier([(0,.18,z),(0,.31,z+.042),(.065 if j%2 else -.045,.43,z+.075),(.025,.485,z+.14)],.042,.006,10,12,2,.72,.75,.06)
+    b.bezier([(-.18,.16,.23),(-.30,.31,.16),(-.34,.40,-.28),(-.27,.28,-.68)],.053,.009,15,12,1,.72,.70,.05)
+    b.bezier([(.20,.15,.21),(.31,.28,.05),(.39,.30,-.20),(.29,.25,-.54)],.048,.008,13,12,1,.72,.70,.05)
+    # Single thin iron collar and jagged chest frame (no decorative orb/disc).
+    b.bezier([(-.12,-.33,.26),(-.16,-.37,.32),(-.08,-.42,.41),(-.02,-.425,.39)],.024,.007,8,10,0,.8,.65,.02)
+    b.bezier([(.12,-.33,.26),(.16,-.37,.32),(.08,-.42,.41),(.02,-.425,.39)],.024,.007,8,10,0,.8,.65,.02)
     return b
 
 def export(obj,name,components):

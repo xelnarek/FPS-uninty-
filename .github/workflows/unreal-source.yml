@@ -2,7 +2,7 @@ name: Ember Unreal source checks
 
 on:
   push:
-    branches: [experiment/unreal-pc, polish/ue59-nextgen, polish/ue59-cathedral, "polish/ue59-ritual*", polish/ue59-integration]
+    branches: [experiment/unreal-pc, polish/ue59-nextgen, polish/ue59-cathedral, "polish/ue59-ritual*", polish/ue59-integration, polish/ue59-gameplay-rework]
     paths:
       - 'UnrealPrototype/**'
       - '.github/workflows/unreal-source.yml'
@@ -31,14 +31,17 @@ jobs:
         working-directory: UnrealPrototype
         run: |
           # Every rule-only suite in this candidate belongs to the portable gate.
-          # Four suites use compile-time static_assert and have no main().
-          for test in FlowTests PressureTests LightingTests VideoModesTests; do
+          # Three suites use compile-time static_assert and have no main().
+          for test in FlowTests LightingTests VideoModesTests; do
             g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fsyntax-only "Tests/$test.cpp"
           done
-          for test in RunTests EmberEnemyRulesTests MagicVisualTests ViewModelVisualTests WeatherTests CardUITests AdaptiveScaleTests DecorLayoutTests ObserverRulesTests EclipseRulesTests RitualBridgeTests BellEyeTests RitualMindTests RitualBookTests; do
+          for test in PressureTests RunTests EmberEnemyRulesTests MagicVisualTests ViewModelVisualTests WeatherTests CardUITests AdaptiveScaleTests DecorLayoutTests ObserverRulesTests EclipseRulesTests RitualBridgeTests BellEyeTests RitualMindTests RitualBookTests CallingLoadoutTests KnightVisualTests; do
             g++ -std=c++20 -Wall -Wextra -Werror -pedantic "Tests/$test.cpp" -o "$RUNNER_TEMP/ember-$test"
             "$RUNNER_TEMP/ember-$test"
           done
+      - name: Validate actual Magic V3 runtime contracts
+        working-directory: UnrealPrototype
+        run: python -B Tests/test_magic_v3_contract.py
       - name: Validate synthesized audio assets
         working-directory: UnrealPrototype
         run: python -B Tests/test_sfx.py

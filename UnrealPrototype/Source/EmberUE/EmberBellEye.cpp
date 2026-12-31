@@ -1,4 +1,5 @@
 #include "EmberBellEye.h"
+#include "EmberCalling.h"
 #include "EmberArena.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -81,7 +82,7 @@ bool AEmberArenaMode::VerifyBellEyeRuntime(AEmberRunner* Runner){
     for(int32 I=0;I<40;++I)UpdateBellEye(Runner,.1f);
     if(BellEye.Current()!=EmberBellEye::Phase::Apotheosis||RitualMagicMultiplier()!=EmberBellEye::DamageBoost)return false;
     for(UStaticMeshComponent* Mark:BellEyeMarks)if(Mark&&Mark->IsVisible())return false;
-    const float Expected=Runner->Trial.Power()*EmberRun::Weapon(Runner->Form).Damage*EmberBellEye::DamageBoost;
+    const float Expected=Runner->Trial.Power()*EmberCalling::Weapon(Runner->Trial.Role,Runner->Form).Damage*EmberBellEye::DamageBoost;
     if(!Runner->ShootForSmoke())return false;bool Found=false;
     for(const auto& Bolt:Runner->Bolts)if(Bolt.Range>0){if(!FMath::IsNearlyEqual(Bolt.Power,Expected,.001f))return false;Found=true;}
     if(!Found)return false;

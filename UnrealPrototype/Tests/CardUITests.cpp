@@ -41,20 +41,41 @@ constexpr bool MainMenuViewports(){
 }
 static_assert(EmberCardUI::MainMenuFits()&&MainMenuViewports());
 
-static_assert(EmberCardUI::HudFraction()<.20f);
-static_assert(EmberCardUI::RitualHudFits()&&EmberCardUI::RitualHudFraction()<=.195f);
+static_assert(EmberCardUI::HudFraction()<.125f);
+static_assert(EmberCardUI::HudTrackFraction()<.002f&&EmberCardUI::HudLabelsFit());
+static_assert(EmberCardUI::RitualHudFits()&&EmberCardUI::RitualHudFraction()<=.165f);
 constexpr bool RitualViewports(){
  using namespace EmberCardUI;using namespace EmberFlow;
  for(const Rect size: {Rect{0,0,1280,720},Rect{0,0,1920,1080},Rect{0,0,2560,1080},Rect{0,0,800,600}}){
     const Viewport view(size.W,size.H);
-    for(const Rect r:{TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ForecastPanel,RitualGoalPanel,MindHealth,MindStatus}){
+    for(const Rect r:{TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ForecastPanel,RitualGoalPanel,MindHealth,MindStatus,RegularHealth,TimerLabel,HealthTrack,KillsLabel,WaveLabel,ExperienceLabel,ExperienceTrack,DreadLabel,EvadeLabel,ComboPanel,DevelopLabel,MovementLabel,PauseLabel,WeaponName,WeaponStats}){
        const Rect actual{view.X(r.X),view.Y(r.Y),r.W*view.Scale,r.H*view.Scale};if(!actual.Inside(size.W,size.H))return false;
     }
-    if(RitualHudFraction()*960.f*540.f*view.Scale*view.Scale/(size.W*size.H)>.195f)return false;
+    if(RitualHudFraction()*960.f*540.f*view.Scale*view.Scale/(size.W*size.H)>.165f)return false;
  }
  return true;
 }
 static_assert(RitualViewports());
+constexpr bool DraftViewports(){
+    using namespace EmberCardUI;using namespace EmberFlow;
+    for(const Rect Size:{Rect{0,0,1280,720},Rect{0,0,1920,1080},Rect{0,0,2560,1080},Rect{0,0,800,600}}){
+        const Viewport V(Size.W,Size.H);
+        for(int I=0;I<MenuCount(Screen::Draft);++I){
+            const auto Card=MenuRect(Screen::Draft,I);const DraftLayout L(Card);
+            if(!L.Fits(Card))return false;
+            for(const auto R:{L.Type,L.Name,L.BeforeTag,L.AfterTag,L.BeforeValue,L.AfterValue,L.Effect,L.Context,L.Rank,L.Action}){
+                if(Hit(Screen::Draft,V,V.X(R.X+R.W/2),V.Y(R.Y+R.H/2))!=I)return false;
+                const Rect Actual{V.X(R.X),V.Y(R.Y),R.W*V.Scale,R.H*V.Scale};
+                if(!Actual.Inside(Size.W,Size.H))return false;
+            }
+        }
+        State S;S.Page=Screen::Draft;
+        for(int I=0;I<3;++I){if(S.Selected!=I||S.Current()!=Command::Choose)return false;S.Move(1);}
+        if(S.Selected!=0)return false;
+    }
+    return true;
+}
+static_assert(DraftViewports());
 int main(){
     using namespace EmberRun;
     using namespace EmberCardUI;
@@ -77,5 +98,24 @@ int main(){
             default:assert(false);
         }
     }
+    int MetricChecks=0;
+    for(int Role=0;Role<4;++Role)for(int F=0;F<3;++F)for(int Rank:{0,1,3,16,50})for(int I=0;I<GiftCount;++I){
+        Trial T;T.Role=Calling(Role);T.Choosing=true;T.Choices[2]=Gift(I);T.Ranks[I]=Rank;
+        T.Dread=80;T.Combo=5;T.Riposte=1;const auto Form=Focus(F);const auto Spec=EmberCalling::Weapon(T.Role,Form);
+        const auto Preview=GiftPreview(T,2);
+        const float Old=GiftMetric(T,Gift(I),Form,1.25f),Next=GiftMetric(Preview,Gift(I),Form,1.25f);
+        assert(T.Ranks[I]==Rank&&T.Choosing&&T.Dread==80&&Preview.Ranks[I]==Rank+1&&!Preview.Choosing);
+        switch(Gift(I)){
+            case Gift::Blood:assert(Old==T.Leech()&&Next==Preview.Leech()&&Next>=Old);break;
+            case Gift::Haste:assert(Old==EmberCalling::CastInterval(T,Form)&&Next==EmberCalling::CastInterval(Preview,Form)&&Next<=Old);break;
+            case Gift::Ward:assert(Old==T.MaxHP()&&Next==Preview.MaxHP()&&Next==Old+18);break;
+            case Gift::Talon:assert(Old==T.Power()*Spec.Damage*1.25f&&Next==Preview.Power()*Spec.Damage*1.25f&&Next>Old);break;
+            case Gift::Step:assert(Old==T.Cooldown()&&Next==Preview.Cooldown()&&Next<=Old&&Next>=.45f);break;
+            case Gift::Sanity:assert(Old==80&&Next==0);break;
+            default:assert(false);
+        }
+        ++MetricChecks;
+    }
+    std::printf("Gift metrics PASS %d actual class/form/rank cases; HUD track rectangles %.3f%% / footprint (not fill)\n",MetricChecks,HudTrackFraction()*100.f);
     std::printf("Card/HUD layout and 4 classes + 6 gift previews PASS; estimated base HUD %.2f%%; optional ritual %.2f%%\n",HudFraction()*100,RitualHudFraction()*100);
 }

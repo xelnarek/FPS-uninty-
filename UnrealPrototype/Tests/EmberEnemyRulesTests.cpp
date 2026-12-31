@@ -65,14 +65,14 @@ int main(){
    assert(c.State==Phase::Pursuit&&events==1&&hits==1);
  }
  int seen[VariantCount]={}; for(int i=0;i<700;i++){
-   assert(EmberPressure::EnemyKind(i,5)==0);assert(EmberPressure::EnemyKind(i,89)<3);
-   assert(EmberPressure::EnemyKind(i,149)!=4);
-   assert(EmberPressure::EnemyKind(10,209)!=5&&EmberPressure::EnemyKind(10,209)!=6);
-   assert(EmberPressure::EnemyKind(10,210)==5);
-   assert(EmberPressure::EnemyKind(12,299)!=6&&EmberPressure::EnemyKind(12,300)==6);
+   assert(EmberPressure::EnemyKind(i,5)<=2);
+   assert(EmberPressure::EnemyKind(i,20)<=3);
+   assert(EmberPressure::EnemyKind(i,35)<=4);
+   assert(EmberPressure::EnemyKind(i,44)<=5);
+   assert(EmberPressure::EnemyKind(i,45)<VariantCount);
    auto k=EmberPressure::EnemyKind(i,420);assert(k>=0&&k<VariantCount);seen[k]++;
  }
  for(auto n:seen)assert(n>25&&n<350);
  assert(EmberPressure::HordeCap(10000)==48&&EmberPressure::BenchmarkCount(22)==22&&EmberPressure::BenchmarkCount(48)==48&&EmberPressure::BenchmarkCount(47)==0);
- puts("EMBER ENEMY RULES PASS: seven IDs, distinct rhythms, radius/vertical boundary, long frames, one impact, reset, deterministic late selection and 48 cap");
+ puts("EMBER ENEMY RULES PASS: seven IDs, distinct rhythms, radius/vertical boundary, long frames, one impact, reset, deterministic mixed selection and 48 cap");
 }

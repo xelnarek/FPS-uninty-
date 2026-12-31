@@ -22,6 +22,17 @@ constexpr int Branches=3, Depth=3;
 enum class Calling { Warden, Seer, Revenant, Joanna };
 enum class Gift { Blood, Haste, Ward, Talon, Step, Sanity, Count };
 constexpr int GiftCount = int(Gift::Count);
+// One fixed bonus per completed pair, regardless of gift ranks.
+enum class Resonance { BloodWard, Riposte, Chain, Count };
+struct ResonancePair { Gift First,Second; };
+constexpr ResonancePair Pair(Resonance R){
+    switch(R){
+        case Resonance::BloodWard:return {Gift::Blood,Gift::Ward};
+        case Resonance::Riposte:return {Gift::Step,Gift::Sanity};
+        case Resonance::Chain:return {Gift::Haste,Gift::Talon};
+        default:return {Gift::Count,Gift::Count};
+    }
+}
 constexpr float DashDuration = .18f;
 constexpr float Clamp(float X, float Min, float Max){return X < Min ? Min : X > Max ? Max : X;}
 
@@ -67,18 +78,44 @@ struct Trial
     Gift Choices[3]={};
     bool Choosing=false;
     int Rank(Gift G)const{return Ranks[int(G)];}
+    bool HasResonance(Resonance R)const{
+        const auto P=Pair(R);
+        return P.First!=Gift::Count&&Rank(P.First)>0&&Rank(P.Second)>0;
+    }
+    bool UnlocksResonance(Gift G,Resonance R)const{
+        const auto P=Pair(R);
+        if(P.First==Gift::Count||HasResonance(R))return false;
+        return (G==P.First&&Rank(P.Second)>0)||(G==P.Second&&Rank(P.First)>0);
+    }
+    bool BurningChain()const{return Combo>=5&&HasResonance(Resonance::Chain);}
+    float ChainDuration()const{return BurningChain()?4.f:2.8f;}
+    float ResonancePower()const{return BurningChain()?1.15f:1.f;}
     float MaxHP()const{return (Role==Calling::Warden?125.f:Role==Calling::Seer?80.f:Role==Calling::Joanna?95.f:100.f)+18*Rank(Gift::Ward)+(Has(Path::Blood,1)?20.f:0.f);}
     float Cooldown()const{return Clamp((Role==Calling::Revenant?1.95f:2.6f)*(Has(Path::Shade,1)?.8f:1.f)/(1.f+.12f*Rank(Gift::Step)),.45f,2.6f);}
     float Interval()const{return .09f+.13f/(1.f+.22f*Rank(Gift::Haste));}
     float Power()const{
         const float Base=Role==Calling::Seer?1.4f:1.f;
-        return (Base+.2f*Rank(Gift::Talon))*(Has(Path::Abyss,1)?1.2f:1.f)*(Combo>=5?1.25f:1.f)*(Riposte>0?1.35f:1.f);
+        return (Base+.2f*Rank(Gift::Talon))*(Has(Path::Abyss,1)?1.2f:1.f)*(Combo>=5?1.25f:1.f)*(Riposte>0?1.35f:1.f)*ResonancePower();
     }
     int Goal()const{return 4+2*(Level-1);}
     float Leech()const{return (Role==Calling::Revenant?1.5f:0.f)+Rank(Gift::Blood)+(Has(Path::Blood,2)?2.f:0.f);}
+    // Applied by Reward on an actual living player's kill, before the next gift choice.
+    float ResonanceKillHealing(float CurrentHP)const{
+        return CurrentHP>0&&CurrentHP<MaxHP()*.5f&&HasResonance(Resonance::BloodWard)?3.f:0.f;
+    }
+    float HealedAfterKill(float CurrentHP)const{
+        if(!std::isfinite(CurrentHP)||CurrentHP<=0)return 0.f;
+        return Clamp(CurrentHP+Leech()+ResonanceKillHealing(CurrentHP),0,MaxHP());
+    }
     float DamageTaken(float Amount){
         if(DashLeft>0){
-            if(!Evaded){Evaded=true;Recharge=Clamp(Recharge,0,1.3f);Riposte=Has(Path::Shade,2)?3.f:1.7f;Dread=Clamp(Dread-15,0,100);}
+            if(!Evaded){
+                Evaded=true;
+                const bool Echo=HasResonance(Resonance::Riposte);
+                Recharge=Clamp(Recharge,0,Echo?1.f:1.3f);
+                Riposte=Echo||Has(Path::Shade,2)?3.f:1.7f;
+                Dread=Clamp(Dread-(Echo?25.f:15.f),0,100);
+            }
             return 0;
         }
         const float Damage=Amount*(Dread>=75?1.25f:1.f)*(Has(Path::Blood,3)?.75f:1.f);
@@ -91,7 +128,7 @@ struct Trial
     }
     float Tick(float Dt){
         if(Choosing||!std::isfinite(Dt)||Dt<=0)return 0;
-        ChainLeft=Clamp(ChainLeft-Dt,0,2.8f);if(ChainLeft==0)Combo=0;
+        ChainLeft=Clamp(ChainLeft-Dt,0,ChainDuration());if(ChainLeft==0)Combo=0;
         Recharge=Clamp(Recharge-Dt,0,2.6f);
         Riposte=Clamp(Riposte-Dt,0,3.f);
         const float Before=DashLeft/DashDuration;
@@ -101,7 +138,7 @@ struct Trial
     }
     bool Kill(int Value,unsigned Roll){
         if(Choosing)return false;
-        ++Combo;if(Combo>Peak)Peak=Combo;ChainLeft=2.8f;
+        ++Combo;if(Combo>Peak)Peak=Combo;ChainLeft=ChainDuration();
         Dread=Clamp(Dread-2-3*Rank(Gift::Sanity),0,100);
         XP+=Value;
         if(XP<Goal())return false;

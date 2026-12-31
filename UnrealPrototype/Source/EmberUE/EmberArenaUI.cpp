@@ -1,4 +1,5 @@
 #include "EmberArena.h"
+#include "EmberCalling.h"
 #include "EmberCardUI.h"
 #include "Internationalization/Text.h"
 #include "GameFramework/PlayerController.h"
@@ -538,34 +539,48 @@ void AEmberArenaHud::DrawHUD()
             }
         }
         using namespace EmberCardUI;
-        auto Backing=[&](EmberFlow::Rect B){Plate(B.X,B.Y,B.W,B.H,Ink);};
-        Backing(TopLeft);Backing(TopRight);Backing(StatusLeft);Backing(StatusRight);
-        Text(FString::Printf(TEXT("%.1f s   /   FALA %d"),G->Age,G->Wave),28,22,1.04f,Ivory,204);
+        // Shadow each measured glyph instead of blocking the view with opaque panels.
+        // Screen-space positions match the same pure layout used by portable tests.
+        auto HudLabel=[&](const FString& Label,EmberFlow::Rect B,float Size,FLinearColor C,bool Middle=false){
+            if(Label.IsEmpty())return;
+            float S=V.Scale*Size,TW=0,TH=0;
+            GetTextSize(Label,TW,TH,Medium,S);
+            if(TW<=0.f||TH<=0.f)return;
+            S*=FMath::Min(1.f,FMath::Min((B.W-2.f)*V.Scale/TW,(B.H-2.f)*V.Scale/TH));
+            GetTextSize(Label,TW,TH,Medium,S);
+            const float X=V.X(B.X)+(Middle?(B.W*V.Scale-TW)*.5f:0.f),Y=V.Y(B.Y)+(B.H*V.Scale-TH)*.5f;
+            DrawText(Label,FLinearColor(.006f,.004f,.007f,.96f),X+1.35f*V.Scale,Y+1.35f*V.Scale,Medium,S,false);
+            DrawText(Label,C,X,Y,Medium,S,false);
+        };
+        auto Meter=[&](EmberFlow::Rect B,float Fraction,FLinearColor Color){
+            Plate(B.X,B.Y,B.W,B.H,FLinearColor(.018f,.012f,.014f,.84f));
+            Plate(B.X,B.Y,B.W*FMath::Clamp(Fraction,0.f,1.f),B.H,Color);
+        };
+        HudLabel(FString::Printf(TEXT("%.1f s   ·   FALA %d"),G->Age,G->Wave),TimerLabel,1.02f,Ivory);
         if(G->IsRitual()){
-            Text(FString::Printf(TEXT("PŻ %.0f/%.0f"),R->Health,Trial.MaxHP()),MindHealth.X,MindHealth.Y,.86f,Ivory,MindHealth.W);
-            Text(G->MindHudText(),MindStatus.X,MindStatus.Y,.76f,Ice,MindStatus.W);
-        }else Text(FString::Printf(TEXT("ŻYCIE %.0f/%.0f"),R->Health,Trial.MaxHP()),28,46,.86f,Ivory,204);
-        Plate(28,70,204,4,Slate);Plate(28,70,204*FMath::Clamp(R->Health/Trial.MaxHP(),0.f,1.f),4,Red);
-        Text(FString::Printf(TEXT("POKONANI %d"),R->Kills),728,22,1.04f,Ivory,204);
-        Text(FString::Printf(TEXT("WROGOWIE %d  /  SERIA %d"),G->ActiveWraiths,Trial.Combo),728,48,.85f,Muted,204);
-        Text(FString::Printf(TEXT("POZIOM %d  /  ECHA %d/%d"),Trial.Level,Trial.XP,Trial.Goal()),28,91,.79f,Ice,204);
-        Plate(28,108,204,3,Slate);Plate(28,108,204.f*FMath::Clamp(float(Trial.XP)/Trial.Goal(),0.f,1.f),3,Ice);
+            HudLabel(FString::Printf(TEXT("PŻ %.0f/%.0f"),R->Health,Trial.MaxHP()),MindHealth,.84f,Ivory);
+            HudLabel(G->MindHudText(),MindStatus,.76f,Ice);
+        }else HudLabel(FString::Printf(TEXT("ŻYCIE %.0f/%.0f"),R->Health,Trial.MaxHP()),RegularHealth,.85f,Ivory);
+        Meter(HealthTrack,R->Health/Trial.MaxHP(),Red);
+        HudLabel(FString::Printf(TEXT("POKONANI %d"),R->Kills),KillsLabel,1.02f,Ivory);
+        HudLabel(FString::Printf(TEXT("WROGOWIE %d  ·  SERIA %d"),G->ActiveWraiths,Trial.Combo),WaveLabel,.82f,Ivory);
+        HudLabel(FString::Printf(TEXT("POZIOM %d  ·  ECHA %d/%d"),Trial.Level,Trial.XP,Trial.Goal()),ExperienceLabel,.83f,Ice);
+        Meter(ExperienceTrack,float(Trial.XP)/Trial.Goal(),Ice);
         if(G->IsRitual()){
             const FString MindTag=G->MindTag();
-            Text(FString::Printf(TEXT("OBŁĘD %.0f%% %s %s"),Trial.Dread,Trial.Dread>=75?TEXT("RANY+25%"):TEXT(""),*MindTag),28,114,.73f,Trial.Dread>=75?Red:Muted,204);
-        }else Text(FString::Printf(TEXT("OBŁĘD %.0f%%  %s"),Trial.Dread,Trial.Dread>=75?TEXT("RANY +25%"):TEXT("")),28,114,.73f,Trial.Dread>=75?Red:Muted,204);
-        Text(Trial.Riposte>0?TEXT("RIPOSTA   +35%"):Trial.Recharge<=0?TEXT("UNIK GOTOWY"):
-            FString::Printf(TEXT("UNIK   %.1f s"),Trial.Recharge),728,94,.82f,Ice,204);
-        if(Trial.Combo>=5)Center(TEXT("SZAŁ  +25%"),{392,40,176,32},1.f,Red);
+            HudLabel(FString::Printf(TEXT("OBŁĘD %.0f%% %s %s"),Trial.Dread,Trial.Dread>=75?TEXT("RANY+25%"):TEXT(""),*MindTag),DreadLabel,.77f,Trial.Dread>=75?Red:Ivory);
+        }else HudLabel(FString::Printf(TEXT("OBŁĘD %.0f%%  %s"),Trial.Dread,Trial.Dread>=75?TEXT("RANY +25%"):TEXT("")),DreadLabel,.77f,Trial.Dread>=75?Red:Ivory);
+        HudLabel(Trial.Riposte>0?TEXT("RIPOSTA   +35%"):Trial.Recharge<=0?TEXT("F / UNIK GOTOWY"):
+            FString::Printf(TEXT("F / UNIK %.1f s"),Trial.Recharge),EvadeLabel,.82f,Ice);
+        if(Trial.Combo>=5)HudLabel(Trial.BurningChain()?TEXT("ŻAR SERII  ×1,44"):TEXT("SZAŁ  +25%"),ComboPanel,1.f,Red,true);
         const FString Forecast=G->WeatherNotice();
-        if(!Forecast.IsEmpty())Center(Forecast,ForecastPanel,.79f,Muted);
+        if(!Forecast.IsEmpty())HudLabel(Forecast,ForecastPanel,.79f,Ivory,true);
         const FString RitualText=G->RitualNotice(),BellText=G->BellEyeNotice(),MindText=G->MindNotice();
         if(!RitualText.IsEmpty()){
-            // Single shared stage/ritual row. Active Eye/Apo details temporarily
-            // replace the ordinary goal; no extra HUD plate is reserved.
-            const bool Urgent=!BellText.IsEmpty()||!MindText.IsEmpty();Backing(RitualGoalPanel);
+            // Same shared stage row, no extra plate, no hidden Bell or Mind state.
+            const bool Urgent=!BellText.IsEmpty()||!MindText.IsEmpty();
             const FString Label=!BellText.IsEmpty()?BellText:!MindText.IsEmpty()?MindText:FString::Printf(TEXT("%s | DZWON(Q) %d/2"),*RitualText,G->BellChargeCount());
-            Center(Label,RitualGoalPanel,.80f,Urgent?Gold:Ice);
+            HudLabel(Label,RitualGoalPanel,.83f,Urgent?Red:Ice,true);
         }
         if(R->HitMarker>0){
             for(int32 I=0;I<4;++I){
@@ -578,8 +593,8 @@ void AEmberArenaHud::DrawHUD()
         DrawLine(V.X(480),V.Y(263),V.X(480),V.Y(268),Ivory,1.4f*V.Scale);
         DrawLine(V.X(480),V.Y(272),V.X(480),V.Y(277),Ivory,1.4f*V.Scale);
         const int32 Points=Trial.Points();
-        Text(Points>0?FString::Printf(TEXT("TAB   /   ROZWÓJ   +%d"),Points):FString(TEXT("TAB   /   ROZWÓJ")),
-            22,474,.88f,Points>0?Gold:Muted,300);
+        HudLabel(Points>0?FString::Printf(TEXT("TAB / ROZWÓJ +%d"),Points):FString(TEXT("TAB / ROZWÓJ")),
+            DevelopLabel,.88f,Points>0?Ice:Ivory);
         const TCHAR* Weapons[]={TEXT("KULA  /  WYBUCH"),TEXT("LANCA  /  PRZEBICIE"),TEXT("GWIAZDA  /  SALWA")};
         const TCHAR* Bolts[]={TEXT("KUSZA  /  ŻAR"),TEXT("KUSZA  /  CIERŃ"),TEXT("KUSZA  /  RÓJ")};
         if(R->IsJoanna()){
@@ -590,21 +605,26 @@ void AEmberArenaHud::DrawHUD()
                 R->Pursued.IsValid()?FString(TEXT("KLUSKA W POGONI")):
                 Hunt.ReadyIn>0?FString::Printf(TEXT("KLUSKA   %.1f s"),Hunt.ReadyIn):
                 Mark?FString(TEXT("E   /   BIERZ GO, KLUSKA!")):FString(TEXT("E   /   TRAF CEL KUSZĄ"));
-            Backing(HuntPanel);
-            Center(HuntHint,HuntPanel,.88f,Open||Mark?Ice:Ivory);
+            HudLabel(HuntHint,HuntPanel,.88f,Open||Mark?Ice:Ivory,true);
             const auto* Target=Open?R->Exposed.Get():Mark?R->Marked.Get():nullptr;
             if(Target){
                 const FVector Pin=Project(Target->GetActorLocation()+FVector(0,0,115));
                 if(Pin.Z>0)DrawLine(Pin.X-6*V.Scale,Pin.Y,Pin.X+6*V.Scale,Pin.Y,Open?Red:Gold,3*V.Scale);
             }
         }
-        Backing(Weapon);
-                const auto Spec=EmberRun::Weapon(R->Form);
-        Center(FString::Printf(TEXT("%s   /   %s"),G->IsRitual()?TEXT("X"):TEXT("Q"),(R->IsJoanna()?Bolts:Weapons)[int32(R->Form)]),
-            {Weapon.X,Weapon.Y,Weapon.W,24},.90f,Ivory);
-        Center(FString::Printf(TEXT("%d × %.2f   /   %.2f s"),Spec.Count,Trial.Power()*Spec.Damage,Trial.Interval()*Spec.Delay),
-            {Weapon.X,Weapon.Y+22,Weapon.W,19},.72f,Ice);
-        Text(TEXT("WASD   /   LPM  STRZAŁ   /   F  UNIK   /   SPACJA  SKOK   /   ESC  PAUZA"),22,502,.78f,Muted,646);
+        const auto Spec=EmberCalling::Weapon(Trial.Role,R->Form);
+        const TCHAR* FocusLabel=(R->IsJoanna()?Bolts:Weapons)[int32(R->Form)];
+        if(!R->IsJoanna()&&R->Form==EmberCalling::StartingFocus(Trial.Role)){
+            FocusLabel=Trial.Role==EmberRun::Calling::Warden?TEXT("LANCA / ODRZUT +50%"):
+                Trial.Role==EmberRun::Calling::Seer?TEXT("KULA / WYBUCH 2,8 m"):TEXT("GWIAZDA / 7 / 19 m");
+        }
+        HudLabel(FString::Printf(TEXT("%s / %s"),G->IsRitual()?TEXT("X"):TEXT("Q"),FocusLabel),
+            WeaponName,.90f,Ivory,true);
+        HudLabel(FString::Printf(TEXT("OBR. %d × %.2f  ·  %.2f s"),Spec.Count,
+            GiftMetric(Trial,EmberRun::Gift::Talon,R->Form,G->RitualCastMultiplier()),
+            GiftMetric(Trial,EmberRun::Gift::Haste,R->Form)),WeaponStats,.75f,Ice,true);
+        HudLabel(TEXT("WASD RUCH  ·  LPM STRZAŁ  ·  F UNIK"),MovementLabel,.73f,Ivory);
+        HudLabel(TEXT("SPACJA SKOK  ·  ESC PAUZA"),PauseLabel,.73f,Ivory);
         return;
     }
     auto Seal=[&](float X,float Y,float Radius,int32 Sides,FLinearColor Color){
@@ -725,68 +745,122 @@ void AEmberArenaHud::DrawHUD()
             {80,449,800,36},.92f,Muted);
         return;
     }
-    if(Flow.Page==EmberFlow::Screen::Calling||Flow.Page==EmberFlow::Screen::Draft){
+    if(Flow.Page==EmberFlow::Screen::Draft){
         using namespace EmberCardUI;
-        const bool IsClass=Flow.Page==EmberFlow::Screen::Calling;
-        const FText Roles[]={LOCTEXT("WardenRole","Wytrzymałość"),LOCTEXT("SeerRole","Moc za życie"),
-            LOCTEXT("RevenantRole","Mobilność i regeneracja"),LOCTEXT("JoannaRole","Kusza i ogar")};
-        const FText Lore[]={LOCTEXT("WardenLore","Wchodzisz w pierwszą linię."),LOCTEXT("SeerLore","Słabsza osłona, mocny czar."),
-            LOCTEXT("RevenantLore","Zabójstwa odnawiają życie."),LOCTEXT("JoannaLore","Oznacz cel, wezwij Kluskę.")};
         const FText GiftType[]={LOCTEXT("BloodType","REGENERACJA"),LOCTEXT("HasteType","TEMPO"),
             LOCTEXT("WardType","OCHRONA"),LOCTEXT("TalonType","OBRAŻENIA"),LOCTEXT("StepType","MOBILNOŚĆ"),LOCTEXT("SanityType","POCZYTALNOŚĆ")};
-        const FText GiftHint[]={LOCTEXT("BloodHint","Za każde zabójstwo"),LOCTEXT("HasteHint","Krótsza przerwa strzału"),
-            LOCTEXT("WardHint","Życie obecne i maksymalne"),LOCTEXT("TalonHint","Moc każdego pocisku"),
-            LOCTEXT("StepHint","Krótszy czas odnowienia"),LOCTEXT("SanityHint","Zabójstwa koją o 3 więcej")};
-        Center(IsClass?LOCTEXT("ChooseCalling","WYBIERZ POWOŁANIE").ToString():LOCTEXT("ChooseGift","WYBIERZ DAR OTCHŁANI").ToString(),
-            {70,36,820,63},1.95f,Ivory,Large);
-        Center(IsClass?LOCTEXT("CallingIntro","Cztery odrębne style. Wybór obowiązuje do końca próby.").ToString():
-            FString::Printf(TEXT("POZIOM %d  /  TYLKO JEDEN Z TRZECH DARÓW"),Trial.Level),{80,100,800,30},.94f,Ice);
+        const FText Effect[]={LOCTEXT("BloodEffect","Leczenie za zabójstwo"),LOCTEXT("HasteEffect","Odstęp między strzałami tej broni"),
+            LOCTEXT("WardEffect","Maksymalne życie"),LOCTEXT("TalonEffect","Obrażenia jednego pocisku"),
+            LOCTEXT("StepEffect","Czas odnowienia uniku"),LOCTEXT("SanityEffect","Poziom obłędu")};
+        const FText Context[]={LOCTEXT("BloodContext","Dodatkowe +1 PŻ za zabójstwo"),LOCTEXT("HasteContext","Powtarzanie: malejący przyrost"),
+            LOCTEXT("WardContext","Natychmiast również +18 PŻ"),LOCTEXT("TalonContext","Wartość dla aktualnego stanu i broni"),
+            LOCTEXT("StepContext","Minimum odnowienia: 0,45 s"),LOCTEXT("SanityContext","Każde zabójstwo koi o 3 więcej")};
+        const FText ResonanceNames[]={LOCTEXT("BloodWardPair","KRWAWA TARCZA"),
+            LOCTEXT("RipostePair","ECHO UNIKU"),LOCTEXT("ChainPair","ŻAR SERII")};
+        const FText ResonanceEffects[]={LOCTEXT("BloodWardEffect","+3 PŻ/zabójstwo przy PŻ <50%"),
+            LOCTEXT("RiposteEffect","Idealny unik: riposta 3 s, odnow. ≤1 s"),
+            LOCTEXT("ChainEffect","Seria ≥5: moc +15%, czas serii 4 s")};
+        static_assert(sizeof(ResonanceNames)/sizeof(ResonanceNames[0])==int(EmberRun::Resonance::Count));
+        static_assert(sizeof(ResonanceEffects)/sizeof(ResonanceEffects[0])==int(EmberRun::Resonance::Count));
+        static_assert(sizeof(GiftType)/sizeof(GiftType[0])==EmberRun::GiftCount);
+        static_assert(sizeof(Effect)/sizeof(Effect[0])==EmberRun::GiftCount);
+        static_assert(sizeof(Context)/sizeof(Context[0])==EmberRun::GiftCount);
+        // Muted category accents are supplementary to the distinct glyph and text.
+        const FLinearColor Accents[]={FLinearColor(.86f,.29f,.22f),FLinearColor(.82f,.62f,.32f),
+            FLinearColor(.69f,.78f,.72f),FLinearColor(.89f,.46f,.23f),FLinearColor(.43f,.68f,.78f),FLinearColor(.63f,.55f,.81f)};
+        const auto Value=[](EmberRun::Gift Gift,float N){
+            switch(Gift){
+                case EmberRun::Gift::Blood:return FString::Printf(TEXT("+%.1f PŻ"),N);
+                case EmberRun::Gift::Haste:return FString::Printf(TEXT("%.3f s"),N);
+                case EmberRun::Gift::Ward:return FString::Printf(TEXT("%.0f PŻ"),N);
+                case EmberRun::Gift::Talon:return FString::Printf(TEXT("%.2f obr."),N);
+                case EmberRun::Gift::Step:return FString::Printf(TEXT("%.2f s"),N);
+                case EmberRun::Gift::Sanity:return FString::Printf(TEXT("%.0f%%"),N);
+                default:return FString();
+            }
+        };
+        Center(LOCTEXT("ChooseGift","WYBIERZ DAR OTCHŁANI").ToString(),{70,36,820,63},1.95f,Ivory,Large);
+        Center(FString::Printf(TEXT("POZIOM %d  ·  KOSZT: JEDEN Z TRZECH DARÓW"),Trial.Level),{80,100,800,30},.94f,Ice);
+        float MouseX=0,MouseY=0;
+        const int32 Hover=PC->GetMousePosition(MouseX,MouseY)?EmberFlow::Hit(Flow.Page,V,MouseX,MouseY):-1;
         for(int32 I=0;I<EmberFlow::MenuCount(Flow.Page);++I){
             const auto B=EmberFlow::MenuRect(Flow.Page,I);
-            const int32 Id=IsClass?I:int32(Trial.Choices[I]);
+            const int32 Id=int32(Trial.Choices[I]);
+            if(Id<0||Id>=EmberRun::GiftCount)continue;
+            const auto Gift=EmberRun::Gift(Id);
+            const bool Selected=Flow.Selected==I,Hovered=I==Hover;
+            const auto L=DraftLayout(B);const auto Accent=Accents[Id];
+            const auto After=GiftPreview(Trial,I);
+            Frame(B,Selected);
+            // Narrow engraved header; distinct glyph, engraved divider, clear selection.
+            Plate(B.X+9,B.Y+9,B.W-18,3,Accent);
+            Line(B.X+58,B.Y+12,B.X+58,B.Y+51,Accent);
+            Glyph(B.X+33,B.Y+33,Id,17.f,Accent);
+            Center(GiftType[Id].ToString(),L.Type,.85f,Accent);
+            Center(Gifts[Id],L.Name,1.12f,Ivory);
+            Rule(B.X+18,B.Y+97,B.W-36,Accent);
+            Center(LOCTEXT("GiftBefore","TERAZ").ToString(),L.BeforeTag,.74f,Muted);
+            Center(LOCTEXT("GiftAfter","PO WYBORZE").ToString(),L.AfterTag,.74f,Ice);
+            const float Cast=G->RitualCastMultiplier();
+            Center(Value(Gift,GiftMetric(Trial,Gift,R->Form,Cast)),L.BeforeValue,1.03f,Ivory);
+            Center(Value(Gift,GiftMetric(After,Gift,R->Form,Cast)),L.AfterValue,1.07f,Ice);
+            Line(B.X+B.W*.5f,B.Y+103,B.X+B.W*.5f,B.Y+149,FLinearColor(.27f,.25f,.21f));
+            Center(Effect[Id].ToString(),L.Effect,.80f,Ivory);
+            FString ContextLine=Context[Id].ToString();
+            FString RankLine=FString::Printf(TEXT("RANGA %d → %d"),Trial.Ranks[Id],After.Ranks[Id]);
+            bool CompletesPair=false;
+            for(int32 J=0;J<int32(EmberRun::Resonance::Count);++J){
+                const auto Pair=EmberRun::Resonance(J);
+                if(!Trial.UnlocksResonance(Gift,Pair))continue;
+                CompletesPair=true;
+                ContextLine=ResonanceEffects[J].ToString();
+                RankLine+=FString::Printf(TEXT("  ·  NOWY: %s"),*ResonanceNames[J].ToString());
+            }
+            Center(ContextLine,L.Context,.76f,CompletesPair?Ice:Muted);
+            Center(RankLine,L.Rank,.80f,CompletesPair?Ice:Accent);
+            Plate(L.Action.X,L.Action.Y,L.Action.W,L.Action.H,Selected?FLinearColor(.22f,.055f,.042f,.98f):
+                Hovered?FLinearColor(.10f,.085f,.07f,.96f):Slate);
+            Rule(L.Action.X,L.Action.Y,L.Action.W,Selected?Ivory:Accent);
+            Center(Selected?LOCTEXT("GiftAccept","ENTER / PRZYJMIJ").ToString():LOCTEXT("GiftFocus","WYBIERZ").ToString(),L.Action,.82f,Ivory);
+        }
+        Center(LOCTEXT("GiftInput","POZOSTAŁE DARY PRZEPADNĄ  /  MYSZ LUB STRZAŁKI + ENTER").ToString(),{120,449,720,34},.88f,Ice);
+        return;
+    }
+    if(Flow.Page==EmberFlow::Screen::Calling){
+        using namespace EmberCardUI;
+        const FText Roles[]={LOCTEXT("WardenRole","LANCA / KONTROLA"),LOCTEXT("SeerRole","KULA / OBSZAR"),
+            LOCTEXT("RevenantRole","GWIAZDA / 19 m"),LOCTEXT("JoannaRole","Kusza i ogar")};
+        const FText Lore[]={LOCTEXT("WardenLore","Odrzut lancy +50%"),LOCTEXT("SeerLore","Promień wybuchu 2,8 m"),
+            LOCTEXT("RevenantLore","7 poc. / +1,5 PŻ za pok."),LOCTEXT("JoannaLore","Oznacz cel, wezwij Kluskę.")};
+        Center(LOCTEXT("ChooseCalling","WYBIERZ POWOŁANIE").ToString(),{70,36,820,63},1.95f,Ivory,Large);
+        Center(LOCTEXT("CallingIntro","Cztery odrębne style. Wybór obowiązuje do końca próby.").ToString(),{80,100,800,30},.94f,Ice);
+        for(int32 I=0;I<EmberFlow::MenuCount(Flow.Page);++I){
+            const auto B=EmberFlow::MenuRect(Flow.Page,I);
             const bool Selected=Flow.Selected==I;
-            if(!IsClass&&(Id<0||Id>=EmberRun::GiftCount))continue;
             Frame(B,Selected);
             const auto Accent=Selected?Ivory:Ice;
             const int32 ClassGlyph[]={2,3,4,0};
-            Glyph(B.X+B.W*.5f,B.Y+70,IsClass?ClassGlyph[I]:Id,22.f,Accent);
-            if(IsClass){
-                const auto Preview=CallingPreview(I);
-                Center(Roles[I].ToString(),CardSection(B,12,25),.75f,Ice);
-                Center(Callings[I],CardSection(B,104,39),1.08f,Ivory);
+            Glyph(B.X+B.W*.5f,B.Y+70,ClassGlyph[I],22.f,Accent);
+            const auto Preview=CallingPreview(I);
+            Center(Roles[I].ToString(),CardSection(B,12,25),.75f,Ice);
+            Center(Callings[I],CardSection(B,104,39),1.08f,Ivory);
+            if(Preview.Role==EmberRun::Calling::Joanna){
                 Center(FString::Printf(TEXT("%.0f PŻ  |  MOC x%.1f"),Preview.MaxHP(),Preview.Power()),
                     CardSection(B,146,29),.9f,Accent);
                 Center(FString::Printf(TEXT("UNIK %.2f s  |  PŻ +%.1f"),Preview.Cooldown(),Preview.Leech()),
                     CardSection(B,180,21),.8f,Muted);
-                Center(Lore[I].ToString(),CardSection(B,204,22),.78f,Ivory);
-                Center(Selected?LOCTEXT("ClassAccept","ENTER / GRAJ").ToString():LOCTEXT("ClassFocus","WYBIERZ").ToString(),
-                    CardSection(B,231,25),.8f,Selected?Ivory:Muted);
             }else{
-                const auto After=GiftPreview(Trial,I);
-                const auto Rank=Trial.Ranks[Id];
-                FString Value;
-                switch(EmberRun::Gift(Id)){
-                    case EmberRun::Gift::Blood:Value=FString::Printf(TEXT("+%.1f → +%.1f PŻ"),Trial.Leech(),After.Leech());break;
-                    case EmberRun::Gift::Haste:Value=FString::Printf(TEXT("%.3f → %.3f s"),Trial.Interval(),After.Interval());break;
-                    case EmberRun::Gift::Ward:Value=FString::Printf(TEXT("%.0f → %.0f PŻ"),Trial.MaxHP(),After.MaxHP());break;
-                    case EmberRun::Gift::Talon:Value=FString::Printf(TEXT("x%.2f → x%.2f"),Trial.Power(),After.Power());break;
-                    case EmberRun::Gift::Step:Value=FString::Printf(TEXT("%.2f → %.2f s"),Trial.Cooldown(),After.Cooldown());break;
-                    case EmberRun::Gift::Sanity:Value=FString::Printf(TEXT("%.0f%% → %.0f%%"),Trial.Dread,After.Dread);break;
-                    default:break;
-                }
-                Center(GiftType[Id].ToString(),CardSection(B,12,25),.75f,Ice);
-                Center(Gifts[Id],CardSection(B,104,39),1.12f,Ivory);
-                Center(Value,CardSection(B,146,29),1.02f,Accent);
-                Center(GiftHint[Id].ToString(),CardSection(B,181,24),.83f,Ivory);
-                Center(FString::Printf(TEXT("POSIADANE %d  /  PO WYBORZE %d"),Rank,After.Ranks[Id]),
-                    CardSection(B,205,20),.77f,Muted);
-                Center(Selected?LOCTEXT("GiftAccept","ENTER / PRZYJMIJ").ToString():LOCTEXT("GiftFocus","WYBIERZ").ToString(),
-                    CardSection(B,231,25),.8f,Selected?Ivory:Muted);
+                const auto Sig=EmberCalling::Weapon(Preview.Role,EmberCalling::StartingFocus(Preview.Role));
+                Center(FString::Printf(TEXT("%.0f PŻ  |  %.2f OBR/POC"),Preview.MaxHP(),Preview.Power()*Sig.Damage),
+                    CardSection(B,146,29),.9f,Accent);
+                Center(FString::Printf(TEXT("STRZ. %.2fs  |  UNIK %.2fs"),EmberCalling::CastInterval(Preview,EmberCalling::StartingFocus(Preview.Role)),Preview.Cooldown()),
+                    CardSection(B,180,21),.8f,Muted);
             }
+            Center(Lore[I].ToString(),CardSection(B,204,22),.78f,Ivory);
+            Center(Selected?LOCTEXT("ClassAccept","ENTER / GRAJ").ToString():LOCTEXT("ClassFocus","WYBIERZ").ToString(),
+                CardSection(B,231,25),.8f,Selected?Ivory:Muted);
         }
-        Center(IsClass?LOCTEXT("CallingInput","MYSZ  /  STRZAŁKI  /  ENTER  /  ESC WRÓĆ").ToString():
-            LOCTEXT("GiftInput","POZOSTAŁE DARY PRZEPADNĄ  /  MYSZ LUB STRZAŁKI + ENTER").ToString(),
-            {120,449,720,34},.88f,Ice);
+        Center(LOCTEXT("CallingInput","MYSZ  /  STRZAŁKI  /  ENTER  /  ESC WRÓĆ").ToString(),{120,449,720,34},.88f,Ice);
         return;
     }
     Frame({32,32,418,476},false);Rule(56,62,368,Gold);

@@ -43,6 +43,8 @@ class UAudioComponent;
 struct FEmberBolt
 {
     FVector Position=FVector::ZeroVector,Direction=FVector::ForwardVector;
+    FVector VisualOffset=FVector::ZeroVector; // cosmetic only; never used by hit queries
+    float VisualInitialRange=0.f;
     float Range=0, Flash=0, Power=0;
     EmberRun::Focus Form=EmberRun::Focus::Orb;
     TWeakObjectPtr<AActor> Pierced;
@@ -81,6 +83,9 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Relic;
     UPROPERTY() TObjectPtr<UPointLightComponent> PulseGlow;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BoltMeshes;
+    UPROPERTY() TArray<TObjectPtr<UStaticMesh>> BoltArt;
+    UPROPERTY() TObjectPtr<UStaticMesh> TailArt;
+    UPROPERTY() TObjectPtr<UStaticMesh> BoltFallback;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> TrailMeshes;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ImpactMeshes;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> TrailInks;
@@ -104,8 +109,8 @@ private:
     void RiftStep();
     void TickBolts(float Dt);
     void SetupMagic();
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Sparks;
-    struct FImpactVisual { float Age=0,Duration=0,Radius=0; };
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Sparks;
+    struct FImpactVisual { float Age=0,Duration=0,Radius=0; FVector Origin=FVector::ZeroVector,Axis=FVector::ForwardVector; int32 Form=0; };
     static constexpr int32 ImpactCount=8;
     FImpactVisual ImpactVisuals[ImpactCount];
     int32 ImpactIndex=0;
@@ -114,14 +119,14 @@ private:
     void ResetMagicVisuals();
     static constexpr int32 SparkCount=48;
     FEmberSpark Particles[SparkCount];
-    int32 SparkIndex=0;
+    int32 SparkIndex[3]={};
     EmberViewMotion::Motion ViewMotion;
     FRotator ViewLastLook=FRotator::ZeroRotator;
     bool bViewLookReady=false;
     void ApplyViewModelPose();
     void TickViewModel(float Dt);
     float Kickback=0,BaseFov=95.f;
-    void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed,bool bDeath=false);
+    void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed,bool bDeath=false,EmberRun::Focus Kind=EmberRun::Focus::Orb);
     void TickSparks(float Dt);
     float NextPulse=0.f, GlowUntil=0.f;
     bool bFallen=false; bool bPulseHeld=false; bool bFlowActive=true;
