@@ -873,6 +873,18 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
         }
         if(LightCount!=2||Priorities.Num()!=2||!Priorities.Contains(1)||!Priorities.Contains(0))return Fail(TEXT("directional light priority"));
         UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE LIGHT PRIORITY PASS: key=1 fill=0"));
+        // The freshly respawned runtime actor must actually pursue under the
+        // new motion policy; the earlier pause stage already checked no movement.
+        for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){if(It->Alive()){SmokeEnemy=*It;break;}}
+        if(!SmokeEnemy.IsValid())return Fail(TEXT("motion target"));
+        SmokePosition=SmokeEnemy->GetActorLocation();SmokeAge=Age;
+        SmokeStage=40;SmokeWall=Now;return false;
+    }
+    if(SmokeStage==40&&Age>=SmokeAge+.30f){
+        if(!CanPlay()||!SmokeEnemy.IsValid()||!SmokeEnemy->Alive())return Fail(TEXT("motion target lost"));
+        const float Travel=float((SmokeEnemy->GetActorLocation()-SmokePosition).Size2D());
+        if(!FMath::IsFinite(Travel)||Travel<5.f||Travel>300.f)return Fail(TEXT("actual bounded enemy movement"));
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE ENEMY MOTION PASS: actual pursuit displacement %.1f cm after retry; paused motion checked earlier"),Travel);
         // Place the real pawn just beyond the playable rim with outward momentum.
         // Leave the normal Character Tick responsible for clamping and braking.
         Runner->SetActorLocation(FVector(SafeRadius+120.f,0,110.f),false,nullptr,ETeleportType::TeleportPhysics);

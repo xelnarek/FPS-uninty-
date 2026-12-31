@@ -59,7 +59,9 @@ function arc(m,i,depth,thick,bevel,offsetY,offsetR){
  }
 }
 function finish(m,kind){
- const digest=crypto.createHash('sha256').update(fs.readFileSync(fileURLToPath(import.meta.url))).update(kind).digest('hex');
+ // Canonical source provenance is identical for LF and CRLF checkouts.
+ const script=fs.readFileSync(fileURLToPath(import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ const digest=crypto.createHash('sha256').update(script).update(kind).digest('hex');
  return {p:m.p,norm:m.normals,uv:m.uv,idx:m.idx,sourceSha:digest,reordered:0,degenerate:0};
 }
 export function foundations(){

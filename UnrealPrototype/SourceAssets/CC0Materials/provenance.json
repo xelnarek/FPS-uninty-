@@ -1,0 +1,128 @@
+[
+  {
+    "asset": "monastery_stone_floor",
+    "author": "Amal Kumar",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/monastery_stone_floor",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/monastery_stone_floor/monastery_stone_floor_diff_2k.jpg",
+    "role": "base",
+    "filename": "monastery_stone_floor_diff_2k.jpg",
+    "bytes": 3021140,
+    "sha256": "aa12137fff1728bbbfe98b30480e33a34cba3b5c096575702c1d66939214e14a",
+    "width": 2048,
+    "height": 2048,
+    "source_bit_depth": 8,
+    "runtime": {
+      "filename": "monastery_stone_floor_diff_2k.jpg",
+      "bytes": 3021140,
+      "sha256": "aa12137fff1728bbbfe98b30480e33a34cba3b5c096575702c1d66939214e14a",
+      "conversion": "original bytes"
+    }
+  },
+  {
+    "asset": "monastery_stone_floor",
+    "author": "Amal Kumar",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/monastery_stone_floor",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/monastery_stone_floor/monastery_stone_floor_nor_gl_2k.png",
+    "role": "normal",
+    "filename": "monastery_stone_floor_nor_gl_2k.png",
+    "bytes": 22928882,
+    "sha256": "58beb7054326e8f41ce10ab862925041291cc8056da96d5fba43869af66e2f6d",
+    "width": 2048,
+    "height": 2048,
+    "source_bit_depth": 16,
+    "runtime": {
+      "filename": "monastery_stone_floor_nor_gl_2k.png",
+      "bytes": 8572704,
+      "sha256": "bf1496f40245d7305fb4480fdb07611d067a86bb1a8aba14941ae6b2a6c796e2",
+      "conversion": "16-bit linear GL RGB to 8-bit RGB"
+    }
+  },
+  {
+    "asset": "monastery_stone_floor",
+    "author": "Amal Kumar",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/monastery_stone_floor",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/monastery_stone_floor/monastery_stone_floor_arm_2k.png",
+    "role": "arm",
+    "filename": "monastery_stone_floor_arm_2k.png",
+    "bytes": 15514025,
+    "sha256": "4921a7d11ab35ec81f766df6d830fa55172eeaa80c0f8801e5654cebf74acba0",
+    "width": 2048,
+    "height": 2048,
+    "source_bit_depth": 16,
+    "runtime": {
+      "filename": "monastery_stone_floor_packed_2k.png",
+      "bytes": 5221079,
+      "sha256": "44e63aca352ef6eba43bea56a473d2c46ad51863432bb31d178292738730ee40",
+      "conversion": "16-bit linear ARM to 8-bit Unity-style RGBA for exporter"
+    }
+  },
+  {
+    "asset": "castle_wall_varriation",
+    "author": "Rob Tuytel",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/castle_wall_varriation",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/castle_wall_varriation/castle_wall_varriation_diff_2k.jpg",
+    "role": "base",
+    "filename": "castle_wall_varriation_diff_2k.jpg",
+    "bytes": 2386019,
+    "sha256": "47d50ed57e111e3abfbd367872b5d23e3ab128c45b7172886752ce985f5b9f2b",
+    "width": 2048,
+    "height": 2048,
+    "source_bit_depth": 8,
+    "runtime": {
+      "filename": "castle_wall_varriation_diff_2k.jpg",
+      "bytes": 2386019,
+      "sha256": "47d50ed57e111e3abfbd367872b5d23e3ab128c45b7172886752ce985f5b9f2b",
+      "conversion": "original bytes"
+    }
+  },
+  {
+    "asset": "castle_wall_varriation",
+    "author": "Rob Tuytel",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/castle_wall_varriation",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/castle_wall_varriation/castle_wall_varriation_nor_gl_2k.png",
+    "role": "normal",
+    "filename": "castle_wall_varriation_nor_gl_2k.png",
+    "bytes": 25170094,
+    "sha256": "7dd81809b88da7f260a74db42610705cb2c35317d8c66f7e7cf7ba96c39d8509",
+    "width": 2048,
+    "height": 2048,
+    "source_bit_depth": 16,
+    "runtime": {
+      "filename": "castle_wall_varriation_nor_gl_2k.png",
+      "bytes": 7772344,
+      "sha256": "d1ef140d81722522479306b21811435d2aa6a8182cffcfd4c530ab9f9df18220",
+      "conversion": "16-bit linear GL RGB to 8-bit RGB"
+    }
+  },
+  {
+    "asset": "castle_wall_varriation",
+    "author": "Rob Tuytel",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/castle_wall_varriation",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/castle_wall_varriation/castle_wall_varriation_arm_2k.png",
+    "role": "arm",
+    "filename": "castle_wall_varriation_arm_2k.png",
+    "bytes": 18281733,
+    "sha256": "f7823ebae360bf9a86b349a70aacb9f766d83413ea687aec44749ccb646ca2af",
+    "width": 2048,
+    "height": 2048,
+    "source_bit_depth": 16,
+    "runtime": {
+      "filename": "castle_wall_varriation_packed_2k.png",
+      "bytes": 6506024,
+      "sha256": "bffdc6fafbbc16dbbf120c1f187f34dc178039972b75a876fd9bf449766025c4",
+      "conversion": "16-bit linear ARM to 8-bit Unity-style RGBA for exporter"
+    }
+  }
+]

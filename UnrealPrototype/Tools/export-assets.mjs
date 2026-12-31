@@ -101,20 +101,22 @@ const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',
 const focus=r+'BlenderFocus/';
 const organic='UnrealPrototype/SourceAssets/OrganicThreats/';
 const house='UnrealPrototype/SourceAssets/DarkHouse/';
+const cc0='UnrealPrototype/SourceAssets/CC0Materials/';
+const cc0Maps=name=>[cc0+name+'_diff_2k.jpg',cc0+name+'_nor_gl_2k.png',.04,.78,cc0+name+'_packed_2k.png'];
 const specs=[
  ...['Joanna','Kluska','DarkCrossbow'].map(name=>['SM_'+name,decode(source(house+name+'.bytes')),
      house+'Albedo.png',house+'Normal.png',name==='Kluska'?.03:.46,name==='Kluska'?.77:.41]),
- ['SM_AbyssFloor',floor(),pbr+'WetBasalt_Albedo.png',pbr+'WetBasalt_Normal.png',.04,.78,pbr+'WetBasalt_MetalAO_Smooth.png'],
- ['SM_AbyssFoundation',foundations(),pbr+'OssifiedStone_Albedo.png',pbr+'OssifiedStone_Normal.png',.04,.78,pbr+'OssifiedStone_MetalAO_Smooth.png'],
+ ['SM_AbyssFloor',floor(),...cc0Maps('monastery_stone_floor')],
+ ['SM_AbyssFoundation',foundations(),...cc0Maps('castle_wall_varriation')],
  ['SM_AbyssRimInlay',inlays(),pbr+'PatinatedBronze_Albedo.png',pbr+'PatinatedBronze_Normal.png',.55,.55,pbr+'PatinatedBronze_MetalAO_Smooth.png'],
- ['SM_AbyssArches',arches(),pbr+'OssifiedStone_Albedo.png',pbr+'OssifiedStone_Normal.png',.04,.78,pbr+'OssifiedStone_MetalAO_Smooth.png'],
+ ['SM_AbyssArches',arches(),...cc0Maps('castle_wall_varriation')],
  ['SM_RivenColumn',decode(source(world+'RivenColumn.bytes')),world+'RivenColumnAlbedo.jpg',world+'RivenColumnNormal.png',.08,.79],
- ...['Knight'].map(name=>['SM_'+name,decode(source(enemies+name+'.bytes')),enemies+name+'Plating.jpg',enemies+name+'Normal.png',.18,.74]),
+ ['SM_Knight',decode(source('UnrealPrototype/SourceAssets/GothicKnight/Knight.bytes')),'UnrealPrototype/SourceAssets/GothicKnight/KnightAlbedo.jpg','UnrealPrototype/SourceAssets/GothicKnight/KnightNormal.png',.18,.74,'UnrealPrototype/SourceAssets/GothicKnight/KnightPacked.png'],
  ...['Maw','Oracle'].map(name=>['SM_'+name,decode(source(organic+name+'.bytes')),organic+name+'Albedo.jpg',organic+name+'Normal.png',.18,.65,organic+name+'Packed.png',null,organic+name+'Emission.png']),
  ...['BellPriest','Shatterling'].map(name=>['SM_'+name,decode(source(threats+name+'High.bytes')),threats+name+'Plating.jpg',threats+name+'Normal.png',.32,.56,threats+name+'Packed.png']),
  ...['Orb','Lance','Star'].map(name=>['SM_'+name,decode(source(focus+name+'High.bytes')),
      focus+'FocusAlbedo.png',focus+'FocusNormal.png',.64,.64,null,focus+'FocusAO.png'])
 ];
 const report=specs.map(s=>write(...s));
-fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2));
+fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report.map(({name,vertices,triangles,degenerate,bounds})=>({name,vertices,triangles,degenerate,bounds})),null,2));

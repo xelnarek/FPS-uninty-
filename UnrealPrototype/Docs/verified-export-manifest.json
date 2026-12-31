@@ -131,26 +131,26 @@
     "images": [
       {
         "role": "base",
-        "filename": "base.png",
-        "source": "Assets/Art/MaterialLibrary/WetBasalt_Albedo.png",
-        "sourceSha": "4258a4c21d388e0dcda1a24a0252c39064152ac57717704bfbde054a5c7b2f3b",
-        "sha": "4258a4c21d388e0dcda1a24a0252c39064152ac57717704bfbde054a5c7b2f3b"
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/CC0Materials/monastery_stone_floor_diff_2k.jpg",
+        "sourceSha": "aa12137fff1728bbbfe98b30480e33a34cba3b5c096575702c1d66939214e14a",
+        "sha": "aa12137fff1728bbbfe98b30480e33a34cba3b5c096575702c1d66939214e14a"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "Assets/Art/MaterialLibrary/WetBasalt_Normal.png",
-        "sourceSha": "2f52ddc7f39e79cc2cca9d95d38fa7eaf7c898fcb1c719fb32d4699b9b290106",
-        "sha": "2f52ddc7f39e79cc2cca9d95d38fa7eaf7c898fcb1c719fb32d4699b9b290106"
+        "source": "UnrealPrototype/SourceAssets/CC0Materials/monastery_stone_floor_nor_gl_2k.png",
+        "sourceSha": "bf1496f40245d7305fb4480fdb07611d067a86bb1a8aba14941ae6b2a6c796e2",
+        "sha": "bf1496f40245d7305fb4480fdb07611d067a86bb1a8aba14941ae6b2a6c796e2"
       },
       {
         "role": "orm",
         "filename": "orm.png",
-        "source": "Assets/Art/MaterialLibrary/WetBasalt_MetalAO_Smooth.png",
-        "sourceSha": "2f8add2a805b1c9b4090801f30c976262e39abe724457ad5eb4935df000c4728",
-        "sha": "3a54cee2f9255912038bc9ea1cd8dbbc609f36eff6194d2adc43a2a43e9a3da2",
-        "width": 1024,
-        "height": 1024,
+        "source": "UnrealPrototype/SourceAssets/CC0Materials/monastery_stone_floor_packed_2k.png",
+        "sourceSha": "44e63aca352ef6eba43bea56a473d2c46ad51863432bb31d178292738730ee40",
+        "sha": "511c4fbaef5769c126a6623f7840a5b00994f87b52d3b9a6e3317ffc9dbb234f",
+        "width": 2048,
+        "height": 2048,
         "channels": "R=AO,G=140+round(115*(255-smoothness)/255),B=metal"
       }
     ],
@@ -174,31 +174,31 @@
     "file": "SM_AbyssFoundation/SM_AbyssFoundation.gltf",
     "vertices": 9216,
     "triangles": 3072,
-    "sourceSha": "7862793df7b54e6c932b751495bc0eb2603bd0e96c03393ee223e0afca59df0e",
+    "sourceSha": "a9a387ccf77c8402c87444834d722dd3dd633ab74090090c2c2c586d6137edc4",
     "reordered": 0,
     "degenerate": 0,
     "bufferSha": "be27839ddae3010ac6bd5d803bd87c513357cb2607343be1baed5e3c9c20c7aa",
     "images": [
       {
         "role": "base",
-        "filename": "base.png",
-        "source": "Assets/Art/MaterialLibrary/OssifiedStone_Albedo.png",
-        "sourceSha": "08afd14f3634468b1cc1aed36466f5382f2859b746681678d2bf2a590209b723",
-        "sha": "08afd14f3634468b1cc1aed36466f5382f2859b746681678d2bf2a590209b723"
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/CC0Materials/castle_wall_varriation_diff_2k.jpg",
+        "sourceSha": "47d50ed57e111e3abfbd367872b5d23e3ab128c45b7172886752ce985f5b9f2b",
+        "sha": "47d50ed57e111e3abfbd367872b5d23e3ab128c45b7172886752ce985f5b9f2b"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "Assets/Art/MaterialLibrary/OssifiedStone_Normal.png",
-        "sourceSha": "77f59b7746dc1a959c86e31f017a57e236700046e9c1dcf6dc1a2ec8f2f1e9f7",
-        "sha": "77f59b7746dc1a959c86e31f017a57e236700046e9c1dcf6dc1a2ec8f2f1e9f7"
+        "source": "UnrealPrototype/SourceAssets/CC0Materials/castle_wall_varriation_nor_gl_2k.png",
+        "sourceSha": "d1ef140d81722522479306b21811435d2aa6a8182cffcfd4c530ab9f9df18220",
+        "sha": "d1ef140d81722522479306b21811435d2aa6a8182cffcfd4c530ab9f9df18220"
       },
       {
         "role": "orm",
         "filename": "orm.png",
-        "source": "Assets/Art/MaterialLibrary/OssifiedStone_MetalAO_Smooth.png",
-        "sourceSha": "b5de8de31fd2f3e835594a745da4df771e86c141f1c0d42201302d094ad9296f",
-        "sha": "d2c9bb45990c1267fd2254e551ea43e483e1a05bc6ae9e608e26633d85cbf719",
+        "source": "UnrealPrototype/SourceAssets/CC0Materials/castle_wall_varriation_packed_2k.png",
+        "sourceSha": "bffdc6fafbbc16dbbf120c1f187f34dc178039972b75a876fd9bf449766025c4",
+        "sha": "2dd601b440836cdfb172182fd2c2066a3a0e7b0a6d91d338f526631f67e9bb6e",
         "width": 2048,
         "height": 2048,
         "channels": "R=AO,G=255-smoothness,B=metal"
@@ -224,7 +224,7 @@
     "file": "SM_AbyssRimInlay/SM_AbyssRimInlay.gltf",
     "vertices": 13824,
     "triangles": 4608,
-    "sourceSha": "6548904e0a4367413f59ee92c66763bf0905bced44efac8d89d4000a624e5b9f",
+    "sourceSha": "63aa16a52e0e3ace305aa75337fe03c46eab858f8044dd1d630a50460e511c0a",
     "reordered": 0,
     "degenerate": 0,
     "bufferSha": "8c2c1791a47308c8edfad83f511a3f63a8ac610c78ba22b42c8f0f0beda65926",
@@ -274,31 +274,31 @@
     "file": "SM_AbyssArches/SM_AbyssArches.gltf",
     "vertices": 37728,
     "triangles": 12576,
-    "sourceSha": "57846ed7b3a1930caf84e38875691674070b0d219681af5c1785741f93366e4f",
+    "sourceSha": "4cd2231bb42e74021345c2f1f7b9ee88f9619ba8abc1996e55bd69083885719e",
     "reordered": 0,
     "degenerate": 0,
     "bufferSha": "a6288f7448affaac39e512e71a66ed5f6e0bdf1ffd3c8f242578126247417d3e",
     "images": [
       {
         "role": "base",
-        "filename": "base.png",
-        "source": "Assets/Art/MaterialLibrary/OssifiedStone_Albedo.png",
-        "sourceSha": "08afd14f3634468b1cc1aed36466f5382f2859b746681678d2bf2a590209b723",
-        "sha": "08afd14f3634468b1cc1aed36466f5382f2859b746681678d2bf2a590209b723"
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/CC0Materials/castle_wall_varriation_diff_2k.jpg",
+        "sourceSha": "47d50ed57e111e3abfbd367872b5d23e3ab128c45b7172886752ce985f5b9f2b",
+        "sha": "47d50ed57e111e3abfbd367872b5d23e3ab128c45b7172886752ce985f5b9f2b"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "Assets/Art/MaterialLibrary/OssifiedStone_Normal.png",
-        "sourceSha": "77f59b7746dc1a959c86e31f017a57e236700046e9c1dcf6dc1a2ec8f2f1e9f7",
-        "sha": "77f59b7746dc1a959c86e31f017a57e236700046e9c1dcf6dc1a2ec8f2f1e9f7"
+        "source": "UnrealPrototype/SourceAssets/CC0Materials/castle_wall_varriation_nor_gl_2k.png",
+        "sourceSha": "d1ef140d81722522479306b21811435d2aa6a8182cffcfd4c530ab9f9df18220",
+        "sha": "d1ef140d81722522479306b21811435d2aa6a8182cffcfd4c530ab9f9df18220"
       },
       {
         "role": "orm",
         "filename": "orm.png",
-        "source": "Assets/Art/MaterialLibrary/OssifiedStone_MetalAO_Smooth.png",
-        "sourceSha": "b5de8de31fd2f3e835594a745da4df771e86c141f1c0d42201302d094ad9296f",
-        "sha": "d2c9bb45990c1267fd2254e551ea43e483e1a05bc6ae9e608e26633d85cbf719",
+        "source": "UnrealPrototype/SourceAssets/CC0Materials/castle_wall_varriation_packed_2k.png",
+        "sourceSha": "bffdc6fafbbc16dbbf120c1f187f34dc178039972b75a876fd9bf449766025c4",
+        "sha": "2dd601b440836cdfb172182fd2c2066a3a0e7b0a6d91d338f526631f67e9bb6e",
         "width": 2048,
         "height": 2048,
         "channels": "R=AO,G=255-smoothness,B=metal"
@@ -362,26 +362,36 @@
   {
     "name": "SM_Knight",
     "file": "SM_Knight/SM_Knight.gltf",
-    "vertices": 1496,
-    "triangles": 2880,
-    "sourceSha": "b5e5b611c2193d80efea3b2fb172dbf7732cab758562c254a690b08e8b3d6b83",
-    "reordered": 2880,
+    "vertices": 9568,
+    "triangles": 14958,
+    "sourceSha": "d48feea2b1e4729f5c7e7a63645c07917ac5497653ab9a6e4c76e0570159b2a2",
+    "reordered": 14958,
     "degenerate": 0,
-    "bufferSha": "24307580c9828c003b06e0062b07c04bf51473fc6c2222378f24f476ff5b8fe9",
+    "bufferSha": "ed3c4ec4377796c86aaab23cc448ffc4e4d88adb4008c122c284093fdb99c2ba",
     "images": [
       {
         "role": "base",
         "filename": "base.jpg",
-        "source": "Assets/Resources/BlenderEnemies/KnightPlating.jpg",
-        "sourceSha": "5e0efcd65cad2a30e375ac8e3b7d0af45a6019cc6633700f9bf3bd8f35684a9c",
-        "sha": "5e0efcd65cad2a30e375ac8e3b7d0af45a6019cc6633700f9bf3bd8f35684a9c"
+        "source": "UnrealPrototype/SourceAssets/GothicKnight/KnightAlbedo.jpg",
+        "sourceSha": "b836454676421240ca650adc258d34fb14fac240017b732b4053bf9b7ce79339",
+        "sha": "b836454676421240ca650adc258d34fb14fac240017b732b4053bf9b7ce79339"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "Assets/Resources/BlenderEnemies/KnightNormal.png",
-        "sourceSha": "83fcabe5eefc680ef4a661ce226ba65d87d496f99ad6c796f12580453d2c1556",
-        "sha": "83fcabe5eefc680ef4a661ce226ba65d87d496f99ad6c796f12580453d2c1556"
+        "source": "UnrealPrototype/SourceAssets/GothicKnight/KnightNormal.png",
+        "sourceSha": "786dfa3d67b2e299fc07ded95bbb70e6bf4c182fcf7cf14817be041df9cfa8eb",
+        "sha": "786dfa3d67b2e299fc07ded95bbb70e6bf4c182fcf7cf14817be041df9cfa8eb"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/GothicKnight/KnightPacked.png",
+        "sourceSha": "6306fff31e9a03502b86270995f3cfea6757f0de1ced10bae2ec77e407bae9fb",
+        "sha": "bcc605099cacccc0243a032e652033daa258f43d9ab7cf0f735eea396419e6c6",
+        "width": 512,
+        "height": 512,
+        "channels": "R=AO,G=255-smoothness,B=metal"
       }
     ],
     "bounds": [

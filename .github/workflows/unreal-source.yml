@@ -48,3 +48,10 @@ jobs:
       - name: Validate Unreal log diagnostics
         working-directory: UnrealPrototype
         run: node --test Tests/check-logs.test.mjs
+      - name: Regenerate and validate all Unreal asset bindings
+        working-directory: UnrealPrototype
+        run: |
+          node Tools/export-assets.mjs
+          node Tools/validate-assets.mjs
+          node Tools/validate-assets.mjs --staged
+          cmp GeneratedImport/manifest.json Docs/verified-export-manifest.json

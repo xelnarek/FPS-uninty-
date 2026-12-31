@@ -1,0 +1,24 @@
+{
+  "Knight": {
+    "vertices": 9568,
+    "triangles": 14958,
+    "closed_edges": 22437,
+    "components": 59,
+    "volume": 1.374933,
+    "unityBounds": [
+      [
+        -1.22,
+        1.22
+      ],
+      [
+        -1.13,
+        0.81
+      ],
+      [
+        -0.6304,
+        0.7002
+      ]
+    ],
+    "sha256": "d48feea2b1e4729f5c7e7a63645c07917ac5497653ab9a6e4c76e0570159b2a2"
+  }
+}
