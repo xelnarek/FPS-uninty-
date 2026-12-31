@@ -618,10 +618,10 @@ namespace EmberArena
     // a post AA pass for larger targets, never both. The overlay UI stays native.
     public static class ClarityRules
     {
-        public const int Auto=0,Off=1,Fxaa=2,Smaa=3,Msaa=4;
+        public const int Auto=0,Off=1,Fxaa=2,Smaa=3,Msaa=4,Taa=5;
         public const int PremiumMobilePixels=3200000,DesktopAutoPixels=4200000;
-        public static int Choice(int value)=>Math.Max(Auto,Math.Min(Msaa,value));
-        public static int Next(int value)=>(Choice(value)+1)%5;
+        public static int Choice(int value)=>Math.Max(Auto,Math.Min(Taa,value));
+        public static int Next(int value,bool mobile=false)=>mobile&&Choice(value)==Taa?Auto:(Choice(value)+1)%(mobile?5:6);
         public static bool PremiumMobile(bool mobile,int ramMb,int quality)=>mobile&&ramMb>=4096&&quality>=2;
         public static int DesktopAutoHeight(bool ultra)=>ultra?int.MaxValue:1440;
         public static void DesktopAutoSize(int w,int h,bool ultra,int maxTexture,out int width,out int height){
@@ -639,14 +639,17 @@ namespace EmberArena
             long pixels=(long)Math.Max(2,w)*Math.Max(2,h);
             choice=Choice(choice);
             if(quality<=0||choice==Off)return 1;
-            if(choice==Fxaa||choice==Smaa){if(postSupported)return 1;choice=Msaa;}
+            if(choice==Fxaa||choice==Smaa||choice==Taa){if(postSupported)return 1;choice=Msaa;}
             if(mobile)return choice==Msaa&&memoryMb>=4096&&pixels<=1400000?2:1;
             if(choice==Msaa&&quality>=2&&memoryMb>=6144&&pixels<=2073600)return 8;
             return HdrQualityRules.Samples(quality,false,w,h);
         }
-        public static int PostMode(int choice,int quality,bool mobile,int w,int h,int actualSamples,bool supported){
+        public static bool TemporalEligible(int quality,bool mobile,int w,int h,int vramMb,bool rendererReady)
+            =>!mobile&&quality>=2&&vramMb>=4096&&rendererReady&&w>0&&h>0&&(long)w*h<=DesktopAutoPixels;
+        public static int PostMode(int choice,int quality,bool mobile,int w,int h,int actualSamples,bool supported,bool temporalSupported=false){
             if(!supported||quality<=0||actualSamples>1||Choice(choice)==Off)return Off;
             if(choice==Fxaa)return Fxaa;
+            if(choice==Taa&&temporalSupported&&!mobile&&quality>=2)return Taa;
             long pixels=(long)Math.Max(2,w)*Math.Max(2,h);
             // 4K/SSAA and large mobile render targets prefer the one-pass filter.
             return quality>=2&&pixels<=(mobile?2400000:4200000)?Smaa:choice==Smaa&&pixels<=(mobile?2400000:4200000)?Smaa:Fxaa;
