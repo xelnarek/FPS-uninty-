@@ -349,6 +349,21 @@ static class RulesTests
         vitality.Tick(1.06f);Check(vitality.TakeHit(100)&&vitality.Hp==0&&!vitality.TakeHit(1),"lethal damage");
         vitality.Heal(100);Check(vitality.Hp==0,"dead player cannot heal");
         vitality.Reset();Check(vitality.Hp==100&&vitality.Grace==0&&vitality.Flash==0,"fresh run full health");
+        var rally=new RunVitality();
+        Check(rally.RallyFromHit(999)==0&&rally.RecoverableHp==0,"rally requires a recent wound");
+        rally.TakeHit(34);Check(rally.RecoverableHp==20&&rally.RallyRemaining==2.5f&&rally.Hp==66,"rally bounded recent injury, no free heal");
+        Check(rally.RallyFromHit(float.NaN)==0&&rally.RallyFromHit(float.PositiveInfinity)==0&&rally.RallyFromHit(-1)==0,"rally rejects invalid damage");
+        Check(rally.RallyFromHit(.10f)==0&&rally.RallyFromHit(.10f)==1&&rally.Hp==67&&rally.RecoverableHp==19,"fractional hits do not round up");
+        Check(rally.RallyFromHit(99)==0,"rally cooldown blocks simultaneous heal");
+        rally.Tick(.17f);Check(rally.RallyFromHit(99)==4&&rally.Hp==71,"bounded recovery per hit");
+        rally.Heal(10);Check(rally.Hp==81&&rally.RecoverableHp==5,"external heal consumes recoverable wound");
+        rally.Tick(2.4f);Check(rally.RallyRemaining==0&&rally.RecoverableHp==0&&rally.RallyFromHit(99)==0,"expired wound cannot be recovered");
+        rally.TakeHit(8);Check(rally.RecoverableHp==8,"new wound cannot reopen old missing vitality");
+        rally.Tick(1.1f);rally.TakeHit(7);Check(rally.RecoverableHp==7,"new hit does not extend prior wound");
+        rally.Tick(1.1f);rally.TakeHit(1000);Check(rally.Hp==0&&rally.RecoverableHp==0&&rally.RallyFromHit(999)==0,"no rally from lethal injury");
+        rally.Reset(135);rally.TakeHit(6);rally.Tick(float.NaN);Check(rally.RecoverableHp==6&&rally.RallyRemaining==2.5f,"invalid delta cannot change window");
+        rally.Heal(1000);Check(rally.Hp==135&&rally.RecoverableHp==0,"external full heal clears rally");
+        rally.Tick(1.1f);Check(rally.TakeHit(12)&&rally.RecoverableHp==12,"active wound before end");rally.End();Check(rally.RecoverableHp==0&&rally.RallyRemaining==0&&rally.Hp==0,"end clears rally");
         var rngA=new ArenaRandom(123456);
         var rngB=new ArenaRandom(123456);
         bool same=true;for(int i=0;i<64;i++){same&=rngA.Range(0,100000)==rngB.Range(0,100000);}

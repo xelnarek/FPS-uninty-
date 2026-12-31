@@ -13,3 +13,5 @@ Baza: natywna Unity 6 (6000.6.12f1), URP 17.6, uGUI, Windows offline i Android I
 | Profil i dostarczanie | Offline, eksport profilu z kontrolą integralności, CI i stały podpis APK, Windows ZIP/instalator | Wersjonowanie dalszych drzewek i migracji, test rzeczywistego rozpakowania; nowe pakiety tylko po zaliczeniu testów |
 
 Priorytet: mała partia, testy reguł C#, native Windows/Android, rzeczywisty smoke, brak regresji poprzednich funkcji. Fizyczna wydajność Androida wymaga rzeczywistego urządzenia. Funkcje wymienione w kolumnie „Kolejne partie” nie są deklarowane jako wdrożone.
+## Etap 1.39 (kandydat)
+- HealthRally: ograniczona ostatnia rana, 2,5 s, realne trafienia, widoczny pasek; testowane niezależnie od 1.38. Kolejny etap: Dzwon bojowy; później przejścia między aktami.
