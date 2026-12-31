@@ -17,7 +17,7 @@ struct BookLock {
 #if PLATFORM_WINDOWS
     HANDLE Handle=nullptr;
     bool Held=false;
-    BookLock(){Handle=::CreateMutexW(nullptr,FALSE,L"Local\\EmberAbyss_RitualBook_v1");
+    BookLock(){Handle=::CreateMutexW(nullptr,false,L"Local\\EmberAbyss_RitualBook_v1");
         if(Handle){const DWORD Result=::WaitForSingleObject(Handle,250u);Held=Result==WAIT_OBJECT_0||Result==WAIT_ABANDONED;}}
     ~BookLock(){if(Handle){if(Held)::ReleaseMutex(Handle);::CloseHandle(Handle);}}
 #else
