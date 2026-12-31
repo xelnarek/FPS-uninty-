@@ -1627,6 +1627,18 @@ namespace EmberArena
             }
             return list;
         }
+        // The small map must not cover the persistent left/right readouts.
+        // Exclude the entire side rails and every real HUD panel, even when
+        // currently hidden. This also survives a capture/compositor resize.
+        void AddMapObstacles(System.Collections.Generic.List<CaptionBox> blocked){
+            var bounds=safeRoot.rect;float w=bounds.width,h=bounds.height;
+            blocked.Add(new CaptionBox(0,0,Mathf.Min(235,w*.26f),h));
+            blocked.Add(new CaptionBox(w-Mathf.Min(255,w*.27f),0,Mathf.Min(255,w*.27f),h));
+            void Add(RectTransform r){if(r)blocked.Add(ToCaptionBox(r));}
+            Add(powerNode);Add(relicNode);Add(stageNode);Add(ultimateNode);Add(timerNode);Add(bestNode);
+            Add(modeLabel.rectTransform);Add(stepState.rectTransform);Add(dashFill.rectTransform);Add(combatScore.rectTransform);Add(runXp.rectTransform);
+            Add(healthPanel.rectTransform);Add(sanityPanel.rectTransform);Add(eventCard.rectTransform);Add(threatLabel.rectTransform);Add(bossRail.rectTransform);Add(focusRail.rectTransform);
+        }
         void PlaceCaption(RectTransform node,CaptionBox box){
             var bounds=safeRoot.rect;node.anchorMin=node.anchorMax=new Vector2(.5f,0);node.pivot=Mid;
             node.sizeDelta=new Vector2(box.W,box.H);
@@ -1642,7 +1654,7 @@ namespace EmberArena
             var blockers=CaptionObstacles();
             captionsFit=CaptionLayout.TryPlace(size.x,size.y,blockers,out var card,out var warning);
             if(minimap){
-                blockers.Add(captionsFit?card:ToCaptionBox(verseCard.rectTransform));blockers.Add(captionsFit?warning:ToCaptionBox(edgeWarning.rectTransform));
+                AddMapObstacles(blockers);blockers.Add(captionsFit?card:ToCaptionBox(verseCard.rectTransform));blockers.Add(captionsFit?warning:ToCaptionBox(edgeWarning.rectTransform));
                 bool fits=minimap.UserEnabled&&mapLayoutSize==size&&TacticalMapRules.Clear(minimapBox,size.x,size.y,blockers);
                 if(!fits&&minimap.UserEnabled)fits=TacticalMapRules.TryPlace(size.x,size.y,blockers,out minimapBox);
                 mapLayoutSize=size;minimap.Place(size.x,minimapBox,fits);
@@ -1660,7 +1672,7 @@ namespace EmberArena
             if(!game.SmokeMode||!minimap||!game.Playing)return false;
             bool before=touch.activeSelf;SetTouch(true);Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();minimap.RefreshNow();
             bool marker=minimap.SmokeContains(visible),rear=minimap.SmokeContains(unseen),far=minimap.SmokeContains(distant),elite=minimap.SmokeHasVisibleRole(1);bool pass=minimap.gameObject.activeInHierarchy&&minimap.TargetCount>0&&marker&&!rear&&!far&&elite;
-            var box=ToCaptionBox(minimap.Area);var blockers=CaptionObstacles();blockers.Add(ToCaptionBox(verseCard.rectTransform));blockers.Add(ToCaptionBox(edgeWarning.rectTransform));
+            var box=ToCaptionBox(minimap.Area);var blockers=CaptionObstacles();AddMapObstacles(blockers);blockers.Add(ToCaptionBox(verseCard.rectTransform));blockers.Add(ToCaptionBox(edgeWarning.rectTransform));
             bool clear=TacticalMapRules.Clear(box,safeRoot.rect.width,safeRoot.rect.height,blockers);pass&=clear;if(!pass)Debug.LogError($"MINIMAP detail: marker={marker} rear={rear} far={far} elite={elite} clear={clear}");
             Debug.Log("EMBER MINIMAP "+(pass?"PASS":"FAIL")+": actual UI icon count "+minimap.TargetCount+", visible elite, hidden rear and fogged targets, safe controls and captions "+box.W+" px");
             if(!pass)SetTouch(before);return pass;
