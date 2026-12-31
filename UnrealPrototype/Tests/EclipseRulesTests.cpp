@@ -15,9 +15,9 @@ int main(){
  for(int l=2;l<=MaxLevel;++l)check(*PDThreshold(l)>*PDThreshold(l-1));
  for(std::uint32_t seed=0;seed<256;++seed){
    Ritual a(seed), b(seed);std::uint64_t id=1;
-   check(a.Stage()==1&&a.State()==Phase::Active);check(!a.ChooseUrn(1));check(!a.BeginEndless());
+   check(a.Stage()==1&&a.State()==Phase::Active&&a.ActiveRisk()==Risk::Count);check(!a.ChooseUrn(1));check(!a.BeginEndless());
    for(int stage=1;stage<=StageCount;++stage){
-     check(a.Stage()==stage&&a.State()==Phase::Active);const auto goal=Goal(stage);
+     check(a.Stage()==stage&&a.State()==Phase::Active);check(a.ActiveRisk()==(stage>1?a.Selected(stage-1):Risk::Count));const auto goal=Goal(stage);
      check(!a.Report(stage+1,id,Event::Kill));check(!a.Report(stage,id,Event::Boss));
      for(int k=0;k<goal.Kills;++k){check(a.Report(stage,id,Event::Kill));check(!a.Report(stage,id,Event::Kill));check(b.Report(stage,id,Event::Kill));++id;}
      for(int k=0;k<goal.Seals;++k){check(a.Report(stage,id,Event::Seal));check(b.Report(stage,id,Event::Seal));++id;}
@@ -32,12 +32,15 @@ int main(){
        check(a.Report(stage,id,goal.GateKind==Gate::Miniboss?Event::Miniboss:Event::Boss));
        check(b.Report(stage,id,goal.GateKind==Gate::Miniboss?Event::Miniboss:Event::Boss));++id;
      }
-     check(a.State()==Phase::Urn&&a.Completed()==stage);check(!a.ChooseUrn(-1));check(!a.ChooseUrn(3));
+     check(a.State()==Phase::Urn&&a.Completed()==stage&&a.ActiveRisk()==Risk::Count);check(!a.ChooseUrn(-1));check(!a.ChooseUrn(3));
      const auto o=a.Offer();check(o==b.Offer()&&o[0]!=o[1]&&o[0]!=o[2]&&o[1]!=o[2]);
+     // Old generator sampled arbitrary gifts and can omit entire tactical routes.
+     auto family=[](Risk r){return (r==Risk::BloodDebt||r==Risk::GraveSight)?0:(r==Risk::AshHaste||r==Risk::ColdEmber)?1:2;};
+     check(family(o[0])!=family(o[1])&&family(o[1])!=family(o[2])&&family(o[0])!=family(o[2]));
      check(a.ChooseUrn(0)&&b.ChooseUrn(0));check(!a.ChooseUrn(0));check(a.Selected(stage)==o[0]);
    }
    check(a.State()==Phase::Cleared&&a.Completed()==StageCount&&a.BeginEndless());check(!a.BeginEndless());
-   check(a.State()==Phase::Endless&&a.Completed()==StageCount);a.Fail();check(a.State()==Phase::Failed&&a.Completed()==StageCount);
+   check(a.State()==Phase::Endless&&a.Completed()==StageCount&&a.ActiveRisk()==Risk::Count);a.Fail();check(a.State()==Phase::Failed&&a.Completed()==StageCount);
  }
  Ritual noKills(42);for(int i=0;i<2000;++i)noKills.Tick(.1,true);check(noKills.State()==Phase::Active&&noKills.Completed()==0);
  check(!noKills.Report(1,0,Event::Kill));check(noKills.Report(1,8,Event::Kill));check(!noKills.Report(1,7,Event::Kill));check(!noKills.Report(2,9,Event::Kill));

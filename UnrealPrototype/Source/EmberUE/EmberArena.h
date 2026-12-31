@@ -10,6 +10,7 @@
 #include "EmberRun.h"
 #include "EmberPressure.h"
 #include "EmberEnemyRules.h"
+#include "EmberThreatBehavior.h"
 #include "EmberViewMotion.h"
 #include "EmberWeather.h"
 #include "EmberRitualBridge.h"
@@ -17,9 +18,11 @@
 #include "EmberRitualMind.h"
 #include "EmberRitualBook.h"
 #include "EmberArmory.h"
+#include "EmberSegmentPath.h"
 #include "EmberArena.generated.h"
 
 class AEmberWraith;
+class AEmberArenaMode;
 class UCameraComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
@@ -164,6 +167,7 @@ public:
     AEmberWraith();
     virtual void Tick(float DeltaSeconds) override;
     void Configure(UStaticMesh* Mesh,int32 Kind,bool bEffects=true);
+    bool ConfigureSpecial(UStaticMesh* Head,UStaticMesh* Segment,int32 Kind);
     void ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force);
     bool Alive()const{return !bDying;}
     bool ConsumeRitualDefeat(){if(!bDying||bRitualDefeatReported)return false;bRitualDefeatReported=true;return true;}
@@ -183,14 +187,25 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MarkInk;
     EmberEnemyRules::AttackClock Attack;
     EmberEclipse::Gate GateRole=EmberEclipse::Gate::None;
-    EmberEnemyRules::Spec CombatSpec()const{return EmberRitualBridge::GateSpec(EmberEnemyRules::Get(KindId),GateRole);}
+    EmberEnemyRules::Spec CombatSpec()const{return EmberRitualBridge::GateSpec(EmberThreatBehavior::SpecFor(KindId,GateRole==EmberEclipse::Gate::None),GateRole);}
     int32 KindId=0, LastMarkStyle=-1;
     float Stride=0.f,Side=1.f,Detour=0.f,MotionBlend=0.f;
     float Durability=3.f, HitFlash=0.f, DeathLeft=0.f;
+    float MaximumDurability=3.f, SupportScanLeft=0.f;
+    TWeakObjectPtr<AEmberWraith> SupportTarget;
     bool bDying=false,bRitualDefeatReported=false;
     FVector RestLocation=FVector::ZeroVector, RestScale=FVector::OneVector;
     FVector LockedDirection=FVector::ForwardVector, WarningCenter=FVector::ZeroVector;
     FRotator RestRotation=FRotator::ZeroRotator;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SegmentArt;
+    UPROPERTY() TArray<TObjectPtr<USphereComponent>> SegmentZones;
+    EmberSegmentPath::Track SegmentTrack;
+    EmberSegmentPath::Lane SegmentLane;
+    float LaneTravelled=0.f;
+    bool Special()const{return KindId==EmberSegmentPath::Centipede||KindId==EmberSegmentPath::Giant;}
+    void UpdateSegmentArt(float Death=0.f);
+    void UpdateSpecialEffects(float Dt);
+    void TickSpecial(AEmberArenaMode* G,AEmberRunner* Target,float Dt);
     void BuildEffects();
     void HideMarks();
     void UpdateEffects(float Dt);
@@ -198,6 +213,9 @@ private:
     void MoveSwept(const FVector& Delta);
     void StartTell(AEmberRunner* Target);
     void ApplyImpact(AEmberRunner* Target,const FVector& Center);
+    void UpdateSupportTarget(float Dt);
+    AEmberWraith* CurrentSupport(float Radius,const FVector& Center)const;
+    void ReleaseSupport();
 };
 
 UCLASS()
@@ -220,6 +238,11 @@ public:
     bool CanPlay()const{return Flow.CanSimulate();}
     FString WeatherNotice()const;
     FString RitualNotice()const;
+    FString PactNotice()const;
+    EmberEclipse::Risk PactOffer(int32 Index)const{return Index>=0&&Index<3?Ritual.Offer()[Index]:EmberEclipse::Risk::Count;}
+    bool IsFinalUrn()const{return Ritual.State()==EmberEclipse::Phase::Urn&&Ritual.Stage()==EmberEclipse::StageCount;}
+    int32 PactNextStage()const{return Ritual.Stage()+1;}
+    float RitualPactIncomingMultiplier()const;
     FString BellEyeNotice()const;
     int32 BellChargeCount()const{return bRitual?BellEye.Charges():0;}
     bool TryRitualBell(AEmberRunner* Runner);
@@ -234,7 +257,7 @@ public:
     FText BookProgressText()const;
     FText BookResultText()const;
     bool IsRitual()const{return bRitual;}
-    void RecordRitualDefeat(AEmberWraith* Enemy);
+    EmberEclipse::Risk RecordRitualDefeat(AEmberWraith* Enemy);
     bool IsNativeSmoke()const{return bNativeSmoke;}
     void MenuNavigate(int32 Direction);
     void MenuConfirm();
@@ -288,6 +311,10 @@ private:
     float NextSpawn=1.f;
     int32 SpawnNumber=0;
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> EnemyMeshes;
+    UPROPERTY() TObjectPtr<UStaticMesh> CentipedeHead,CentipedeSegment,ColossusMesh;
+    bool LargeThreatAssets()const{return CentipedeHead&&CentipedeSegment&&ColossusMesh;}
+    AEmberWraith* SpawnSpecial(int32 Kind,const FVector& Position,const FRotator& Facing);
+    bool VerifyLargeThreatRuntime(AEmberRunner* Runner);
     void BuildArena();
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ash;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> AshInk;
@@ -322,6 +349,7 @@ private:
     bool FinishBookSmoke();
     bool bRitual=false;
     EmberEclipse::Ritual Ritual;
+    EmberRitualBridge::HuntCharge PactHunt;
     uint64 RitualSerial=0;uint32 RitualSeed=0;
     TWeakObjectPtr<AEmberWraith> RitualEnemy;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> RitualSeal;
@@ -341,6 +369,7 @@ private:
     bool VerifyBellEyeRuntime(AEmberRunner* Runner);
     void ResetRitual();
     void UpdateRitual(AEmberRunner* Runner,float Dt);
+    bool AcceptRitualSeal(AEmberRunner* Runner,int32 Stage,int32 Index,uint64 Serial);
     bool SpawnRitualGate();
     bool ChooseRitual(AEmberRunner* Runner,int32 Index);
     bool VerifyRitualRuntime(AEmberRunner* Runner);

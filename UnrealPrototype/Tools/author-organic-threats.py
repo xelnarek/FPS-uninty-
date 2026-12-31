@@ -33,15 +33,16 @@ def material(name):
     grain=.035*np.sin(TAU*(37*u+23*q))+.022*np.cos(TAU*(79*u-21*q))+.018*pore
     dark=np.clip(.55*vein+.3*fiss+.11*np.maximum(pore,0),0,.8)
     ridge=np.clip(.51*ribs+.21*fiss+.12*np.maximum(0,pore),0,.8)
+    # Desaturated weathered bone, coagulated tissue, black mineral/flesh and tiny amber organs.
+    # No bright cyan/gold shell bands or full-face luminous irises.
     if name=='Maw':
-        palette=np.array([[.23,.155,.095],[.20,.045,.055],[.70,.57,.37],[.83,.19,.035]])
-        light=np.array([[.60,.39,.19],[.48,.13,.09],[.94,.83,.57],[1,.64,.12]])
-        emitColor=np.array([1.,.26,.045])
+        palette=np.array([[.15,.095,.075],[.18,.032,.038],[.48,.39,.29],[.28,.070,.018]])
+        light=np.array([[.28,.19,.15],[.39,.075,.075],[.69,.61,.47],[.70,.22,.045]])
     else:
-        palette=np.array([[.095,.20,.205],[.055,.10,.12],[.50,.62,.56],[.075,.62,.62]])
-        light=np.array([[.27,.48,.42],[.18,.32,.28],[.77,.87,.70],[.25,1,.92]])
-        emitColor=np.array([.12,.85,1.])
-    c=palette[r]*(1+grain[...,None]*2.4);edge=ridge*(r!=3)*.65;c=c*(1-edge[...,None])+light[r]*edge[...,None]
+        palette=np.array([[.10,.105,.098],[.14,.043,.053],[.46,.44,.36],[.24,.058,.021]])
+        light=np.array([[.18,.23,.21],[.29,.095,.085],[.65,.63,.53],[.64,.18,.04]])
+    emitColor=np.array([.56,.09,.015])
+    c=palette[r]*(1+grain[...,None]*2.4);edge=ridge*(r!=3)*.40;c=c*(1-edge[...,None])+light[r]*edge[...,None]
     c*=1-dark[...,None]*np.choose(r,[.54,.72,.28,.18])[...,None]
     # Iris-like luminous organ with dark pupil, concentric rim and narrow radial striation.
     iris=np.sin(math.pi*q)**.8;radial=.65+.35*np.sin(TAU*(31*u+.27*np.sin(TAU*3*q)))
@@ -52,11 +53,11 @@ def material(name):
     h=relief[::2,::2];dx=(np.roll(h,-1,1)-np.roll(h,1,1))*1.6;dy=np.gradient(h,axis=0)*1.8
     n=np.stack((-dx,-dy,np.ones_like(h)),axis=2);n/=np.linalg.norm(n,axis=2)[...,None]
     nm=image(name+'Normal.png',n*.5+.5,'PNG','Non-Color')
-    metallic=np.clip(np.choose(r,[.30,.035,.15,.02])+.12*ridge-.10*dark,0,1)[::2,::2]
+    metallic=np.clip(np.choose(r,[.07,.01,.025,.02])+.12*ridge-.10*dark,0,1)[::2,::2]
     ao=np.clip(1-.50*dark-.16*np.maximum(0,-relief),.42,1)[::2,::2]
-    smooth=np.clip(np.choose(r,[.52,.62,.30,.72])+.17*ridge-.19*dark,.16,.88)[::2,::2]
+    smooth=np.clip(np.choose(r,[.32,.56,.26,.45])+.17*ridge-.19*dark,.16,.88)[::2,::2]
     pm=image(name+'Packed.png',np.stack((metallic,ao,np.zeros_like(ao),smooth),2),'PNG','Non-Color')
-    em=image(name+'Emission.png',emitColor[None,None,:]*(glow[::2,::2,None]*.85),'PNG','sRGB')
+    em=image(name+'Emission.png',emitColor[None,None,:]*(glow[::2,::2,None]*.36),'PNG','sRGB')
     m=bpy.data.materials.new(name+' organic atlas');m.use_nodes=True;nt=m.node_tree;bs=nt.nodes.get('Principled BSDF')
     t=nt.nodes.new('ShaderNodeTexImage');t.image=a;nt.links.new(t.outputs['Color'],bs.inputs['Base Color'])
     t=nt.nodes.new('ShaderNodeTexImage');t.image=nm;nn=nt.nodes.new('ShaderNodeNormalMap');nn.inputs['Strength'].default_value=.65;nt.links.new(t.outputs['Color'],nn.inputs['Color']);nt.links.new(nn.outputs['Normal'],bs.inputs['Normal'])
@@ -145,58 +146,71 @@ class Builder:
 
 def maw():
     b=Builder()
-    # Thick closed organic shell: actual deep hollow throat, not a black decal or flat disc.
-    profile=[(.28,.11,.08),(.30,.20,.14),(.27,.29,.19),(.20,.36,.25),(.10,.40,.28),(-.01,.42,.29),(-.12,.40,.28),(-.22,.37,.265),(-.29,.34,.24),(-.33,.31,.215),(-.32,.27,.19),(-.28,.235,.155),(-.20,.20,.13),(-.10,.17,.11),(.02,.13,.09),(.15,.10,.07)]
-    b.shell(profile,64,.10)
-    b.ellipsoid((0,.14,0),(.21,.105,.15),1,32,14,.04)
-    b.torus((0,-.31,0),.286,.19,.032,1,64,14,.16)
-    b.torus((0,-.27,0),.229,.147,.020,1,56,12,.12)
-    # Irregular staggered crown of curved bone teeth. Wide bases, slender hooked tips.
-    for i in range(14):
-        a=TAU*i/14+.10*math.sin(i*1.7);dx,dz=math.cos(a),math.sin(a)
-        rr=.94+.15*math.sin(i*2.7);base=(.282*dx,-.326,.188*dz)
-        tip=(.155*dx,-.368,.095*dz)
-        b.bezier([base,(.253*dx,-.405,.167*dz),(.195*dx,-.406,.12*dz),tip],.034*rr,.004,9,10,2,.8,.78,.04)
-    for i in range(11):
-        a=TAU*(i+.48)/11;dx,dz=math.cos(a),math.sin(a)
-        b.bezier([(.215*dx,-.225,.133*dz),(.205*dx,-.268,.115*dz),(.155*dx,-.283,.09*dz),(.121*dx,-.256,.065*dz)],.019,.003,6,8,2,.9,.82)
-    # 6 sinuous fins/appendages lending a broad crustacean silhouette.
-    for i in range(6):
-        a=TAU*i/6+math.pi/6;dx,dz=math.cos(a),math.sin(a)
-        b.bezier([(.32*dx,.075,.22*dz),(.49*dx,.13,.31*dz),(.54*dx,-.07,.35*dz),(.42*dx,-.22,.27*dz)],.060,.009,14,12,0,.68,.78,.09)
-    # Two symmetrical fire nodes above the mouth with sculpted lids.
-    for x in (-.22,.22):
-        b.ellipsoid((x,-.285,.185),(.058,.034,.044),3,24,12)
-        b.torus((x,-.297,.185),.058,.040,.011,2,24,8)
+    # Long split jaw, angular fleshy cheek ridges, deep throat; no circular cartoon eye.
+    # Closed thick shell, with vertical jaw separation and forward-facing recessed cavity.
+    profile=[(.31,.09,.07),(.30,.19,.13),(.23,.27,.18),(.12,.34,.22),(.03,.38,.24),
+             (-.08,.40,.25),(-.19,.39,.24),(-.30,.36,.25),(-.35,.34,.23),(-.34,.27,.185),
+             (-.29,.23,.15),(-.20,.195,.13),(-.09,.15,.10),(.10,.10,.06),(.22,.08,.05)]
+    b.shell(profile,48,.085,0)
+    b.ellipsoid((0,.14,-.01),(.17,.115,.12),1,24,12,.06)
+    # Separate U-shaped mandibles: stepped outer jaw, blood-stained gums and hooked teeth.
+    for sign in (-1,1):
+        cs=[];rs=[]
+        for i in range(19):
+            t=i/18;a=math.pi*t
+            cs.append((-.335*math.cos(a),-.32-.10*math.sin(a),sign*(.065+.165*math.sin(a))))
+            rs.append(.047+.021*math.sin(a))
+        b.tube(cs,rs,16,1,.78,.08)
+        for i in range(9):
+            x=-.275+i*.55/8;h=math.sqrt(max(.05,1-(x/.34)**2))
+            z=sign*(.08+.15*h);y=-.325-.095*h
+            l=.065+.067*h+.018*math.sin(i*2.7+sign)
+            b.bezier([(x,y,z),(x*.95,y-.056,z-sign*l*.22),(x*.88,y-.070,z-sign*l*.67),
+                      (x*.74,y-.035,z-sign*l)],.025+.008*h,.0035,8,10,2,.75,.70,.05)
+    # Two opposed appendage pairs, long claw blades, reinforced segmented knuckles.
+    for side in (-1,1):
+        for j in range(2):
+            z=.11-j*.24
+            b.bezier([(side*.29,.12,z),(side*.46,.08,z+.04),(side*.54,-.055,z+.02),(side*.53,-.23,z-.04)],.075,.026,12,12,0,.7,.76,.10)
+            b.bezier([(side*.53,-.22,z-.04),(side*.53,-.37,z-.07),(side*.38,-.50,z-.01),(side*.31,-.42,z+.01)],.046,.0035,13,12,2,.8,.58,.06)
+        # Cheek tendons and overhanging horns obscure any ball-like silhouette.
+        b.bezier([(side*.17,.18,.18),(side*.37,.03,.35),(side*.42,-.22,.31),(side*.31,-.34,.23)],.056,.009,12,12,0,.7,.70,.12)
+        for j in range(3):
+            b.bezier([(side*.22,.20-j*.08,.14),(side*.37,.12-j*.07,.15),(side*.35,-.1-j*.07,.05),(side*.29,-.19-j*.055,-.05)],.021,.008,8,8,1,.7,.65)
+        # Restrained ember seam: visible in darkness but not a bright facial orb.
+        b.bezier([(side*.22,-.28,.20),(side*.194,-.317,.198),(side*.16,-.33,.176),(side*.129,-.33,.172)],.011,.005,7,8,3,.8,.50)
     return b
 
 def oracle():
     b=Builder()
-    # Ellipsoidal cephalopod carapace with alternating sculpted lobes.
-    b.ellipsoid((0,.06,.10),(.50,.37,.64),0,48,24,.12)
-    b.ellipsoid((0,-.21,.06),(.34,.18,.43),1,36,18,.07)
-    # One large raised eye socket on the face, wrapped by a mineral-bone corona.
-    b.torus((0,-.329,.19),.253,.205,.048,2,48,12,.21)
-    b.torus((0,-.368,.19),.205,.162,.024,1,40,10,.08)
-    b.ellipsoid((0,-.368,.19),(.201,.090,.155),3,40,16)
-    # Dark pupil is a separate inset organ in front, not paint across eye atlas seam.
-    b.ellipsoid((0,-.449,.19),(.065,.022,.104),1,24,12)
-    # Three smaller luminous eyes along the upper crown.
-    for x,z in [(-.29,.445),(0,.55),(.29,.445)]:
-        b.ellipsoid((x,-.260,z),(.068,.040,.051),3,22,10)
-        b.torus((x,-.275,z),.065,.048,.013,2,24,8)
-    # Curved Gothic crown, sweeping inward hook-tips. True curved bevelled ridges.
+    # Long asymmetric cephalopod mantle, recessed oracular face, hung skeletal crown.
+    # Not a sphere with tentacles attached: layered tapered organic plates.
+    b.shell([(.47,.13,.16),(.38,.25,.32),(.25,.36,.45),(.12,.40,.54),
+             (-.04,.37,.53),(-.20,.31,.48),(-.30,.26,.36),(-.31,.20,.27),(-.18,.16,.22),(.08,.14,.18),(.29,.11,.14)],48,.13,0)
+    b.ellipsoid((0,.01,-.05),(.26,.26,.43),1,28,16,.07)
+    # One deep hooded narrow eye, dark pupil and delicate amber slit, not a luminous dome.
+    b.torus((0,-.31,.20),.153,.125,.035,0,40,12,.17)
+    b.ellipsoid((0,-.328,.20),(.126,.047,.094),1,28,12)
+    b.bezier([(-.066,-.369,.20),(-.031,-.378,.217),(.025,-.378,.217),(.066,-.369,.20)],.014,.011,11,10,3,.8,.65)
+    # Broken crown with a forward hood/shield and swept ridges atop the mantle.
     for i in range(5):
-        d=(i-2)/2.;x=.33*d;z=.42+.10*(1-abs(d))
-        b.bezier([(x,.14,z),(x*1.7,.20,.79),(x*1.55,-.03,.96),(x*.87,-.23,.82+.12*(1-abs(d)))],.075,.009,12,12,2,.72,.77,.13)
-    # Six flowing lower tentacles, intentionally asymmetric curve phase.
-    for i in range(6):
-        a=TAU*(i+.5)/6;dx,dy=math.cos(a),math.sin(a)
-        b.bezier([(.28*dx,.17*dy,.0),(.52*dx,.30*dy,-.32),(.89*dx,.57*dy,-.54),(.71*dx+.04*math.sin(i*2),.62*dy,-.93+.13*math.cos(i*1.5))],.092,.008,16,12,0,.62,.82,.08)
-    # Layered cheek armor, curved spirals with tapered tips.
+        d=(i-2)/2.;x=.23*d;z=.39+.09*(1-abs(d))
+        b.bezier([(x,.10,z),(x*1.65,.16,.71),(x*1.8,-.025,.93),(x*1.05,-.27,.77+.13*(1-abs(d)))],.061,.006,13,12,2,.75,.64,.12)
     for side in (-1,1):
+        for j in range(4):
+            z=.30-j*.135
+            b.bezier([(side*.12,.16,z),(side*.43,.02,z+.07),(side*.41,-.24,z-.045),(side*.23,-.33,z-.11)],.042,.006,12,10,0,.78,.66,.08)
+        # Fleshy under-hood tendrils, branching ribs, two front claws.
         for j in range(3):
-            off=j*.10; b.bezier([(side*.24,.08,.28-off),(side*.46,-.08,.24-off),(side*.51,-.27,.14-off),(side*.35,-.29,-.06-off)],.052,.008,10,10,2,.76,.84,.08)
+            x=side*(.10+j*.072)
+            b.bezier([(x,-.21,.06),(x*1.18,-.34,-.13),(x*1.52,-.42,-.30),(x*.76,-.48,-.48-j*.07)],.037,.005,14,10,1,.72,.72,.09)
+        b.bezier([(side*.28,-.04,-.10),(side*.56,-.1,-.30),(side*.72,-.31,-.56),(side*.58,-.50,-.74)],.073,.008,16,12,2,.6,.72,.06)
+    # Long sweeping tentacles intentionally differentiated in phase, direction and length.
+    for i in range(7):
+        a=TAU*(i+.48)/7;dx,dy=math.cos(a),math.sin(a)
+        k=1 if i%2 else -1
+        b.bezier([(.22*dx,.19*dy,-.18),(.47*dx-.20*k*dy,.45*dy+.14*k*dx,-.39),
+                  (.90*dx+.15*k*dy,.62*dy-.11*k*dx,-.77),(.66*dx-.12*k*dy,.53*dy+.11*k*dx,-.96+.12*math.cos(i*1.7))],.086,.005,20,12,1,.67,.82,.16)
     return b
 
 def export(obj,name,components):

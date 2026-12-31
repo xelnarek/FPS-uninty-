@@ -3,7 +3,8 @@
 #include "EmberArena.h"
 
 float AEmberArenaMode::RitualCastMultiplier()const{
-    return RitualMind.Cast(BellRuntimeLive(),RitualMagicMultiplier());
+    const bool Live=BellRuntimeLive();const float Base=RitualMind.Cast(Live,RitualMagicMultiplier());
+    return Live?EmberRitualBridge::PactCast(Base,Ritual.ActiveRisk()):Base;
 }
 float AEmberArenaMode::ObserverStress(const AEmberRunner* Runner)const{
     return bRitual?RitualMind.Stress():Runner?Runner->Trial.Dread:0.f;
@@ -11,7 +12,7 @@ float AEmberArenaMode::ObserverStress(const AEmberRunner* Runner)const{
 void AEmberArenaMode::UpdateRitualMind(AEmberRunner* Runner,float Dt){
     if(!Runner||!BellRuntimeLive())return;
     const FVector P=Runner->GetActorLocation();const double Light=EmberRitualMind::Ratio(RitualPracticals,{P.X,P.Y,P.Z});
-    if(RitualMind.Tick(Dt,true,Light))Cue(TEXT("Surge"),&P,.45f);
+    if(RitualMind.Tick(Dt,true,Light,EmberRitualBridge::Rules(Ritual.ActiveRisk()).BrightRecovery))Cue(TEXT("Surge"),&P,.45f);
 }
 FString AEmberArenaMode::MindHudText()const{
     if(!bRitual)return FString();
@@ -22,7 +23,7 @@ FString AEmberArenaMode::MindTag()const{
     using O=EmberRitualMind::Outcome;
     if(BellEye.Current()==EmberBellEye::Phase::Apotheosis&&(RitualMind.Current()==O::Schism||RitualMind.Current()==O::Resolve))return TEXT("MOC:APO");
     switch(RitualMind.Current()){
-        case O::Schism:return TEXT("MOC−15%");case O::Eclipse:return TEXT("ODN.ŚW×½");case O::Resolve:return TEXT("MOC+15%");case O::Clarity:return TEXT("POCZ+25");default:return FMath::IsNearlyEqual(RitualCastMultiplier(),EmberRitualMind::DarkBonus,.001f)?TEXT("MROK+12% MOC"):TEXT("");
+        case O::Schism:return TEXT("MOC−15%");case O::Eclipse:return TEXT("ODN.ŚW×½");case O::Resolve:return TEXT("MOC+15%");case O::Clarity:return TEXT("POCZ+25");default:return FMath::IsNearlyEqual(RitualMind.Cast(BellRuntimeLive(),RitualMagicMultiplier()),EmberRitualMind::DarkBonus,.001f)?TEXT("MROK+12% MOC"):TEXT("");
     }
 }
 FString AEmberArenaMode::MindNotice()const{
@@ -46,7 +47,7 @@ bool AEmberArenaMode::VerifyRitualMindRuntime(AEmberRunner* Runner){
         if(RitualMind.Light()<EmberRitualMind::BrightThreshold)return false;}
     Runner->SetActorLocation(FVector(0,0,88),false);UpdateRitualMind(Runner,.1f);
     if(RitualMind.Light()>=EmberRitualMind::DarkThreshold||!FMath::IsNearlyEqual(RitualCastMultiplier(),EmberRitualMind::DarkBonus,.001f))return false;
-    const float Expected=Runner->Trial.Power()*EmberArmory::Recipe(Runner->Trial.Role,Runner->Armament,EmberArmory::Attack::Primary,0).Spell.Damage*EmberRitualMind::DarkBonus;
+    const float Expected=Runner->Trial.Power()*EmberArmory::Recipe(Runner->Trial.Role,Runner->Armament,EmberArmory::Attack::Primary,Runner->WeaponMastery.Level(Runner->Armament)).Spell.Damage*EmberRitualMind::DarkBonus;
     if(!Runner->ShootForSmoke())return false;bool Found=false;
     for(const auto& Bolt:Runner->Bolts)if(Bolt.Range>0){if(!FMath::IsNearlyEqual(Bolt.Power,Expected,.001f))return false;Found=true;}
     if(!Found)return false;

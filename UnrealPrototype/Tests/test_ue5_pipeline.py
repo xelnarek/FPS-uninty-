@@ -36,10 +36,10 @@ class PipelineTests(unittest.TestCase):
         finally: p.write_bytes(original)
     def test_real_pack(self):
         records=self.verify()
-        self.assertEqual(len(records),25)
-        self.assertEqual(sum(len(x["images"]) for x,_ in records),75)
-        self.assertEqual(sum(x["triangles"] for x,_ in records if x["name"] not in {"SM_EmberCenser","SM_VoidGrimoire"}),209728)
-        self.assertEqual(sum(x["triangles"] for x,_ in records),232024)
+        self.assertEqual(len(records),28)
+        self.assertEqual(sum(len(x["images"]) for x,_ in records),84)
+        self.assertEqual(sum(x["triangles"] for x,_ in records if x["name"] not in {"SM_EmberCenser","SM_VoidGrimoire","SM_CentipedeHead","SM_CentipedeSegment","SM_NightmareColossus"}),204436)
+        self.assertEqual(sum(x["triangles"] for x,_ in records),258484)
         self.assertEqual(next(x["triangles"] for x,_ in records if x["name"]=="SM_Knight"),12344)
         names={x["name"]:{i["role"] for i in x["images"]} for x,_ in records}
         for name in ("SM_EmberCenser","SM_VoidGrimoire"):
@@ -47,6 +47,18 @@ class PipelineTests(unittest.TestCase):
     def test_new_relic_corruption(self):
         self.rejected_bytes("SM_EmberCenser/SM_EmberCenser.bin")
         self.rejected_bytes("SM_VoidGrimoire/emission.png")
+    def test_segmented_nightmare_pack(self):
+        records={e["name"]:e for e,_ in self.verify()}
+        for name,v,t,center,extent in (
+            ("SM_CentipedeHead",3408,5392,(0,0,0),(40,40,32)),
+            ("SM_CentipedeSegment",1505,2384,(0,0,0),(38,35,26)),
+            ("SM_NightmareColossus",14793,23976,(0,0,200),(94,94,200))):
+            record=records[name]
+            self.assertEqual((record["vertices"],record["triangles"]),(v,t))
+            self.assertEqual([x["role"] for x in record["images"]],["base","normal","orm"])
+            check_ue_cm_bounds(record,center,extent)
+            self.rejected_bytes(name+"/"+name+".bin")
+            self.rejected_bytes(name+"/orm.png")
     def test_duplicate_manifest_id(self):
         self.rejected_json("manifest.json",lambda x:x.__setitem__(1,x[0]),"duplicate mesh ID")
     def test_stale_manifest_image(self):
@@ -92,6 +104,13 @@ class PipelineTests(unittest.TestCase):
         self.rejected_bytes("SM_BellPriest/SM_BellPriest.bin")
         self.rejected_bytes("SM_Shatterling/normal.png")
         self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_BellPriest").__setitem__("sourceSha","bad"),"stale manifest field sourceSha")
+    def test_nightmare_threats_source_contract(self):
+        records={e["name"]:e for e,_ in self.verify()}
+        for name,v,t in (("SM_Maw",6827,10856),("SM_Oracle",8330,13840)):
+            self.assertEqual((records[name]["vertices"],records[name]["triangles"]),(v,t))
+            self.assertEqual([x["role"] for x in records[name]["images"]],["base","normal","orm","emission"])
+            self.rejected_bytes(name+"/"+name+".bin")
+            self.rejected_bytes(name+"/emission.png")
     def test_last_focus_contract(self):
         for name,v,t in (("SM_Lance",7643,12744),("SM_DarkCrossbow",7276,12140)):
             records={e["name"]:e for e,_ in self.verify()}

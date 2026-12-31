@@ -512,19 +512,19 @@
   {
     "name": "SM_Maw",
     "file": "SM_Maw/SM_Maw.gltf",
-    "vertices": 8647,
-    "triangles": 14352,
-    "sourceSha": "4edb7d4a7d3fc7dcb1f80b7a9418b5b1c660d697cb4d67b329449ef5c31f79c4",
-    "reordered": 14352,
+    "vertices": 6827,
+    "triangles": 10856,
+    "sourceSha": "233eca5e10d52c8929c192b97cd70cbae59926ea46685d5b56584b981bbf573a",
+    "reordered": 10856,
     "degenerate": 0,
-    "bufferSha": "2b120a0433b94f9ddc91170396ffde49e4648ecb43e48500fc0546fbb1e6b83b",
+    "bufferSha": "1a78046236ea6d84bda3c6017fd92f7921b49151d76d3e3b1e9e94b4d16ca8a7",
     "images": [
       {
         "role": "base",
         "filename": "base.jpg",
         "source": "UnrealPrototype/SourceAssets/OrganicThreats/MawAlbedo.jpg",
-        "sourceSha": "2bcb3d71ea0e03cd6fcb82dfb8b2b99d8da440bccc23ca795fcca27d2c7c52f7",
-        "sha": "2bcb3d71ea0e03cd6fcb82dfb8b2b99d8da440bccc23ca795fcca27d2c7c52f7"
+        "sourceSha": "6a9b60958ced5972fb13ab6514178e3f9ccaf6f093ec0bb83c8a1dcb502cda70",
+        "sha": "6a9b60958ced5972fb13ab6514178e3f9ccaf6f093ec0bb83c8a1dcb502cda70"
       },
       {
         "role": "normal",
@@ -537,8 +537,8 @@
         "role": "orm",
         "filename": "orm.png",
         "source": "UnrealPrototype/SourceAssets/OrganicThreats/MawPacked.png",
-        "sourceSha": "714cc614b400d9c4f8b63fbfe5098d303e6771bcccb80df171c7d552d831d199",
-        "sha": "c3fde55041dab4506bdee5b8b05a1f33992c82f5aeeea5866de44973a00fae84",
+        "sourceSha": "ff60bd85b2c4ed1ac235be931e9037ca9d21761176719a220f2e0b6fa59c7ad3",
+        "sha": "1d238e146038af290830245440c4a861bb9968e9e8165d20bab893be35bce98a",
         "width": 512,
         "height": 512,
         "channels": "R=AO,G=255-smoothness,B=metal"
@@ -547,8 +547,8 @@
         "role": "emission",
         "filename": "emission.png",
         "source": "UnrealPrototype/SourceAssets/OrganicThreats/MawEmission.png",
-        "sourceSha": "99b981842609629c2c80537eff7cb3c9374962b7ca11323e62dd14448a0d9fee",
-        "sha": "99b981842609629c2c80537eff7cb3c9374962b7ca11323e62dd14448a0d9fee"
+        "sourceSha": "c3c21e6acfa557e946ef2a0776ad1958689ba35430ef6ee78ec09cd1aa7215c5",
+        "sha": "c3c21e6acfa557e946ef2a0776ad1958689ba35430ef6ee78ec09cd1aa7215c5"
       }
     ],
     "bounds": [
@@ -569,19 +569,19 @@
   {
     "name": "SM_Oracle",
     "file": "SM_Oracle/SM_Oracle.gltf",
-    "vertices": 9229,
-    "triangles": 15636,
-    "sourceSha": "cb28d0719d0248fa8b969ff8f3404fc20ac33929d40e09f06d3b51f1a2ccca83",
-    "reordered": 15636,
+    "vertices": 8330,
+    "triangles": 13840,
+    "sourceSha": "0d4ae977c9220312ad6baa49de442bdb270d8d722b8f4b4a88a2b1a67cdb410c",
+    "reordered": 13840,
     "degenerate": 0,
-    "bufferSha": "2b734cec830340f421dd2783a1d7b1ea2b5a8c93b3daa7fbd512205dabdd6065",
+    "bufferSha": "230f837060354e8d7642f09de20f0b43038e8ac67e4158916ba2c935b4f819ee",
     "images": [
       {
         "role": "base",
         "filename": "base.jpg",
         "source": "UnrealPrototype/SourceAssets/OrganicThreats/OracleAlbedo.jpg",
-        "sourceSha": "f5fa36b6fbe4ffd31252f358997482c0a8ad6362c78a899bd4736c068c3bcb7a",
-        "sha": "f5fa36b6fbe4ffd31252f358997482c0a8ad6362c78a899bd4736c068c3bcb7a"
+        "sourceSha": "3dc22d3d7472672cbaf32803825c00f76b832e8afdf8fd819c0d2f9501b435e2",
+        "sha": "3dc22d3d7472672cbaf32803825c00f76b832e8afdf8fd819c0d2f9501b435e2"
       },
       {
         "role": "normal",
@@ -594,8 +594,8 @@
         "role": "orm",
         "filename": "orm.png",
         "source": "UnrealPrototype/SourceAssets/OrganicThreats/OraclePacked.png",
-        "sourceSha": "714cc614b400d9c4f8b63fbfe5098d303e6771bcccb80df171c7d552d831d199",
-        "sha": "c3fde55041dab4506bdee5b8b05a1f33992c82f5aeeea5866de44973a00fae84",
+        "sourceSha": "ff60bd85b2c4ed1ac235be931e9037ca9d21761176719a220f2e0b6fa59c7ad3",
+        "sha": "1d238e146038af290830245440c4a861bb9968e9e8165d20bab893be35bce98a",
         "width": 512,
         "height": 512,
         "channels": "R=AO,G=255-smoothness,B=metal"
@@ -604,8 +604,8 @@
         "role": "emission",
         "filename": "emission.png",
         "source": "UnrealPrototype/SourceAssets/OrganicThreats/OracleEmission.png",
-        "sourceSha": "35e9b5aa05c37eaf57242fb86ae0a04d296ce173b3ec8ce95de4941bfbe829fd",
-        "sha": "35e9b5aa05c37eaf57242fb86ae0a04d296ce173b3ec8ce95de4941bfbe829fd"
+        "sourceSha": "c3c21e6acfa557e946ef2a0776ad1958689ba35430ef6ee78ec09cd1aa7215c5",
+        "sha": "c3c21e6acfa557e946ef2a0776ad1958689ba35430ef6ee78ec09cd1aa7215c5"
       }
     ],
     "bounds": [
@@ -1236,6 +1236,156 @@
       [
         -0.31522101163864136,
         0.2949792146682739
+      ]
+    ]
+  },
+  {
+    "name": "SM_CentipedeHead",
+    "file": "SM_CentipedeHead/SM_CentipedeHead.gltf",
+    "vertices": 3408,
+    "triangles": 5392,
+    "sourceSha": "1e7c17cc0f418dee887ca2048dd765100b0ce4f4b4b36131d62e3bef149de789",
+    "reordered": 5392,
+    "degenerate": 0,
+    "bufferSha": "516632975bbf255ff0baf7a97896d66abaa77de3f9575b1f41fa82382f7a922c",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/SegmentedNightmares/NightmareAlbedo.jpg",
+        "sourceSha": "b02e7065efb9c7c2ef17105827aaa5d6d6083f62f50ec48651e538c0d390f6ee",
+        "sha": "b02e7065efb9c7c2ef17105827aaa5d6d6083f62f50ec48651e538c0d390f6ee"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/SegmentedNightmares/NightmareNormal.png",
+        "sourceSha": "1a207ba125ec7a882a6db845213481abb4c42ce702bc93d8044f6d15267247d2",
+        "sha": "1a207ba125ec7a882a6db845213481abb4c42ce702bc93d8044f6d15267247d2"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/SegmentedNightmares/NightmarePacked.png",
+        "sourceSha": "c87086df21aae6cfb08bbe83581bea9d89a7b8da5103dfdbde6c692e6ed31e21",
+        "sha": "1026503e0b90c367f87e070794acb7aac361680a39b651ddc957fa3ccb4e4730",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.4000000059604645,
+        0.4000000059604645
+      ],
+      [
+        -0.3199999928474426,
+        0.3199999928474426
+      ],
+      [
+        -0.4000000059604645,
+        0.4000000059604645
+      ]
+    ]
+  },
+  {
+    "name": "SM_CentipedeSegment",
+    "file": "SM_CentipedeSegment/SM_CentipedeSegment.gltf",
+    "vertices": 1505,
+    "triangles": 2384,
+    "sourceSha": "f4ee36e37bb22b428110556180d2e5d523ff9235ba8b4ea6f1ad12c1d703932b",
+    "reordered": 2384,
+    "degenerate": 0,
+    "bufferSha": "f082752a016a7256671334a5210c7b08d6e618fdd7d1c402d88ebeb3ae6d7f1d",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/SegmentedNightmares/NightmareAlbedo.jpg",
+        "sourceSha": "b02e7065efb9c7c2ef17105827aaa5d6d6083f62f50ec48651e538c0d390f6ee",
+        "sha": "b02e7065efb9c7c2ef17105827aaa5d6d6083f62f50ec48651e538c0d390f6ee"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/SegmentedNightmares/NightmareNormal.png",
+        "sourceSha": "1a207ba125ec7a882a6db845213481abb4c42ce702bc93d8044f6d15267247d2",
+        "sha": "1a207ba125ec7a882a6db845213481abb4c42ce702bc93d8044f6d15267247d2"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/SegmentedNightmares/NightmarePacked.png",
+        "sourceSha": "c87086df21aae6cfb08bbe83581bea9d89a7b8da5103dfdbde6c692e6ed31e21",
+        "sha": "1026503e0b90c367f87e070794acb7aac361680a39b651ddc957fa3ccb4e4730",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.3499999940395355,
+        0.3499999940395355
+      ],
+      [
+        -0.25999999046325684,
+        0.25999999046325684
+      ],
+      [
+        -0.3799999952316284,
+        0.3799999952316284
+      ]
+    ]
+  },
+  {
+    "name": "SM_NightmareColossus",
+    "file": "SM_NightmareColossus/SM_NightmareColossus.gltf",
+    "vertices": 14793,
+    "triangles": 23976,
+    "sourceSha": "a3d72278deecf8e04b358a510c898c5058b019b9f307a7ada84a06aac8c76a01",
+    "reordered": 23976,
+    "degenerate": 0,
+    "bufferSha": "d0a53818ea599a5b66ea9cda66447273286bcc3cdfc25a8d5c8bc2380afa0d4a",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/SegmentedNightmares/NightmareAlbedo.jpg",
+        "sourceSha": "b02e7065efb9c7c2ef17105827aaa5d6d6083f62f50ec48651e538c0d390f6ee",
+        "sha": "b02e7065efb9c7c2ef17105827aaa5d6d6083f62f50ec48651e538c0d390f6ee"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/SegmentedNightmares/NightmareNormal.png",
+        "sourceSha": "1a207ba125ec7a882a6db845213481abb4c42ce702bc93d8044f6d15267247d2",
+        "sha": "1a207ba125ec7a882a6db845213481abb4c42ce702bc93d8044f6d15267247d2"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/SegmentedNightmares/NightmarePacked.png",
+        "sourceSha": "c87086df21aae6cfb08bbe83581bea9d89a7b8da5103dfdbde6c692e6ed31e21",
+        "sha": "1026503e0b90c367f87e070794acb7aac361680a39b651ddc957fa3ccb4e4730",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.9399999976158142,
+        0.9399999976158142
+      ],
+      [
+        0,
+        4
+      ],
+      [
+        -0.9399999976158142,
+        0.9399999976158142
       ]
     ]
   }

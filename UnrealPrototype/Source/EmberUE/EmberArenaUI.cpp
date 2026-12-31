@@ -63,8 +63,8 @@ VideoOptions FindVideoOptions(UGameUserSettings* Settings){
     Result.Window.Add(WindowLimit,WindowLimit);
     return Result;
 }
-const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek"),TEXT("Golem Żaru"),TEXT("Widmo Popiołu")};
-static_assert(sizeof(Threats)/sizeof(Threats[0])==EmberEnemyRules::VariantCount,"Missing death threat label");
+const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek"),TEXT("Golem Żaru"),TEXT("Widmo Popiołu"),TEXT("Stonoga Otchłani"),TEXT("Koloss Koszmaru")};
+static_assert(sizeof(Threats)/sizeof(Threats[0])==EmberEnemyRules::TotalVariantCount,"Missing death threat label");
 const TCHAR* Callings[]={TEXT("STRAŻNIK DZWONU"),TEXT("WIDZĄCA"),TEXT("POWRACAJĄCY"),TEXT("JOANNA Z RODU DARK")};
 const TCHAR* Gifts[]={TEXT("DANINA KRWI"),TEXT("GORĄCZKA"),TEXT("SKÓRA KATEDRY"),
     TEXT("ZĄB GŁĘBIN"),TEXT("KROK W CIENIU"),TEXT("CISZA")};
@@ -328,11 +328,11 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
     if(Before==EmberFlow::Screen::Main&&(Command==EmberFlow::Command::Start||Command==EmberFlow::Command::StartRitual))bRitual=Command==EmberFlow::Command::StartRitual;
     if(Before==EmberFlow::Screen::RitualUrn){
         if(Command==EmberFlow::Command::Choose)ChooseRitual(Runner,Pick);
-        else if(Command==EmberFlow::Command::Escape){Ritual.Fail();DiscardBookRun();ResetBellEye();ResetRitualMind();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
+        else if(Command==EmberFlow::Command::Escape){Ritual.Fail();PactHunt.Reset();DiscardBookRun();ResetBellEye();ResetRitualMind();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
         return;
     }
     if(Before==EmberFlow::Screen::RitualCleared){
-        if(Command==EmberFlow::Command::EnterEndless&&Ritual.BeginEndless()){Flow.Page=EmberFlow::Screen::Running;Flow.Selected=0;ApplyFlowInput(Runner);}
+        if(Command==EmberFlow::Command::EnterEndless&&Ritual.BeginEndless()){PactHunt.Reset();Flow.Page=EmberFlow::Screen::Running;Flow.Selected=0;ApplyFlowInput(Runner);}
         else if(Command==EmberFlow::Command::Finish||Command==EmberFlow::Command::Escape){ResetBellEye();ResetRitualMind();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
         return;
     }
@@ -372,13 +372,18 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
             const bool Accepted=Runner->Trial.Choose(Pick);
             Runner->WeaponMastery.Credit(Runner->Armament,Gift,Accepted);
             Runner->Health+=Runner->Trial.MaxHP()-MaxBefore;
+            // Credits can accrue while a draft is pending; never discard the
+            // remaining Echo or recursively invoke menu handlers.
+            if(Accepted&&bRitual&&Runner->Trial.OpenPendingDraft(EmberEclipse::Mix(RitualSeed^uint32(Runner->Trial.Level)*0x85ebca6bu))){
+                Flow.Page=EmberFlow::Screen::Draft;Flow.Selected=0;
+            }
             break;
         }
         case EmberFlow::Effect::ResetRun:
             if(Before==EmberFlow::Screen::Calling)Runner->Trial.Role=EmberRun::Calling(Pick);
             ResetArenaRun(Runner);BeginBookRun();break;
         case EmberFlow::Effect::ResetMenu:bRitual=false;DiscardBookRun();ResetArenaRun(Runner);break;
-        case EmberFlow::Effect::RecordResult:if(bRitual){Ritual.Fail();if(Runner->Health<=0.f&&Runner->bFallen)BankBookRun();else if(BookRunId)DiscardBookRun();ResetBellEye();ResetRitualMind();}else Best.Record(Age,Runner->Kills);break;
+        case EmberFlow::Effect::RecordResult:if(bRitual){Ritual.Fail();PactHunt.Reset();if(Runner->Health<=0.f&&Runner->bFallen)BankBookRun();else if(BookRunId)DiscardBookRun();ResetBellEye();ResetRitualMind();}else Best.Record(Age,Runner->Kills);break;
         case EmberFlow::Effect::Quit:UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return;
         case EmberFlow::Effect::Sensitivity:Sensitivity=EmberFlow::CycleValue(Sensitivity,EmberFlow::Sensitivities,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
         case EmberFlow::Effect::Fov:CameraFov=EmberFlow::CycleValue(CameraFov,EmberFlow::Fovs,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
@@ -435,8 +440,8 @@ FString AEmberArenaMode::MenuLabel(EmberFlow::Command Command,int32 Index)const
         case EmberFlow::Command::Finish:return TEXT("ZAKOŃCZ RYTUAŁ");
         case EmberFlow::Command::Choose:
             if(Flow.Page==EmberFlow::Screen::RitualUrn){
-                const TCHAR* Pacts[]={TEXT("KRWAWY DŁUG / +1 REGENERACJA / -10% PŻ"),TEXT("POPIÓŁ / +1 TEMPO / +20 OBŁĘD"),TEXT("PUSTA TARCZA / +1 OCHRONA / +20 OBŁĘD"),TEXT("OKO GROBU / +1 MOC / -15% PŻ"),TEXT("CICHY DZWON / +1 UNIK / +15 OBŁĘD"),TEXT("ZIMNY ŻAR / +1 POCZYTALNOŚĆ / -15% PŻ, -20 OBŁĘD")};
-                const int32 Id=int32(Ritual.Offer()[FMath::Clamp(Index,0,2)]);return Id<6?Pacts[Id]:TEXT("");
+                using K=EmberEclipse::PactKind;
+                switch(EmberEclipse::Kind(PactOffer(Index))){case K::Blood:return TEXT("KRWAWA PRZYSIĘGA");case K::Cinder:return TEXT("CZARNY ŻAR");case K::Hunt:return TEXT("DZWON ŁOWCY");default:return TEXT("");}
             }
             if(Flow.Page==EmberFlow::Screen::Calling)return Callings[Index];
             if(FlowRunner.IsValid())return Gifts[int(FlowRunner->Trial.Choices[Index])];
@@ -584,6 +589,7 @@ void AEmberArenaHud::DrawHUD()
             const FString Label=!BellText.IsEmpty()?BellText:!MindText.IsEmpty()?MindText:FString::Printf(TEXT("%s | DZWON(Q) %d/2"),*RitualText,G->BellChargeCount());
             HudLabel(Label,RitualGoalPanel,.83f,Urgent?Red:Ice,true);
         }
+        const FString PactText=G->PactNotice();if(!PactText.IsEmpty())HudLabel(PactText,PactPanel,.73f,Gold,true);
         if(R->HitMarker>0){
             for(int32 I=0;I<4;++I){
                 const float X=I%2?1.f:-1.f,Y=I<2?1.f:-1.f;
@@ -722,6 +728,53 @@ void AEmberArenaHud::DrawHUD()
         return;
     }
     DrawRect(FLinearColor(.012f,.01f,.018f,.62f),0,0,float(Canvas->SizeX),float(Canvas->SizeY));
+    if(Flow.Page==EmberFlow::Screen::RitualUrn){
+        using namespace EmberCardUI;using K=EmberEclipse::PactKind;
+        const bool Final=G->IsFinalUrn();
+        Center(Final?LOCTEXT("FinalUrn","OSTATNI DAR ZAĆMIENIA").ToString():LOCTEXT("PactHeading","URNA · WYBIERZ PAKT").ToString(),{80,38,800,55},1.95f,Ivory,Large);
+        Center(Final?LOCTEXT("FinalUrnSubtitle","Tylko trwały dar tej próby, bez nowego ryzyka dla Endless").ToString():
+            FString::Printf(TEXT("ETAP %d/5 · DAR DO KOŃCA PRÓBY, WARUNKI TYLKO NASTĘPNEGO ETAPU"),G->PactNextStage()),{80,95,800,34},.98f,Ice);
+        for(int32 I=0;I<3;++I){
+            const auto Box=EmberFlow::MenuRect(Flow.Page,I);const PactLayout L(Box);const bool Active=Flow.Selected==I;
+            const auto Risk=G->PactOffer(I);const auto Gift=EmberRitualBridge::Effect(Risk).Gift;
+            if(Gift==EmberRun::Gift::Count)continue;
+            Frame(Box,Active);
+            Center(G->MenuLabel(EmberFlow::Command::Choose,I),L.Name,1.14f,Active?Ivory:Gold);
+            Center(FString::Printf(TEXT("%s  %d → %d"),Gifts[int32(Gift)],Trial.Rank(Gift),Trial.Rank(Gift)+1),L.Gift,.87f,Ice);
+            const FText GiftEffects[]={LOCTEXT("PactGiftBlood","+1 PŻ PO ZABÓJSTWIE"),LOCTEXT("PactGiftHaste","KRÓTSZY ODSTĘP STRZAŁÓW"),
+                LOCTEXT("PactGiftWard","+18 MAKS. I OBECNYCH PŻ"),LOCTEXT("PactGiftTalon","+0,2 BAZOWEJ MOCY"),
+                LOCTEXT("PactGiftStep","KRÓTSZE ODNOWIENIE UNIKU"),LOCTEXT("PactGiftSanity","OBŁĘD 0 · KOJENIE +3/ZAB.")};
+            static_assert(sizeof(GiftEffects)/sizeof(GiftEffects[0])==EmberRun::GiftCount);
+            Center(GiftEffects[int32(Gift)].ToString(),L.Rank,.79f,Ivory);
+            Rule(Box.X+14,Box.Y+101,Box.W-28,Gold);
+            if(Final){
+                Center(LOCTEXT("FinalGainTag","NAGRODA").ToString(),L.GainTag,.76f,Ice);
+                Center(LOCTEXT("FinalGain","Dar działa także w Endless").ToString(),L.Gain,.94f,Ivory);
+                Center(LOCTEXT("FinalRiskTag","KONIEC RYTUAŁU").ToString(),L.RiskTag,.76f,Muted);
+                Center(LOCTEXT("FinalRisk","BEZ DODATKOWEGO RYZYKA").ToString(),L.Risk,.88f,Ice);
+            }else{
+                Center(LOCTEXT("StageGainTag","ZYSK NASTĘPNEGO ETAPU").ToString(),L.GainTag,.76f,Ice);
+                Center(LOCTEXT("StageRiskTag","CENA NASTĘPNEGO ETAPU").ToString(),L.RiskTag,.76f,Gold);
+                switch(EmberEclipse::Kind(Risk)){
+                    case K::Blood:
+                        Center(LOCTEXT("PactBloodGain","+3 PŻ ZA ZABÓJSTWO").ToString(),L.Gain,.98f,Ivory);
+                        Center(LOCTEXT("PactBloodRisk","OBRAŻENIA OD WROGÓW +20%").ToString(),L.Risk,.88f,Red);break;
+                    case K::Cinder:
+                        Center(LOCTEXT("PactCinderGain","MOC +20% POZA APOTEOZĄ").ToString(),L.Gain,.98f,Ivory);
+                        Center(LOCTEXT("PactCinderRisk","ODZYSK POCZYTALNOŚCI").ToString(),L.Risk,.88f,Red);
+                        Center(LOCTEXT("PactCinderRisk2","W ŚWIETLE −40%").ToString(),L.Risk2,.88f,Red);break;
+                    case K::Hunt:
+                        Center(LOCTEXT("PactHuntGain","1 ŁAD. Q / 4 ZAB. DO 6 M").ToString(),L.Gain,.96f,Ivory);
+                        Center(LOCTEXT("PactHuntRisk","PIECZĘCIE NIE ŁADUJĄ Q").ToString(),L.Risk,.88f,Red);
+                        Center(LOCTEXT("PactHuntRisk2","OBRAŻENIA OD WROGÓW +10%").ToString(),L.Risk2,.88f,Red);break;
+                    default:break;
+                }
+            }
+            Center(Active?LOCTEXT("PactAccept","ENTER / ZAPIECZĘTUJ").ToString():LOCTEXT("PactSelect","WYBIERZ").ToString(),L.Action,.88f,Active?Ivory:Muted);
+        }
+        Center(LOCTEXT("PactInput","MYSZ  /  STRZAŁKI  /  ENTER  /  ESC PORZUĆ RYTUAŁ").ToString(),{120,449,720,34},.88f,Ice);
+        return;
+    }
     if(Flow.Page==EmberFlow::Screen::Talents){
         const TCHAR* Names[]={TEXT("KREW"),TEXT("OTCHŁAŃ"),TEXT("CIEŃ")};
         const TCHAR* Nodes[][3]={
@@ -913,7 +966,7 @@ void AEmberArenaHud::DrawHUD()
     }else{
         Text(FString::Printf(TEXT("CZAS %.1f s   /   FALA %d"),G->Age,G->Wave),510,358,1.0f,Ivory,394);
         Text(FString::Printf(TEXT("POKONANI %d   /   ŻYCIE %.0f"),R->Kills,R->Health),510,391,.95f,Ice,394);
-        if(Flow.Page==EmberFlow::Screen::Results&&R->LastThreat>=0&&R->LastThreat<EmberEnemyRules::VariantCount)
+        if(Flow.Page==EmberFlow::Screen::Results&&R->LastThreat>=0&&R->LastThreat<EmberEnemyRules::TotalVariantCount)
             Text(FString::Printf(TEXT("Ostatni cios   /   %s   −%.1f PŻ"),Threats[R->LastThreat],R->LastDamage),510,424,.92f,Red,394);
         else if(G->IsRitual())Text(G->RitualNotice(),510,424,.83f,Muted,394);
         else Text(FString::Printf(TEXT("REKORD SESJI %.1f s   /   %d POKONANYCH"),G->GetBest().Seconds,G->GetBest().Kills),510,424,.83f,Muted,394);

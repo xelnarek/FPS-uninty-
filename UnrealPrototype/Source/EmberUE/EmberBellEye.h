@@ -39,6 +39,8 @@ public:
    if(Stored<MaxCharges)++Stored;
    return true;
  }
+ // Caller must have consumed the authoritative HuntCharge event. No overflow or deferred charge.
+ bool CreditHunt(){if(Stored>=MaxCharges)return false;++Stored;return true;}
  bool CanRing(bool live)const{return live&&Stored>0&&CurrentPhase==Phase::Idle;}
  bool Ring(bool live,bool zoneVerified){if(!CanRing(live)||!zoneVerified)return false;--Stored;CurrentPhase=Phase::Eye;Left=EyeSeconds;Fill=0;return true;}
  void Tick(double dt,bool live,bool inside){

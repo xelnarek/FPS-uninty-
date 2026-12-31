@@ -135,7 +135,7 @@ struct Viewport{
 };
 constexpr Rect MenuRect(Screen P,int Index){
     if(P==Screen::Calling)return {26.f+Index*230.f,148.f,218.f,265.f};
-    if(P==Screen::Talents||P==Screen::Draft)return {54.f+Index*292.f,148.f,268.f,265.f};
+    if(P==Screen::Talents||P==Screen::Draft||P==Screen::RitualUrn)return {54.f+Index*292.f,148.f,268.f,265.f};
     if(P==Screen::Main)return {68.f,232.f+Index*49.f,310.f,42.f};
     if(P==Screen::Settings){if(Index==11||Index==12)return {510.f,141.f+(Index-11)*35.f,394.f,29.f};return {56.f,139.f+(Index==13?11:Index)*27.f,368.f,25.f};}
     return {56.f,178.f+Index*56.f,368.f,48.f};

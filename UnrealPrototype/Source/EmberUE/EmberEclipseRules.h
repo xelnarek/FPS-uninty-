@@ -13,6 +13,15 @@ enum class Gate { None,Miniboss,Boss };
 enum class Phase { Active,AwaitGate,Urn,Cleared,Endless,Failed };
 enum class Event { Kill,Seal,Miniboss,Boss };
 enum class Risk { BloodDebt,AshHaste,HollowWard,GraveSight,SilentBell,ColdEmber,Count };
+enum class PactKind { None,Blood,Cinder,Hunt };
+constexpr PactKind Kind(Risk R){
+    switch(R){
+        case Risk::BloodDebt:case Risk::GraveSight:return PactKind::Blood;
+        case Risk::AshHaste:case Risk::ColdEmber:return PactKind::Cinder;
+        case Risk::HollowWard:case Risk::SilentBell:return PactKind::Hunt;
+        default:return PactKind::None;
+    }
+}
 struct StageGoal{int Seconds,Kills,Seals;Gate GateKind;};
 // Minimum active-play gates sum to 960 s (16 min). Gate fights and player
 // deliberation may extend the run; no auto-completion or forced timeouts.
@@ -38,8 +47,12 @@ inline std::optional<std::int64_t> PDThreshold(int level){
 constexpr std::uint32_t Mix(std::uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
 using RiskOffer=std::array<Risk,3>;
 constexpr RiskOffer Risks(std::uint32_t seed,int stage){
-    std::array<Risk,6> pool{{Risk::BloodDebt,Risk::AshHaste,Risk::HollowWard,Risk::GraveSight,Risk::SilentBell,Risk::ColdEmber}};
-    RiskOffer result{};std::uint32_t state=Mix(seed^ (0x9e3779b9u*std::uint32_t(stage)));
+    // One variant of each tactical family, then shuffle the three positions.
+    std::uint32_t state=Mix(seed^(0x9e3779b9u*std::uint32_t(stage)));
+    RiskOffer pool{{(state&1u)?Risk::BloodDebt:Risk::GraveSight,
+                    (state&2u)?Risk::AshHaste:Risk::ColdEmber,
+                    (state&4u)?Risk::HollowWard:Risk::SilentBell}};
+    RiskOffer result{};
     for(int i=0;i<3;++i){state=Mix(state+0x9e3779b9u);const int pick=i+int(state%std::uint32_t(pool.size()-i));result[i]=pool[pick];pool[pick]=pool[i];}
     return result;
 }
@@ -89,6 +102,9 @@ public:
     }
     RiskOffer Offer()const{return Status==Phase::Urn?Risks(Seed,Current):RiskOffer{{Risk::Count,Risk::Count,Risk::Count}};}
     Risk Selected(int stage)const{return stage>=1&&stage<=StageCount?Selections[stage-1]:Risk::Count;}
+    // The chosen pact acts on the following stage only (including its gate), not
+    // in the urn, final result or Endless. Stage one has no predecessor.
+    Risk ActiveRisk()const{return Current>1&&(Status==Phase::Active||Status==Phase::AwaitGate)?Selected(Current-1):Risk::Count;}
     // Exactly one choice per completed stage, including the final urn. Selection
     // is data for the future runtime, not a fictional active perk application.
     bool ChooseUrn(int index){

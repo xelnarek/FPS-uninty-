@@ -1,10 +1,10 @@
 {
   "Maw": {
-    "vertices": 8647,
-    "triangles": 14352,
-    "closed_edges": 21528,
-    "components": 39,
-    "volume": 0.262501,
+    "vertices": 6827,
+    "triangles": 10856,
+    "closed_edges": 16284,
+    "components": 40,
+    "volume": 0.194071,
     "unityBounds": [
       [
         -0.54,
@@ -19,14 +19,14 @@
         0.3671
       ]
     ],
-    "sha256": "4edb7d4a7d3fc7dcb1f80b7a9418b5b1c660d697cb4d67b329449ef5c31f79c4"
+    "sha256": "233eca5e10d52c8929c192b97cd70cbae59926ea46685d5b56584b981bbf573a"
   },
   "Oracle": {
-    "vertices": 9229,
-    "triangles": 15636,
-    "closed_edges": 23454,
-    "components": 29,
-    "volume": 1.012289,
+    "vertices": 8330,
+    "triangles": 13840,
+    "closed_edges": 20760,
+    "components": 33,
+    "volume": 0.771273,
     "unityBounds": [
       [
         -0.95,
@@ -41,6 +41,6 @@
         0.6139
       ]
     ],
-    "sha256": "cb28d0719d0248fa8b969ff8f3404fc20ac33929d40e09f06d3b51f1a2ccca83"
+    "sha256": "0d4ae977c9220312ad6baa49de442bdb270d8d722b8f4b4a88a2b1a67cdb410c"
   }
 }

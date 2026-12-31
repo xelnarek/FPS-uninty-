@@ -69,17 +69,20 @@ def install():
         # freshly imported mesh. Persist the usage permutation for each of the
         # three project-owned Eye materials without enabling Nanite on any mesh.
         usage=unreal.MaterialUsage.MATUSAGE_NANITE
-        if not editing.has_material_usage(material,usage):
-            if isinstance(material,unreal.MaterialInstanceConstant):
-                editing.set_material_usage_override(material,usage,True,True)
-                editing.update_material_instance(material)
-            elif isinstance(material,unreal.Material):
-                editing.set_base_material_usage(material,usage,True)
-                editing.recompile_material(material)
-            else:
-                raise RuntimeError("ObserverEye unsupported material class "+name)
-            if not library.save_loaded_asset(material,False):
-                raise RuntimeError("ObserverEye Nanite material usage save failed "+name)
+        # An inherited usage flag can appear true before the newly imported
+        # instance itself has a persistent override. Require the actual override.
+        if isinstance(material,unreal.MaterialInstanceConstant):
+            editing.set_material_usage_override(material,usage,True,True)
+            editing.update_material_instance(material)
+            if not editing.has_material_usage_override(material,usage):
+                raise RuntimeError("ObserverEye missing persistent Nanite override "+name)
+        elif isinstance(material,unreal.Material):
+            editing.set_base_material_usage(material,usage,True)
+            editing.recompile_material(material)
+        else:
+            raise RuntimeError("ObserverEye unsupported material class "+name)
+        if not library.save_loaded_asset(material,False):
+            raise RuntimeError("ObserverEye Nanite material usage save failed "+name)
         if not editing.has_material_usage(material,usage):
             raise RuntimeError("ObserverEye missing Nanite shader permutation "+name)
         base=material.get_base_material()
