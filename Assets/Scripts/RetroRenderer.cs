@@ -56,7 +56,7 @@ namespace EmberArena
         static readonly int OpenArenaId=Shader.PropertyToID("_OpenArena"), OpenShadowGradeId=Shader.PropertyToID("_OpenShadowGrade");
         static readonly int SkyMotionId=Shader.PropertyToID("_SkyMotion"),SkyDetailId=Shader.PropertyToID("_SkyDetail");
         int lastSkyMotion=-1;
-        bool IsOpen=>game&&game.Presentation&&game.Presentation.OpenActive;
+        bool IsOpen=>game&&game.Presentation&&game.Presentation.OpenActive;bool IsSunken=>game&&game.Presentation&&game.Presentation.SunkenActive;
         Material gradeMaterial;
         float heat,ambientBase=1f,fogBase=.022f;Color moodFog=new Color(.014f,.010f,.025f); Light[] arenaLights;float[] arenaIntensities; bool nightContext; public int Darkness{get;private set;}=1;public int ActiveDarkness=>nightContext?Darkness:0; static readonly int AbyssId=Shader.PropertyToID("_Abyss");
         public bool SanityEffects{get;private set;}=true;
@@ -178,29 +178,29 @@ namespace EmberArena
         public void SetNightContext(bool active){if(nightContext==active)return;nightContext=active;ApplyAtmosphere();}
         public void RefreshPresentation(){ApplyAtmosphere();}
         void ApplyAtmosphere(bool staticLights=true){
-            int mode=ActiveDarkness;bool open=IsOpen;
-            float ambient=open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
+            int mode=ActiveDarkness;bool open=IsOpen,sunken=IsSunken;
+            float ambient=sunken?(mode==0?.90f:mode==1?.62f:.30f):open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
             if(staticLights){
                 // Open arena is neutral charcoal, not a blue exterior daytime fill.
-                RenderSettings.ambientSkyColor=(open?new Color(.43f,.40f,.38f):new Color(.49f,.52f,.63f))*ambient;
-                RenderSettings.ambientEquatorColor=(open?new Color(.27f,.25f,.24f):new Color(.30f,.32f,.40f))*ambient;
+                RenderSettings.ambientSkyColor=(sunken?new Color(.28f,.52f,.54f):open?new Color(.43f,.40f,.38f):new Color(.49f,.52f,.63f))*ambient;
+                RenderSettings.ambientEquatorColor=(sunken?new Color(.18f,.33f,.34f):open?new Color(.27f,.25f,.24f):new Color(.30f,.32f,.40f))*ambient;
                 RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f)*ambient;
             }
             RenderSettings.ambientIntensity=ambientBase*(1f-heat*.18f);
             // Same fog color reaches the sky shader, so no artificial skyline.
             if(open&&curtain&&curtain.gameObject.activeSelf)curtain.gameObject.SetActive(false);
             RenderSettings.fogMode=open?FogMode.ExponentialSquared:FogMode.Exponential;
-            RenderSettings.fogColor=open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.007f,.006f,.009f):new Color(.0035f,.003f,.005f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
-            RenderSettings.fogDensity=open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
+            RenderSettings.fogColor=sunken?(mode==0?new Color(.012f,.043f,.047f):mode==1?new Color(.006f,.020f,.024f):new Color(.003f,.010f,.013f)):open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.007f,.006f,.009f):new Color(.0035f,.003f,.005f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
+            RenderSettings.fogDensity=sunken?(mode==0?.030f:mode==1?.050f+heat*.006f:.082f+heat*.010f):open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
             if(world&&world.clearFlags==CameraClearFlags.SolidColor)world.backgroundColor=RenderSettings.fogColor;
             if(sky){
-                sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat(OpenArenaId,open?1f:0f);
+                sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat(OpenArenaId,open?1f:0f);sky.SetFloat("_SunkenCity",sunken?1f:0f);
                 sky.SetFloat(SkyDetailId,Quality==0?0:adaptive?(Quality==1?.38f:.7f):Quality==1?.6f:1f);
                 SetSkyMotion(game&&game.Player&&game.Player.ReduceMotion);
             }
             if(gradeMaterial){gradeMaterial.SetFloat(AbyssToneId,mode*.5f);gradeMaterial.SetFloat(EmberHeatId,heat);gradeMaterial.SetFloat(OpenArenaId,open?1f:0f);gradeMaterial.SetFloat(OpenShadowGradeId,open?OpenAtmosphereRules.ShadowGrade(mode):1f);}
             if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){
-                var l=arenaLights[i];float scale=l.type==LightType.Directional?(l.name=="Cold rim light"?(open?OpenAtmosphereRules.Rim(mode):VisualDepthRules.Rim(mode)):(open?OpenAtmosphereRules.Key(mode):VisualDepthRules.Key(mode))):VisualDepthRules.Beacon(mode);
+                var l=arenaLights[i];float scale=l.type==LightType.Directional?(sunken?(l.name=="Cold rim light"?(mode==0?.92f:mode==1?.66f:.38f):(mode==0?.86f:mode==1?.48f:.24f)):l.name=="Cold rim light"?(open?OpenAtmosphereRules.Rim(mode):VisualDepthRules.Rim(mode)):(open?OpenAtmosphereRules.Key(mode):VisualDepthRules.Key(mode))):VisualDepthRules.Beacon(mode);
                 l.intensity=arenaIntensities[i]*scale;
             }
         }

@@ -152,8 +152,8 @@ namespace EmberArena
     // A presentation choice only: the floor, enemy spawn rules and rankings stay identical.
     public static class OpenArenaRules
     {
-        public static int Mode(int value)=>Math.Max(0,Math.Min(1,value));
-        public static bool OpenDuringRun(int mode,bool mainMenu,bool prologue)=>Mode(mode)==1&&!mainMenu&&!prologue;
+        public static int Mode(int value)=>Math.Max(0,Math.Min(2,value));public static int Next(int value)=>(Mode(value)+1)%3;
+        public static bool OpenDuringRun(int mode,bool mainMenu,bool prologue)=>Mode(mode)>0&&!mainMenu&&!prologue;
         public static bool MarkInside(float radius,float halfWidth)=>!float.IsNaN(radius)&&!float.IsNaN(halfWidth)&&radius>=0&&halfWidth>0&&radius+halfWidth<=ArenaRules.Radius-.08f;
     }
     public static class ArenaControlRules
@@ -896,16 +896,16 @@ namespace EmberArena
     }
 
     // Run-local vitality: no regeneration after death, no carryover.
-    public enum ArenaEventKind{None,BloodSurge,RiftGravity,CrystalEcho,GemRain,Frenzy,Overcharge,Quiet,Debt,EmberHunt}
+    public enum ArenaEventKind{None,BloodSurge,RiftGravity,CrystalEcho,GemRain,Frenzy,Overcharge,Quiet,Debt,EmberHunt,BlackTide}
     public enum ArenaEventPhase{Idle,Warning,Active}
     public enum ArenaEventTransition{None,Warning,Started,Ended}
     // Absolute simulation time: pausing freezes the event; a time jump cannot skip its warning.
     public sealed class ArenaEventClock
     {
         public const float FirstWarning=32f,WarningSeconds=3f,ActiveSeconds=12f;
-        readonly ArenaEventKind[] deck={ArenaEventKind.BloodSurge,ArenaEventKind.RiftGravity,ArenaEventKind.CrystalEcho,ArenaEventKind.GemRain,ArenaEventKind.Frenzy,ArenaEventKind.Overcharge,ArenaEventKind.Quiet,ArenaEventKind.Debt,ArenaEventKind.EmberHunt};
+        readonly ArenaEventKind[] deck={ArenaEventKind.BloodSurge,ArenaEventKind.RiftGravity,ArenaEventKind.CrystalEcho,ArenaEventKind.GemRain,ArenaEventKind.Frenzy,ArenaEventKind.Overcharge,ArenaEventKind.Quiet,ArenaEventKind.Debt,ArenaEventKind.EmberHunt,ArenaEventKind.BlackTide};
         ArenaRandom rng;
-        int cursor;float now,deadline;int rainEmitted,huntKills;bool overchargeTaken;public int RainEmitted=>rainEmitted;
+        int cursor;float now,deadline;int rainEmitted,huntKills,tideHeals;bool overchargeTaken;public int RainEmitted=>rainEmitted;
         ArenaEventKind last;
         public ArenaEventKind Kind{get;private set;}
         public ArenaEventPhase Phase{get;private set;}
@@ -913,17 +913,17 @@ namespace EmberArena
         public float FireRate=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.BloodSurge?1.20f:1;
         public float Gravity=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.RiftGravity?.72f:1;
         public float MagnetBonus=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.CrystalEcho?4f:0;
-        public float EnemySpeed=>Phase==ArenaEventPhase.Active?(Kind==ArenaEventKind.Frenzy?1.15f:Kind==ArenaEventKind.EmberHunt?1.08f:Kind==ArenaEventKind.Quiet?.8f:1):1;
+        public float EnemySpeed=>Phase==ArenaEventPhase.Active?(Kind==ArenaEventKind.Frenzy?1.15f:Kind==ArenaEventKind.EmberHunt?1.08f:Kind==ArenaEventKind.BlackTide?1.12f:Kind==ArenaEventKind.Quiet?.8f:1):1;
         public float MagicScale=>Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Debt?1.25f:1;
         public int IncomingDamage(int damage)=>damage<=0?0:Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Debt?(int)Math.Min(int.MaxValue,Math.Ceiling(damage*1.15)):damage;
         public int BonusDrops(int count,bool boss)=>!boss&&Phase==ArenaEventPhase.Active&&Kind==ArenaEventKind.Frenzy?Math.Max(1,count*2):count;
         public bool HuntKill(bool boss){if(boss||Phase!=ArenaEventPhase.Active||Kind!=ArenaEventKind.EmberHunt)return false;huntKills++;return huntKills%3==0;}
-        public bool TryGemPulse(){if(Kind!=ArenaEventKind.GemRain||Phase!=ArenaEventPhase.Active||rainEmitted>=8||now<deadline-ActiveSeconds+rainEmitted*1.5f)return false;rainEmitted++;return true;}
+        public bool TideGem(bool danger){if(!danger||Phase!=ArenaEventPhase.Active||Kind!=ArenaEventKind.BlackTide||tideHeals>=3)return false;tideHeals++;return true;} public bool TryGemPulse(){if(Kind!=ArenaEventKind.GemRain||Phase!=ArenaEventPhase.Active||rainEmitted>=8||now<deadline-ActiveSeconds+rainEmitted*1.5f)return false;rainEmitted++;return true;}
         public bool TakeOvercharge(){if(Kind!=ArenaEventKind.Overcharge||Phase!=ArenaEventPhase.Active||overchargeTaken)return false;overchargeTaken=true;return true;}
         public ArenaEventClock(int seed){Reset(seed);}
         public void Reset(int seed){
-            rng=new ArenaRandom(seed);cursor=deck.Length;rainEmitted=huntKills=0;overchargeTaken=false;now=0;deadline=FirstWarning;last=Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;
-            deck[0]=ArenaEventKind.BloodSurge;deck[1]=ArenaEventKind.RiftGravity;deck[2]=ArenaEventKind.CrystalEcho;deck[3]=ArenaEventKind.GemRain;deck[4]=ArenaEventKind.Frenzy;deck[5]=ArenaEventKind.Overcharge;deck[6]=ArenaEventKind.Quiet;deck[7]=ArenaEventKind.Debt;deck[8]=ArenaEventKind.EmberHunt;
+            rng=new ArenaRandom(seed);cursor=deck.Length;rainEmitted=huntKills=tideHeals=0;overchargeTaken=false;now=0;deadline=FirstWarning;last=Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;
+            deck[0]=ArenaEventKind.BloodSurge;deck[1]=ArenaEventKind.RiftGravity;deck[2]=ArenaEventKind.CrystalEcho;deck[3]=ArenaEventKind.GemRain;deck[4]=ArenaEventKind.Frenzy;deck[5]=ArenaEventKind.Overcharge;deck[6]=ArenaEventKind.Quiet;deck[7]=ArenaEventKind.Debt;deck[8]=ArenaEventKind.EmberHunt;deck[9]=ArenaEventKind.BlackTide;
         }
         ArenaEventKind Draw(){
             if(cursor>=deck.Length){
@@ -938,7 +938,7 @@ namespace EmberArena
             now=seconds;
             if(now<deadline)return ArenaEventTransition.None;
             if(Phase==ArenaEventPhase.Idle){Kind=Draw();Phase=ArenaEventPhase.Warning;deadline=now+WarningSeconds;return ArenaEventTransition.Warning;}
-            if(Phase==ArenaEventPhase.Warning){Phase=ArenaEventPhase.Active;rainEmitted=huntKills=0;overchargeTaken=false;deadline=now+ActiveSeconds;return ArenaEventTransition.Started;}
+            if(Phase==ArenaEventPhase.Warning){Phase=ArenaEventPhase.Active;rainEmitted=huntKills=tideHeals=0;overchargeTaken=false;deadline=now+ActiveSeconds;return ArenaEventTransition.Started;}
             Kind=ArenaEventKind.None;Phase=ArenaEventPhase.Idle;deadline=now+rng.Range(25f,33f);return ArenaEventTransition.Ended;
         }
     }

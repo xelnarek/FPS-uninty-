@@ -383,16 +383,24 @@ namespace EmberArena
             if(ArenaEvents.Advance(35)!=ArenaEventTransition.Started){Debug.LogError("EMBER SMOKE FAIL: event start");Application.Quit(74);yield break;}
             hud.Tick(GameTime,CurrentRecord);if(!hud.VerifySmokeArenaEvent()){Debug.LogError("EMBER SMOKE FAIL: active event HUD");Application.Quit(75);yield break;}
 
-            for(int i=0;i<9;i++){
+            for(int i=0;i<10;i++){
                 float activeAt=35+i*55;
                 if(i>0){if(ArenaEvents.Advance(activeAt-3)!=ArenaEventTransition.Warning||ArenaEvents.Advance(activeAt)!=ArenaEventTransition.Started){Debug.LogError("EMBER SMOKE FAIL: event rotation");Application.Quit(76);yield break;}}
                 bool wired=ArenaEvents.Kind==ArenaEventKind.BloodSurge?FireRate>Relics.FireRate:ArenaEvents.Kind==ArenaEventKind.RiftGravity?ArenaEvents.Gravity<1:ArenaEvents.Kind==ArenaEventKind.CrystalEcho?ArenaEvents.MagnetBonus==4:ArenaEvents.Kind==ArenaEventKind.Frenzy?ArenaEvents.EnemySpeed>1:ArenaEvents.Kind==ArenaEventKind.Quiet?ArenaEvents.EnemySpeed==.8f:ArenaEvents.Kind==ArenaEventKind.Debt?ArenaEvents.MagicScale==1.25f&&ArenaEvents.IncomingDamage(20)==23:ArenaEvents.Kind==ArenaEventKind.EmberHunt?ArenaEvents.EnemySpeed==1.08f&&!ArenaEvents.HuntKill(false)&&!ArenaEvents.HuntKill(true)&&!ArenaEvents.HuntKill(false)&&ArenaEvents.HuntKill(false):false;
+                if(ArenaEvents.Kind==ArenaEventKind.BlackTide){
+                    int capacity=Vitality.Capacity;Vitality.Reset(capacity);Vitality.TakeHit(30);int tideHpBefore=Vitality.Hp;
+                    wired=ArenaEvents.EnemySpeed==1.12f&&!ApplyTideGem(false,Player.transform.position);
+                    for(int j=0;j<3;j++)wired&=ApplyTideGem(true,Player.transform.position);
+                    wired&=Vitality.Hp==tideHpBefore+18&&!ApplyTideGem(true,Player.transform.position);
+                    hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"85-black-tide-hud.png"));
+                    Vitality.Reset(capacity);Debug.Log("EMBER BLACK TIDE PASS: risky pickup heal, 3-reward cap and active HUD");
+                }
                 if(ArenaEvents.Kind==ArenaEventKind.GemRain||ArenaEvents.Kind==ArenaEventKind.Overcharge){int gemBefore=Pool.ActiveGems,chargeBefore=Rules.Charges;ApplyArenaEventEffects();int gemAfter=Pool.ActiveGems,chargeAfter=Rules.Charges;ApplyArenaEventEffects();wired=(gemAfter>gemBefore||chargeAfter>chargeBefore)&&Pool.ActiveGems==gemAfter&&Rules.Charges==chargeAfter;}
                 if(i==0){yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"19-event-active.png"));}
                 if(!wired||ArenaEvents.Advance(activeAt+12)!=ArenaEventTransition.Ended||FireRate!=Relics.FireRate||ArenaEvents.Gravity!=1||ArenaEvents.MagnetBonus!=0||ArenaEvents.EnemySpeed!=1||ArenaEvents.MagicScale!=1){Debug.LogError("EMBER SMOKE FAIL: event bonus expiry wired="+wired+" kind="+ArenaEvents.Kind+" index="+i);Application.Quit(77);yield break;}
             }
             ArenaEvents.Reset(Random.Seed^0x426C6F6F);hud.SetTouch(false);hud.Tick(GameTime,CurrentRecord);
-            Debug.Log("EMBER EVENTS PASS: warning, actual HUD, all nine bonus paths and expiration");
+            Debug.Log("EMBER EVENTS PASS: warning, actual HUD, all ten bonus paths and expiration");
             if(!hud.VerifySmokeFps()){Debug.LogError("EMBER SMOKE FAIL: actual FPS HUD");Application.Quit(95);yield break;}yield return new WaitForSecondsRealtime(.55f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"28-fps.png"));Pause();yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"67-editorial-pause.png"));if(!hud.VerifySmokeStats()){Debug.LogError("EMBER SMOKE FAIL: pause stats");Application.Quit(96);yield break;}yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"29-pause-stats.png"));BeginOrRestart();
             // Test real movement against the runic boundary, then acquire and track a living enemy with the mobile defaults.
             Player.SetSafeArena(true);Player.Body.enabled=false;Player.transform.position=new Vector3(MobileAssistRules.SafeRadius-.12f,.15f,0);Player.Body.enabled=true;
@@ -765,7 +773,16 @@ namespace EmberArena
             Debug.Log("EMBER IMPACT LIGHT PASS: pooled light, color, fade, low quality and reduced motion");
             Debug.Log("EMBER RELIC BURST PASS: three pooled pickup effects");
             Debug.Log("EMBER OPEN FOG PASS: all three real presets, HDR/SDR, same scene, authored relics");
-            Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}
+            ResetRun();Presentation.SetMode(2);Player.ResetPlayer();Pool.ResetAll();Physics.SyncTransforms();Renderer.SetDarkness(1);
+            if(!Presentation.VerifySmokeSunken()||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: sunken city geometry or guard");Application.Quit(252);yield break;}
+            if(!Pool.SpawnEnemy(EnemyKind.SkullI,new Vector3(-1,1.1f,5))){Debug.LogError("EMBER SMOKE FAIL: sunken city spawn");Application.Quit(253);yield break;}
+            var drownedTarget=FindAnyObjectByType<EnemyBase>();for(int i=0;i<32&&drownedTarget&&!drownedTarget.Armed;i++)drownedTarget.Tick(.05f);
+            if(!drownedTarget||!drownedTarget.Armed){Debug.LogError("EMBER SMOKE FAIL: sunken city combat");Application.Quit(254);yield break;}
+            drownedTarget.transform.position=new Vector3(-1,1.1f,5);Player.transform.rotation=Quaternion.identity;Player.View.transform.localRotation=Quaternion.identity;hud.Tick(GameTime,CurrentRecord);
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"83-sunken-city-combat.png"));
+            Renderer.SetDarkness(0);Player.transform.rotation=Quaternion.Euler(0,90,0);hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"84-sunken-city-ruins.png"));Renderer.SetDarkness(1);
+            Debug.Log("EMBER SUNKEN CITY PASS: three batched meshes, authored Blender pillars, textured arches, floor ripple marks, same collider and live target");
+            Pool.ResetAll();Player.ResetPlayer();Presentation.SetMode(0);if(!Presentation.VerifySmoke(false)||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: cathedral style restore");Application.Quit(208);yield break;}
             Debug.Log("EMBER OPEN ARENA PASS: four cardinal target views, same physical floor and guard, reversible cathedral presentation");Pool.ResetAll();
 
             if(!Player.Weapon.VerifySmokeFocusLayers()){Debug.LogError("EMBER SMOKE FAIL: focus layer separation");Application.Quit(228);yield break;}
@@ -1031,6 +1048,10 @@ namespace EmberArena
             Pool.Sparks(pos+Vector3.up*.65f,Player.ReduceMotion?3:12);
             Audio.Play(Sfx.LevelUpChord,pos,.7f,1.12f,true);if(!Player.ReduceMotion)Player.Kick(.7f);return true;
         }
+        bool ApplyTideGem(bool danger,Vector3 position){
+            if(!Playing||Vitality.Hp<=0||Vitality.Hp>=Vitality.Capacity||!ArenaEvents.TideGem(danger))return false;
+            Vitality.Heal(6);Pool.Sparks(position,8);return true;
+        }
         public void CollectGem(Vector3 p)
         {
             if(Playing){Ultimate.Gem();Sanity.Gem();}
@@ -1040,7 +1061,7 @@ namespace EmberArena
             if(danger){
                 Pool.Impact(p,Assets.ProjectileAmber,.48f);
                 hud.RiskPickup();
-                if(Profile.activeSigil==3)Vitality.Heal(4);
+                if(Profile.activeSigil==3)Vitality.Heal(4);ApplyTideGem(true,p);
             }
             Audio.Play(Sfx.GemChime,p,.65f,danger?1.38f:.95f+Rules.Level*.055f);hud.MarkGem();
             bool levelUp=false;
