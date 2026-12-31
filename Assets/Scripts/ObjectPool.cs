@@ -479,15 +479,20 @@ namespace EmberArena
             for(int k=0;k<freeEnemies.Length;k++){
                 freeEnemies[k]=new Stack<EnemyBase>(capacities[k]);
                 for(int i=0;i<capacities[k];i++){
-                    var o=New("Pooled enemy "+(EnemyKind)k);EnemyBase b;
-                    switch((EnemyKind)k){
+                    var o=New("Pooled enemy "+(EnemyKind)k);var b=AddEnemyComponent(o,(EnemyKind)k);
+                    b.Setup(game,assets,(EnemyKind)k);freeEnemies[k].Push(b);
+                }
+            }
+        }
+        // Preview uses the same component factory as the runtime pool.
+        internal static EnemyBase AddEnemyComponent(GameObject o,EnemyKind kind){
+            EnemyBase b;
+            switch(kind){
                         case EnemyKind.EchoStalker:b=o.AddComponent<EchoStalker>();break;
                         case EnemyKind.RuinHarbinger:b=o.AddComponent<RuinHarbinger>();break;
                         case EnemyKind.Undertow:case EnemyKind.TideWarden:case EnemyKind.TideLord:b=o.AddComponent<TideEnemy>();break;
                         case EnemyKind.Squid:b=o.AddComponent<SquidEnemy>();break;case EnemyKind.SkullI:case EnemyKind.SkullII:b=o.AddComponent<SkullEnemy>();break;case EnemyKind.Centipede:b=o.AddComponent<CentipedeEnemy>();break;case EnemyKind.VeilBoss:b=o.AddComponent<VeilBoss>();break;case EnemyKind.OracleBoss:b=o.AddComponent<OracleBoss>();break;case EnemyKind.Spider:case EnemyKind.Spiderling:b=o.AddComponent<SpiderEnemy>();break;case EnemyKind.Wraith:b=o.AddComponent<WraithEnemy>();break;case EnemyKind.Maw:b=o.AddComponent<MawEnemy>();break;case EnemyKind.RiftMoth:b=o.AddComponent<RiftMoth>();break;case EnemyKind.BellPriest:b=o.AddComponent<BellPriest>();break;case EnemyKind.Shatterling:b=o.AddComponent<Shatterling>();break;case EnemyKind.AbyssKnight:b=o.AddComponent<AbyssKnight>();break;default:b=o.AddComponent<SpiderEgg>();break;}
-                    b.Setup(game,assets,(EnemyKind)k);freeEnemies[k].Push(b);
-                }
-            }
+            return b;
         }
         GameObject New(string name){var o=new GameObject(name);o.transform.SetParent(transform,false);return o;}
         public bool CanSpawnEnemy(EnemyKind kind)=>(uint)kind<freeEnemies.Length&&freeEnemies[(int)kind].Count>0;

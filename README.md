@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.45.0 - Kodeks 3D i pipeline tekstur
+
+- Rzeczywiste modele bestiariusza renderowane w izolowanym podglądzie 3D, bez AI, kolizji ani wpływu na profil. Mistrzostwo widoczne na podstawie istniejących pokonań bez zmiany obrażeń i rankingu.
+- Jawne formaty GPU BC7/BC5 na Windows, ASTC 6x6 na Androidzie dla wybranych materiałów 3D; mapy POM pozostają razem w pamięci, dalekie modele świata wykorzystują mip streaming. Kompilacja LZ4HC, zachowana wyjściowa rozdzielczość i format liniowy map danych.
+- Pięć kart broni i siedem klas z parametrami rzeczywistych reguł; mechanicznie bez zmian.
+
 ## 1.44.0 - Oko w mroku i filmowy kontrast
 
 - PC Ultra z wymaganą obsługą GPU: WetBasalt POM 8–20 kroków próbkowania z interpolacją, ograniczona głębia, lokalne samocieniowanie i żar szczelin podczas Dzwonu. Zachowana fizyczna siatka podłoża, standardowy Lit dla telefonu i niższej jakości.

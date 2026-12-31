@@ -938,6 +938,7 @@ namespace EmberArena
             Player.Weapon.ResetWeapon();Pool.ResetAll();
             Debug.Log("EMBER COMBAT ART PASS: live projectile, animated opening, stable view, reduced motion and reset; interactive phantoms and settled debris");
             Debug.Log("EMBER CINEMATIC PASS: supported POM floor, stock mobile fallback, horizon gaze and motion guard, horizontal bell wave, bounded fog and grade");
+            if(!Renderer.VerifySmokeTextureFormats()){Debug.LogError("EMBER SMOKE FAIL: texture format or mip streaming");Application.Quit(48);yield break;}Debug.Log("EMBER TEXTURE TECHNOLOGY PASS: platform formats, resident POM maps and distant world mip streaming");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
