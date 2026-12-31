@@ -1,93 +1,313 @@
 #include "EmberArena.h"
 #include "Camera/CameraComponent.h"
-#include "Components/PointLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Engine/EngineTypes.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
+namespace
+{
+UStaticMesh* EmberPrimitive(const TCHAR* Name)
+{
+    const FString Path=FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"),Name,Name);
+    return LoadObject<UStaticMesh>(nullptr,*Path);
+}
+FTransform HiddenInstance()
+{
+    return FTransform(FQuat::Identity,FVector::ZeroVector,FVector::ZeroVector);
+}
+}
+
 void AEmberRunner::SetupMagic()
 {
-    auto* Sphere=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-    auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance"));
+    auto* Sphere=EmberPrimitive(TEXT("Sphere"));
+    auto* Cone=EmberPrimitive(TEXT("Cone"));
+    auto* Cylinder=EmberPrimitive(TEXT("Cylinder"));
+    auto* Radiance=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance"));
+    auto* Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberSurface.M_EmberSurface"));
+    if(!Sphere||!Cone||!Cylinder||!Radiance){
+        UE_LOG(LogTemp,Warning,TEXT("EMBER MAGIC FX FALLBACK: required primitive or radiance material missing"));
+        return;
+    }
+
     const TCHAR* ProjectileNames[]={TEXT("SM_OrbBolt"),TEXT("SM_LanceBolt"),TEXT("SM_StarBolt")};
-    bool bProjectileAssets=true;
+    const FLinearColor Tints[]={FLinearColor(7.f,1.35f,.12f),FLinearColor(.18f,3.5f,8.f),FLinearColor(5.2f,.55f,8.f)};
+    const TCHAR* SparkNames[]={TEXT("OrbImpactSparks"),TEXT("LanceImpactSparks"),TEXT("StarImpactSparks")};
+    const TCHAR* FlashNames[]={TEXT("OrbImpactFlash"),TEXT("LanceImpactFlash"),TEXT("StarImpactFlash")};
+    const TCHAR* FlashMeshes[]={TEXT("Sphere"),TEXT("Cylinder"),TEXT("Cone")};
+
+    Flames.Reset();
     ProjectileVisuals.Reset();
-    ProjectileVisuals.Reserve(UE_ARRAY_COUNT(ProjectileNames));
-    for(const TCHAR* Name:ProjectileNames){
-        const FString Path=FString::Printf(TEXT("/Game/Ember/Meshes/%s.%s"),Name,Name);
+    SparkSystems.Reset();
+    ImpactFlashes.Reset();
+    bool bProjectileAssets=true;
+    ProjectileVisuals.Reserve(3);
+    for(int32 Slot=0;Slot<3;++Slot){
+        const FString Path=FString::Printf(TEXT("/Game/Ember/Meshes/%s.%s"),ProjectileNames[Slot],ProjectileNames[Slot]);
         auto* Projectile=LoadObject<UStaticMesh>(nullptr,*Path);
         bProjectileAssets&=Projectile!=nullptr;
         ProjectileVisuals.Add(Projectile?Projectile:Sphere);
-    }
-    UE_LOG(LogTemp,Display,TEXT("EMBER MAGIC %s"),Sphere&&Material&&bProjectileAssets?TEXT("READY"):TEXT("IMPORT REQUIRED"));
-    const FLinearColor Tints[]={FLinearColor(7,1.3f,.12f),FLinearColor(.24f,4,9),FLinearColor(6,.65f,8)};
-    for(const auto& Tint:Tints){
-        auto* Ink=Material?UMaterialInstanceDynamic::Create(Material,this):nullptr;
-        if(Ink)Ink->SetVectorParameterValue(TEXT("Color"),Tint);
+
+        auto* Ink=UMaterialInstanceDynamic::Create(Radiance,this,FName(*FString::Printf(TEXT("EmberWeaponGlow%d"),Slot)));
+        if(Ink)Ink->SetVectorParameterValue(TEXT("Color"),Tints[Slot]);
         Flames.Add(Ink);
+
+        auto* Sparks=NewObject<UInstancedStaticMeshComponent>(this,FName(SparkNames[Slot]));
+        AddInstanceComponent(Sparks);
+        Sparks->SetupAttachment(GetRootComponent());
+        Sparks->SetAbsolute(true,true,true);
+        Sparks->SetMobility(EComponentMobility::Movable);
+        Sparks->SetStaticMesh(Slot==1?Cylinder:Cone);
+        Sparks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Sparks->SetGenerateOverlapEvents(false);
+        Sparks->SetCanEverAffectNavigation(false);
+        Sparks->SetCastShadow(false);
+        if(Ink)Sparks->SetMaterial(0,Ink);
+        Sparks->RegisterComponent();
+        for(int32 I=0;I<SparkCount;++I)Sparks->AddInstance(HiddenInstance(),true);
+        SparkSystems.Add(Sparks);
+
+        auto* Flash=NewObject<UStaticMeshComponent>(this,FName(FlashNames[Slot]));
+        AddInstanceComponent(Flash);
+        Flash->SetupAttachment(GetRootComponent());
+        Flash->SetAbsolute(true,true,true);
+        Flash->SetMobility(EComponentMobility::Movable);
+        Flash->SetStaticMesh(EmberPrimitive(FlashMeshes[Slot]));
+        Flash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Flash->SetCanEverAffectNavigation(false);
+        Flash->SetCastShadow(false);
+        if(Ink)Flash->SetMaterial(0,Ink);
+        Flash->SetVisibility(false);
+        Flash->RegisterComponent();
+        ImpactFlashes.Add(Flash);
     }
-    Sparks=NewObject<UInstancedStaticMeshComponent>(this);
-    AddInstanceComponent(Sparks);
-    Sparks->SetupAttachment(GetRootComponent());
-    Sparks->SetAbsolute(true,true,true);
-    Sparks->SetMobility(EComponentMobility::Movable);
-    Sparks->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone")));
-    Sparks->SetCastShadow(false);
-    Sparks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Sparks->SetCanEverAffectNavigation(false);
-    if(Material)Sparks->SetMaterial(0,Material);
-    Sparks->RegisterComponent();
-    const FTransform Hidden(FQuat::Identity,FVector::ZeroVector,FVector::ZeroVector);
-    for(int32 I=0;I<SparkCount;++I)Sparks->AddInstance(Hidden);
-    // One core inside the gyroscope and a fixed pool of world-space projectile visuals.
-    for(int32 I=0;I<=BoltCount;++I){
-        auto* Part=NewObject<UStaticMeshComponent>(this);
+
+    auto MakePool=[this,Sphere](const TCHAR* Name,UMaterialInterface* Material,int32 Count)->UInstancedStaticMeshComponent*{
+        auto* Pool=NewObject<UInstancedStaticMeshComponent>(this,FName(Name));
+        AddInstanceComponent(Pool);
+        Pool->SetupAttachment(GetRootComponent());
+        Pool->SetAbsolute(true,true,true);
+        Pool->SetMobility(EComponentMobility::Movable);
+        Pool->SetStaticMesh(Sphere);
+        Pool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Pool->SetGenerateOverlapEvents(false);
+        Pool->SetCanEverAffectNavigation(false);
+        Pool->SetCastShadow(false);
+        if(Material)Pool->SetMaterial(0,Material);
+        Pool->RegisterComponent();
+        for(int32 I=0;I<Count;++I)Pool->AddInstance(HiddenInstance(),true);
+        return Pool;
+    };
+
+    auto* BloodSurface=UMaterialInstanceDynamic::Create(Surface?Surface:Radiance,this,TEXT("EmberBloodSurface"));
+    if(BloodSurface){
+        BloodSurface->SetVectorParameterValue(TEXT("Color"),FLinearColor(.19f,.004f,.012f,1.f));
+        BloodSurface->SetScalarParameterValue(TEXT("Roughness"),.94f);
+    }
+    BloodInk=BloodSurface;
+    BloodDrops=MakePool(TEXT("EmberBloodDrops"),BloodSurface,BloodParticleCount);
+    BloodStains=MakePool(TEXT("EmberBloodStains"),BloodSurface,BloodStainCount);
+
+    auto* CorePart=NewObject<UStaticMeshComponent>(this,TEXT("EmberRelicCore"));
+    AddInstanceComponent(CorePart);
+    CorePart->SetupAttachment(Relic.Get());
+    CorePart->SetMobility(EComponentMobility::Movable);
+    CorePart->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    CorePart->SetCastShadow(false);
+    CorePart->SetStaticMesh(Sphere);
+    if(Flames[0])CorePart->SetMaterial(0,Flames[0].Get());
+    CorePart->SetRelativeScale3D(FVector(.65f));
+    CorePart->RegisterComponent();
+    Core=CorePart;
+
+    for(int32 I=0;I<BoltCount;++I){
+        auto* Part=NewObject<UStaticMeshComponent>(this,*FString::Printf(TEXT("EmberBoltVisual%d"),I));
         AddInstanceComponent(Part);
-        Part->SetupAttachment(I==0?Relic.Get():GetRootComponent());
-        if(I)Part->SetAbsolute(true,true,true);
+        Part->SetupAttachment(GetRootComponent());
+        Part->SetAbsolute(true,true,true);
         Part->SetMobility(EComponentMobility::Movable);
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetCanEverAffectNavigation(false);
         Part->SetCastShadow(false);
         Part->SetStaticMesh(Sphere);
-        if(I==0&&Flames[0])Part->SetMaterial(0,Flames[0]); // emissive core only; projectiles retain imported PBR
-        Part->SetVisibility(I==0);
+        Part->SetVisibility(false);
         Part->RegisterComponent();
-        if(I==0){Core=Part;Core->SetRelativeScale3D(FVector(.65f));}
-        else BoltMeshes.Add(Part);
+        BoltMeshes.Add(Part);
+    }
+    UE_LOG(LogTemp,Display,TEXT("EMBER MAGIC %s projectileAssets=%s sparkPools=%d blood=%s"),
+        BloodDrops&&BloodStains&&SparkSystems.Num()==3&&ImpactFlashes.Num()==3?TEXT("READY"):TEXT("PARTIAL"),
+        bProjectileAssets?TEXT("READY"):TEXT("FALLBACK"),
+        SparkSystems.Num(),BloodDrops&&BloodStains?TEXT("READY"):TEXT("UNAVAILABLE"));
+}
+
+void AEmberRunner::Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed,EmberRun::Focus Kind)
+{
+    const int32 Slot=FMath::Clamp(int32(Kind),0,2);
+    if(!SparkSystems.IsValidIndex(Slot)||!SparkSystems[Slot])return;
+    const FVector Axis=Normal.IsNearlyZero()?FVector::UpVector:Normal.GetSafeNormal();
+    const float ConeAngle=Slot==0?1.08f:Slot==1?.30f:1.38f;
+    for(int32 I=0;I<Count;++I){
+        auto& Particle=Particles[Slot][SparkIndex[Slot]];
+        SparkIndex[Slot]=(SparkIndex[Slot]+1)%SparkCount;
+        Particle.Start=Point+FMath::VRand()*FMath::FRandRange(0.f,2.4f);
+        FVector Direction=FMath::VRandCone(Axis,ConeAngle);
+        if(Slot==1)Direction=(Axis*.88f+Direction*.12f).GetSafeNormal();
+        if(Slot==2)Direction=(Direction+FMath::VRand()*.13f).GetSafeNormal();
+        Particle.Age=0.f;
+        Particle.Duration=FMath::FRandRange(Slot==1?.10f:.15f,Slot==0?.34f:.42f);
+        Particle.Size=FMath::FRandRange(.72f,1.28f);
+        Particle.Velocity=Direction*FMath::FRandRange(Speed*.34f,Speed);
     }
 }
 
-void AEmberRunner::Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed)
+void AEmberRunner::SpawnImpactFX(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind)
 {
-    for(int32 I=0;I<Count;++I){
-        auto& Particle=Particles[SparkIndex];
-        SparkIndex=(SparkIndex+1)%SparkCount;
-        Particle.Start=Point;
-        Particle.Age=0;
-        Particle.Duration=FMath::FRandRange(.08f,.24f);
-        Particle.Velocity=FMath::VRandCone(Normal,1.3f)*FMath::FRandRange(.3f*Speed,Speed);
+    const int32 Slot=FMath::Clamp(int32(Kind),0,2);
+    const FVector Axis=Direction.IsNearlyZero()?FVector::UpVector:Direction.GetSafeNormal();
+    const FRotator Facing=FRotationMatrix::MakeFromZ(Axis).Rotator();
+    if(ImpactFlashes.IsValidIndex(Slot)&&ImpactFlashes[Slot]){
+        auto* Flash=ImpactFlashes[Slot].Get();
+        Flash->SetWorldLocationAndRotation(Point+Axis*2.f,Facing);
+        Flash->SetWorldScale3D(FVector(.025f));
+        Flash->SetVisibility(true);
+        ImpactFlashDuration[Slot]=Slot==1?.16f:Slot==0?.23f:.20f;
+        ImpactFlashLeft[Slot]=ImpactFlashDuration[Slot];
     }
+    const int32 Count=Slot==0?16:Slot==1?10:19;
+    const float Speed=Slot==0?610.f:Slot==1?920.f:720.f;
+    Burst(Point+Axis*1.5f,Axis,Count,Speed,Kind);
+}
+
+void AEmberRunner::SpawnBloodBurst(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind,bool bHeavy)
+{
+    if(!BloodDrops)return;
+    const int32 Slot=FMath::Clamp(int32(Kind),0,2);
+    const FVector Axis=Direction.IsNearlyZero()?FVector::UpVector:Direction.GetSafeNormal();
+    const int32 Count=bHeavy?30:(Slot==0?14:Slot==1?9:17);
+    const float Spread=Slot==1?.58f:Slot==0?1.0f:1.22f;
+    for(int32 I=0;I<Count;++I){
+        const int32 Index=BloodIndex;
+        BloodIndex=(BloodIndex+1)%BloodParticleCount;
+        auto& Particle=BloodParticles[Index];
+        Particle.Position=Point+FMath::VRand()*FMath::FRandRange(0.f,3.5f);
+        FVector Velocity=FMath::VRandCone(Axis,Spread);
+        Velocity=(Velocity+FVector::UpVector*FMath::FRandRange(.10f,.55f)).GetSafeNormal();
+        Particle.Velocity=Velocity*FMath::FRandRange(bHeavy?240.f:155.f,bHeavy?510.f:390.f);
+        Particle.Age=0.f;
+        Particle.Duration=FMath::FRandRange(.34f,bHeavy?.98f:.78f);
+        Particle.Size=FMath::FRandRange(.035f,bHeavy?.085f:.065f);
+        if(BloodDrops.IsValid()){
+            const FTransform Spawn(FQuat::Identity,Particle.Position,FVector(Particle.Size));
+            BloodDrops->UpdateInstanceTransform(Index,Spawn,true,false,true);
+        }
+    }
+}
+
+void AEmberRunner::TickBlood(float Dt)
+{
+    if(!BloodDrops||!BloodStains||!GetWorld())return;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(EmberBlood),false,this);
+    bool bDropsDirty=false,bStainsDirty=false;
+    for(int32 I=0;I<BloodParticleCount;++I){
+        auto& Particle=BloodParticles[I];
+        if(Particle.Duration<=0.f)continue;
+        const FVector Start=Particle.Position;
+        const FVector End=Start+Particle.Velocity*Dt;
+        FHitResult Hit;
+        const bool bLanded=GetWorld()->SweepSingleByChannel(Hit,Start,End,FQuat::Identity,ECC_WorldStatic,
+            FCollisionShape::MakeSphere(1.1f),Params);
+        Particle.Age+=Dt;
+        if(bLanded){
+            Particle.Position=Hit.ImpactPoint;
+            Particle.Duration=0.f;
+            if(Hit.ImpactNormal.Z>.28f){
+                const int32 MarkIndex=BloodMarkIndex;
+                BloodMarkIndex=(BloodMarkIndex+1)%BloodStainCount;
+                auto& Mark=BloodMarks[MarkIndex];
+                Mark.Position=Hit.ImpactPoint+Hit.ImpactNormal*.65f;
+                Mark.Rotation=FQuat::FindBetweenNormals(FVector::UpVector,Hit.ImpactNormal.GetSafeNormal());
+                Mark.Age=0.f;
+                Mark.Duration=FMath::FRandRange(3.8f,5.8f);
+                Mark.Size=FMath::Clamp(Particle.Size*FMath::FRandRange(1.25f,2.15f),.055f,.17f);
+                const FVector Scale(Mark.Size,Mark.Size*.68f,.006f);
+                BloodStains->UpdateInstanceTransform(MarkIndex,FTransform(Mark.Rotation,Mark.Position,Scale),true,false,true);
+                bStainsDirty=true;
+            }
+        }else{
+            Particle.Position=End;
+            Particle.Velocity.Z-=940.f*Dt;
+            if(Particle.Age>=Particle.Duration)Particle.Duration=0.f;
+        }
+        const float Life=Particle.Duration>0.f?1.f-FMath::Clamp(Particle.Age/Particle.Duration,0.f,1.f):0.f;
+        const float Size=Particle.Size*FMath::Max(0.f,Life);
+        BloodDrops->UpdateInstanceTransform(I,FTransform(FQuat::Identity,Particle.Position,FVector(Size)),true,false,true);
+        bDropsDirty=true;
+    }
+    for(int32 I=0;I<BloodStainCount;++I){
+        auto& Mark=BloodMarks[I];
+        if(Mark.Duration<=0.f)continue;
+        Mark.Age+=Dt;
+        const float Life=1.f-FMath::Clamp(Mark.Age/Mark.Duration,0.f,1.f);
+        if(Life<=0.f){
+            Mark.Duration=0.f;
+            BloodStains->UpdateInstanceTransform(I,HiddenInstance(),true,false,true);
+        }else{
+            const float Fade=Mark.Age>Mark.Duration-.52f?FMath::Clamp((Mark.Duration-Mark.Age)/.52f,0.f,1.f):1.f;
+            const FVector Scale(Mark.Size*Fade,Mark.Size*.68f*Fade,.006f*Fade);
+            BloodStains->UpdateInstanceTransform(I,FTransform(Mark.Rotation,Mark.Position,Scale),true,false,true);
+        }
+        bStainsDirty=true;
+    }
+    if(bDropsDirty)BloodDrops->MarkRenderStateDirty();
+    if(bStainsDirty)BloodStains->MarkRenderStateDirty();
 }
 
 void AEmberRunner::TickSparks(float Dt)
 {
-    if(!Sparks)return;
-    bool Dirty=false;
-    for(int32 I=0;I<SparkCount;++I){
-        auto& P=Particles[I];
-        if(P.Age>=P.Duration)continue;
-        P.Age+=Dt;
-        const float Size=.022f*FMath::Max(0.f,1.f-P.Age/P.Duration);
-        const FVector Position=P.Start+P.Velocity*P.Age-FVector(0,0,490*P.Age*P.Age);
-        const FQuat Rotation=FQuat::FindBetweenNormals(FVector::UpVector,P.Velocity.GetSafeNormal());
-        Sparks->UpdateInstanceTransform(I,FTransform(Rotation,Position,FVector(Size,Size,Size*5)),false,false,true);
-        Dirty=true;
+    for(int32 Slot=0;Slot<3;++Slot){
+        if(!SparkSystems.IsValidIndex(Slot)||!SparkSystems[Slot])continue;
+        auto* System=SparkSystems[Slot].Get();
+        bool bDirty=false;
+        for(int32 I=0;I<SparkCount;++I){
+            auto& Particle=Particles[Slot][I];
+            if(Particle.Duration<=0.f)continue;
+            Particle.Age+=Dt;
+            if(Particle.Age>=Particle.Duration){
+                Particle.Duration=0.f;
+                System->UpdateInstanceTransform(I,HiddenInstance(),true,false,true);
+                bDirty=true;
+                continue;
+            }
+            const float Life=1.f-FMath::Clamp(Particle.Age/Particle.Duration,0.f,1.f);
+            const FVector Position=Particle.Start+Particle.Velocity*Particle.Age-FVector(0,0,470.f*Particle.Age*Particle.Age);
+            const FQuat Rotation=FQuat::FindBetweenNormals(FVector::UpVector,Particle.Velocity.GetSafeNormal());
+            const float Size=.025f*Particle.Size*Life;
+            const FVector Scale(Slot==1?Size*.55f:Size,Slot==1?Size*.55f:Size,Size*(Slot==2?5.8f:3.6f));
+            System->UpdateInstanceTransform(I,FTransform(Rotation,Position,Scale),true,false,true);
+            bDirty=true;
+        }
+        if(bDirty)System->MarkRenderStateDirty();
     }
-    if(Dirty)Sparks->MarkRenderStateDirty();
+    for(int32 Slot=0;Slot<3;++Slot){
+        if(!ImpactFlashes.IsValidIndex(Slot)||!ImpactFlashes[Slot])continue;
+        auto* Flash=ImpactFlashes[Slot].Get();
+        if(ImpactFlashLeft[Slot]<=0.f)continue;
+        ImpactFlashLeft[Slot]=FMath::Max(0.f,ImpactFlashLeft[Slot]-Dt);
+        if(ImpactFlashLeft[Slot]<=0.f){Flash->SetVisibility(false);continue;}
+        const float Life=FMath::Clamp(ImpactFlashLeft[Slot]/FMath::Max(.001f,ImpactFlashDuration[Slot]),0.f,1.f);
+        const float Expand=1.f+(1.f-Life)*2.2f;
+        const float Fade=.18f+.82f*Life;
+        FVector Scale;
+        if(Slot==0)Scale=FVector(.32f,.32f,.32f)*Expand*Fade;
+        else if(Slot==1)Scale=FVector(.15f,.15f,.54f)*Expand*Fade;
+        else Scale=FVector(.22f,.22f,.72f)*Expand*Fade;
+        Flash->SetWorldScale3D(Scale);
+    }
 }
 
 void AEmberRunner::Equip(EmberRun::Focus Next)
@@ -101,8 +321,8 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
     Relic->SetRelativeScale3D(FVector(Bow?(ForgedBow?.22f:.52f):Slot==1?.17f:.12f));
     Core->SetRelativeLocation(Bow?FVector(28,0,8):FVector::ZeroVector);
     Core->SetRelativeScale3D(FVector(Bow?.1f:.63f));
-    if(Flames[Slot])Core->SetMaterial(0,Flames[Slot]);
-    const FLinearColor Colors[]={FLinearColor(1,.24f,.06f),FLinearColor(.05f,.52f,1),FLinearColor(.74f,.1f,1)};
+    if(Flames.IsValidIndex(Slot)&&Flames[Slot])Core->SetMaterial(0,Flames[Slot].Get());
+    const FLinearColor Colors[]={FLinearColor(1.f,.24f,.06f),FLinearColor(.05f,.52f,1.f),FLinearColor(.74f,.1f,1.f)};
     PulseGlow->SetLightColor(Colors[Slot]);
 }
 
@@ -155,14 +375,12 @@ void AEmberRunner::Pulse()
     for(const auto& B:Bolts)if(B.Range<=0&&B.Flash<=0)++Available;
     if(Available<Spec.Count)return;
     NextPulse=Mode->Age+Trial.Interval()*Spec.Delay;
-    GlowUntil=Mode->Age+.09f;
+    GlowUntil=Mode->Age+.11f;
     Kickback=EmberRun::Recoil(Form);
-    PulseGlow->SetIntensity(800.f*Kickback);
-    Burst(Relic->GetComponentLocation(),Eyes->GetForwardVector(),Form==EmberRun::Focus::Star?9:5,285.f);
+    PulseGlow->SetIntensity(900.f*Kickback);
+    Burst(Relic->GetComponentLocation(),Eyes->GetForwardVector(),Form==EmberRun::Focus::Star?12:7,345.f,Form);
     const TCHAR* Casts[]={TEXT("Cast"),TEXT("Pierce"),TEXT("Scatter")};
     Mode->Cue(FName(Casts[int32(Form)]),nullptr,.48f);
-    // The local view's control rotation is current even before the camera
-    // manager updates its component (e.g. first frame after unpausing).
     const FRotator AimRotation=GetController()?GetController()->GetControlRotation():Eyes->GetComponentRotation();
     const FVector Aim=AimRotation.Vector();
     const FVector Up=FRotationMatrix(AimRotation).GetUnitAxis(EAxis::Z);
@@ -206,14 +424,13 @@ void AEmberRunner::TickBolts(float Dt)
         const float Travel=FMath::Min(Bolt.Range,Spec.Speed*Trial.BoltSpeed()*Dt);
         const FVector End=Bolt.Position+Bolt.Direction*Travel;
         Bolt.TrailClock+=Dt;
-        if(Bolt.TrailClock>=.10f){
-            Bolt.TrailClock=FMath::Fmod(Bolt.TrailClock,.10f);
+        if(Bolt.TrailClock>=.075f){
+            Bolt.TrailClock=FMath::Fmod(Bolt.TrailClock,.075f);
             Burst(Bolt.Position+Bolt.Direction*(Travel*.60f),-Bolt.Direction,1,
-                Orb?95.f:Lance?155.f:125.f);
+                Orb?110.f:Lance?185.f:145.f,Bolt.Form);
         }
         FCollisionQueryParams Params(SCENE_QUERY_STAT(EmberBolt),false,this);
         if(Bolt.Pierced.IsValid())Params.AddIgnoredActor(Bolt.Pierced.Get());
-        // A lance sweeps the rest of the same frame after its first target.
         for(int32 Sweep=0;Sweep<2;++Sweep){
             FHitResult Hit;
             if(!GetWorld()->SweepSingleByChannel(Hit,Bolt.Position,End,FQuat::Identity,ECC_Visibility,
@@ -226,16 +443,16 @@ void AEmberRunner::TickBolts(float Dt)
                 break;
             }
             const FVector Point=Hit.Location;
-            Burst(Point,Hit.ImpactNormal.GetSafeNormal(),Lance?12:Orb?8:4,Lance?740.f:490.f);
+            SpawnImpactFX(Point,Hit.ImpactNormal.GetSafeNormal(),Bolt.Form);
             const TCHAR* Hits[]={TEXT("Impact"),TEXT("LanceHit"),TEXT("StarHit")};
-            GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(FName(Hits[int32(Bolt.Form)]),&Point,Orb||Lance?.53f:.22f);
+            GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(FName(Hits[int32(Bolt.Form)]),&Point,Orb||Lance?.58f:.28f);
             auto* Enemy=Cast<AEmberWraith>(Hit.GetActor());
             if(GetWorld()->GetAuthGameMode<AEmberArenaMode>()->IsNativeSmoke())UE_LOG(LogTemp,Display,TEXT("EMBER SMOKE IMPACT actor=%s component=%s point=%s"),*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),*Point.ToCompactString());
             if(Enemy){
-                HitMarker=.14f;
+                HitMarker=.18f;
                 const bool Weak=Enemy->IsWeakPoint(Hit);
                 if(Weak){
-                    CriticalMarker=.22f;
+                    CriticalMarker=.26f;
                     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Select"),nullptr,.65f);
                 }
                 float Damage=EmberRun::Strike(Bolt.Power,Weak);
@@ -244,7 +461,7 @@ void AEmberRunner::TickBolts(float Dt)
                     Marked=Enemy;
                 }
                 Enemy->ReceivePulse(this,Damage,
-                    Bolt.Direction.GetSafeNormal2D()*EmberRun::Push(Bolt.Form));
+                    Bolt.Direction.GetSafeNormal2D()*EmberRun::Push(Bolt.Form),Bolt.Form,Point);
                 if(EmberRun::CanPierce(Bolt.Form,!Bolt.Pierced.IsExplicitlyNull())&&CanRun()){
                     Bolt.Pierced=Enemy;
                     Params.AddIgnoredActor(Enemy);
@@ -259,7 +476,8 @@ void AEmberRunner::TickBolts(float Dt)
                 for(TActorIterator<AEmberWraith> It(GetWorld());It&&CanRun();++It){
                     const FVector Delta=It->GetActorLocation()-Point;
                     const float Splash=EmberRun::Splash(Delta.Size(),*It==Enemy);
-                    if(Splash>0)It->ReceivePulse(this,Bolt.Power*Splash,Delta.GetSafeNormal2D()*Splash*48.f);
+                    if(Splash>0)It->ReceivePulse(this,Bolt.Power*Splash,Delta.GetSafeNormal2D()*Splash*58.f,
+                        Bolt.Form,It->GetActorLocation()+FVector(0,0,32.f));
                 }
             }
             break;
