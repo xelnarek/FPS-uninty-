@@ -13,6 +13,7 @@ param(
     [ValidateRange(50,100)][int]$ScreenPercentage=75,
     [string]$ManualQaPath,
     [switch]$UseStagedAssets,
+    [switch]$DevelopmentPreview,
     [switch]$Execute
 )
 $ErrorActionPreference='Stop'
@@ -200,6 +201,7 @@ try{
             foreach($marker in @('EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=15')){
                 if(!$contents.Contains($marker)){throw "Missing smoke marker: $marker"}
             }
+            foreach($marker in @('EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS')){if($contents -notmatch $marker){throw "Missing native check: $marker"}}
             Save-Evidence 'smoke' @{pass=$true;log=$log;resolution="$ResX x $ResY"}
         }
         'Benchmark'{
@@ -228,6 +230,7 @@ try{
         }
         'Zip'{
             $record=Read-Evidence 'package'
+            if($record.developmentPreview){throw 'Use a fully tested non-preview package for ZIP delivery'}
             if(!$ManualQaPath){throw 'Packaged runtime QA record required'}
             Assert-File $ManualQaPath
             $manual=Get-Content -Raw -LiteralPath $ManualQaPath|ConvertFrom-Json
@@ -248,7 +251,16 @@ try{
             if(!$ManualQaPath){throw 'Manual QA checklist is required; see Docs/NativeQA.md'}
             Assert-File $ManualQaPath;$manual=Get-Content -Raw -LiteralPath $ManualQaPath|ConvertFrom-Json
             if($manual.sourceDigest -ne $smokeRecord.sourceDigest -or $manual.assetDigest -ne $smokeRecord.assetDigest -or $manual.importDigest -ne $smokeRecord.importDigest){throw 'Manual QA source/assets/import digests mismatched.'}
-            foreach($key in @('menuInput','combatReadability','arenaBoundary','materials','settings','cleanExit','intro','audio','progression','performance')){if($manual.$key -isnot [bool] -or !$manual.$key){throw "Manual QA incomplete: $key"}}
+            foreach($key in @('menuInput','materials','settings','cleanExit','intro','audio','progression','performance')){if($manual.$key -isnot [bool] -or !$manual.$key){throw "Manual QA incomplete: $key"}}
+            if($DevelopmentPreview){
+                # Development preview may ship with explicitly unfinished visual/boundary checks
+                # only after the actual runtime smoke has exercised the corresponding mechanics.
+                foreach($key in @('combatReadability','arenaBoundary')){if($manual.$key -isnot [bool]){throw "Manual QA must record explicit true/false: $key"}}
+                $smokeLog=Get-Content -Raw -LiteralPath $smokeRecord.log
+                foreach($marker in @('EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE LIGHT PRIORITY PASS')){if($smokeLog -notmatch $marker){throw "Development preview native gate not met: $marker"}}
+            }else{
+                foreach($key in @('combatReadability','arenaBoundary')){if($manual.$key -isnot [bool] -or !$manual.$key){throw "Manual QA incomplete: $key"}}
+            }
             $archive=Join-Path $qa 'Package'
             if(Test-Path -LiteralPath $archive){throw 'Package output exists; use a new RunId, no overwrite.'}
             $log=New-Log 'package';Run-Console $uat @('BuildCookRun',"-project=$project",'-noP4','-platform=Win64','-clientconfig=Development',"-map=$map",'-build','-cook','-stage','-pak','-archive',"-archivedirectory=$archive",'-unattended','-utf8output') $log
@@ -256,7 +268,7 @@ try{
             if(!(Get-ChildItem -LiteralPath $archive -Recurse -File|Where-Object Extension -in @('.pak','.utoc')|Select-Object -First 1)){throw 'Cooked package data missing'}
             $null=Require-Log $log 'AutomationTool exiting with ExitCode=0|BUILD SUCCESSFUL'
             $packageDigest=Folder-Digest "Saved/EmberQA/$RunId/Package"
-            Save-Evidence 'package' @{pass=$true;packageDigest=$packageDigest;log=$log;archive=$archive;packagedRuntimeVerified=$false}
+            Save-Evidence 'package' @{pass=$true;packageDigest=$packageDigest;log=$log;archive=$archive;packagedRuntimeVerified=$false;developmentPreview=[bool]$DevelopmentPreview;manualCombatVerified=[bool]$manual.combatReadability;manualBoundaryVerified=[bool]$manual.arenaBoundary}
             Write-Host 'PACKAGE CREATED; still requires launching the packaged executable and replaying manual QA.'
         }
     }

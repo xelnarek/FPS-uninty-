@@ -46,6 +46,7 @@ public:
     bool ShootForSmoke();
     bool HasBolt() const;
 private:
+    friend class AEmberArenaMode; // Development native smoke exercises real input methods.
     UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Relic;
     UPROPERTY() TObjectPtr<UPointLightComponent> PulseGlow;
