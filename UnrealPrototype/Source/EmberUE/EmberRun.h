@@ -6,8 +6,10 @@ namespace EmberRun
 enum class Focus { Orb, Lance, Star };
 struct Spell {int Count;float Speed,Damage,Delay,Radius;};
 constexpr Spell Weapon(Focus Form){
-    return Form==Focus::Star?Spell{5,5350,.68f,2.4f,4.f}:
-        Form==Focus::Lance?Spell{1,10500,2.25f,2.1f,6.f}:Spell{1,6400,1.f,1.f,5.f};
+    // Slower, readable volleys: one heavy blast, one deliberate piercer,
+    // or a controlled three-shard fan rather than a constant bullet hose.
+    return Form==Focus::Star?Spell{3,3900,.76f,1.55f,7.f}:
+        Form==Focus::Lance?Spell{1,6200,2.8f,1.42f,9.f}:Spell{1,4200,1.35f,1.f,12.f};
 }
 constexpr float Recoil(Focus F){return F==Focus::Lance?1.65f:F==Focus::Star?1.23f:.72f;}
 constexpr float Push(Focus F){return F==Focus::Lance?88.f:F==Focus::Star?28.f:58.f;}
@@ -73,16 +75,46 @@ struct Trial
     Gift Choices[3]={};
     bool Choosing=false;
     int Rank(Gift G)const{return Ranks[int(G)];}
-    float MaxHP()const{return (Role==Calling::Warden?125.f:Role==Calling::Seer?80.f:Role==Calling::Joanna?95.f:100.f)+18*Rank(Gift::Ward)+(Has(Path::Blood,1)?20.f:0.f);}
-    float Cooldown()const{return Clamp((Role==Calling::Revenant?1.95f:2.6f)*(Has(Path::Shade,1)?.8f:1.f)/(1.f+.12f*Rank(Gift::Step)),.45f,2.6f);}
-    float Interval()const{return .09f+.13f/(1.f+.22f*Rank(Gift::Haste));}
-    float Power()const{
-        const float Base=Role==Calling::Seer?1.4f:1.f;
-        return (Base+.2f*Rank(Gift::Talon))*(Has(Path::Abyss,1)?1.2f:1.f)*(Combo>=5?1.25f:1.f)*(Riposte>0?1.35f:1.f);
+    bool GiftSynergy(Gift G)const{
+        return (Role==Calling::Warden&&G==Gift::Ward)||
+            (Role==Calling::Seer&&G==Gift::Talon)||
+            (Role==Calling::Revenant&&G==Gift::Blood)||
+            (Role==Calling::Joanna&&G==Gift::Haste);
     }
-    int Goal()const{return 4+2*(Level-1);}
-    float Leech()const{return (Role==Calling::Revenant?1.5f:0.f)+Rank(Gift::Blood)+(Has(Path::Blood,2)?2.f:0.f);}
-    float DamageTaken(float Amount){
+    // A card's tier reflects its next rank and whether it completes the
+    // selected calling's build. 0=common, 1=rare, 2=epic, 3=legendary.
+    int GiftRarity(Gift G)const{
+        const int Next=Rank(G)+1;
+        const int Base=Next>=6?2:Next>=3?1:0;
+        const int Tier=Base+(GiftSynergy(G)?1:0);
+        return Tier>3?3:Tier;
+    }
+    float MaxHP()const{
+        const float Base=Role==Calling::Warden?140.f:Role==Calling::Seer?84.f:Role==Calling::Joanna?102.f:108.f;
+        const float Ward=GiftSynergy(Gift::Ward)?22.f:18.f;
+        return Base+Ward*Rank(Gift::Ward)+(Has(Path::Blood,1)?20.f:0.f);
+    }
+    float Cooldown()const{
+        const float Base=Role==Calling::Revenant?1.8f:Role==Calling::Seer?2.35f:Role==Calling::Joanna?2.45f:2.75f;
+        return Clamp(Base*(Has(Path::Shade,1)?.8f:1.f)/(1.f+.12f*Rank(Gift::Step)),.55f,2.8f);
+    }
+    float Interval()const{
+        const float Base=Role==Calling::Warden?.48f:Role==Calling::Seer?.41f:Role==Calling::Joanna?.43f:.36f;
+        const float Synergy=GiftSynergy(Gift::Haste)?.08f:0.f;
+        return Clamp(Base/(1.f+.14f*Rank(Gift::Haste)+Synergy),.23f,.55f);
+    }
+    float Power()const{
+        const float Base=Role==Calling::Seer?1.38f:Role==Calling::Warden?1.14f:Role==Calling::Joanna?1.10f:.96f;
+        const float Talent=GiftSynergy(Gift::Talon)?.27f:.20f;
+        return (Base+Talent*Rank(Gift::Talon))*(Has(Path::Abyss,1)?1.2f:1.f)*(Combo>=5?1.25f:1.f)*(Riposte>0?1.35f:1.f);
+    }
+    int Goal()const    int Goal()const{return 4+2*(Level-1);}
+    float Leech()const{
+        const float Base=Role==Calling::Revenant?2.f:0.f;
+        const float Blood=GiftSynergy(Gift::Blood)?1.15f:1.f;
+        return Base+Blood*Rank(Gift::Blood)+(Has(Path::Blood,2)?2.f:0.f);
+    }
+    float DamageTaken    float DamageTaken(float Amount){
         if(DashLeft>0){
             if(!Evaded){Evaded=true;Recharge=Clamp(Recharge,0,1.3f);Riposte=Has(Path::Shade,2)?3.f:1.7f;Dread=Clamp(Dread-15,0,100);}
             return 0;
