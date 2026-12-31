@@ -51,7 +51,7 @@ namespace EmberArena
         Text sigilPage,redraw,heroShortcut,pactSwitch,perkSubtitle;
         readonly Text[] pactButtons=new Text[3];
         public bool PactMode{get;private set;}
-        bool sigils;
+        int forgePage;
         float riskUntil;
         readonly string[] runeNames={"PROROK","ISKROWNIK","KRWAWNIK"};
         readonly string[] runeHints={"Dwa przelosowania darów zamiast jednego.","Po klejnocie: 1,65 s na salwę z +4 ostrzami.","Klejnot pod presją przywraca 4 PŻ."};
@@ -788,9 +788,9 @@ namespace EmberArena
                 var row=Panel(panel.transform,"Runic upgrade "+i,Mid,Mid,new Vector2(0,75-i*77),new Vector2(640,68),Slate);
                 var emblem=Panel(row.transform,"Runic sigil",Mid,Mid,new Vector2(-282,0),new Vector2(43,43),i==0?Gold:i==1?Ice:new Color(.8f,.55f,1));emblem.sprite=Emblem(i==0?5:i==1?4:3);emblem.raycastTarget=false;
                 shopRows[i]=Label(row.transform,"",16,ivory,new Vector2(-36,0),new Vector2(445,61));shopRows[i].alignment=TextAnchor.MiddleLeft;
-                shopPrices[i]=MenuButton(row.transform,"",new Vector2(244,0),new Vector2(125,46),Gold,Ink,()=>{if(sigils?game.SelectSigil(index+1):game.BuyShop(index))RefreshWorkshop();});shopPrices[i].fontSize=15;shopBuy[i]=shopPrices[i].transform.parent.GetComponent<Button>();
+                shopPrices[i]=MenuButton(row.transform,"",new Vector2(244,0),new Vector2(125,46),Gold,Ink,()=>{if(forgePage==2?game.SelectCore(index+1):forgePage==1?game.SelectSigil(index+1):game.BuyShop(index))RefreshWorkshop();});shopPrices[i].fontSize=15;shopBuy[i]=shopPrices[i].transform.parent.GetComponent<Button>();
             }
-            sigilPage=MenuButton(panel.transform,"",new Vector2(-159,-143),new Vector2(308,40),Slate,Ice,()=>{sigils=!sigils;RefreshWorkshop();});
+            sigilPage=MenuButton(panel.transform,"",new Vector2(-159,-143),new Vector2(308,40),Slate,Ice,()=>{forgePage=(forgePage+1)%3;RefreshWorkshop();});
             sigilPage.fontSize=15;
             MenuButton(panel.transform,"KLASY BOHATERÓW",new Vector2(159,-143),new Vector2(308,40),Slate,Gold,OpenHeroes).fontSize=15;
             MenuButton(panel.transform,"KODEKS",new Vector2(81,-189),new Vector2(148,43),Slate,Ice,OpenCodex).fontSize=16;
@@ -910,7 +910,7 @@ namespace EmberArena
             var p=game.Profile;bool unlocked=p.HeroUnlocked(heroPage),selected=p.selectedHero==heroPage;
             int achievement=HeroRules.RequiredAchievement(heroPage);bool earned=achievement<0||p.HasAchievement(achievement);
             heroName.text=HeroRules.Name(heroPage).ToUpperInvariant();heroDetail.text="BROŃ STARTOWA  •  "+EditorialUi.Form(heroPage).ToUpperInvariant();
-            heroEmblem.sprite=heroSigils[heroPage];heroEmblem.color=heroColors[heroPage];heroPowerDetail.text=("ULT  /  "+ClassPower.Name(heroPage))+"\n"+ClassPower.Describe(heroPage)+"\n"+EditorialUi.HeroTactic(heroPage);
+            heroEmblem.sprite=heroSigils[heroPage];heroEmblem.color=heroColors[heroPage];heroPowerDetail.text=("ULT  /  "+ClassPower.Name(heroPage))+"\n"+ClassPower.Describe(heroPage)+"\n"+perks[(int)RelicRules.AwakeningGift(heroPage)]+" • "+RelicRules.Awakening(heroPage);
             heroPassive.text="PASYWNE: "+EditorialUi.Passive(heroPage);
             var classGift=ClassMastery.Gift(heroPage);if((int)classGift>=0)heroPassive.text+="\nDAR KLASY: "+perks[(int)classGift]+" • +6% BRONI / RANGA";
             for(int i=0;i<heroStats.Length;i++){heroStats[i].text=EditorialUi.Stat(heroPage,i);heroStats[i].color=heroStats[i].text.StartsWith("+")?Ice:ivory;}
@@ -1094,7 +1094,8 @@ namespace EmberArena
         }
         public bool VerifySmokeRanking(){if(!game.SmokeMode)return false;OpenRanking();return rankingCard.activeSelf&&game.Profile.topRuns.Length>0&&rankingBody.text.Contains(game.Profile.topRuns[0].score+" PKT");}
         void OpenWorkshop(){if(!game.AtRest)return;CloseSpecimen();heroCard.SetActive(false);codexCard.SetActive(false);rankingCard.SetActive(false);menuCard.SetActive(false);trainingCard.SetActive(false);shopCard.SetActive(true);RefreshWorkshop();}
-        public void OpenSmokeSigils(){if(game.SmokeMode){sigils=true;OpenWorkshop();}}
+        public void OpenSmokeCores(){if(game.SmokeMode){forgePage=2;OpenWorkshop();}}
+        public void OpenSmokeSigils(){if(game.SmokeMode){forgePage=1;OpenWorkshop();}}
         public bool VerifyEchoPreview(){
             if(!game.SmokeMode||!game.AtRest)return false;
             codexCard.SetActive(false);ShowDetails(2);SetPage(3);ReflowMenu();
@@ -1127,9 +1128,21 @@ namespace EmberArena
         public void OpenSmokeWorkshop(){if(game.SmokeMode)OpenWorkshop();}
         void RefreshWorkshop(){
             var p=game.Profile;
-            sigilPage.text=sigils?"‹  ULEPSZENIA":"SYGNETY  ›";
-            shopBalance.text=p.credits+" PD    /    "+(sigils?"SYGNETY   •   aktywny tylko jeden":"TRWAŁE ULEPSZENIA   •   zakupy zachowują poziom");
+            bool sigils=forgePage==1;
+            sigilPage.text=forgePage==2?"ULEPSZENIA  ›":sigils?"RDZENIE BRONI  ›":"SYGNETY  ›";
+            shopBalance.text=p.credits+" PD    /    "+(forgePage==2?"RDZENIE   •   poziom "+p.Level+"   •   jeden aktywny":sigils?"SYGNETY   •   aktywny tylko jeden":"TRWAŁE ULEPSZENIA   •   zakupy zachowują poziom");
             for(int i=0;i<EmberProfile.ShopItems;i++){
+                if(forgePage==2){
+                    int id=i+1,level=EmberProfile.CoreLevel(id);
+                    bool owned=p.OwnsCore(id),equipped=p.activeCore==id;
+                    string title=i==0?"ODŁAMEK LUSTRA":i==1?"GŁÓD RYKOSZETU":"KONTRA ASTRALNA";
+                    string hint=i==0?"Zbij pocisk. Salwa do 1,65 s zyska 4 ostrza.":i==1?"Po zabiciu strzał odbija raz do 8 m (55% mocy).":"Idealny unik wysyła 3 gwiazdy za celem.";
+                    shopRows[i].color=equipped?Gold:ivory;
+                    shopRows[i].text=title+(equipped?"   •   AKTYWNY":"")+"\n"+hint;
+                    shopPrices[i].text=p.Level<level?"POZ. "+level:equipped?"ZDEJMIJ":owned||id==1?"ZAŁÓŻ":EmberProfile.CoreCost(id)+" PD";
+                    shopBuy[i].interactable=p.Level>=level&&(owned||p.credits>=EmberProfile.CoreCost(id));
+                    continue;
+                }
                 if(sigils){
                     int id=i+1,costPd=EmberProfile.SigilPrice(id);
                     bool owned=p.OwnsSigil(id),equipped=p.activeSigil==id;
@@ -1570,10 +1583,11 @@ namespace EmberArena
             var power=game.Ultimate;bool shown=power.Available;
             if(ultimateStatus.transform.parent.gameObject.activeSelf!=shown)ultimateStatus.transform.parent.gameObject.SetActive(shown);
             if(ultimateButton.gameObject.activeSelf!=shown)ultimateButton.gameObject.SetActive(shown);
-            bool cue=power.FeedbackActive(game.GameTime);int key=power.Hero*101+power.Charge+(game.Player.TouchMode?1000:0)+(cue?2000:0)+(power.Hero==0&&game.Sanity.Value>=99.99f?4000:0);if(key==lastPowerKey)return;lastPowerKey=key;
+            bool awakened=game.Relics.Awakened(power.Hero);
+            bool cue=power.FeedbackActive(game.GameTime);int key=(awakened?8000:0)+power.Hero*101+power.Charge+(game.Player.TouchMode?1000:0)+(cue?2000:0)+(power.Hero==0&&game.Sanity.Value>=99.99f?4000:0);if(key==lastPowerKey)return;lastPowerKey=key;
             if(!shown)return;
-            ultimateStatus.text=(game.Player.TouchMode?"":"[U] ")+ClassPower.Name(power.Hero)+"\n"+(cue?power.CueText():power.Ready?(power.Hero==0&&game.Sanity.Value>=99.99f?"PEŁNA POCZYTALNOŚĆ":"GOTOWE"):power.Charge+"%");
-            ultimateStatus.color=cue?heroColors[power.Hero]:power.Ready?Gold:Ice;ultimateCaption.text=cue?"ULT\nAKTYWNE":power.Ready?"ULT\nGOTOWE":"ULT\n"+power.Charge+"%";
+            ultimateStatus.text=(game.Player.TouchMode?"":"[U] ")+ClassPower.Name(power.Hero)+"\n"+(cue?(power.Hero==3&&awakened?"OSŁONA / 5 LANC":power.CueText()):power.Ready?(power.Hero==0&&game.Sanity.Value>=99.99f?"PEŁNA POCZYTALNOŚĆ":"GOTOWE"):power.Charge+"%");
+            ultimateStatus.color=cue?heroColors[power.Hero]:power.Ready?Gold:Ice;ultimateCaption.text=(awakened?"ULT+":"ULT")+"\n"+(cue?"AKTYWNE":power.Ready?"GOTOWE":power.Charge+"%");
             ultimateButton.color=power.Ready?new Color(.94f,.66f,.28f,.97f):new Color(.37f,.43f,.52f,.8f);
         }
         public bool VerifySmokeClassCue()=>game.SmokeMode&&ultimateStatus.text.Contains(game.Ultimate.CueText())&&ultimateStatus.transform.parent.gameObject.activeSelf;
@@ -1927,7 +1941,8 @@ namespace EmberArena
         public bool VerifySmokePactSelect(){if(!game.SmokeMode||!PactMode)return false;pactButtons[0].transform.parent.GetComponent<Button>().onClick.Invoke();return !PactMode&&game.Relics.Pact==PactKind.Blood;}
         public bool VerifySmokePactStatus()=>game.SmokeMode&&relicText.text.Contains("KREW");
         public void ShowPerks(){
-            PactMode=false;perkSubtitle.text="Dobieraj dary parami. Synergie i ewolucje trwają do końca próby.";
+            PactMode=false;
+            perkSubtitle.text=EvolutionRules.ShortName(game.Player.Weapon.Mode)+"    /    "+(game.Relics.RedrawEarned?"Cel osiągnięty • +1 zmiana darów":RelicRules.Objective(game.RunMode)+" → +1 zmiana darów");
             foreach(var button in pactButtons)button.transform.parent.gameObject.SetActive(false);
             bool available=game.Relics.PactsAvailable;pactSwitch.transform.parent.gameObject.SetActive(available);
             ((RectTransform)pactSwitch.transform.parent).anchoredPosition=new Vector2(215,-137);
@@ -1945,13 +1960,19 @@ namespace EmberArena
                 var rect=button.transform as RectTransform;
                 rect.anchoredPosition=new Vector2((slot-(total-1)*.5f)*250f,-18f);
                 button.interactable=game.Relics.CanChoose(kind);
-                perkNames[i].text=(slot+1)+"   "+perks[i]+(rank==0?"":"  ×"+rank);
+                perkNames[i].text=(slot+1)+"   "+perks[i]+"  ×"+(rank+1);
                 perkEffects[i].text=i==4&&!game.Rules.HomingEnabled?"Zwrot ładunku za zabójstwo\nod III poziomu mocy":effectsText[i];
+                if(kind==RelicRules.AwakeningGift(game.RunHero)&&!game.Relics.Awakened(game.RunHero)){
+                    perkEffects[i].text+="\nULT+ "+RelicRules.Awakening(game.RunHero);
+                }
+                perkEffects[i].resizeTextForBestFit=true;perkEffects[i].resizeTextMinSize=10;perkEffects[i].resizeTextMaxSize=14;
                 int mask=game.Relics.EvolutionUnlocks(kind),count=0;string shortName="";
                 for(int form=0;form<EvolutionRules.Forms;form++)if((mask&(1<<form))!=0){count++;shortName=EvolutionRules.ShortName((FocusMode)form);}
                 int synergy=game.Relics.SynergyUnlocks(kind);
                 bool mastery=kind==ClassMastery.Gift(game.RunHero);
                 perkEvolution[i].text=mastery?(synergy!=0?(count>0?"KLASA + SYNERGIA\n+ EWOLUCJA":"KLASA +6%\nSYNERGIA"):count>0?"KLASA +6%\nEWOLUCJA":"KLASA\n+6% BRONI"):synergy!=0?(count>0?"SYNERGIA +\nEWOLUCJA":"SYNERGIA\nNOWA"):count==0?"":count==1?"EWOLUCJA\n"+shortName:"EWOLUCJE\n×"+count;
+                if(perkEvolution[i].text.Length==0&&game.Relics.Ingredient(game.Player.Weapon.Mode,kind))
+                    perkEvolution[i].text="DO EWOLUCJI\n"+EvolutionRules.ShortName(game.Player.Weapon.Mode);
                 if(!mastery&&count==0){if((synergy&128)!=0)perkEvolution[i].text="MROŹNA KOTWICA\n1,65 s spowolnienia";else if((synergy&256)!=0)perkEvolution[i].text="KRWAWA KONTRA\nIdealny unik +6 PŻ";}
                 rect.localScale=Vector3.one;
             }

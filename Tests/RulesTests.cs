@@ -4,8 +4,45 @@ static class RulesTests
 {
     static void Check(bool success, string label) { if (!success) throw new Exception(label); }
     static bool heroDefault(EmberProfile p)=>HeroRules.Speed(p.selectedHero)==1&&HeroRules.Hp(p.selectedHero)==0&&HeroRules.StartForm(p.selectedHero)==FocusMode.Daggers;
+    static void CheckForge(){
+        var p=new EmberProfile{shopVersion=2,credits=149};
+        p.Repair();
+        var export=new EchoArchive{format=1,profile=p};
+        Check(export.Valid()&&!p.SelectCore(1)&&!p.SelectCore(-1),"legacy empty cores and level lock");
+        p.experience=EmberProfile.Threshold(2);
+        Check(p.SelectCore(1)&&p.activeCore==1&&p.credits==149&&!p.SelectCore(2),"first core free");
+        p.experience=EmberProfile.Threshold(6);
+        Check(p.SelectCore(2)&&p.credits==89&&!p.SelectCore(3)&&p.activeCore==2,"failed purchase preserves loadout");
+        Check(p.SelectCore(1)&&p.SelectCore(2)&&p.SelectCore(2)&&p.credits==89&&p.activeCore==0,"switch free, unequip");
+        p.credits++;
+        Check(p.SelectCore(3)&&p.credits==0&&p.Level==6&&export.Valid(),"purchase does not spend XP");
+        p.activeCore=9;Check(!export.Valid(),"reject invalid equipment");p.Repair();Check(p.activeCore==0,"repair equipment");
+        p.unlockedCores=8;Check(!export.Valid(),"reject invalid core mask");
+        for(int mode=0;mode<5;mode++){
+            var r=new RelicRules();r.StartRun(0);
+            Check(!r.EarnRedraw(mode,24,0,2,1,7),"no free mode prize");
+            Check(r.EarnRedraw(mode,mode==0?25:0,mode==1?1:0,mode==2?3:0,mode==3?2:1,mode==4?8:0)&&r.Rerolls==2,"mode-specific reward");
+            Check(!r.EarnRedraw(mode,99,9,9,3,99)&&r.Rerolls==2,"no duplicate reward");
+            r.StartRun(0);Check(!r.RedrawEarned&&r.Rerolls==1,"reward reset");
+        }
+        for(int h=0;h<7;h++)for(int f=0;f<5;f++)for(int seed=1;seed<=32;seed++){
+            var r=new RelicRules();r.StartRun(0);var rng=new ArenaRandom(seed);var form=(FocusMode)f;
+            for(int turn=0;turn<3&&!r.Evolved(form);turn++){
+                r.Draft(rng,form,h);
+                var a=r.OfferedAt(0);var b=r.OfferedAt(1);var c=r.OfferedAt(2);
+                Check(r.Ingredient(form,a)&&a!=b&&b!=c&&a!=c,"distinct viable draft");
+                Check(r.Awakened(h)||a==RelicRules.AwakeningGift(h)||b==RelicRules.AwakeningGift(h),"class route");
+                Check(r.Choose(a),"weapon route");
+            }
+            Check(r.Evolved(form),"reachable evolution");
+            r.Offer();if(!r.Awakened(h))Check(r.Choose(RelicRules.AwakeningGift(h)),"claim class gift");
+            Check(r.Awakened(h),"awaken class");r.Reset();Check(!r.Awakened(h),"reset awakening");
+        }
+        Console.WriteLine("Forge: purchases, 5 modes and 1120 weapon/class drafts passed.");
+    }
     static void Main()
     {
+        CheckForge();
         CampaignRulesTests.Run();
         WeatherRulesTests.Run();
         Check(FocusAlternate.Count(FocusMode.Daggers)==0&&FocusAlternate.Count(FocusMode.Lance)==2&&FocusAlternate.Count(FocusMode.Scythe)==5&&FocusAlternate.Count(FocusMode.EmberStar)==3&&FocusAlternate.Count(FocusMode.StormOrb)==1,"distinct alternative attack patterns");

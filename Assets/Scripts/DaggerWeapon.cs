@@ -342,6 +342,18 @@ namespace EmberArena
             game.Pool.Sparks(eye.position+eye.forward*1.1f,player.ReduceMotion?2:5);
             player.Kick(Mode==FocusMode.StormOrb?1.1f:.55f);
         }
+        public void CounterSalvo(){
+            var eye=player.View.transform;
+            var target=game.Pool.NearestEnemy(eye.position);
+            if(!target||!game.Pool.CanSpawnDaggers(3))return;
+            var delta=target.Aim-eye.position;
+            Vector3 aim=delta.sqrMagnitude>.001f?delta.normalized:eye.forward;
+            for(int i=-1;i<=1;i++){
+                var dir=Quaternion.AngleAxis(i*14f,Vector3.up)*aim;
+                game.Pool.SpawnDagger(eye.position+dir*.35f,dir,true,1.1f,i==0,FocusMode.EmberStar);
+            }
+            game.Audio.Play(Sfx.HomingShot,eye.position,.38f,1.28f,true);
+        }
         void EchoVolley(){
             int count=game.Relics.ExtraKnives();
             if(count==0)return;

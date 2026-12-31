@@ -794,6 +794,28 @@ namespace EmberArena
         }
         // V2 keeps lifetime experience immutable on purchase. Credits are spendable PD.
         public int[] shopRanks=new int[ShopItems];
+        // Independent of the three old sigils. Zero is also the legacy save default.
+        public int unlockedCores,activeCore;
+        public static int CoreLevel(int id)=>id==1?2:id==2?4:id==3?6:int.MaxValue;
+        public static int CoreCost(int id)=>id==1?0:id==2?60:id==3?90:-1;
+        public bool OwnsCore(int id)=>id>=1&&id<=3&&(unlockedCores&(1<<(id-1)))!=0;
+        public bool ValidCores(){
+            if((unlockedCores&~7)!=0||activeCore!=0&&!OwnsCore(activeCore))return false;
+            for(int i=1;i<=3;i++)if(OwnsCore(i)&&Level<CoreLevel(i))return false;
+            return true;
+        }
+        public bool SelectCore(int id){
+            if(id<1||id>3||Level<CoreLevel(id))return false;
+            RepairShop();
+            if(!OwnsCore(id)){
+                int cost=CoreCost(id);
+                if(credits<cost)return false;
+                credits-=cost;
+                unlockedCores|=1<<(id-1);
+            }
+            activeCore=activeCore==id?0:id;
+            return true;
+        }
         public const int Sigils=3;
         public int unlockedSigils,activeSigil;
         public static int SigilPrice(int id)=>id==1?60:id==2?105:id==3?150:-1;
@@ -827,6 +849,9 @@ namespace EmberArena
                 credits=shopVersion==0?Math.Max(converted,experience):converted;
                 shopVersion=2;
             }
+            unlockedCores&=7;
+            for(int i=1;i<=3;i++)if(Level<CoreLevel(i))unlockedCores&=~(1<<(i-1));
+            if(!OwnsCore(activeCore))activeCore=0;
             unlockedSigils&=(1<<Sigils)-1;
             if(!OwnsSigil(activeSigil))activeSigil=0;
         }

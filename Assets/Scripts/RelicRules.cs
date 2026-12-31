@@ -48,6 +48,32 @@ namespace EmberArena
         public void StartRun(int sigil){
             Reset();Rerolls=sigil==1?2:1;
         }
+        public static PerkKind AwakeningGift(int hero)=>hero==0?PerkKind.Focus:ClassMastery.Gift(hero);
+        public bool Awakened(int hero)=>Rank(AwakeningGift(hero))>0;
+        public static string Awakening(int hero){
+            switch(hero){
+                case 0:return "Latarnia gasi pociski w promieniu 10 m";
+                case 1:return "Krok uzbraja 4 dodatkowe ostrza";
+                case 2:return "Kule Korony śledzą cele";
+                case 3:return "Pieczęć wypuszcza 5 zamiast 3 lanc";
+                case 4:return "Żniwa odnawiają również unik";
+                case 5:return "Chór przywraca tarczę";
+                case 6:return "Transmutacja daje też 10 s pędu";
+                default:return "";
+            }
+        }
+
+        // Earn one extra redraw per run. Use the same rule for progress and UI.
+        bool modeReward;
+        public static int Target(int mode)=>mode==RunOptions.Rush?1:mode==RunOptions.Daily?3:mode==RunOptions.Expedition?2:mode==RunOptions.Campaign?8:25;
+        public static string Objective(int mode)=>mode==RunOptions.Rush?"Pokonaj bossa":mode==RunOptions.Daily?"3 idealne uniki":mode==RunOptions.Expedition?"Wejdź do aktu II":mode==RunOptions.Campaign?"Zbierz 8 klejnotów":"Pokonaj 25 wrogów";
+        public bool EarnRedraw(int mode,int kills,int bosses,int dodges,int act,int gems){
+            if(modeReward)return false;
+            int progress=mode==RunOptions.Rush?bosses:mode==RunOptions.Daily?dodges:mode==RunOptions.Expedition?act:mode==RunOptions.Campaign?gems:kills;
+            if(progress<Target(mode))return false;
+            modeReward=true;Rerolls++;return true;
+        }
+        public bool RedrawEarned=>modeReward;
         public void Prime(){Primed=1.65f;}
         // One proc per whole volley, independent of pellet count and frame rate.
         public int ExtraKnives(){
@@ -76,7 +102,7 @@ namespace EmberArena
         readonly float[] remaining=new float[3];
         readonly PerkKind[] offered=new PerkKind[Count];
         float wardGrace;
-        int lastWave=1,offeredCount;
+        int lastWave=1,offeredCount,eligibleCount;
         public int OfferedCount=>offeredCount;
         public PerkKind OfferedAt(int index)=>index>=0&&index<offeredCount?offered[index]:(PerkKind)(-1);
         public bool IsOffered(PerkKind kind)
@@ -87,17 +113,16 @@ namespace EmberArena
         }
         // A hypothetical pick is used only by the offer UI; no state mutation.
         int WithPick(PerkKind kind,PerkKind pick)=>Rank(kind)+(kind==pick?1:0);
-        bool Recipe(FocusMode form,PerkKind pick)
-        {
-            switch(form){
-                case FocusMode.Daggers:return WithPick(PerkKind.Focus,pick)>=2&&WithPick(PerkKind.Quickfire,pick)>=1;
-                case FocusMode.Lance:return WithPick(PerkKind.Focus,pick)>=1&&WithPick(PerkKind.Salt,pick)>=1;
-                case FocusMode.Scythe:return WithPick(PerkKind.Strider,pick)>=1&&WithPick(PerkKind.Bloodchain,pick)>=1;
-                case FocusMode.EmberStar:return WithPick(PerkKind.Echo,pick)>=1&&WithPick(PerkKind.Quickfire,pick)>=1;
-                case FocusMode.StormOrb:return WithPick(PerkKind.Counterpulse,pick)>=1&&WithPick(PerkKind.Resonance,pick)>=2;
-                default:return false;
-            }
+        static readonly PerkKind[] RecipeA={PerkKind.Focus,PerkKind.Focus,PerkKind.Strider,PerkKind.Echo,PerkKind.Resonance};
+        static readonly PerkKind[] RecipeB={PerkKind.Quickfire,PerkKind.Salt,PerkKind.Bloodchain,PerkKind.Quickfire,PerkKind.Counterpulse};
+        static readonly int[] NeededA={2,1,1,1,2};
+        int Missing(FocusMode form,PerkKind pick){
+            int i=(int)form;
+            if((uint)i>=RecipeA.Length)return int.MaxValue;
+            return Math.Max(0,NeededA[i]-WithPick(RecipeA[i],pick))+Math.Max(0,1-WithPick(RecipeB[i],pick));
         }
+        bool Recipe(FocusMode form,PerkKind pick)=>Missing(form,pick)==0;
+        public bool Ingredient(FocusMode form,PerkKind k)=>Missing(form,k)<Missing(form,(PerkKind)(-1));
         public bool Evolved(FocusMode form)=>Recipe(form,(PerkKind)(-1));
         public int EvolutionMask{get{int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(Evolved((FocusMode)i))mask|=1<<i;return mask;}}
         public int EvolutionUnlocks(PerkKind pick){if(!CanChoose(pick)||!IsOffered(pick))return 0;int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(!Evolved((FocusMode)i)&&Recipe((FocusMode)i,pick))mask|=1<<i;return mask;}
@@ -127,12 +152,13 @@ namespace EmberArena
             return Rank(kind)<(kind==PerkKind.Ward||kind==PerkKind.Capacitor?1:kind==PerkKind.Quickfire?2:3);
         }
         public bool WaveOffer(int wave)=>WaveOffer(wave,null);
-        public bool WaveOffer(int wave,ArenaRandom random)
+        public bool WaveOffer(int wave,ArenaRandom random,FocusMode? form=null,int hero=0)
         {
             if(wave<=lastWave||ChoicePending)return false;
             lastWave=wave;
             if(wave%2!=0)return false;
-            Offer(random);return ChoicePending;
+            if(form.HasValue)Draft(random,form.Value,hero);else Offer(random);
+            return ChoicePending;
         }
         public int Picks {get;private set;}
         public bool ChoicePending {get;private set;}
@@ -148,6 +174,34 @@ namespace EmberArena
             for(int i=0;i<ranks.Length;i++)if(CanChoose((PerkKind)i))offered[offeredCount++%offered.Length]=(PerkKind)i;
             ChoicePending=offeredCount>0;
         }
+        // Draft from a single seeded shuffle. No additional RNG calls on other streams.
+        // Reserve a recipe ingredient, then a different synergy or class gift.
+        void ShapeDraft(FocusMode form,int hero){
+            if(!ChoicePending||offeredCount!=3)return;
+            int n=eligibleCount;
+            if(n<=3)return;
+            for(int slot=0;slot<2;slot++){
+                int best=slot,score=0;
+                for(int i=slot;i<n;i++){
+                    var k=eligible[i];
+                    int weight=0;
+                    if(slot==0&&!Evolved(form)){
+                        if(Recipe(form,k))weight=3;
+                        else if(Ingredient(form,k))weight=2;
+                    }else{
+                        for(int j=0;j<SynergyCount;j++)if(!HasSynergy(j)&&RecipeSynergy(j,k)){weight=2;break;}
+                        if(k==AwakeningGift(hero)&&!Awakened(hero))weight=3;
+                    }
+                    if(weight>score){best=i;score=weight;}
+                }
+                var swap=eligible[slot];eligible[slot]=eligible[best];eligible[best]=swap;
+            }
+            for(int i=0;i<3;i++)offered[i]=eligible[i];
+        }
+        public void Draft(ArenaRandom random,FocusMode form,int hero){
+            Offer(random);
+            if(random!=null)ShapeDraft(form,hero);
+        }
         public void Offer(ArenaRandom random)
         {
             if(random==null){Offer();return;}
@@ -157,7 +211,7 @@ namespace EmberArena
             {
                 int j=random.Range(0,i+1);var swap=eligible[i];eligible[i]=eligible[j];eligible[j]=swap;
             }
-            offeredCount=Math.Min(3,count);
+            eligibleCount=count;offeredCount=Math.Min(3,count);
             for(int i=0;i<offeredCount;i++)offered[i]=eligible[i];
             ChoicePending=offeredCount>0;
         }
@@ -185,6 +239,6 @@ namespace EmberArena
             for(int i=0;i<remaining.Length;i++)remaining[i]=Math.Max(0,remaining[i]-dt);
             wardGrace=Math.Max(0,wardGrace-dt);Primed=Math.Max(0,Primed-dt);
         }
-        public void Reset(){Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);Array.Clear(offered,0,offered.Length);Primed=wardGrace=0;casts=Rerolls=0;lastWave=1;offeredCount=Picks=0;ChoicePending=false;Pact=PactKind.None;}
+        public void Reset(){modeReward=false;Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);Array.Clear(offered,0,offered.Length);Primed=wardGrace=0;casts=Rerolls=0;lastWave=1;offeredCount=Picks=0;ChoicePending=false;Pact=PactKind.None;}
     }
 }

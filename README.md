@@ -1,5 +1,12 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.51.0 – Przebudzenie klas i rdzenie Kuźni
+
+- Po śmierci rośnie stały poziom. W Kuźni przejdź przez Sygnety do Rdzeni. Załóż jeden obok sygnetu. Pierwsze odblokowanie zużywa wyłącznie saldo PD, zmiana jest darmowa. Poziom 2 daje darmowy Odłamek Lustra (po przechwyceniu pocisku w ciągu 1,65 s użyj salwy lub głównego ataku formy, aby dorzucić 4 ostrza). Na poziomie 4 za 60 PD Głód Rykoszetu przekierowuje zabójczy pocisk do kolejnego celu w promieniu 8 m z 55% mocy, maksymalnie raz, zamiast pierwszego przebicia lub wybuchu. Na poziomie 6 za 90 PD Kontra Astralna wypuszcza 3 naprowadzane gwiazdy po idealnym uniku, o ile jest cel i miejsce w puli.
+- Pierwsza karta prowadzi do ewolucji aktualnie trzymanej broni, gdy brakuje jej składnika. Druga szuka daru klasy lub synergii. Trzecia pozostaje losowa. Zmiana darów pozwala odejść od tego kierunku. Rangi na kartach oznaczają stan po wyborze.
+- ULT+ działa do końca próby. Wędrowiec ze Skupieniem gasi pociski Latarnią, Łowca z Wędrowcem uzbraja salwę, Piromanta z Pryzmatem naprowadza kule, Inkwizytor z Solą Głębin rzuca pięć lanc, Żniwiarz z Daniną odnawia unik, Nekromanta z Chórem Ostrzy odzyskuje tarczę, Alchemik z Krwawym Żniwem zyskuje 10 s pędu.
+- Jedna dodatkowa zmiana darów za cel trybu na próbę. Przetrwanie wymaga 25 zabójstw, Rytuał pokonania bossa, Szept dnia trzech idealnych uników, Pielgrzymka wejścia do aktu II, Kampania zebrania ośmiu klejnotów.
+- Format EMBER1 pozostaje bez zmian. Wcześniejszy profil startuje bez rdzeni. Przed aktualizacją zachowaj kopię eksportu.
 ## 1.50.0 - Powtarzalny benchmark grafiki
 
 - Opcjonalny argument Windows -arena-benchmark <katalog> uruchamia kontrolowaną scenę renderowania z 22 uzbrojonymi bestiami i ruchomą kamerą, bez zapisu profilu. Trzy presety: High native, Ultra native i Ultra 2x. Cztery sekundy nagrzewania, osiem sekund próby, średni FPS, średni/p95/p99 czas klatki i opcjonalne pomiary GPU, JSON wraz z rzeczywistą rozdzielczością i urządzeniem. Wynik nie jest pomiarem całej gry.
