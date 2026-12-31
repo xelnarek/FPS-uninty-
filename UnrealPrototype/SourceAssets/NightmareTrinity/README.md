@@ -1,0 +1,21 @@
+# Original Nightmare Trinity — Unreal PC source asset candidate
+
+New **BoneBreaker (Łamacz), WhisperMother (Matka Szeptów), GraveReaper (Żniwiarz)**. Blender 4.3.2 original parametric art, no downloaded meshes/textures; existing authored geometry helpers only. None of these assets change gameplay or activate any enemy. Runtime behavior/query authorization is a separate patch and requires successful native import and actual tests before release.
+
+| Registered ID | centered UE X/Y/Z extents cm | Actual horizontal max | Vertices / triangles / closed edge-connected shells |
+|--|--|--|--|
+| SM_BoneBreaker | 80,80,110 | 89.924 cm | 7361 / 11756 / 40 |
+| SM_WhisperMother | 60,68,105 | 73.260 cm | 8111 / 13116 / 41 |
+| SM_GraveReaper | 73,62,42 | 79.361 cm | 5532 / 8736 / 34 |
+
+All three use one static mesh, one material, centered origin and authored forward -Y Blender / +Z RCW1 / -Z glTF. Expected UE +X forward follows the current importer convention; exact UE orientation/scale remains to be verified natively. Local pivots are not bones; sculpted anatomical components are nondeforming in this source asset, compatible with the project's procedural whole-object transform/motion. No skeletal rig, limb animation, extra drawcalls or independent animation claims.
+
+- BoneBreaker: frontal solid central mineral plate, hooked layered bone ridges, oversized fists, compact legs, exposed red rear ribs and dorsal scar. The guard silhouette is front-biased, rear vulnerable look. Requested rear marker (-80,0,+25) cm, measured physical amber geometry center (-76.396,-.274,+24.333).
+- WhisperMother: hollow torn purple membrane hood, elongated skeletal mask, hooked jaw, hanging muscular arms with long claw digits and irregular tendrils. Requested front core (+55,0,+20), observed (+57.476,-.294,+20.294).
+- GraveReaper: low raptorial crawler, long legs, scuted abdomen, serrated front hook and jaw, restrained amber neck joint. Target (+65,0,-8), observed (+66.078,-.223,-9.114).
+
+Four incidental Reaper microcontacts were removed using deterministic 0.2mm whole-component translations of nonextremal, non-marker parts. The Reaper now must have 34 vertex-connected groups and 34 edge-connected closed shells, with each edge exactly two opposite incident faces. Signed bounds, radius, triangles and physical marker center are unchanged. Every actual marker is within 4cm of the contracted query center without a glowing sphere. Atlas six substantive lanes: mineral/chitin, muscle, weathered bone, purple membrane, dark scar tissue, ochre seam. Original UV-aligned 2048px RGB albedo, 1024px RGB tangent normal and 1024px linear RGBA metallic/AO/smoothness map, existing exporter packs ORM. No emissive texture or material, no extra lights. Mineral and bone roughness differ from muscle, actual normal map varies per lane, weathered striation/pitting and grooves in texture. No photography, sculpting or animation quality claims from raster alone.
+
+Reproduction: `blender -b -t 6 --python-exit-code 1 --python UnrealPrototype/Tools/author-nightmare-trinity.py -- --root .`, then exporter/full + staged validators. Generator and independent validator assert exact signed bounds, budget, source hashes and welded manifold winding, nondegenerate UVs and triangles, positive volumes, actual radius, texture dimensions/channels and physical marker location from exported UV lane. Pack regression covers corruption of each asset buffer and ORM. Existing importer persists ISM material usage; no dynamic Nanite or new hardware settings.
+
+Studio proof: `blender -b <NightmareTrinity.blend> -t 6 --python UnrealPrototype/Tools/preview-nightmare-trinity.py -- <output_directory>`; actual common scale eye-height (1.65m) front/rear and three closer material render views. `Tools/check-nightmare-trinity-studio.py` measures actual rendered grayscale downsample and source microdetails; stored studio-metrics.json documents one real run before the Reaper 0.2mm microscopic contact fix (unchanged visible silhouette and material maps), background luma13 and median foreground delta53/59/86 at 400×250. These are Blender studio diagnostics, not verified runtime visibility or actual UE frame rates. Native A/B, gameplay warning readability and animation acceptance are still required.

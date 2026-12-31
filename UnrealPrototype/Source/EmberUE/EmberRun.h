@@ -108,6 +108,8 @@ struct Trial
         if(!std::isfinite(CurrentHP)||CurrentHP<=0)return 0.f;
         return Clamp(CurrentHP+Leech()+ResonanceKillHealing(CurrentHP),0,MaxHP());
     }
+    // External fear uses the existing run-local Dread, not physical damage or fake HP.
+    void AddDread(float Amount){if(!Choosing&&std::isfinite(Amount)&&Amount>0)Dread=Clamp(Dread+Amount,0,100);}
     float DamageTaken(float Amount){
         if(DashLeft>0){
             if(!Evaded){

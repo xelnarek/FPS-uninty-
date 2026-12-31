@@ -38,6 +38,7 @@ public:
    const double base=1.2+1.2*std::clamp((light-BrightThreshold)/(1.-BrightThreshold),0.,1.);
    return Trial==Outcome::Eclipse?base*.5:base;
  }
+ bool ApplyPressure(double loss,bool live){if(!live||!std::isfinite(loss)||loss<=0)return false;Value=std::max(0.,Value-std::min(loss,1.));return true;}
  bool RestoreBell(bool live){if(!live)return false;Value=std::min(100.,Value+BellRestore);return true;}
  // This is the single extra ritual cast multiplier. Apotheosis has exclusive
  // precedence (not multiplicative with darkness/virtue). No incoming modifier.

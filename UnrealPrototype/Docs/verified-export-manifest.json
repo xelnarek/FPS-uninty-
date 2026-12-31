@@ -1388,5 +1388,155 @@
         0.9399999976158142
       ]
     ]
+  },
+  {
+    "name": "SM_BoneBreaker",
+    "file": "SM_BoneBreaker/SM_BoneBreaker.gltf",
+    "vertices": 7361,
+    "triangles": 11756,
+    "sourceSha": "701e7c034db041ec13f8082fc8fb22a179140c5e02a75295d8c366367f651b90",
+    "reordered": 11756,
+    "degenerate": 0,
+    "bufferSha": "941526e1a8f168d4b8819eba1e45dc4b53db224a631aca91096697feb6c84358",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/NightmareTrinity/TrinityAlbedo.jpg",
+        "sourceSha": "63a4c4554395bea1e0d3482af9282f0cb91c820e87d787f844f6fb6239bbed25",
+        "sha": "63a4c4554395bea1e0d3482af9282f0cb91c820e87d787f844f6fb6239bbed25"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/NightmareTrinity/TrinityNormal.png",
+        "sourceSha": "6595047a7f6738dc555741e39ecc4e8e5e2e013d8908e3cbf76562dfe50932d6",
+        "sha": "6595047a7f6738dc555741e39ecc4e8e5e2e013d8908e3cbf76562dfe50932d6"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/NightmareTrinity/TrinityPacked.png",
+        "sourceSha": "ac9e4956cb347d98be7840dcbc1ba8af1ab1d429a1d7a2f4e2c4262bb1f84af3",
+        "sha": "674c27a770bee6db404a158df89b48bfa280e5e9ac19c76e3a47749bc943f50b",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.800000011920929,
+        0.800000011920929
+      ],
+      [
+        -1.100000023841858,
+        1.100000023841858
+      ],
+      [
+        -0.800000011920929,
+        0.800000011920929
+      ]
+    ]
+  },
+  {
+    "name": "SM_WhisperMother",
+    "file": "SM_WhisperMother/SM_WhisperMother.gltf",
+    "vertices": 8111,
+    "triangles": 13116,
+    "sourceSha": "d5084ad77484ba4fcf310bde8e785ce22a0445bb8ba3fb403744681426b78dfc",
+    "reordered": 13116,
+    "degenerate": 0,
+    "bufferSha": "76666191fd248331dd7b8184cdc39adf984565d1e1037a473269e5408f0c05ea",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/NightmareTrinity/TrinityAlbedo.jpg",
+        "sourceSha": "63a4c4554395bea1e0d3482af9282f0cb91c820e87d787f844f6fb6239bbed25",
+        "sha": "63a4c4554395bea1e0d3482af9282f0cb91c820e87d787f844f6fb6239bbed25"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/NightmareTrinity/TrinityNormal.png",
+        "sourceSha": "6595047a7f6738dc555741e39ecc4e8e5e2e013d8908e3cbf76562dfe50932d6",
+        "sha": "6595047a7f6738dc555741e39ecc4e8e5e2e013d8908e3cbf76562dfe50932d6"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/NightmareTrinity/TrinityPacked.png",
+        "sourceSha": "ac9e4956cb347d98be7840dcbc1ba8af1ab1d429a1d7a2f4e2c4262bb1f84af3",
+        "sha": "674c27a770bee6db404a158df89b48bfa280e5e9ac19c76e3a47749bc943f50b",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.6800000071525574,
+        0.6800000071525574
+      ],
+      [
+        -1.0499999523162842,
+        1.0499999523162842
+      ],
+      [
+        -0.6000000238418579,
+        0.6000000238418579
+      ]
+    ]
+  },
+  {
+    "name": "SM_GraveReaper",
+    "file": "SM_GraveReaper/SM_GraveReaper.gltf",
+    "vertices": 5532,
+    "triangles": 8736,
+    "sourceSha": "3735adc1a1682b777b2394f523d484214bad464859a0278b01b6cc705052a0c2",
+    "reordered": 8736,
+    "degenerate": 0,
+    "bufferSha": "ccfcbbf952b6192fbfc99021283423d4a844a33782b05e3d09141bdac1951f60",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/NightmareTrinity/TrinityAlbedo.jpg",
+        "sourceSha": "63a4c4554395bea1e0d3482af9282f0cb91c820e87d787f844f6fb6239bbed25",
+        "sha": "63a4c4554395bea1e0d3482af9282f0cb91c820e87d787f844f6fb6239bbed25"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/NightmareTrinity/TrinityNormal.png",
+        "sourceSha": "6595047a7f6738dc555741e39ecc4e8e5e2e013d8908e3cbf76562dfe50932d6",
+        "sha": "6595047a7f6738dc555741e39ecc4e8e5e2e013d8908e3cbf76562dfe50932d6"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/NightmareTrinity/TrinityPacked.png",
+        "sourceSha": "ac9e4956cb347d98be7840dcbc1ba8af1ab1d429a1d7a2f4e2c4262bb1f84af3",
+        "sha": "674c27a770bee6db404a158df89b48bfa280e5e9ac19c76e3a47749bc943f50b",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.6200000047683716,
+        0.6200000047683716
+      ],
+      [
+        -0.41999998688697815,
+        0.41999998688697815
+      ],
+      [
+        -0.7300000190734863,
+        0.7300000190734863
+      ]
+    ]
   }
 ]

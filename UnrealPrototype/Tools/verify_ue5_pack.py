@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-NAMES = frozenset("AbyssFloor AbyssFoundation AbyssRimInlay AbyssArches RivenColumn Knight Maw Oracle BellPriest Shatterling Orb Lance Star Joanna Kluska DarkCrossbow HangingCenser CrimsonBanner CinderGolem AshWisp OrbBolt LanceBolt StarBolt EmberCenser VoidGrimoire CentipedeHead CentipedeSegment NightmareColossus".split())
+NAMES = frozenset("AbyssFloor AbyssFoundation AbyssRimInlay AbyssArches RivenColumn Knight Maw Oracle BellPriest Shatterling Orb Lance Star Joanna Kluska DarkCrossbow HangingCenser CrimsonBanner CinderGolem AshWisp OrbBolt LanceBolt StarBolt EmberCenser VoidGrimoire CentipedeHead CentipedeSegment NightmareColossus BoneBreaker WhisperMother GraveReaper".split())
 NAMES = frozenset("SM_" + n for n in NAMES)
 ROLE_FILE = {"base": {"base.jpg", "base.png"}, "normal": {"normal.png"},
              "orm": {"orm.png"}, "ao": {"ao.png"}, "emission": {"emission.png"}}

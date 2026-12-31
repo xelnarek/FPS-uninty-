@@ -530,6 +530,7 @@ void AEmberWraith::BeginDeath()
 }
 void AEmberWraith::UpdateEffects(float Dt)
 {
+    if(Nightmare()){UpdateNightmareEffects(Dt);return;}
     if(Special()){UpdateSpecialEffects(Dt);return;}
     using namespace EmberEnemyRules;
     HitFlash=FMath::Max(0.f,HitFlash-Dt);
@@ -626,6 +627,7 @@ void AEmberWraith::Tick(float Dt)
     auto* PC=GetWorld()->GetFirstPlayerController();
     auto* Target=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Target||Target->Health<=0)return;
+    if(Nightmare()){TickNightmare(G,Target,Dt);return;}
     if(Special()){TickSpecial(G,Target,Dt);return;}
     const auto S=CombatSpec();
     const bool bOrdinary=GateRole==EmberEclipse::Gate::None;
@@ -713,9 +715,13 @@ bool AEmberWraith::IsWeakPoint(const FHitResult& Hit)const
 {
     return Hit.GetComponent()==WeakPoint.Get();
 }
-void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force)
+void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force,bool bWeak)
 {
     auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>();if(!G||!G->CanPlay()||bDying)return;
+    if(Nightmare()){
+        const FVector Incoming=Force.IsNearlyZero()?(Source?Source->GetActorLocation()-GetActorLocation():FVector::ZeroVector):-Force;
+        Power=FilterNightmareDamage(Power,Incoming,bWeak);
+    }
     PushLeft=(PushLeft+Force).GetClampedToMaxSize(95.f);
     Durability-=Power;
     if(Source)Durability=Source->Trial.Execute(Durability);
@@ -756,6 +762,9 @@ void AEmberArenaMode::StartPlay()
         CentipedeHead=LoadEmberMesh(TEXT("SM_CentipedeHead"));
         CentipedeSegment=LoadEmberMesh(TEXT("SM_CentipedeSegment"));
         ColossusMesh=LoadEmberMesh(TEXT("SM_NightmareColossus"));
+        BoneMesh=LoadEmberMesh(TEXT("SM_BoneBreaker"));
+        MotherMesh=LoadEmberMesh(TEXT("SM_WhisperMother"));
+        ReaperMesh=LoadEmberMesh(TEXT("SM_GraveReaper"));
     }
     Super::StartPlay();
     if(!BenchmarkCount){LoadControls();SetupAudio();InitializeRitualBook();StartIntro();}
@@ -1170,6 +1179,7 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
         }
         UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE NIGHTMARE VISUAL PASS: Maw/Oracle mesh, independent seams, idle spheres hidden, original tell and hit zone"));
         if(!VerifyLargeThreatRuntime(Runner))return Fail(TEXT("large threat actors, segment queries and distinct impact"));
+        if(!VerifyNightmareRuntime(Runner))return Fail(TEXT("nightmare guard, channel and leap"));
         // Actual runtime components: verify the two authored directional lights
         // select unique priorities instead of competing for the forward pass.
         int32 LightCount=0;TSet<int32> Priorities;
@@ -1338,6 +1348,17 @@ void AEmberArenaMode::SpawnWraith()
                 if(!EmberSegmentPath::SafeSpawn({float(Head.X),float(Head.Y)},{float(Dir.X),float(Dir.Y)},{float(Origin.X),float(Origin.Y)}))continue;
                 if(SpawnSpecial(Special,Head,Dir.Rotation())){++SpawnNumber;++ActiveWraiths;return;}
             }
+        }
+    }
+    if(NightmareAssets()&&Age>=55.f&&ActiveWraiths<48){
+        int32 Bones=0,Mothers=0,Reapers=0;
+        for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){Bones+=It->KindId==EmberNightmare::Bone;Mothers+=It->KindId==EmberNightmare::Mother;Reapers+=It->KindId==EmberNightmare::Reaper;}
+        const int Kind=EmberNightmare::Select(Type,Sequence,Age,ActiveWraiths,Bones,Mothers,Reapers,true);
+        if(Kind!=Type)for(int32 Try=0;Try<EmberPressure::SpawnAttempts;++Try){
+            const auto Anchor=EmberPressure::SpawnCandidate(Age,Sequence,Type,Try,float(Origin.X),float(Origin.Y),Facing);
+            if(!Anchor.Valid)continue;
+            const FVector L(Anchor.X,Anchor.Y,75.f);
+            if(SpawnNightmare(Kind,L,(Origin-L).GetSafeNormal2D().Rotation())){++SpawnNumber;++ActiveWraiths;return;}
         }
     }
     for(int32 Try=0;Try<EmberPressure::SpawnAttempts;++Try)

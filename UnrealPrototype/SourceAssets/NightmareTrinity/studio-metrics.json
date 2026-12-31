@@ -1,0 +1,99 @@
+{
+  "studioLuminanceBackground": 13.0,
+  "diagnosticSize": [
+    400,
+    250
+  ],
+  "silhouettes": {
+    "BoneBreaker": {
+      "maskPixels": 6261,
+      "bbox": [
+        35,
+        61,
+        127,
+        189
+      ],
+      "foregroundMedian": 66.0,
+      "foregroundP95": 136.0,
+      "medianDelta": 53.0,
+      "p95Delta": 123.0
+    },
+    "WhisperMother": {
+      "maskPixels": 4218,
+      "bbox": [
+        27,
+        54,
+        106,
+        173
+      ],
+      "foregroundMedian": 72.0,
+      "foregroundP95": 158.0,
+      "medianDelta": 59.0,
+      "p95Delta": 145.0
+    },
+    "GraveReaper": {
+      "maskPixels": 1794,
+      "bbox": [
+        14,
+        138,
+        88,
+        191
+      ],
+      "foregroundMedian": 99.0,
+      "foregroundP95": 148.0,
+      "medianDelta": 86.0,
+      "p95Delta": 135.0
+    }
+  },
+  "textureLanes": [
+    {
+      "lane": 0,
+      "albedoLumaStd": 4.267,
+      "normalXStd": 6.487,
+      "normalYStd": 5.412,
+      "roughnessP05": 164.0,
+      "roughnessP95": 200.0
+    },
+    {
+      "lane": 1,
+      "albedoLumaStd": 2.99,
+      "normalXStd": 7.611,
+      "normalYStd": 5.826,
+      "roughnessP05": 106.0,
+      "roughnessP95": 142.0
+    },
+    {
+      "lane": 2,
+      "albedoLumaStd": 8.043,
+      "normalXStd": 6.491,
+      "normalYStd": 5.419,
+      "roughnessP05": 175.0,
+      "roughnessP95": 211.0
+    },
+    {
+      "lane": 3,
+      "albedoLumaStd": 3.097,
+      "normalXStd": 6.487,
+      "normalYStd": 5.412,
+      "roughnessP05": 154.0,
+      "roughnessP95": 190.0
+    },
+    {
+      "lane": 4,
+      "albedoLumaStd": 1.992,
+      "normalXStd": 6.483,
+      "normalYStd": 5.419,
+      "roughnessP05": 126.0,
+      "roughnessP95": 162.0
+    },
+    {
+      "lane": 5,
+      "albedoLumaStd": 6.766,
+      "normalXStd": 6.491,
+      "normalYStd": 5.419,
+      "roughnessP05": 175.0,
+      "roughnessP95": 211.0
+    }
+  ],
+  "nativeRuntimeVerified": false
+}

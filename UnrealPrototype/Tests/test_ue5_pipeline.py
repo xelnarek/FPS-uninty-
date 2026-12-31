@@ -36,10 +36,10 @@ class PipelineTests(unittest.TestCase):
         finally: p.write_bytes(original)
     def test_real_pack(self):
         records=self.verify()
-        self.assertEqual(len(records),28)
-        self.assertEqual(sum(len(x["images"]) for x,_ in records),84)
-        self.assertEqual(sum(x["triangles"] for x,_ in records if x["name"] not in {"SM_EmberCenser","SM_VoidGrimoire","SM_CentipedeHead","SM_CentipedeSegment","SM_NightmareColossus"}),204436)
-        self.assertEqual(sum(x["triangles"] for x,_ in records),258484)
+        self.assertEqual(len(records),31)
+        self.assertEqual(sum(len(x["images"]) for x,_ in records),93)
+        self.assertEqual(sum(x["triangles"] for x,_ in records if x["name"] not in {"SM_EmberCenser","SM_VoidGrimoire","SM_CentipedeHead","SM_CentipedeSegment","SM_NightmareColossus","SM_BoneBreaker","SM_WhisperMother","SM_GraveReaper"}),204436)
+        self.assertEqual(sum(x["triangles"] for x,_ in records),292092)
         self.assertEqual(next(x["triangles"] for x,_ in records if x["name"]=="SM_Knight"),12344)
         names={x["name"]:{i["role"] for i in x["images"]} for x,_ in records}
         for name in ("SM_EmberCenser","SM_VoidGrimoire"):
@@ -57,6 +57,18 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual((record["vertices"],record["triangles"]),(v,t))
             self.assertEqual([x["role"] for x in record["images"]],["base","normal","orm"])
             check_ue_cm_bounds(record,center,extent)
+            self.rejected_bytes(name+"/"+name+".bin")
+            self.rejected_bytes(name+"/orm.png")
+    def test_nightmare_trinity_pack(self):
+        records={e["name"]:e for e,_ in self.verify()}
+        for name,v,t,extent in (
+            ("SM_BoneBreaker",7361,11756,(80,80,110)),
+            ("SM_WhisperMother",8111,13116,(60,68,105)),
+            ("SM_GraveReaper",5532,8736,(73,62,42))):
+            record=records[name]
+            self.assertEqual((record["vertices"],record["triangles"]),(v,t))
+            self.assertEqual([x["role"] for x in record["images"]],["base","normal","orm"])
+            check_ue_cm_bounds(record,(0,0,0),extent)
             self.rejected_bytes(name+"/"+name+".bin")
             self.rejected_bytes(name+"/orm.png")
     def test_duplicate_manifest_id(self):
