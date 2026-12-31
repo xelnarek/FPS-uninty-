@@ -46,6 +46,9 @@ jobs:
       - name: Validate native QA gate and packaging helpers
         shell: pwsh
         run: pwsh -NoProfile -File UnrealPrototype/Tests/NativeQATests.ps1
+      - name: Validate combat effects and Kluska rig wiring
+        working-directory: UnrealPrototype
+        run: node --test Tests/combat-fx.test.mjs
       - name: Validate Unreal log diagnostics
         working-directory: UnrealPrototype
         run: node --test Tests/check-logs.test.mjs
