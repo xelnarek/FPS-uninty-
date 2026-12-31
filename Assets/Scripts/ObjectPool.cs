@@ -467,7 +467,7 @@ namespace EmberArena
             return false;
         }
         public bool VerifySmokeExpeditionBossDefeat(EnemyKind kind){
-            if(!game.SmokeMode||!ActiveBoss||ActiveBoss.Kind!=kind)return false;
+            if(!game.SmokeMode||!game.Playing||!ActiveBoss||ActiveBoss.Kind!=kind)return false;
             var boss=ActiveBoss;var weak=System.Array.Find(boss.GetComponentsInChildren<EnemyHitbox>(true),x=>x.isWeakPoint);
             if(!weak)return false;var p=game.Player.transform.position;
             for(int i=0;i<190&&boss.Active;i++){

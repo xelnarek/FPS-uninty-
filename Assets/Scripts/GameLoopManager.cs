@@ -898,6 +898,9 @@ namespace EmberArena
             Restart();int pilgrimageDeaths=Profile.deaths,pilgrimageBank=Profile.credits;int[] expeditionKills={8,14,20},expeditionSeconds={15,25,35};
             if(!Expedition.Enabled||Expedition.Act!=1||Presentation.Mode!=0||SetRunOptions(0,0)){Debug.LogError("EMBER SMOKE FAIL: act start");Application.Quit(44);yield break;}
             for(int act=0;act<3;act++){
+                // Accept the legitimate wave gift if it opened between the acts.
+                if(state==State.PerkChoice&&Relics.ChoicePending)SelectPerk(Relics.OfferedAt(0));
+                if(!Playing){Debug.LogError("EMBER SMOKE FAIL: expedition act not resumed "+act);Application.Quit(44);yield break;}
                 GameTime+=expeditionSeconds[act];for(int i=0;i<expeditionKills[act];i++)RegisterKill();
                 if(!Expedition.Advance(GameTime,Score.Kills,Rewards.Bosses)||Expedition.Phase!=ExpeditionPhase.Boss){Debug.LogError("EMBER SMOKE FAIL: expedition goal "+act);Application.Quit(44);yield break;}
                 director.Tick(GameTime);if(!Pool.VerifySmokeExpeditionBossDefeat(Expedition.Boss)){Debug.LogError("EMBER SMOKE FAIL: expedition actual boss "+act);Application.Quit(44);yield break;}
@@ -906,8 +909,9 @@ namespace EmberArena
                 if(act==0){yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"92-expedition-portal.png"));}
                 int oldHp=Vitality.Hp;int oldXp=Rewards.Earned;int oldGems=Rules.Gems;
                 Player.Body.enabled=false;Player.transform.position=new Vector3(act==0?5:act==1?-5:0,.12f,6);Player.Body.enabled=true;Physics.SyncTransforms();TickExpeditionPortal(.01f);
+                if(state==State.PerkChoice&&Relics.ChoicePending){SelectPerk(Relics.OfferedAt(0));TickExpeditionPortal(.01f);}
                 if(act<2){
-                    if(Expedition.Act!=act+2||Expedition.Phase!=ExpeditionPhase.Hunt||GameTime!=oldClock||Rules.Gems!=oldGems||Rewards.Earned<oldXp+(act==0?40:10)||Presentation.Mode!=(act==0?2:1)||Expedition.Risky!=(act==0)||act==1&&Vitality.Hp<oldHp){Debug.LogError("EMBER SMOKE FAIL: expedition travel "+act);Application.Quit(44);yield break;}
+                    if(Expedition.Act!=act+2||Expedition.Phase!=ExpeditionPhase.Hunt||GameTime!=oldClock||Rules.Gems<oldGems||Rewards.Earned<oldXp+(act==0?40:10)||Presentation.Mode!=(act==0?2:1)||Expedition.Risky!=(act==0)||act==1&&Vitality.Hp<oldHp){Debug.LogError("EMBER SMOKE FAIL: expedition travel "+act+" actualAct="+Expedition.Act+" phase="+Expedition.Phase+" clock="+GameTime+"/"+oldClock+" gems="+Rules.Gems+"/"+oldGems+" xp="+Rewards.Earned+"/"+oldXp+" style="+Presentation.Mode+" risk="+Expedition.Risky+" hp="+Vitality.Hp+"/"+oldHp+" playing="+Playing+" position="+Player.transform.position);Application.Quit(44);yield break;}
                     hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,act==0?"93-expedition-sunken.png":"94-expedition-void.png"));
                 }else if(Playing||Expedition.Phase!=ExpeditionPhase.Complete||Profile.deaths!=pilgrimageDeaths||Profile.credits<=pilgrimageBank||Profile.Records(RunOptions.Expedition,0,RunDay,RunHero).Length==0){Debug.LogError("EMBER SMOKE FAIL: expedition extraction");Application.Quit(44);yield break;}
             }
