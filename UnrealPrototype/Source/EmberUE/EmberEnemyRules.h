@@ -21,6 +21,21 @@ namespace EmberEnemyRules {
             HorizontalSq>=0&&Radius>0&&Height>=0&&HorizontalSq<=Radius*Radius&&std::abs(DeltaZ)<=Height;
     }
     inline float SafeDt(float Dt){return std::isfinite(Dt)&&Dt>0?(Dt<.10f?Dt:.10f):0.f;}
+    // Exponential response keeps enemy facing smooth and frame-rate independent.
+    constexpr float TurnRate(int Id){
+        switch(Id){
+        case 1:return 12.f;
+        case 2:return 4.5f;
+        case 3:return 5.5f;
+        case 4:return 8.f;
+        default:return 7.f;
+        }
+    }
+    inline float TurnAlpha(float Dt,float Rate){
+        const float D=SafeDt(Dt);
+        if(D<=0||!std::isfinite(Rate)||Rate<=0)return 0.f;
+        return 1.f-std::exp(-Rate*D);
+    }
     enum class Phase { Pursuit,Tell,Strike,Recovery };
     enum class Transition { None,Released,Recovered };
     // One phase transition per tick. Large frames deliberately slow the ritual

@@ -131,7 +131,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MarkInk;
     EmberEnemyRules::AttackClock Attack;
     int32 KindId=0, LastMarkStyle=-1;
-    float Stride=0.f,Side=1.f,Detour=0.f;
+    float Stride=0.f,Side=1.f,Detour=0.f,MotionBlend=0.f;
     float Durability=3.f, HitFlash=0.f, DeathLeft=0.f;
     bool bDying=false;
     FVector RestLocation=FVector::ZeroVector, RestScale=FVector::OneVector;

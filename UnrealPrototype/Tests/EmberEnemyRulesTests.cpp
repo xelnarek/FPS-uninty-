@@ -12,6 +12,12 @@ int main(){
  assert(Within(100.f*100.f,115.f,100.f,115.f));
  assert(!Within(10001.f,0.f,100.f,115.f));
  assert(!Within(1.f,115.001f,100.f,115.f));
+ assert(TurnRate(0)>0&&TurnRate(1)>TurnRate(2)&&TurnRate(4)>TurnRate(3));
+ assert(TurnAlpha(0.f,7.f)==0.f&&TurnAlpha(NAN,7.f)==0.f);
+ assert(TurnAlpha(.016f,7.f)>0.f&&TurnAlpha(.016f,7.f)<1.f);
+ assert(TurnAlpha(.05f,7.f)>TurnAlpha(.016f,7.f));
+ assert(TurnAlpha(.016f,12.f)>TurnAlpha(.016f,7.f));
+ assert(TurnAlpha(.016f,NAN)==0.f&&TurnAlpha(.016f,0.f)==0.f);
  assert(!Within(NAN,0.f,100.f,115.f) && !Within(-1.f,0.f,100.f,115.f));
  AttackClock clock; assert(clock.State==Phase::Pursuit && clock.Begin(maw));
  assert(!clock.Begin(maw)&&clock.Advance(NAN,maw)==Transition::None&&clock.Advance(-1.f,maw)==Transition::None);

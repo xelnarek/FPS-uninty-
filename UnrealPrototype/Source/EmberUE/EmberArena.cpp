@@ -308,7 +308,7 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
         Shape->SetRelativeLocation(FVector::ZeroVector);
     }
     RestLocation=Shape->GetRelativeLocation();RestScale=Shape->GetRelativeScale3D();RestRotation=Shape->GetRelativeRotation();
-    Durability=EmberEnemyRules::Get(KindId).Health;Attack.Reset();HitFlash=DeathLeft=0.f;bDying=false;
+    Durability=EmberEnemyRules::Get(KindId).Health;Attack.Reset();HitFlash=DeathLeft=0.f;bDying=false;MotionBlend=0.f;
     // Rendering benchmark preserves its original three static meshes and allocates no combat effects.
     if(bEffects){
         if(auto* Mode=GetWorld()->GetAuthGameMode<AEmberArenaMode>())
@@ -387,8 +387,8 @@ void AEmberWraith::UpdateEffects(float Dt)
     const float Tell=Attack.State==Phase::Tell?1.f-FMath::Clamp(Attack.Left/Get(KindId).Windup,0.f,1.f):0.f;
     const float Death=bDying?1.f-FMath::Clamp(DeathLeft/.42f,0.f,1.f):0.f;
     if(Shape){
-        Stride+=Dt*(KindId==2?3.2f:Get(KindId).Speed*.048f);
-        const float Sway=Attack.State==Phase::Pursuit&&!bDying?FMath::Sin(Stride):0;
+        Stride+=Dt*(KindId==2?3.2f:Get(KindId).Speed*.048f)*FMath::Lerp(.15f,1.f,MotionBlend);
+        const float Sway=Attack.State==Phase::Pursuit&&!bDying?FMath::Sin(Stride)*MotionBlend:0;
         const float Lift=(KindId==2?11.f:4.f)*FMath::Abs(Sway);
         const float Lunge=Attack.State==Phase::Strike&&!bDying?16.f:0;
         Shape->SetRelativeLocation(RestLocation+FVector(Lunge-12.f*Hit-7.f*Tell,0.f,Lift-30.f*Death));
@@ -457,6 +457,7 @@ void AEmberWraith::Tick(float Dt)
     auto* Target=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Target||Target->Health<=0)return;
     const auto S=Get(KindId);
+    const FVector FrameStart=GetActorLocation();
     if(!PushLeft.IsNearlyZero()){
         const FVector Delta=PushLeft*(1.f-FMath::Exp(-20.f*Dt));
         if(Attack.State==Phase::Pursuit||Attack.State==Phase::Recovery)MoveSwept(Delta);
@@ -481,7 +482,12 @@ void AEmberWraith::Tick(float Dt)
         if(Distance>S.StopRange)MoveSwept(Approach*FMath::Min(Distance-S.StopRange,Speed*Dt));
         else if(KindId==2&&Distance<450.f)MoveSwept(-Dir*FMath::Min(450.f-Distance,Speed*Dt*.65f));
         else if(Ranged)MoveSwept(Tangent*(Side*Speed*Dt*.42f));
-        if(!Dir.IsNearlyZero())SetActorRotation(Dir.Rotation());
+        if(!Dir.IsNearlyZero()){
+            const float CurrentYaw=GetActorRotation().Yaw;
+            const float DeltaYaw=FMath::FindDeltaAngleDegrees(CurrentYaw,Dir.Rotation().Yaw);
+            const float Alpha=EmberEnemyRules::TurnAlpha(Dt,EmberEnemyRules::TurnRate(KindId));
+            SetActorRotation(FRotator(0.f,CurrentYaw+DeltaYaw*Alpha,0.f));
+        }
         if(Within((Target->GetActorLocation()-GetActorLocation()).SizeSquared2D(),Z,S.Trigger,S.Vertical)
             &&G->ReserveAttack(Ranged))StartTell(Target);
     }else{
@@ -489,6 +495,10 @@ void AEmberWraith::Tick(float Dt)
         if(Event==Transition::Released&&KindId!=1){ApplyImpact(Target,WarningCenter);if(S.SelfDestruct){BeginDeath();UpdateEffects(Dt);return;}}
         if(Attack.State==Phase::Strike&&KindId==1){MoveSwept(LockedDirection*S.RushSpeed*Dt);ApplyImpact(Target,GetActorLocation());}
     }
+    const FVector MotionDelta=GetActorLocation()-FrameStart;
+    const float DistanceMoved=FVector2D(MotionDelta.X,MotionDelta.Y).Size();
+    const float DesiredMotion=FMath::Clamp(DistanceMoved/FMath::Max(1.f,S.Speed*Dt),0.f,1.f);
+    MotionBlend=FMath::FInterpTo(MotionBlend,DesiredMotion,Dt,10.f);
     UpdateEffects(Dt);
 }
 bool AEmberWraith::IsWeakPoint(const FHitResult& Hit)const
