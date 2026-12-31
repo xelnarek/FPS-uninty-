@@ -45,7 +45,7 @@ namespace EmberArena
             }
             var orbit=Vector3.Cross(Vector3.up,direction)*side;
             p+=(direction*Mathf.Clamp((distance-9f)*.38f,-2.5f,3.8f)+orbit*1.1f)*dt;
-            var flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),ArenaRules.Radius-.85f);
+            var flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),Game.ActiveArenaRadius-.85f);
             transform.position=new Vector3(flat.x,1.65f+(Game.Player.ReduceMotion?0:Mathf.Sin(Age*2.7f)*.12f),flat.y);Face(player+Vector3.up*1.1f,dt,5);
             cooldown-=dt;if(cooldown>0)return;
             target=Game.Pool.FindStitchTarget(this);if(!target){cooldown=.75f;return;}
@@ -74,7 +74,7 @@ namespace EmberArena
             var target=Game.Player.transform.position;var p=transform.position;var gap=target-p;gap.y=0;float range=gap.magnitude;
             var dir=range>.001f?gap/range:Vector3.forward;
             p+=(dir*4.6f+Vector3.Cross(Vector3.up,dir)*Mathf.Sin(Age*2.6f)*side*1.45f)*dt;
-            var flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),ArenaRules.Radius-.75f);
+            var flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),Game.ActiveArenaRadius-.75f);
             transform.position=new Vector3(flat.x,1.18f+(Game.Player.ReduceMotion?0:Mathf.Sin(Age*5)*.11f),flat.y);Face(target+Vector3.up*.83f,dt,9);
         }
         protected override bool Damage(float amount,EnemyHitbox box){
@@ -85,7 +85,7 @@ namespace EmberArena
             int accepted=0;
             for(int i=0;i<CovenantEnemyRules.SplitCount(weak);i++){
                 var point=where+splitAxis*(i==0?-1f:1f)*1.1f;
-                var flat=Vector2.ClampMagnitude(new Vector2(point.x,point.z),ArenaRules.Radius-.2f);
+                var flat=Vector2.ClampMagnitude(new Vector2(point.x,point.z),Game.ActiveArenaRadius-.2f);
                 if(Game.Pool.TrySummon(EnemyKind.SkullI,new Vector3(flat.x,1.35f,flat.y)))accepted++;
             }
             if(accepted>0){Game.Pool.Impact(where,Assets.ProjectileViolet,1.1f);Game.Audio.Play(Sfx.SpiderHop,where,.60f,.76f);}

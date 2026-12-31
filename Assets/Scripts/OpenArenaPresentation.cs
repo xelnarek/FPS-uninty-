@@ -188,6 +188,14 @@ namespace EmberArena
             return floor.GetComponent<MeshCollider>().sharedMesh==game.Assets.Platform&&RenderSettings.fogColor.b>RenderSettings.fogColor.r&&RenderSettings.fogColor.r>RenderSettings.fogColor.g;
         }
         public bool VerifySmokeLibraryRune()=>game.SmokeMode&&libraryRune&&libraryRune.activeSelf&&libraryRuneRenderer.sharedMaterial==runeActive;
+        // Only the visual dressing expands with a campaign profile. Do not
+        // scale child lights, enemies, collision volumes or the scene root.
+        public void SetWideArena(bool wide){
+            float scale=wide?CampaignWideRules.Radius/ArenaRules.Radius:1f;
+            foreach(var node in new[]{cathedral,dressing,openMarks,openRuins,sunkenCity,libraryRoot})if(node)node.transform.localScale=new Vector3(scale,1,scale);
+            var edge=openMarks?openMarks.transform.Find("Continuous playable edge"):null;if(edge){float correction=wide?CampaignWideRules.SafeRadius/(MobileAssistRules.SafeRadius*scale):1f;edge.localScale=new Vector3(correction,1,correction);}
+
+        }
         public void SetMode(int mode){preferredMode=OpenArenaRules.Mode(mode);if(preferredMode==3&&!HasLibrary)preferredMode=1;if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.arenaStyle",preferredMode);PlayerPrefs.Save();}Refresh();}
         public void SetExpeditionStyle(int mode){expeditionStyle=mode<0?-1:OpenArenaRules.Mode(mode);Refresh();}
         public void SetSurfaceQuality(int quality,bool mobile){

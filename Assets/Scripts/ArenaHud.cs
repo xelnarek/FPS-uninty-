@@ -46,7 +46,7 @@ namespace EmberArena
         static readonly string[] LoreTitles={"VI / Rana świata","VII / Ostatnie słońce","VIII / Obserwatorzy","IX / Cena paktu","X / Imiona zatopionych","XI / Odwrócona pieczęć","XII / Rytm","XIII / Serce kamienia","XIV / Wygasłe gwiazdy","XV / Polegli","XVI / Dzwon","XVII / Krawędź"};
         static readonly string[] LoreRecords={"Miasto zbudowano nad raną świata; kamień ją zasłaniał.","Iskra jest wspomnieniem słońca, którego już nie ma.","Obserwatorzy nie mają oczu. Widzą przez twoje cienie.","Każdy pakt ma cenę. Otchłań zacznie ją pobierać.","Morze wypowiada imiona zatopionych podczas snu.","To nie my uwięziliśmy Otchłań.","Słyszysz ten rytm? To otchłań liczy twoje kroki. Każdy zabity cień powraca, lecz nie zawsze należy już do ciebie.","Pod kamieniem bije serce. Im ciszej bije, tym bliżej jest przebudzenie.","Gwiazdy gasną w kolejności, w jakiej wypowiedziano twoje imię.","Nie licz poległych. Otchłań pamięta każdego, kto patrzył w jej stronę.","To nie dzwon obudził bogów. On tylko przypomina im, że nadal tu jesteśmy.","Na krawędzi świata nawet cień boi się zrobić kolejny krok."};
         static readonly string[] bellKeys={"PROLOG","ZNAJDŹ OKO","WEŹ TARCZĘ","WEŹ OSTRZA","OBIE DROGI"};
-        Text capSetting,introSetting,sanitySetting,sanityText,hdrSetting,nativeSetting,arenaStyleSetting;Image sanityPanel,sanityFill;int lastSanityKey=-1;
+        Text capSetting,introSetting,sanitySetting,sanityText,hdrSetting,nativeSetting,aaSetting,arenaStyleSetting;Image sanityPanel,sanityFill;int lastSanityKey=-1;
         int optionPage,frameCap;
         Text sigilPage,redraw,heroShortcut,pactSwitch,perkSubtitle;
         readonly Text[] pactButtons=new Text[3];
@@ -515,6 +515,7 @@ namespace EmberArena
                 frameCap=Application.isMobilePlatform?HdrQualityRules.NextCap(frameCap):DesktopRenderRules.NextCap(frameCap);ApplyCap();StoreOption("emberarena.cap",frameCap);RefreshSettings();
             });
             hdrSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.SetHdr(!game.Renderer.HdrRequested);RefreshSettings();});
+            aaSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.CycleAa();RefreshSettings();});
             nativeSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Renderer.CycleResolution();RefreshSettings();});
             arenaStyleSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Ice,()=>{game.Presentation.SetMode(OpenArenaRules.Next(game.Presentation.Mode));RefreshSettings();});
             introSetting=MenuButton(detailCard.transform,"",Mid,new Vector2(288,44),Slate,Gold,()=>{
@@ -532,13 +533,13 @@ namespace EmberArena
                 settingsTabs[i].fontSize=15;
             }
             settingsPages=new[]{
-                new[]{qualityText,hdrSetting,nativeSetting,capSetting,fpsText,darknessText},
+                new[]{qualityText,hdrSetting,nativeSetting,aaSetting,capSetting,fpsText,darknessText},
                 new[]{sensitivityText,fovText,invertText,aimText,layoutText,opacityText,guardText},
                 new[]{volumeText,ambientText,introSetting,bellVoice},new Text[0],
                 new[]{motionText,paletteText,sanitySetting,arenaStyleSetting,minimapSetting}
             };
             string[][] namesByPage={
-                new[]{"Jakość grafiki","HDR renderowania","Rozdzielczość","Limit klatek","Licznik FPS","Mgła otchłani"},
+                new[]{"Jakość grafiki","HDR wewnętrzny","Rozdzielczość","Wygładzanie krawędzi","Limit klatek","Licznik FPS","Mgła otchłani"},
                 new[]{"Czułość kamery","Pole widzenia","Odwróć oś Y","Asysta celowania","Układ dotykowy","Przezroczystość","Znak bariery"},
                 new[]{"Głośność efektów","Głośność tła","Odtwarzanie prologu","Głosy katedry"},new string[0],
                 new[]{"Wstrząsy kamery","Skórka postaci","Powidoki i szepty","Scenografia areny","Mapa taktyczna"}};
@@ -632,7 +633,7 @@ namespace EmberArena
             settingsHeading.gameObject.SetActive(page>=0);
             if(page>=0){
                 settingsHeading.text=new[]{"WYDAJNOŚĆ","STEROWANIE","DŹWIĘK I INTRO","KOPIA PROFILU","OBRAZ I EFEKTY"}[page];
-                detailBody.text=page==3?"Kod przenosi rozwój, zakupy i rekordy. Ustawienia zostają na urządzeniu.":page==0?(Application.isMobilePlatform?"Dotknij wartości, aby zmienić. HDR FP16 zależy od urządzenia.":"ULTRA: cienie 4K. SSAA: render do 4K. Zmniejsz, jeśli FPS spada."):page==1?
+                detailBody.text=page==3?"Kod przenosi rozwój, zakupy i rekordy. Ustawienia zostają na urządzeniu.":page==0?(Application.isMobilePlatform?"Dotknij wartości, aby zmienić. HDR renderowania FP16, ekran SDR. AUTO dobiera AA.":"ULTRA: render do 4K. HDR FP16 → SDR. AUTO dobiera AA."):page==1?
                     "Kamera: przesuń palcem po wolnym polu.":page==4?"Zmniejsz wstrząsy lub powidoki, jeśli męczą wzrok.":"Prolog można również uruchomić z menu głównego.";
                 LayoutSettings();RefreshSettings();
             }
@@ -673,7 +674,8 @@ namespace EmberArena
             sanitySetting.text=game.Renderer.SanityEffects?"WŁĄCZONE":"WYŁĄCZONE";
             capSetting.text=frameCap==0?(Application.isMobilePlatform?"MAX "+HdrQualityRules.CapTarget(0,true,RefreshRate()):"BEZ LIMITU"):(Application.isMobilePlatform?HdrQualityRules.CapTarget(frameCap,true,RefreshRate()):DesktopRenderRules.CapChoice(frameCap))+" FPS";
             var renderer=game.Renderer;
-            hdrSetting.text=renderer.HdrActive?"WŁ. FP16":!renderer.HdrRequested?"WYŁ.":!renderer.HdrSupported?"SDR / BRAK WSPARCIA":"SDR / NISKA JAKOŚĆ";
+            hdrSetting.text=renderer.HdrName;
+            aaSetting.text=renderer.AaName;
             nativeSetting.text=renderer.ResolutionName;
             arenaStyleSetting.text=game.Presentation.Name;
             bellVoice.text=game.Bell.VoiceOn?"WŁĄCZONE":"NAPISY";

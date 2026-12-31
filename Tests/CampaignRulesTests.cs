@@ -10,6 +10,15 @@ static class CampaignRulesTests
     static CampaignTelemetry Target(CampaignMission m,float seconds,int damage)=>new CampaignTelemetry(seconds,m.Kills,m.Gems,m.Evades,m.Bells,damage);
     public static void Run(){
         checks=0;
+        Check(CampaignWideRules.Radius==36&&CampaignWideRules.SafeRadius==34.9f,"wide radius and 1.1m margin");
+        for(int scene=0;scene<3;scene++)for(int i=0;i<360;i+=15){
+            double a=i*Math.PI/180;float x=40*(float)Math.Cos(a),z=40*(float)Math.Sin(a); Check(CampaignWideRules.Clamp(ref x,ref z)&&Math.Abs(Math.Sqrt(x*x+z*z)-34.9)<.001,"wide guard "+i);
+            float h=CampaignWideRules.Height(30*(float)Math.Cos(a),30*(float)Math.Sin(a),scene);
+            Check(h>=0&&h<=.24f&&CampaignWideRules.Height(23,0,scene)==0&&CampaignWideRules.Height(36,0,scene)==0,"walkable strata "+scene);
+            Check(CampaignWideRules.TrySpawn(i, x,z,null,out float sx,out float sz)&&CampaignWideRules.AtFloor(sx,sz)&&(sx-x)*(sx-x)+(sz-z)*(sz-z)>=144,"safe wider spawn "+i);
+        }
+        Check(!CampaignWideRules.TrySpawn(0,0,0,(x,z)=>false,out _,out _),"no invalid spawn fallback");
+        float rx=50,ry=-8,rz=0;Check(CampaignWideRules.Recover(ref rx,ref ry,ref rz)&&rx==0&&rz==0&&ry==.12f,"recover clear hub");
         var p=new EmberProfile();p.Repair();
         Check(p.campaign.Completed==0&&p.campaign.TotalStars==0&&p.campaign.Unlocked(0)&&!p.campaign.Unlocked(1),"fresh profile");
         Check(!CampaignSession.TryStart(p.campaign,1,out _)&&!CampaignSession.TryStart(p.campaign,-1,out _),"locked and invalid missions");

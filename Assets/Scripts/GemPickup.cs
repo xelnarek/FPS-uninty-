@@ -18,7 +18,9 @@ namespace EmberArena
             if(game.Player.Weapon.AttractGems&&diff.sqrMagnitude<magnet*magnet)velocity+=diff.normalized*dt*(14+Mathf.Max(0,magnet-1-diff.magnitude)*3)*game.Relics.MagnetAcceleration;
             else velocity.y-=18f*dt;
             velocity=Vector3.ClampMagnitude(velocity,17);p+=velocity*dt;
-            if(p.y<.18f&&ArenaRules.AtFloor(p.x,p.z)&&velocity.y<0){p.y=.18f;velocity.y=-velocity.y*.32f;velocity.x*=Mathf.Max(0,1-7*dt);velocity.z*=Mathf.Max(0,1-7*dt);}
+            if(game.WideCampaignArena){float x=p.x,z=p.z;if(game.ClampArena(ref x,ref z)){p.x=x;p.z=z;var outward=new Vector3(x,0,z).normalized;float v=Vector3.Dot(velocity,outward);if(v>0)velocity-=outward*v;}}
+            float ground=game.ArenaGround(p.x,p.z)+.18f;
+            if(p.y<ground&&game.AtArenaFloor(p.x,p.z)&&velocity.y<0){p.y=ground;velocity.y=-velocity.y*.32f;velocity.x*=Mathf.Max(0,1-7*dt);velocity.z*=Mathf.Max(0,1-7*dt);}
             transform.position=p;transform.Rotate(43*dt,91*dt,17*dt);
             if(ArenaRules.FallDeath(p.y)){game.Pool.ReturnGem(this);return;}
             if((target-p).sqrMagnitude<.55f*.55f&&game.Player.Weapon.AttractGems){game.CollectGem(p);game.Pool.ReturnGem(this);}
