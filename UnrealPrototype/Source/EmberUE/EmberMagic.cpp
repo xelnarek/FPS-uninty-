@@ -312,7 +312,7 @@ void AEmberRunner::TickSparks(float Dt)
             const float Life=1.f-FMath::Clamp(Particle.Age/Particle.Duration,0.f,1.f);
             const FVector Position=Particle.Start+Particle.Velocity*Particle.Age-FVector(0,0,470.f*Particle.Age*Particle.Age);
             const FQuat Rotation=FQuat::FindBetweenNormals(FVector::UpVector,Particle.Velocity.GetSafeNormal());
-            const float Size=.025f*Particle.Size*Life;
+            const float Size=.035f*Particle.Size*Life;
             const FVector Scale(Slot==1?Size*.55f:Size,Slot==1?Size*.55f:Size,Size*(Slot==2?5.8f:3.6f));
             System->UpdateInstanceTransform(I,FTransform(Rotation,Position,Scale),true,false,true);
             bDirty=true;
@@ -337,6 +337,125 @@ void AEmberRunner::TickSparks(float Dt)
     }
 }
 
+void AEmberRunner::BuildRoleWeapons()
+{
+    auto* Cube=EmberPrimitive(TEXT("Cube"));
+    auto* Cylinder=EmberPrimitive(TEXT("Cylinder"));
+    auto* Sphere=EmberPrimitive(TEXT("Sphere"));
+    auto* Cone=EmberPrimitive(TEXT("Cone"));
+    auto* Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberSurface.M_EmberSurface"));
+    auto* Radiance=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance"));
+    if(!Cube||!Cylinder||!Sphere||!Cone)return;
+
+    WeaponViewRoot=NewObject<USceneComponent>(this,TEXT("WeaponViewRoot"));
+    AddInstanceComponent(WeaponViewRoot);
+    WeaponViewRoot->SetupAttachment(Eyes);
+    WeaponViewRoot->SetRelativeLocation(FVector(58,27,-27));
+    WeaponViewRoot->SetRelativeRotation(FRotator(-7,0,4));
+    WeaponViewRoot->RegisterComponent();
+
+    auto Add=[this,Surface,Radiance](TArray<TObjectPtr<UStaticMeshComponent>>& Parts,
+        UStaticMesh* Mesh,const TCHAR* Name,const FVector& Location,const FVector& Scale,
+        const FRotator& Rotation,const FLinearColor& Tint,bool bGlow=false){
+        if(!Mesh)return;
+        auto* Part=NewObject<UStaticMeshComponent>(this,FName(Name));
+        AddInstanceComponent(Part);
+        Part->SetupAttachment(WeaponViewRoot);
+        Part->SetMobility(EComponentMobility::Movable);
+        Part->SetStaticMesh(Mesh);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetCastShadow(false);
+        Part->SetRelativeLocation(Location);
+        Part->SetRelativeRotation(Rotation);
+        Part->SetRelativeScale3D(Scale);
+        UMaterialInterface* Source=bGlow?(Radiance?Radiance:Surface):(Surface?Surface:Radiance);
+        if(Source){
+            auto* Ink=UMaterialInstanceDynamic::Create(Source,this);
+            if(Ink){
+                Ink->SetVectorParameterValue(TEXT("Color"),Tint);
+                Ink->SetScalarParameterValue(TEXT("Roughness"),bGlow?.28f:.48f);
+                Part->SetMaterial(0,Ink);
+            }
+        }
+        Part->RegisterComponent();
+        Part->SetVisibility(false);
+        Parts.Add(Part);
+    };
+
+    // WARDEN — a wide, counterweighted bell maul. The head has real volume,
+    // a central furnace stone and asymmetric forged spikes; not a thin wand.
+    const FLinearColor Iron(.055f,.042f,.035f),Bronze(.72f,.31f,.09f),Ember(5.5f,.72f,.10f);
+    Add(WardenWeaponParts,Cylinder,TEXT("WardenMaulHandle"),FVector(0,0,-5),FVector(.105f,.105f,.53f),FRotator::ZeroRotator,Iron);
+    Add(WardenWeaponParts,Sphere,TEXT("WardenMaulPommel"),FVector(-1,0,-34),FVector(.16f,.16f,.14f),FRotator::ZeroRotator,Bronze);
+    Add(WardenWeaponParts,Cube,TEXT("WardenMaulHead"),FVector(7,0,23),FVector(.36f,.68f,.27f),FRotator(0,0,-4),Iron);
+    Add(WardenWeaponParts,Cube,TEXT("WardenMaulFaceFront"),FVector(23,0,23),FVector(.10f,.58f,.22f),FRotator::ZeroRotator,Bronze);
+    Add(WardenWeaponParts,Cube,TEXT("WardenMaulFaceRear"),FVector(-9,0,23),FVector(.10f,.58f,.22f),FRotator::ZeroRotator,Bronze);
+    Add(WardenWeaponParts,Cube,TEXT("WardenMaulShoulder"),FVector(4,0,3),FVector(.25f,.31f,.18f),FRotator::ZeroRotator,Bronze);
+    Add(WardenWeaponParts,Cylinder,TEXT("WardenMaulGripBandA"),FVector(0,0,-22),FVector(.13f,.13f,.045f),FRotator::ZeroRotator,Bronze);
+    Add(WardenWeaponParts,Cylinder,TEXT("WardenMaulGripBandB"),FVector(0,0,8),FVector(.15f,.15f,.045f),FRotator::ZeroRotator,Bronze);
+    Add(WardenWeaponParts,Sphere,TEXT("WardenMaulHeart"),FVector(25,0,23),FVector(.17f,.17f,.17f),FRotator::ZeroRotator,Ember,true);
+    for(int32 Side=-1;Side<=1;Side+=2){
+        Add(WardenWeaponParts,Cone,Side<0?TEXT("WardenSpikeL"):TEXT("WardenSpikeR"),
+            FVector(5,Side*34,23),FVector(.14f,.14f,.24f),FRotator(0,0,Side*90),Bronze);
+        Add(WardenWeaponParts,Sphere,Side<0?TEXT("WardenRivetL"):TEXT("WardenRivetR"),
+            FVector(24,Side*22,23),FVector(.055f,.055f,.055f),FRotator::ZeroRotator,Ember,true);
+    }
+
+    // SEER — a long ceremonial scepter with a caged, floating prism heart.
+    const FLinearColor Silver(.11f,.19f,.23f),Aqua(.10f,2.8f,4.8f),Ice(.45f,.86f,1.f);
+    Add(SeerWeaponParts,Cylinder,TEXT("SeerScepterShaft"),FVector(0,0,0),FVector(.072f,.072f,.64f),FRotator::ZeroRotator,Silver);
+    Add(SeerWeaponParts,Cylinder,TEXT("SeerScepterLowerFerrule"),FVector(0,0,-28),FVector(.13f,.13f,.065f),FRotator::ZeroRotator,Ice);
+    Add(SeerWeaponParts,Cylinder,TEXT("SeerScepterUpperFerrule"),FVector(0,0,22),FVector(.17f,.17f,.065f),FRotator::ZeroRotator,Ice);
+    Add(SeerWeaponParts,Cylinder,TEXT("SeerScepterCageRing"),FVector(3,0,36),FVector(.31f,.31f,.065f),FRotator::ZeroRotator,Silver);
+    Add(SeerWeaponParts,Sphere,TEXT("SeerScepterCore"),FVector(5,0,40),FVector(.235f,.235f,.235f),FRotator::ZeroRotator,Aqua,true);
+    Add(SeerWeaponParts,Cone,TEXT("SeerScepterCrown"),FVector(5,0,61),FVector(.15f,.15f,.25f),FRotator::ZeroRotator,Ice,true);
+    Add(SeerWeaponParts,Cone,TEXT("SeerScepterLowerPrism"),FVector(5,0,17),FVector(.105f,.105f,.21f),FRotator(180,0,0),Aqua,true);
+    for(int32 I=0;I<4;++I){
+        const float A=I*PI*.5f;
+        const FVector Orbit(5,26.f*FMath::Cos(A),40.f+26.f*FMath::Sin(A));
+        Add(SeerWeaponParts,Sphere,*FString::Printf(TEXT("SeerOrbitShard%d"),I),Orbit,
+            FVector(.065f,.065f,.12f),FRotator(0,0,A*180.f/PI),Ice,true);
+        Add(SeerWeaponParts,Cone,*FString::Printf(TEXT("SeerCageRib%d"),I),
+            FVector(3,15.f*FMath::Cos(A),36.f+15.f*FMath::Sin(A)),
+            FVector(.035f,.035f,.19f),FRotator(0,0,A*180.f/PI),Silver);
+    }
+
+    // REVENANT — a dark haft carrying a hooked, segmented reaper blade.
+    // The overlapping blade plates give it a curved silhouette even on the
+    // basic-shape fallback path; the imported Blender mesh can replace it later.
+    const FLinearColor Bone(.19f,.15f,.18f),Blood(3.6f,.12f,1.65f),Edge(.70f,.68f,.76f);
+    Add(RevenantWeaponParts,Cylinder,TEXT("RevenantScytheHaft"),FVector(0,0,-2),FVector(.075f,.075f,.66f),FRotator::ZeroRotator,Bone);
+    Add(RevenantWeaponParts,Cylinder,TEXT("RevenantScytheGrip"),FVector(0,0,-25),FVector(.105f,.105f,.16f),FRotator::ZeroRotator,Edge);
+    Add(RevenantWeaponParts,Cylinder,TEXT("RevenantScytheGuard"),FVector(2,0,21),FVector(.18f,.18f,.045f),FRotator::ZeroRotator,Edge);
+    Add(RevenantWeaponParts,Sphere,TEXT("RevenantScytheBloodstone"),FVector(6,0,31),FVector(.14f,.14f,.14f),FRotator::ZeroRotator,Blood,true);
+    Add(RevenantWeaponParts,Cube,TEXT("RevenantBladeBase"),FVector(6,-14,40),FVector(.11f,.18f,.30f),FRotator(0,0,38),Bone);
+    Add(RevenantWeaponParts,Cube,TEXT("RevenantBladeMid"),FVector(7,2,52),FVector(.105f,.18f,.29f),FRotator(0,0,12),Bone);
+    Add(RevenantWeaponParts,Cube,TEXT("RevenantBladeHook"),FVector(8,16,54),FVector(.10f,.16f,.25f),FRotator(0,0,-20),Edge);
+    Add(RevenantWeaponParts,Cone,TEXT("RevenantBladeTip"),FVector(8,27,51),FVector(.11f,.11f,.20f),FRotator(0,0,-55),Edge);
+    Add(RevenantWeaponParts,Cube,TEXT("RevenantBladeInnerEdge"),FVector(17,0,46),FVector(.04f,.04f,.31f),FRotator(0,0,8),Blood,true);
+    UE_LOG(LogTemp,Display,TEXT("EMBER CLASS WEAPONS READY warden=%d seer=%d revenant=%d"),
+        WardenWeaponParts.Num(),SeerWeaponParts.Num(),RevenantWeaponParts.Num());
+}
+
+void AEmberRunner::SetRoleWeaponVisibility(bool bInRun)
+{
+    const bool bJoanna=IsJoanna()&&Crossbow;
+    const bool bHasWarden=WardenWeaponParts.Num()>0;
+    const bool bHasSeer=SeerWeaponParts.Num()>0;
+    const bool bHasRevenant=RevenantWeaponParts.Num()>0;
+    const bool bCustom=(!bJoanna)&&(
+        (Trial.Role==EmberRun::Calling::Warden&&bHasWarden)||
+        (Trial.Role==EmberRun::Calling::Seer&&bHasSeer)||
+        (Trial.Role==EmberRun::Calling::Revenant&&bHasRevenant));
+    if(WeaponViewRoot)WeaponViewRoot->SetVisibility(bInRun&&bCustom,false);
+    Relic->SetVisibility(bInRun&&!bCustom,true);
+    for(auto* Part:WardenWeaponParts)if(Part)Part->SetVisibility(bInRun&&bCustom&&Trial.Role==EmberRun::Calling::Warden,false);
+    for(auto* Part:SeerWeaponParts)if(Part)Part->SetVisibility(bInRun&&bCustom&&Trial.Role==EmberRun::Calling::Seer,false);
+    for(auto* Part:RevenantWeaponParts)if(Part)Part->SetVisibility(bInRun&&bCustom&&Trial.Role==EmberRun::Calling::Revenant,false);
+}
+
 void AEmberRunner::Equip(EmberRun::Focus Next)
 {
     const int32 Slot=int32(Next);
@@ -353,6 +472,7 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
     }
     const FLinearColor Colors[]={FLinearColor(1.f,.24f,.06f),FLinearColor(.05f,.52f,1.f),FLinearColor(.74f,.1f,1.f)};
     if(PulseGlow)PulseGlow->SetLightColor(Colors[Slot]);
+    SetRoleWeaponVisibility(true);
 }
 
 void AEmberRunner::SwitchFocus()
@@ -435,7 +555,8 @@ void AEmberRunner::Pulse()
         if(ProjectileVisuals.IsValidIndex(ProjectileIndex)&&ProjectileVisuals[ProjectileIndex])
             Part->SetStaticMesh(ProjectileVisuals[ProjectileIndex].Get());
         Part->SetWorldLocationAndRotation(Relic->GetComponentLocation(),Bolt.Direction.Rotation());
-        Part->SetWorldScale3D(FVector(.22f,.065f,.065f));
+        Part->SetWorldScale3D(Form==EmberRun::Focus::Lance?FVector(.94f,.16f,.16f):
+            Form==EmberRun::Focus::Orb?FVector(.62f,.24f,.24f):FVector(.62f,.20f,.20f));
         Part->SetVisibility(true);
     }
 }
@@ -447,6 +568,7 @@ void AEmberRunner::TickBolts(float Dt)
         auto& Bolt=Bolts[I];
         auto* Part=BoltMeshes[I].Get();
         const bool Orb=Bolt.Form==Focus::Orb,Lance=Bolt.Form==Focus::Lance;
+        Bolt.Age+=Dt;
         if(Bolt.Flash>0){
             Bolt.Flash=FMath::Max(0.f,Bolt.Flash-Dt);
             const float Life=Bolt.Flash/.16f;
@@ -461,11 +583,12 @@ void AEmberRunner::TickBolts(float Dt)
         const float Travel=FMath::Min(Bolt.Range,Spec.Speed*Trial.BoltSpeed()*Dt);
         const FVector End=Bolt.Position+Bolt.Direction*Travel;
         Bolt.TrailClock+=Dt;
-        if(Bolt.TrailClock>=.075f){
-            Bolt.TrailClock=FMath::Fmod(Bolt.TrailClock,.075f);
+        const float TrailInterval=Orb?.062f:Lance?.038f:.050f;
+        if(Bolt.TrailClock>=TrailInterval){
+            Bolt.TrailClock=FMath::Fmod(Bolt.TrailClock,TrailInterval);
             const EmberRun::ImpactProfile Feedback=EmberRun::CombatFeedback(Bolt.Form);
-            const float TrailSpeed=Feedback.Speed*(Orb?.18f:Lance?.225f:.28f);
-            Burst(Bolt.Position+Bolt.Direction*(Travel*.60f),-Bolt.Direction,1,TrailSpeed,Bolt.Form);
+            const float TrailSpeed=Feedback.Speed*(Orb?.22f:Lance?.29f:.30f);
+            Burst(Bolt.Position+Bolt.Direction*(Travel*.60f),-Bolt.Direction,Lance?2:1,TrailSpeed,Bolt.Form);
         }
         FCollisionQueryParams Params(SCENE_QUERY_STAT(EmberBolt),false,this);
         if(Bolt.Pierced.IsValid())Params.AddIgnoredActor(Bolt.Pierced.Get());
@@ -474,9 +597,11 @@ void AEmberRunner::TickBolts(float Dt)
             if(!GetWorld()->SweepSingleByChannel(Hit,Bolt.Position,End,FQuat::Identity,ECC_Visibility,
                 FCollisionShape::MakeSphere(Spec.Radius),Params)){
                 Bolt.Position=End;Bolt.Range-=Travel;
-                Part->SetWorldLocation(End);
-                Part->SetWorldScale3D(Lance?FVector(1.75f,.048f,.048f):
-                    Orb?FVector(.48f,.13f,.13f):FVector(.35f,.042f,.08f));
+                Part->SetWorldLocationAndRotation(End,Bolt.Direction.Rotation());
+                const float Pulse=1.f+.10f*FMath::Sin(Bolt.Age*(Orb?13.f:Lance?20.f:17.f));
+                if(Orb)Part->SetWorldScale3D(FVector(.62f,.24f,.24f)*Pulse);
+                else if(Lance)Part->SetWorldScale3D(FVector(.94f,.16f,.16f)*Pulse);
+                else Part->SetWorldScale3D(FVector(.62f,.20f,.20f)*Pulse);
                 if(Bolt.Range<=0)Part->SetVisibility(false);
                 break;
             }
