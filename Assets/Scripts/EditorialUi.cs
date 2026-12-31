@@ -14,6 +14,16 @@ namespace EmberArena
             public bool Overlap(Cell b)=>Math.Abs(X-b.X)<(W+b.W)*.5f&&Math.Abs(Y-b.Y)<(H+b.H)*.5f;
         }
         public const int Title=0,Kicker=1,Record=2,Reason=3,Account=4,Progress=5,Start=6,ModeHeading=7,Mode=8,DifficultyHeading=9,Difficulty=10,Shop=11,Heroes=12,Guide=13,Prologue=14,Options=15,Footer=16,Crest=17,Progression=18,MainCount=19;
+        // Live deck and its verifier use one explicit action contract. Both
+        // meta-progression shortcuts disappear during paused gameplay.
+        public static bool MainActionVisible(int id,bool atRest){
+            switch(id){
+                case Start:case Mode:case Difficulty:case Shop:case Guide:case Prologue:case Options:return true;
+                case Heroes:case Progression:return atRest;
+                default:return false;
+            }
+        }
+        public static int MainActionCount(bool atRest){int count=0;for(int id=0;id<MainCount;id++)if(MainActionVisible(id,atRest))count++;return count;}
         public static bool Portrait(float w,float h)=>w<h*1.13f;
         public static float Width(bool portrait)=>portrait?520:770;
         public static float Height(bool portrait)=>portrait?780:496;

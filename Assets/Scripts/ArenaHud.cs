@@ -1297,7 +1297,7 @@ namespace EmberArena
             var p=game.Profile;if(prologueButton){prologueButton.text=game.Paused?"STATYSTYKI":game.SelectedMode==RunOptions.Campaign?"MISJE":game.MainMenu?"PROLOG":"WYNIKI";}
             account.text="POZ. "+p.Level+"  •  "+(p.Required>0?p.Current+"/"+p.Required+" XP":"MAKS.")+"  •  SALDO "+p.credits+" PD";
             SetAccountProgress();
-            heroShortcut.transform.parent.gameObject.SetActive(game.AtRest);progressionShortcut.transform.parent.gameObject.SetActive(game.AtRest);
+            heroShortcut.transform.parent.gameObject.SetActive(EditorialUi.MainActionVisible(EditorialUi.Heroes,game.AtRest));progressionShortcut.transform.parent.gameObject.SetActive(EditorialUi.MainActionVisible(EditorialUi.Progression,game.AtRest));
             stateKicker.text=game.Paused?"PRÓBA / PAUZA":game.MainMenu?"WROTA / 01":"KRONIKA / WYNIK";
             modeHeading.text=game.AtRest?"TRYB  /  ZMIEŃ":"BIEŻĄCY TRYB";
             difficultyHeading.text=game.AtRest?"TRUDNOŚĆ  /  ZMIEŃ":"BIEŻĄCA TRUDNOŚĆ";
@@ -1696,7 +1696,10 @@ namespace EmberArena
             }
             // Most submenu screens use the same checked FitCard path; the main
             // deck uniquely has a two-state shop/finish control and safe docking.
-            return boxes.Count==(game.AtRest?8:7)&&root.rect.width*root.localScale.x<=menuRoot.rect.width-MenuDeckLayout.Margin*2+.01f&&root.rect.height*root.localScale.y<=menuRoot.rect.height-MenuDeckLayout.Margin*2+.01f;
+            for(int id=0;id<mainNodes.Length;id++)if(EditorialUi.MainActionVisible(id,true)){
+                var node=mainNodes[id];if(!node||!node.GetComponent<Button>()||node.gameObject.activeInHierarchy!=EditorialUi.MainActionVisible(id,game.AtRest))return false;
+            }
+            return boxes.Count==EditorialUi.MainActionCount(game.AtRest)&&root.rect.width*root.localScale.x<=menuRoot.rect.width-MenuDeckLayout.Margin*2+.01f&&root.rect.height*root.localScale.y<=menuRoot.rect.height-MenuDeckLayout.Margin*2+.01f;
         }
         static void FitCard(GameObject card,Rect bounds){
             if(!card||!card.activeSelf)return;

@@ -11,6 +11,17 @@ public static class EditorialUiTests
                 var cell=EditorialUi.MainCell(i,tall,true);Check(cell.Inside(w,h),"Main safe "+i);
                 for(int j=0;j<i;j++)Check(!cell.Overlap(EditorialUi.MainCell(j,tall,true)),"Main overlap "+i+"/"+j);
             }
+            foreach(bool atRest in new[]{false,true}){
+                int count=0;
+                for(int id=0;id<EditorialUi.MainCount;id++){
+                    bool expected=id==EditorialUi.Start||id==EditorialUi.Mode||id==EditorialUi.Difficulty||id==EditorialUi.Shop||id==EditorialUi.Guide||id==EditorialUi.Prologue||id==EditorialUi.Options||(atRest&&(id==EditorialUi.Heroes||id==EditorialUi.Progression));
+                    Check(EditorialUi.MainActionVisible(id,atRest)==expected,"Main action identity "+id);
+                    if(!expected)continue;
+                    count++;var action=EditorialUi.MainCell(id,tall,atRest);
+                    Check(action.Inside(w-16,h-16)&&action.W>=120&&action.H>=39,"Main action margins and hit area "+id);
+                }
+                Check(count==(atRest?9:7)&&EditorialUi.MainActionCount(atRest)==count,"Main active action count");
+            }
             for(int i=0;i<HeroRules.Count;i++){
                 var cell=EditorialUi.HeroRow(i,tall);Check(cell.H>=40&&cell.W>=160,"Hero hit area");
                 for(int j=0;j<i;j++)Check(!cell.Overlap(EditorialUi.HeroRow(j,tall)),"Hero overlap");
