@@ -1,0 +1,71 @@
+{
+  "CentipedeHead": {
+    "vertices": 3408,
+    "triangles": 5392,
+    "closed_edges": 8088,
+    "components": 21,
+    "horizontalRadiusM": 0.40691784550189586,
+    "volume": 0.107609,
+    "unityBounds": [
+      [
+        -0.4000000059604645,
+        0.4000000059604645
+      ],
+      [
+        -0.3199999928474426,
+        0.3199999928474426
+      ],
+      [
+        -0.4000000059604645,
+        0.4000000059604645
+      ]
+    ],
+    "sha256": "1e7c17cc0f418dee887ca2048dd765100b0ce4f4b4b36131d62e3bef149de789"
+  },
+  "CentipedeSegment": {
+    "vertices": 1505,
+    "triangles": 2384,
+    "closed_edges": 3576,
+    "components": 9,
+    "horizontalRadiusM": 0.4261796424514194,
+    "volume": 0.093888,
+    "unityBounds": [
+      [
+        -0.3499999940395355,
+        0.3499999940395355
+      ],
+      [
+        -0.25999999046325684,
+        0.25999999046325684
+      ],
+      [
+        -0.3799999952316284,
+        0.3799999952316284
+      ]
+    ],
+    "sha256": "f4ee36e37bb22b428110556180d2e5d523ff9235ba8b4ea6f1ad12c1d703932b"
+  },
+  "NightmareColossus": {
+    "vertices": 14793,
+    "triangles": 23976,
+    "closed_edges": 35964,
+    "components": 71,
+    "horizontalRadiusM": 0.9402949871007281,
+    "volume": 1.269549,
+    "unityBounds": [
+      [
+        -0.9399999976158142,
+        0.9399999976158142
+      ],
+      [
+        0.0,
+        4.0
+      ],
+      [
+        -0.9399999976158142,
+        0.9399999976158142
+      ]
+    ],
+    "sha256": "a3d72278deecf8e04b358a510c898c5058b019b9f307a7ada84a06aac8c76a01"
+  }
+}

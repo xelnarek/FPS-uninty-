@@ -68,10 +68,10 @@ FString AEmberArenaMode::BellEyeNotice()const{
 }
 bool AEmberArenaMode::VerifyBellEyeRuntime(AEmberRunner* Runner){
     if(!bNativeSmoke||!Runner||!bRitual||BellEye.Charges()!=1)return false;
-    const auto Prior=Runner->Form;
+    const auto Prior=Runner->Form;const auto PriorSlot=Runner->Armament;
     const double PreSanity=RitualMind.Sanity();if(PreSanity>=99.999)return false;Runner->SwitchFocus(); // actual Q binding target
     if(!FMath::IsNearlyEqual(RitualMind.Sanity(),FMath::Min(100.,PreSanity+EmberRitualMind::BellRestore),.001))return false;
-    if(Runner->Form!=Prior||BellEye.Current()!=EmberBellEye::Phase::Eye||BellEye.Charges()!=0||BellEyeMarks.Num()!=12)return false;
+    if(Runner->Armament!=PriorSlot||Runner->Form!=Prior||BellEye.Current()!=EmberBellEye::Phase::Eye||BellEye.Charges()!=0||BellEyeMarks.Num()!=12)return false;
     for(UStaticMeshComponent* Mark:BellEyeMarks)if(!Mark||!Mark->IsVisible()||Mark->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)return false;
     Runner->SwitchFocus();if(BellEye.Charges()!=0||BellEye.Current()!=EmberBellEye::Phase::Eye)return false;
     const FVector Saved=Runner->GetActorLocation();
@@ -82,7 +82,7 @@ bool AEmberArenaMode::VerifyBellEyeRuntime(AEmberRunner* Runner){
     for(int32 I=0;I<40;++I)UpdateBellEye(Runner,.1f);
     if(BellEye.Current()!=EmberBellEye::Phase::Apotheosis||RitualMagicMultiplier()!=EmberBellEye::DamageBoost)return false;
     for(UStaticMeshComponent* Mark:BellEyeMarks)if(Mark&&Mark->IsVisible())return false;
-    const float Expected=Runner->Trial.Power()*EmberArmory::Recipe(Runner->Trial.Role,Runner->Armament,EmberArmory::Attack::Primary,0).Spell.Damage*EmberBellEye::DamageBoost;
+    const float Expected=Runner->Trial.Power()*EmberArmory::Recipe(Runner->Trial.Role,Runner->Armament,EmberArmory::Attack::Primary,Runner->WeaponMastery.Level(Runner->Armament)).Spell.Damage*EmberBellEye::DamageBoost;
     if(!Runner->ShootForSmoke())return false;bool Found=false;
     for(const auto& Bolt:Runner->Bolts)if(Bolt.Range>0){if(!FMath::IsNearlyEqual(Bolt.Power,Expected,.001f))return false;Found=true;}
     if(!Found)return false;

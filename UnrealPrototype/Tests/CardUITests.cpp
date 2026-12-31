@@ -7,7 +7,7 @@ constexpr bool Layout(){
         for(int I=0;I<MenuCount(Page);++I){
             const auto B=MenuRect(Page,I);
             if(!B.Inside(960,540))return false;
-            if((Page==Screen::Calling||Page==Screen::Draft||Page==Screen::Talents)&&!EmberCardUI::SectionsFit(B))return false;
+            if((Page==Screen::Calling||Page==Screen::Draft||Page==Screen::Talents||Page==Screen::RitualUrn)&&!EmberCardUI::SectionsFit(B))return false;
             for(int J=I+1;J<MenuCount(Page);++J)if(B.Overlap(MenuRect(Page,J)))return false;
             for(auto D:{Viewport(1280,720),Viewport(1920,1080),Viewport(2560,1080),Viewport(800,600)}){
                 if(Hit(Page,D,D.X(B.X+B.W/2),D.Y(B.Y+B.H/2))!=I)return false;
@@ -43,15 +43,15 @@ static_assert(EmberCardUI::MainMenuFits()&&MainMenuViewports());
 
 static_assert(EmberCardUI::HudFraction()<.145f);
 static_assert(EmberCardUI::HudTrackFraction()<.002f&&EmberCardUI::HudLabelsFit());
-static_assert(EmberCardUI::RitualHudFits()&&EmberCardUI::RitualHudFraction()<=.18f);
+static_assert(EmberCardUI::RitualHudFits()&&EmberCardUI::RitualHudFraction()<=.20f);
 constexpr bool RitualViewports(){
  using namespace EmberCardUI;using namespace EmberFlow;
  for(const Rect size: {Rect{0,0,1280,720},Rect{0,0,1920,1080},Rect{0,0,2560,1080},Rect{0,0,800,600}}){
     const Viewport view(size.W,size.H);
-    for(const Rect r:{TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ForecastPanel,RitualGoalPanel,MindHealth,MindStatus,RegularHealth,TimerLabel,HealthTrack,KillsLabel,WaveLabel,ExperienceLabel,ExperienceTrack,DreadLabel,EvadeLabel,ComboPanel,DevelopLabel,MovementLabel,PauseLabel,WeaponName,WeaponStats,ArmoryModePanel}){
+    for(const Rect r:{TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ForecastPanel,RitualGoalPanel,PactPanel,MindHealth,MindStatus,RegularHealth,TimerLabel,HealthTrack,KillsLabel,WaveLabel,ExperienceLabel,ExperienceTrack,DreadLabel,EvadeLabel,ComboPanel,DevelopLabel,MovementLabel,PauseLabel,WeaponName,WeaponStats,ArmoryModePanel}){
        const Rect actual{view.X(r.X),view.Y(r.Y),r.W*view.Scale,r.H*view.Scale};if(!actual.Inside(size.W,size.H))return false;
     }
-    if(RitualHudFraction()*960.f*540.f*view.Scale*view.Scale/(size.W*size.H)>.18f)return false;
+    if(RitualHudFraction()*960.f*540.f*view.Scale*view.Scale/(size.W*size.H)>.20f)return false;
  }
  return true;
 }
@@ -76,6 +76,23 @@ constexpr bool DraftViewports(){
     return true;
 }
 static_assert(DraftViewports());
+constexpr bool PactViewports(){
+ using namespace EmberCardUI;using namespace EmberFlow;
+ for(const Rect Size:{Rect{0,0,1280,720},Rect{0,0,1920,1080},Rect{0,0,2560,1080},Rect{0,0,800,600}}){
+    const Viewport V(Size.W,Size.H);
+    for(int I=0;I<MenuCount(Screen::RitualUrn);++I){
+       const auto B=MenuRect(Screen::RitualUrn,I);const PactLayout L(B);
+       if(!L.Fits(B))return false;
+       for(const Rect R:{L.Name,L.Gift,L.Rank,L.GainTag,L.Gain,L.RiskTag,L.Risk,L.Risk2,L.Action}){
+           if(Hit(Screen::RitualUrn,V,V.X(R.X+R.W/2),V.Y(R.Y+R.H/2))!=I)return false;
+           const Rect Actual{V.X(R.X),V.Y(R.Y),R.W*V.Scale,R.H*V.Scale};
+           if(!Actual.Inside(Size.W,Size.H))return false;
+       }
+    }
+ }
+ return true;
+}
+static_assert(PactViewports());
 int main(){
     using namespace EmberRun;
     using namespace EmberCardUI;

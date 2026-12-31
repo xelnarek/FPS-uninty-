@@ -16,9 +16,9 @@ project = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 generated = os.path.join(project, "GeneratedImport")
 with open(os.path.join(generated, "manifest.json"), encoding="utf-8") as handle:
     entries = json.load(handle)
-expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb", "SM_Lance", "SM_Star", "SM_Joanna", "SM_Kluska", "SM_DarkCrossbow", "SM_HangingCenser", "SM_CrimsonBanner", "SM_CinderGolem", "SM_AshWisp", "SM_OrbBolt", "SM_LanceBolt", "SM_StarBolt", "SM_EmberCenser", "SM_VoidGrimoire"}
+expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb", "SM_Lance", "SM_Star", "SM_Joanna", "SM_Kluska", "SM_DarkCrossbow", "SM_HangingCenser", "SM_CrimsonBanner", "SM_CinderGolem", "SM_AshWisp", "SM_OrbBolt", "SM_LanceBolt", "SM_StarBolt", "SM_EmberCenser", "SM_VoidGrimoire", "SM_CentipedeHead", "SM_CentipedeSegment", "SM_NightmareColossus"}
 if len(entries) != len(expected) or {e["name"] for e in entries} != expected:
-    raise RuntimeError("Manifest must contain all 25 unique Ember assets")
+    raise RuntimeError("Manifest must contain all 28 unique Ember assets")
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
 library = unreal.EditorAssetLibrary
@@ -128,6 +128,17 @@ def ensure_effect_material(eclipse=False):
         library.set_metadata_tag(material, "EmberFX", "2")
         if not library.save_loaded_asset(material, False):
             raise RuntimeError("Cannot save " + path)
+    if not eclipse:
+        # Runtime impact meshes and instanced particles can use this generated
+        # project-owned material on Nanite geometry. Save both permutations.
+        for usage in (unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES,
+                      unreal.MaterialUsage.MATUSAGE_NANITE):
+            editing.set_base_material_usage(material, usage, True)
+            if not editing.has_material_usage(material, usage):
+                raise RuntimeError("Missing FX usage permutation " + path)
+        editing.recompile_material(material)
+        if not library.save_loaded_asset(material, False):
+            raise RuntimeError("Cannot persist FX usage permutations " + path)
     if "Color" not in [str(n) for n in editing.get_vector_parameter_names(material)]:
         raise RuntimeError("Missing emissive Color parameter in " + path)
 

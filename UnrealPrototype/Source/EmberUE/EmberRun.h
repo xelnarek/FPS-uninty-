@@ -60,6 +60,7 @@ struct Trial
 {
     Calling Role = Calling::Warden;
     int Level=1, XP=0, Combo=0, Peak=0;
+    int LastSealEcho=0; // authoritative accepted ritual seal count; run-local only
     int Ranks[GiftCount]={};
     int Talents[Branches]={};
     int Points()const{
@@ -136,12 +137,8 @@ struct Trial
         const float After=DashLeft/DashDuration;
         return 365.f*(Before*Before-After*After);
     }
-    bool Kill(int Value,unsigned Roll){
-        if(Choosing)return false;
-        ++Combo;if(Combo>Peak)Peak=Combo;ChainLeft=ChainDuration();
-        Dread=Clamp(Dread-2-3*Rank(Gift::Sanity),0,100);
-        XP+=Value;
-        if(XP<Goal())return false;
+    bool OpenPendingDraft(unsigned Roll){
+        if(Choosing||XP<Goal())return false;
         XP-=Goal();++Level;
         // A partial shuffle guarantees three different offers. Keep all ranks useful.
         int Pool[GiftCount]={};
@@ -151,6 +148,19 @@ struct Trial
             Choices[I]=Gift(Pool[J]);Pool[J]=Pool[I];
         }
         Choosing=true;return true;
+    }
+    bool Kill(int Value,unsigned Roll){
+        if(Choosing)return false;
+        ++Combo;if(Combo>Peak)Peak=Combo;ChainLeft=ChainDuration();
+        Dread=Clamp(Dread-2-3*Rank(Gift::Sanity),0,100);
+        XP+=Value;
+        return OpenPendingDraft(Roll);
+    }
+    // Called only for an accepted unique seal. Award exactly one Echo, never
+    // grant missed serials, affect combat streaks or replace an open draft.
+    bool CreditSealEcho(int AcceptedTotal,unsigned Roll){
+        if(AcceptedTotal<=LastSealEcho||AcceptedTotal>9)return false;
+        LastSealEcho=AcceptedTotal;++XP;OpenPendingDraft(Roll);return true;
     }
     bool Choose(int Index){
         if(!Choosing||Index<0||Index>=3)return false;

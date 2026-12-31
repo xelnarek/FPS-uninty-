@@ -48,13 +48,13 @@ public:
    if(Trial==Outcome::Resolve)return ResolvePower;
    return CurrentLight<DarkThreshold?DarkBonus:1.f;
  }
- bool Tick(double dt,bool live,double light){
+ bool Tick(double dt,bool live,double light,double brightRecoveryScale=1.){
    if(!live||!std::isfinite(dt)||dt<=0||!std::isfinite(light))return false;
    const double step=std::min(dt,.1);CurrentLight=std::clamp(light,0.,1.);
    Left=std::max(0.,Left-step);if(Left<=1e-8){Left=0;Trial=Outcome::None;}
    Rearm=std::max(0.,Rearm-step);
    if(CurrentLight<DarkThreshold){const double loss=.65+.65*(DarkThreshold-CurrentLight)/DarkThreshold;Value=std::max(0.,Value-loss*step);}
-   else if(CurrentLight>=BrightThreshold)Value=std::min(100.,Value+RecoveryRate(CurrentLight)*step);
+   else if(CurrentLight>=BrightThreshold)Value=std::min(100.,Value+RecoveryRate(CurrentLight)*step*(std::isfinite(brightRecoveryScale)?std::clamp(brightRecoveryScale,0.,1.):1.));
    if(!Ready&&Rearm<=1e-8&&Value>=RearmSanity)Ready=true;
    if(Ready&&Value<=1e-8){
      Value=0;Ready=false;Rearm=RearmSeconds;Left=OutcomeSeconds;++Count;

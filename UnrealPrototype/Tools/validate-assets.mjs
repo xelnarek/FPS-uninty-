@@ -46,7 +46,7 @@ for(const [mesh,asset] of [['SM_AbyssFloor','monastery_stone_floor'],['SM_AbyssF
 }
 console.log('EMBER CC0 SOURCE PASS: six provenance-bound 2048x2048 runtime textures, 3 unchanged source geometry bindings');
 
-const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[7276,12140],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[8632,12344],SM_Maw:[8647,14352],SM_Oracle:[9229,15636],SM_BellPriest:[7580,12884],SM_Shatterling:[4605,7400],SM_Orb:[9385,15680],SM_Lance:[7643,12744],SM_Star:[8991,15000],SM_CinderGolem:[6366,9316],SM_AshWisp:[9056,14034],SM_OrbBolt:[2773,3476],SM_LanceBolt:[1096,1328],SM_StarBolt:[2361,2876],SM_EmberCenser:[8537,13496],SM_VoidGrimoire:[6270,8800]};
+const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[7276,12140],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[8632,12344],SM_Maw:[6827,10856],SM_Oracle:[8330,13840],SM_BellPriest:[7580,12884],SM_Shatterling:[4605,7400],SM_Orb:[9385,15680],SM_Lance:[7643,12744],SM_Star:[8991,15000],SM_CinderGolem:[6366,9316],SM_AshWisp:[9056,14034],SM_OrbBolt:[2773,3476],SM_LanceBolt:[1096,1328],SM_StarBolt:[2361,2876],SM_EmberCenser:[8537,13496],SM_VoidGrimoire:[6270,8800],SM_CentipedeHead:[3408,5392],SM_CentipedeSegment:[1505,2384],SM_NightmareColossus:[14793,23976]};
 assert.equal(report.length,Object.keys(expected).length);
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0,derivedFloorPixels=0; const seenNames=new Set();
 for(const item of report){
@@ -138,7 +138,7 @@ for(const item of report){
  assert.ok(Math.hypot(...cross)>1e-10);
  assert.ok(cross.reduce((t,x,k)=>t+x*(normals[a+k]+normals[b+k]+normals[c+k]),0)>=-1e-7,'Face normal winding');
  }
- if(['SM_DarkCrossbow','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_HangingCenser','SM_CrimsonBanner','SM_Orb','SM_Star','SM_Lance','SM_OrbBolt','SM_LanceBolt','SM_StarBolt','SM_Knight','SM_BellPriest','SM_Shatterling','SM_Maw','SM_Oracle','SM_EmberCenser','SM_VoidGrimoire'].includes(item.name)){
+ if(['SM_DarkCrossbow','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_HangingCenser','SM_CrimsonBanner','SM_Orb','SM_Star','SM_Lance','SM_OrbBolt','SM_LanceBolt','SM_StarBolt','SM_Knight','SM_BellPriest','SM_Shatterling','SM_Maw','SM_Oracle','SM_EmberCenser','SM_VoidGrimoire','SM_CentipedeHead','SM_CentipedeSegment','SM_NightmareColossus'].includes(item.name)){
    const edges=new Map();let signedVolume=0;
    const p=i=>points.slice(i*3,i*3+3),weld=i=>p(i).map(x=>Math.round(x*1e5)).join(',');
    for(let i=0;i<indices.length;i+=3){
@@ -150,6 +150,49 @@ for(const item of report){
    }
    assert.ok(signedVolume>0,'Outward normals');assert.ok([...edges.values()].every(([n,d])=>n===2&&d===0),'Closed watertight topology after seam welding');
 
+   if(['SM_CentipedeHead','SM_CentipedeSegment','SM_NightmareColossus'].includes(item.name)){
+     const name=item.name.slice(3),dir=path.join(project,'SourceAssets/SegmentedNightmares'),proof=JSON.parse(fs.readFileSync(path.join(dir,'report.json')))[name];
+     const sourceHashes={"CentipedeHead": "1e7c17cc0f418dee887ca2048dd765100b0ce4f4b4b36131d62e3bef149de789", "CentipedeSegment": "f4ee36e37bb22b428110556180d2e5d523ff9235ba8b4ea6f1ad12c1d703932b", "NightmareColossus": "a3d72278deecf8e04b358a510c898c5058b019b9f307a7ada84a06aac8c76a01"};
+     const signedBounds={CentipedeHead:[[-.4,.4],[-.32,.32],[-.4,.4]],CentipedeSegment:[[-.35,.35],[-.26,.26],[-.38,.38]],NightmareColossus:[[-.94,.94],[0,4],[-.94,.94]]};
+     const radii={CentipedeHead:.52,CentipedeSegment:.46,NightmareColossus:1.0},counts={CentipedeHead:21,CentipedeSegment:9,NightmareColossus:71};
+     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,name+'.bytes'))).digest('hex'),sourceHashes[name]);
+     assert.equal(item.sourceSha,sourceHashes[name]);assert.equal(proof.sha256,item.sourceSha);
+     assert.deepEqual([proof.vertices,proof.triangles],[item.vertices,item.triangles]);assert.equal(edges.size,proof.closed_edges);
+     assert.ok(item.bounds.every((axis,i)=>axis.every((k,j)=>Math.abs(k-signedBounds[name][i][j])<1e-6)));
+     let maxRadius=0;for(let i=0;i<points.length;i+=3)maxRadius=Math.max(maxRadius,Math.hypot(points[i],points[i+2]));
+     assert.ok(maxRadius<=radii[name]&&Math.abs(maxRadius-proof.horizontalRadiusM)<1e-6);
+     const graph=new Map();for(const k of edges.keys()){const [a,b]=k.split('|');if(!graph.has(a))graph.set(a,new Set());if(!graph.has(b))graph.set(b,new Set());graph.get(a).add(b);graph.get(b).add(a);}
+     let components=0;const seen=new Set();for(const p of graph.keys())if(!seen.has(p)){components++;const todo=[p];seen.add(p);while(todo.length)for(const other of graph.get(todo.pop()))if(!seen.has(other)){seen.add(other);todo.push(other);}}
+     assert.equal(components,counts[name]);assert.equal(components,proof.components);
+     assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
+     assert.ok(item.triangles<=({CentipedeHead:12000,CentipedeSegment:5000,NightmareColossus:24000})[name]);
+     const textureHashes={"base": "b02e7065efb9c7c2ef17105827aaa5d6d6083f62f50ec48651e538c0d390f6ee", "normal": "1a207ba125ec7a882a6db845213481abb4c42ce702bc93d8044f6d15267247d2", "orm": "c87086df21aae6cfb08bbe83581bea9d89a7b8da5103dfdbde6c692e6ed31e21"};
+     const textureFiles={base:'NightmareAlbedo.jpg',normal:'NightmareNormal.png',orm:'NightmarePacked.png'};
+     for(const image of item.images){
+       assert.equal(image.source,'UnrealPrototype/SourceAssets/SegmentedNightmares/'+textureFiles[image.role]);
+       assert.equal(image.sourceSha,textureHashes[image.role]);
+       const payload=fs.readFileSync(path.join(root,item.name,image.filename));
+       if(image.role==='base'){
+         // JPEG dimensions are not carried in the existing manifest schema.
+         assert.equal(payload.readUInt16BE(0),0xffd8);
+         let off=2,found=false;
+         while(off+4<payload.length){
+           assert.equal(payload[off++],0xff);
+           while(payload[off]===0xff)off++;
+           const marker=payload[off++],length=payload.readUInt16BE(off);
+           assert.ok(length>=2&&off+length<=payload.length);
+           if(marker===0xc0||marker===0xc1||marker===0xc2){
+             assert.equal(payload.readUInt16BE(off+3),2048);
+             assert.equal(payload.readUInt16BE(off+5),2048);found=true;break;
+           }
+           assert.notEqual(marker,0xda,'JPEG dimensions before compressed data');off+=length;
+         }
+         assert.ok(found,'JPEG SOF present');
+       }else{
+         const png=readPng(payload);assert.equal(png.width,1024);assert.equal(png.height,1024);
+       }
+     }
+   }
    if(['SM_EmberCenser','SM_VoidGrimoire'].includes(item.name)){
      const name=item.name.slice(3),dir=path.join(project,'SourceAssets/ExpandedFocus'),proof=JSON.parse(fs.readFileSync(path.join(dir,'report.json')))[name];
      const sourceHashes={EmberCenser:'f7b15dc0339d39ae0a0c5261437b64977b43877a166b378bde296a983fa0be92',VoidGrimoire:'293a95a39fa58b0e4e9d6cc0aae14cac279a581af0d7f397efb0e082c5ba40cf'};
@@ -266,7 +309,7 @@ for(const item of report){
    const organic=item.name==='SM_Maw'||item.name==='SM_Oracle';
    if(organic){
      const key=item.name.slice(3),source=fs.readFileSync(originalSource('UnrealPrototype/SourceAssets/OrganicThreats/'+key+'.bytes'));
-     const expectedHash={Maw:'4edb7d4a7d3fc7dcb1f80b7a9418b5b1c660d697cb4d67b329449ef5c31f79c4',Oracle:'cb28d0719d0248fa8b969ff8f3404fc20ac33929d40e09f06d3b51f1a2ccca83'};
+     const expectedHash={Maw:'233eca5e10d52c8929c192b97cd70cbae59926ea46685d5b56584b981bbf573a',Oracle:'0d4ae977c9220312ad6baa49de442bdb270d8d722b8f4b4a88a2b1a67cdb410c'};
      assert.equal(crypto.createHash('sha256').update(source).digest('hex'),expectedHash[key]);assert.equal(item.sourceSha,expectedHash[key]);
      assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm','emission']);
      assert.equal(item.images.find(x=>x.role==='orm').width,512);
@@ -274,7 +317,9 @@ for(const item of report){
      for(let i=0;i<3;i++){assert.ok(Math.abs(item.bounds[i][0]-oldBounds[i][0])<1e-5);assert.ok(Math.abs(item.bounds[i][1]-oldBounds[i][1])<1e-5);}
      const graph=new Map();for(const k of edges.keys()){const [a,b]=k.split('|');if(!graph.has(a))graph.set(a,new Set());if(!graph.has(b))graph.set(b,new Set());graph.get(a).add(b);graph.get(b).add(a);}
      let components=0;const seen=new Set();for(const p of graph.keys())if(!seen.has(p)){components++;const todo=[p];seen.add(p);while(todo.length)for(const other of graph.get(todo.pop()))if(!seen.has(other)){seen.add(other);todo.push(other);}}
-     assert.equal(components,key==='Maw'?39:29);
+     assert.equal(components,key==='Maw'?40:33);
+     assert.equal(edges.size,key==='Maw'?16284:20760);
+     assert.ok(item.triangles<=14000,'Bounded dynamic nightmare anatomy');
    }
    const enemy=item.name==='SM_BellPriest'||item.name==='SM_Shatterling';
    if(enemy){
@@ -305,5 +350,5 @@ assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-36,36],[0,0]
 assert.deepEqual(report.find(r=>r.name==='SM_Lance').images.map(x=>x.role),['base','normal','orm']);
 assert.deepEqual(report.find(r=>r.name==='SM_DarkCrossbow').images.map(x=>x.role),['base','normal']);
 for(const name of ['SM_Orb','SM_Star'])assert.deepEqual(report.find(r=>r.name===name).images.map(x=>x.role),['base','normal','orm']);
-assert.equal(texcount,75);
+assert.equal(texcount,84);
 console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' verified source channel comparisons ('+derivedFloorPixels+' derived floor roughness; '+(exactPixels*3-derivedFloorPixels)+' raw channel matches)'+(staged?' (remaining staged textures verified against committed hashes).':'.'));

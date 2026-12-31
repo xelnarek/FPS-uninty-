@@ -14,7 +14,7 @@ constexpr EmberFlow::Rect TimerLabel{20,18,202,20},RegularHealth{20,40,200,18},M
 constexpr EmberFlow::Rect HealthTrack{20,61,200,3},KillsLabel{744,18,198,20},WaveLabel{744,40,198,18};
 constexpr EmberFlow::Rect ExperienceLabel{20,72,202,19},ExperienceTrack{20,94,200,2},DreadLabel{20,98,202,20};
 constexpr EmberFlow::Rect EvadeLabel{744,66,198,18},ComboPanel{392,18,176,20};
-constexpr EmberFlow::Rect ForecastPanel{296,48,368,21},RitualGoalPanel{235,73,490,25};
+constexpr EmberFlow::Rect ForecastPanel{296,48,368,21},RitualGoalPanel{235,73,490,25},PactPanel{235,100,490,18};
 constexpr EmberFlow::Rect DevelopLabel{20,464,348,16},MovementLabel{20,481,348,14},PauseLabel{20,497,348,15};
 constexpr EmberFlow::Rect WeaponName{730,480,212,18},WeaponStats{730,499,212,17};
 constexpr EmberFlow::Rect ArmoryModePanel{520,432,422,20};
@@ -28,13 +28,14 @@ constexpr float HudFraction()
 }
 static_assert(HudFraction()<.15f);
 constexpr bool RitualHudFits(){
-    const EmberFlow::Rect controls[]={TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ComboPanel,ForecastPanel,RitualGoalPanel,ArmoryModePanel};
-    for(int i=0;i<11;++i){if(!controls[i].Inside(960,540))return false;for(int j=i+1;j<11;++j)if(controls[i].Overlap(controls[j]))return false;}
+    const EmberFlow::Rect controls[]={TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ComboPanel,ForecastPanel,RitualGoalPanel,ArmoryModePanel,PactPanel};
+    constexpr int N=int(sizeof(controls)/sizeof(controls[0]));
+    for(int i=0;i<N;++i){if(!controls[i].Inside(960,540))return false;for(int j=i+1;j<N;++j)if(controls[i].Overlap(controls[j]))return false;}
     return true;
 }
-constexpr float RitualHudFraction(){return HudFraction()+(Area(ForecastPanel)+Area(RitualGoalPanel))/(960.f*540.f);}
+constexpr float RitualHudFraction(){return HudFraction()+(Area(ForecastPanel)+Area(RitualGoalPanel)+Area(PactPanel))/(960.f*540.f);}
 constexpr float HudTrackFraction(){return (Area(HealthTrack)+Area(ExperienceTrack))/(960.f*540.f);}
-static_assert(RitualHudFits()&&RitualHudFraction()<=.18f&&HudTrackFraction()<.002f);
+static_assert(RitualHudFits()&&RitualHudFraction()<=.20f&&HudTrackFraction()<.002f);
 // Main reading slab deliberately leaves the live arena and Book unobstructed.
 constexpr EmberFlow::Rect MainReadingPanel{42,48,372,474},MainBookPanel{550,382,376,126};
 constexpr EmberFlow::Rect MainTitle{66,123,338,62},MainRecord{69,438,335,72};
@@ -77,6 +78,20 @@ constexpr bool SectionsFit(EmberFlow::Rect B)
            S.Inside(960,540)&&E.Inside(960,540)&&F.Inside(960,540)&&
            F.Y+F.H<=B.Y+B.H&&!A.Overlap(I)&&!I.Overlap(N)&&!N.Overlap(S)&&!S.Overlap(E)&&!E.Overlap(F);
 }
+struct PactLayout {
+    EmberFlow::Rect Name,Gift,Rank,GainTag,Gain,RiskTag,Risk,Risk2,Action;
+    constexpr PactLayout(EmberFlow::Rect B):Name(CardSection(B,12,34)),Gift(CardSection(B,50,24)),
+        Rank(CardSection(B,76,23)),GainTag(CardSection(B,104,19)),Gain(CardSection(B,125,27)),
+        RiskTag(CardSection(B,157,19)),Risk(CardSection(B,178,24)),Risk2(CardSection(B,204,21)),Action(CardSection(B,232,25)){}
+    constexpr bool Fits(EmberFlow::Rect B)const{
+        const EmberFlow::Rect rows[]={Name,Gift,Rank,GainTag,Gain,RiskTag,Risk,Risk2,Action};
+        constexpr int N=int(sizeof(rows)/sizeof(rows[0]));
+        for(int i=0;i<N;++i){if(!ContainsRect(B,rows[i]))return false;
+            for(int j=i+1;j<N;++j)if(rows[i].Overlap(rows[j]))return false;}
+        return true;
+    }
+};
+static_assert(PactLayout(EmberFlow::MenuRect(EmberFlow::Screen::RitualUrn,0)).Fits(EmberFlow::MenuRect(EmberFlow::Screen::RitualUrn,0)));
 struct DraftLayout {
     EmberFlow::Rect Type,Name,BeforeTag,AfterTag,BeforeValue,AfterValue,Effect,Context,Rank,Action;
     constexpr DraftLayout(EmberFlow::Rect B):

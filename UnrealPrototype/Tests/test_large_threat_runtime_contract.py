@@ -1,0 +1,51 @@
+import ast,json,re,unittest
+from pathlib import Path
+S=Path(__file__).resolve().parents[1]/'Source/EmberUE'
+class LargeThreatRuntimeContract(unittest.TestCase):
+ def test_model_and_shared_owner(self):
+  t=(S/'EmberLargeThreats.cpp').read_text()
+  self.assertIn('if((Kind!=Centipede&&Kind!=Giant)||!MeshFits',t)
+  self.assertIn('NewObject<UInstancedStaticMeshComponent>(this',t)
+  self.assertIn('I<BodyInstances',t)
+  self.assertIn('NewObject<USphereComponent>(this',t)
+  self.assertIn('ECC_Visibility,ECR_Block',t)
+  self.assertIn('Hit.GetActor()==E&&Hit.GetComponent()==Zone',t)
+  self.assertIn('SegmentArt->SetCollisionEnabled(ECollisionEnabled::NoCollision)',t)
+  self.assertNotIn('SpawnActor<',t[:t.index('AEmberArenaMode::SpawnSpecial')])
+ def test_rules_and_real_runtime(self):
+  t=(S/'EmberLargeThreats.cpp').read_text()
+  self.assertIn('G->ReserveAttack(false)&&Attack.Begin(S)',t)
+  self.assertIn('LaneContains(SegmentLane,XY(Player))&&AnySegmentContact',t)
+  self.assertIn('GiantFanContains(XY(WarningCenter)',t)
+  self.assertEqual(t.count('Attack.ConsumeImpact()'),2)
+  self.assertIn('Step=Attack.StrikeStep(Dt)',t)
+  self.assertIn('Count>=(Chain?MaxCentipedes:MaxGiants)',t)
+  self.assertIn('ActiveWraiths>=48',t)
+  self.assertIn('!LargeThreatAssets()',t)
+  self.assertIn('G->CanPlay()',t)
+ def test_existing_route_and_death(self):
+  a=(S/'EmberArena.cpp').read_text();m=(S/'EmberMagic.cpp').read_text()
+  self.assertIn('if(Special()){TickSpecial(G,Target,Dt);return;}',a)
+  self.assertIn('for(auto& Zone:SegmentZones)if(Zone)Zone->SetCollisionEnabled(ECollisionEnabled::NoCollision)',a)
+  self.assertIn('if(SpawnSpecial(Special,Head,Dir.Rotation())){++SpawnNumber;++ActiveWraiths;return;}',a)
+  self.assertIn('if(!VerifyLargeThreatRuntime(Runner))return Fail',a)
+  self.assertIn('Params.AddIgnoredActor(Enemy)',m)
+  self.assertIn('if(!G||!G->CanPlay()||bDying)return;',a)
+ def test_actual_importer_native_qa_file_gate(self):
+  root=S.parent.parent
+  importer=ast.parse((root/'Content/Python/import_ember.py').read_text())
+  expected=next(ast.literal_eval(n.value) for n in importer.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='expected' for t in n.targets))
+  manifest=json.loads((root/'Docs/verified-export-manifest.json').read_text())
+  qa=(root/'Tools/NativeQA.ps1').read_text()
+  required=re.search(r"\$requiredMesh=@\((.*?)\)",qa).group(1)
+  qa_names=re.findall(r"'([^']+)'",required)
+  self.assertEqual(len(expected),28)
+  self.assertEqual(len(qa_names),len(set(qa_names)))
+  self.assertEqual(set(qa_names),expected)
+  self.assertEqual({e['name'] for e in manifest},expected)
+  self.assertEqual(sum(len(e['images']) for e in manifest),84)
+  self.assertTrue({'SM_CentipedeHead','SM_CentipedeSegment','SM_NightmareColossus'}<=expected)
+  self.assertIn('foreach($name in $requiredMesh){Assert-File',qa)
+  self.assertIn('EMBER UE (ASSET|STAGING) PASS: 28 meshes',qa)
+  self.assertIn('actual imported 28 cm-scale bounds verified',(root/'Content/Python/ue5_import_and_setup.py').read_text())
+if __name__=='__main__':unittest.main()

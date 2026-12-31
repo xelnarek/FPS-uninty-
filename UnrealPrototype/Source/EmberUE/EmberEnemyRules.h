@@ -1,8 +1,9 @@
 #pragma once
 #include <cmath>
 namespace EmberEnemyRules {
-    enum class Kind { Knight=0,Maw=1,Oracle=2,BellPriest=3,Shatterling=4,CinderGolem=5,AshWisp=6 };
-    constexpr int VariantCount=7;
+    enum class Kind { Knight=0,Maw=1,Oracle=2,BellPriest=3,Shatterling=4,CinderGolem=5,AshWisp=6,Centipede=7,NightmareColossus=8 };
+    constexpr int VariantCount=7; // legacy roster and benchmark
+    constexpr int TotalVariantCount=9;
     struct Spec {
         float Health,Speed,Trigger,StopRange,Windup,StrikeTime,Recovery,ImpactRadius,Vertical,Damage,RushSpeed;
         bool SelfDestruct;
@@ -15,6 +16,8 @@ namespace EmberEnemyRules {
         case 4:return {2,275,175,92,.95f,.10f,1.4f,260,115,18,0,true};
         case 5:return {8,105,260,128,1.35f,.20f,2.25f,230,150,18,0,false};
         case 6:return {4,125,1320,890,1.28f,.16f,2.35f,240,180,13,0,false};
+        case 7:return {11,245,325,145,.95f,.60f,1.65f,105,95,16,0,false};
+        case 8:return {28,105,375,180,1.65f,.14f,2.4f,380,170,24,0,false};
         default:return {3,185,165,84,.68f,.12f,1.15f,100,115,11,0,false};
         }
     }
