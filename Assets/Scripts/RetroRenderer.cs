@@ -179,7 +179,7 @@ namespace EmberArena
         public void RefreshPresentation(){ApplyAtmosphere();}
         void ApplyAtmosphere(bool staticLights=true){
             int mode=ActiveDarkness;bool open=IsOpen,sunken=IsSunken;
-            float ambient=sunken?(mode==0?.90f:mode==1?.40f:.20f):open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
+            float ambient=sunken?(mode==0?.90f:mode==1?.62f:.30f):open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
             if(staticLights){
                 // Open arena is neutral charcoal, not a blue exterior daytime fill.
                 RenderSettings.ambientSkyColor=(sunken?new Color(.28f,.52f,.54f):open?new Color(.43f,.40f,.38f):new Color(.49f,.52f,.63f))*ambient;
@@ -200,7 +200,7 @@ namespace EmberArena
             }
             if(gradeMaterial){gradeMaterial.SetFloat(AbyssToneId,mode*.5f);gradeMaterial.SetFloat(EmberHeatId,heat);gradeMaterial.SetFloat(OpenArenaId,open?1f:0f);gradeMaterial.SetFloat(OpenShadowGradeId,open?OpenAtmosphereRules.ShadowGrade(mode):1f);}
             if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){
-                var l=arenaLights[i];float scale=l.type==LightType.Directional?(l.name=="Cold rim light"?(open?OpenAtmosphereRules.Rim(mode):VisualDepthRules.Rim(mode)):(open?OpenAtmosphereRules.Key(mode):VisualDepthRules.Key(mode))):VisualDepthRules.Beacon(mode);
+                var l=arenaLights[i];float scale=l.type==LightType.Directional?(sunken?(l.name=="Cold rim light"?(mode==0?.92f:mode==1?.66f:.38f):(mode==0?.86f:mode==1?.48f:.24f)):l.name=="Cold rim light"?(open?OpenAtmosphereRules.Rim(mode):VisualDepthRules.Rim(mode)):(open?OpenAtmosphereRules.Key(mode):VisualDepthRules.Key(mode))):VisualDepthRules.Beacon(mode);
                 l.intensity=arenaIntensities[i]*scale;
             }
         }

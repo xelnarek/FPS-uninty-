@@ -37,7 +37,7 @@ namespace EmberArena
             openStone.SetFloat("_Metallic",0f);
             ArenaMaterialPipeline.DisableEnvironmentReflections(openStone);
                         sunkenStone=assets.Own(new Material(openStone){name="Flooded city sea-slate"});
-            sunkenStone.color=new Color(.78f,.94f,.90f,1);sunkenStone.EnableKeyword("_EMISSION");sunkenStone.SetColor("_EmissionColor",new Color(.017f,.039f,.037f));
+            sunkenStone.color=new Color(.95f,1,.97f,1);sunkenStone.EnableKeyword("_EMISSION");sunkenStone.SetColor("_EmissionColor",new Color(.025f,.054f,.049f));
             SetSurfaceQuality(game.Renderer.Quality,Application.isMobilePlatform);
             sunkenCity=new GameObject("Sunken city skyline");sunkenCity.transform.SetParent(transform,false);
             openMarks=new GameObject("Open abyss flat markings");openMarks.transform.SetParent(transform,false);
@@ -124,7 +124,7 @@ namespace EmberArena
                 }
             }
             var mesh=assets.Own(new Mesh{name="Eight fractured gates of the drowned city"});mesh.SetVertices(verts);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
-            var mat=assets.Own(new Material(stone){name="Drowned carved basalt arches"});mat.color=new Color(.39f,.66f,.62f);mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",new Color(.025f,.14f,.13f));ArenaMaterialPipeline.SetSmoothness(mat,.24f);
+            var mat=assets.Surface(new Color(.48f,.74f,.68f),new Color(.035f,.24f,.20f));mat.name="Drowned carved basalt arches";mat.mainTexture=stone.mainTexture;if(stone.GetTexture("_BumpMap")){mat.SetTexture("_BumpMap",stone.GetTexture("_BumpMap"));mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.8f);}ArenaMaterialPipeline.SetSmoothness(mat,.24f);
             var gates=assets.MeshObject(parent,"Drowned waterfront arch batch",mesh,mat,Vector3.zero);
             gates.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;gates.GetComponent<MeshRenderer>().receiveShadows=false;
             return gates;
@@ -149,7 +149,7 @@ namespace EmberArena
         public bool VerifySmokeSunken(){
             if(!game.SmokeMode||!SunkenActive||!OpenActive||!sunkenCity||!sunkenPillars||!sunkenGates||!sunkenCity.activeSelf||openRuins.activeSelf||cathedral.activeSelf||dressing.activeSelf||floor.sharedMaterial!=sunkenStone)return false;
             if(sunkenCity.GetComponentsInChildren<Collider>(true).Length!=0||sunkenCity.GetComponentsInChildren<Light>(true).Length!=0||sunkenCity.GetComponentsInChildren<MeshRenderer>(true).Length!=3)return false;
-            var mesh=sunkenGates.GetComponent<MeshFilter>().sharedMesh;if(!mesh||mesh.vertexCount<1000||mesh.vertexCount>7000)return false;
+            var mesh=sunkenGates.GetComponent<MeshFilter>().sharedMesh;if(!mesh||mesh.vertexCount<1000||mesh.vertexCount>7000||!sunkenGates.GetComponent<MeshRenderer>().sharedMaterial.mainTexture)return false;
             foreach(var v in mesh.vertices)if(v.x*v.x+v.z*v.z<(ArenaRules.Radius+1)*(ArenaRules.Radius+1))return false;
             return floor.GetComponent<MeshCollider>().sharedMesh==game.Assets.Platform&&RenderSettings.fogColor.g>RenderSettings.fogColor.r&&RenderSettings.fogColor.b>RenderSettings.fogColor.r;
         }
