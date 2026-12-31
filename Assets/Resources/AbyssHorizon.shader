@@ -5,7 +5,8 @@ Shader "Ember/AbyssHorizon" {
  _SunkenCity ("Sunken city", Range(0,1)) = 0
  _Library ("Library archive", Range(0,1)) = 0
  _SkyMotion ("Sky motion", Range(0,1)) = 1
- _SkyDetail ("Sky detail", Range(0,1)) = 1 }
+ _SkyDetail ("Sky detail", Range(0,1)) = 1
+ _EyePose ("Eye gaze / threat / detail", Vector) = (0,0,0,0) }
  // URP pass port; retain the original Built-in subshader exactly for rollback.
  SubShader {
  Tags { "RenderPipeline"="UniversalPipeline"  "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" }
@@ -17,22 +18,19 @@ Shader "Ember/AbyssHorizon" {
  #pragma target 3.0
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
  CBUFFER_START(UnityPerMaterial)
-  float _Eclipse; float _Abyss; float _OpenArena; float _SunkenCity; float _Library; float _SkyMotion; float _SkyDetail;
+  float _Eclipse; float _Abyss; float _OpenArena; float _SunkenCity; float _Library; float _SkyMotion; float _SkyDetail; float4 _EyePose;
   CBUFFER_END
  struct appdata { float4 vertex:POSITION; };
  struct v2f { float4 pos:SV_POSITION; float3 ray:TEXCOORD0; };
  v2f vert(appdata v) { v2f o; o.pos=TransformObjectToHClip(v.vertex.xyz); o.ray=v.vertex.xyz; return o; }
  float hash(float2 p){return frac(sin(dot(p,float2(123.4,456.7)))*43758.5453);}
  float noise(float2 p){float2 i=floor(p),f=frac(p);f=f*f*(3-2*f);return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),lerp(hash(i+float2(0,1)),hash(i+1),f.x),f.y);}
- // A lid and a slit cut into the eclipse. No extra texture samplers or passes.
+ #include "AbyssHorizonEye.hlsl"
+ // Replace the existing omen, not a second sky object.
  float3 omen(float3 d){
-    float2 v=(d.xy-float2(.155,.175))*10;
-    float lid=abs(v.y)+v.x*v.x*.44;
-    float iris=saturate((.43-lid)*28)*smoothstep(.035,.10,abs(v.x)+.11*abs(v.y));
-    float arc=abs(lid-.49);
-    float ring=saturate(1-arc*39);
-    float3 fire=float3(1,.34,.09)*(.38+.55*_Eclipse);
-    return (fire*iris+float3(.28,.92,.78)*ring*.54)*step(.8,d.z);
+    float3 direction=normalize(float3(.16,.18,.97));
+    float3 fire=lerp(float3(1,.48,.12),float3(1,.22,.07),saturate(_Eclipse));
+    return EmberSkyEye(d,direction,.115,fire,.48,_Time.y);
  }
  // The distant eclipse is part of the skybox: no extra objects, lights or textures.
  // Fade into the existing fog colour near the horizon so distant enemies remain legible.
@@ -46,10 +44,11 @@ Shader "Ember/AbyssHorizon" {
     float distance=length(d-direction),edge=abs(distance-.17);
     float disk=(1-smoothstep(.163,.171,distance))*horizon;
     col*=1-disk*.84;
-    float halo=exp2(-edge*24),ring=exp2(-edge*150);
-    float pulse=1+sin(time*.55)*.035*saturate(_SkyMotion);
+    float halo=exp2(-edge*24);
     float3 gold=lerp(float3(1,.48,.12),float3(1,.19,.075),saturate(_Eclipse));
-    gold=lerp(lerp(gold,float3(.26,.88,.79),_SunkenCity),float3(.92,.56,.98),_Library);col+=(gold*ring*.95+lerp(float3(.32,.055,.025),float3(.03,.24,.21),_SunkenCity)*halo*.38)*horizon*pulse;
+    gold=lerp(lerp(gold,float3(.26,.88,.79),_SunkenCity),float3(.92,.56,.98),_Library);
+    col+=lerp(float3(.32,.055,.025),float3(.03,.24,.21),_SunkenCity)*halo*.30*horizon;
+    col+=EmberSkyEye(d,direction,.17,gold,.86,_Time.y)*horizon;
     if(_SkyDetail>.5){
         float2 grid=floor(d.xz*210+d.y*97);
         float star=step(.998,hash(grid))*smoothstep(.15,.55,d.y)*(1-disk);
@@ -109,21 +108,18 @@ Shader "Ember/AbyssHorizon" {
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
- float _Eclipse; float _Abyss; float _OpenArena; float _SunkenCity; float _Library; float _SkyMotion; float _SkyDetail;
+ float _Eclipse; float _Abyss; float _OpenArena; float _SunkenCity; float _Library; float _SkyMotion; float _SkyDetail; float4 _EyePose;
  struct appdata { float4 vertex:POSITION; };
  struct v2f { float4 pos:SV_POSITION; float3 ray:TEXCOORD0; };
  v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex); o.ray=v.vertex.xyz; return o; }
  float hash(float2 p){return frac(sin(dot(p,float2(123.4,456.7)))*43758.5453);}
  float noise(float2 p){float2 i=floor(p),f=frac(p);f=f*f*(3-2*f);return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),lerp(hash(i+float2(0,1)),hash(i+1),f.x),f.y);}
- // A lid and a slit cut into the eclipse. No extra texture samplers or passes.
+ #include "AbyssHorizonEye.hlsl"
+ // Replace the existing omen, not a second sky object.
  float3 omen(float3 d){
-    float2 v=(d.xy-float2(.155,.175))*10;
-    float lid=abs(v.y)+v.x*v.x*.44;
-    float iris=saturate((.43-lid)*28)*smoothstep(.035,.10,abs(v.x)+.11*abs(v.y));
-    float arc=abs(lid-.49);
-    float ring=saturate(1-arc*39);
-    float3 fire=float3(1,.34,.09)*(.38+.55*_Eclipse);
-    return (fire*iris+float3(.28,.92,.78)*ring*.54)*step(.8,d.z);
+    float3 direction=normalize(float3(.16,.18,.97));
+    float3 fire=lerp(float3(1,.48,.12),float3(1,.22,.07),saturate(_Eclipse));
+    return EmberSkyEye(d,direction,.115,fire,.48,_Time.y);
  }
  // The distant eclipse is part of the skybox: no extra objects, lights or textures.
  // Fade into the existing fog colour near the horizon so distant enemies remain legible.
@@ -137,10 +133,11 @@ Shader "Ember/AbyssHorizon" {
     float distance=length(d-direction),edge=abs(distance-.17);
     float disk=(1-smoothstep(.163,.171,distance))*horizon;
     col*=1-disk*.84;
-    float halo=exp2(-edge*24),ring=exp2(-edge*150);
-    float pulse=1+sin(time*.55)*.035*saturate(_SkyMotion);
+    float halo=exp2(-edge*24);
     float3 gold=lerp(float3(1,.48,.12),float3(1,.19,.075),saturate(_Eclipse));
-    gold=lerp(lerp(gold,float3(.26,.88,.79),_SunkenCity),float3(.92,.56,.98),_Library);col+=(gold*ring*.95+lerp(float3(.32,.055,.025),float3(.03,.24,.21),_SunkenCity)*halo*.38)*horizon*pulse;
+    gold=lerp(lerp(gold,float3(.26,.88,.79),_SunkenCity),float3(.92,.56,.98),_Library);
+    col+=lerp(float3(.32,.055,.025),float3(.03,.24,.21),_SunkenCity)*halo*.30*horizon;
+    col+=EmberSkyEye(d,direction,.17,gold,.86,_Time.y)*horizon;
     if(_SkyDetail>.5){
         float2 grid=floor(d.xz*210+d.y*97);
         float star=step(.998,hash(grid))*smoothstep(.15,.55,d.y)*(1-disk);

@@ -18,6 +18,7 @@ Shader "UI/EmberAbyss/CinematicGrade"
         _EmberHeat ("Ember Heat", Range(0,1)) = 0
         _OpenArena ("Open Arena", Float) = 0
         _OpenShadowGrade ("Open arena shadow strength", Range(0,1)) = 1
+        _SanityVeil ("Sanity veil",Range(0,1))=0
     }
 
     // URP pass port; retain the original Built-in subshader exactly for rollback.
@@ -55,7 +56,7 @@ Shader "UI/EmberAbyss/CinematicGrade"
 
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
-            float4 _MainTex_TexelSize; float4 _Color; float _HdrEnabled, _GradeStrength, _VignetteStrength, _BloomStrength, _AbyssTone, _EmberHeat, _OpenArena, _OpenShadowGrade;
+            float4 _MainTex_TexelSize; float4 _Color; float _HdrEnabled, _GradeStrength, _VignetteStrength, _BloomStrength, _AbyssTone, _EmberHeat, _OpenArena, _OpenShadowGrade, _SanityVeil;
             CBUFFER_END
 
             struct appdata_t
@@ -130,16 +131,31 @@ Shader "UI/EmberAbyss/CinematicGrade"
 
                 #endif
 
-                // Preserve chroma using a smooth highlight shoulder only for HDR input.
+                // URP already applies its ACES transform. Only a raw FP16 input
+                // gets an ACES-inspired shoulder; do not tone-map URP a second time.
+                color=max(color,0.0);
+                float peak=max(color.r,max(color.g,color.b));
                 if(_HdrEnabled>.5) {
-                    color=max(color,0.0);float peak=max(color.r,max(color.g,color.b));
-                    float extra=max(0.0,peak-0.82);float mapped=peak<=0.82?peak:0.82+0.18*extra/(extra+0.18);
+                    // ACES fit at the peak, preserving ember and ward hue without
+                    // crushing shadow detail or changing the authored midtones.
+                    float x=min(peak,64.0);
+                    float aces=saturate((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14));
+                    float mapped=lerp(peak,aces,smoothstep(.35,.85,peak));
+                    color *= peak>0.00001?mapped/peak:1.0;
+                } else {
+                    // Grade additions must not clip already display-referred input.
+                    float excess=max(0.0,peak-.90);
+                    float mapped=peak<=.90?peak:.90+.10*excess/(excess+.10);
                     color *= peak>0.00001?mapped/peak:1.0;
                 }
                 float aspect = _MainTex_TexelSize.z / max(_MainTex_TexelSize.w, 1.0);
                 float2 centered = (i.uv - 0.5) * float2(min(aspect, 2.4), 1.0);
                 float edge = smoothstep(0.28, 0.92, dot(centered, centered));
                 color *= 1.0 - edge * _VignetteStrength * grade;
+                // Organic uneven peripheral shadow, no additional texture samples or camera distortion.
+                float ripple=0.035*sin(centered.x*13.0+centered.y*11.0+_Time.y*1.4);
+                float sanityEdge=smoothstep(.48,.95,dot(centered,centered)+ripple);
+                color*=1.0-sanityEdge*saturate(_SanityVeil)*.13;
 
                 return float4(saturate(color*i.color.rgb),i.color.a);
             }
@@ -191,7 +207,7 @@ Shader "UI/EmberAbyss/CinematicGrade"
             float _AbyssTone;
             float _EmberHeat;
             float _OpenArena;
-            float _OpenShadowGrade;
+            float _OpenShadowGrade, _SanityVeil;
 
             struct appdata_t
             {
@@ -265,16 +281,31 @@ Shader "UI/EmberAbyss/CinematicGrade"
 
                 #endif
 
-                // Preserve chroma using a smooth highlight shoulder only for HDR input.
+                // URP already applies its ACES transform. Only a raw FP16 input
+                // gets an ACES-inspired shoulder; do not tone-map URP a second time.
+                color=max(color,0.0);
+                float peak=max(color.r,max(color.g,color.b));
                 if(_HdrEnabled>.5) {
-                    color=max(color,0.0);float peak=max(color.r,max(color.g,color.b));
-                    float extra=max(0.0,peak-0.82);float mapped=peak<=0.82?peak:0.82+0.18*extra/(extra+0.18);
+                    // ACES fit at the peak, preserving ember and ward hue without
+                    // crushing shadow detail or changing the authored midtones.
+                    float x=min(peak,64.0);
+                    float aces=saturate((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14));
+                    float mapped=lerp(peak,aces,smoothstep(.35,.85,peak));
+                    color *= peak>0.00001?mapped/peak:1.0;
+                } else {
+                    // Grade additions must not clip already display-referred input.
+                    float excess=max(0.0,peak-.90);
+                    float mapped=peak<=.90?peak:.90+.10*excess/(excess+.10);
                     color *= peak>0.00001?mapped/peak:1.0;
                 }
                 float aspect = _MainTex_TexelSize.z / max(_MainTex_TexelSize.w, 1.0);
                 float2 centered = (i.uv - 0.5) * float2(min(aspect, 2.4), 1.0);
                 float edge = smoothstep(0.28, 0.92, dot(centered, centered));
                 color *= 1.0 - edge * _VignetteStrength * grade;
+                // Organic uneven peripheral shadow, no additional texture samples or camera distortion.
+                float ripple=0.035*sin(centered.x*13.0+centered.y*11.0+_Time.y*1.4);
+                float sanityEdge=smoothstep(.48,.95,dot(centered,centered)+ripple);
+                color*=1.0-sanityEdge*saturate(_SanityVeil)*.13;
 
                 return float4(saturate(color*i.color.rgb),i.color.a);
             }

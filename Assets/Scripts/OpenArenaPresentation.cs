@@ -12,6 +12,10 @@ namespace EmberArena
         GameObject cathedral,dressing,openMarks,openRuins,sunkenCity,sunkenPillars,sunkenGates,libraryRoot,libraryShelf,libraryRune;Renderer libraryRuneRenderer;Material runeWarning,runeActive;
         Renderer floor,rim;
         Material originalFloor,originalRim,openStone,sunkenStone,libraryStone,cathedralPbr;
+        RetroAssets surfaceAssets;
+        readonly Material[] pomFloors=new Material[4];
+        bool pomActive; float bellAt=-1;
+        static readonly int BasaltBellPulse=Shader.PropertyToID("_EmberBasaltBellPulse");
         readonly List<GameObject> beacons=new List<GameObject>(4);
         int appliedMode=-1;
         int preferredMode,expeditionStyle=-1;public int Mode=>expeditionStyle>=0?expeditionStyle:preferredMode;
@@ -20,7 +24,7 @@ namespace EmberArena
         public string Name=>Mode==3?"BIBLIOTEKA SZALEŃSTWA":Mode==2?"ZATOPIONE MIASTO":Mode==1?"OTCHŁAŃ":"KATEDRA";
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {
-            game=owner;
+            game=owner;surfaceAssets=assets;
             cathedral=transform.Find("Cathedral of the Empty Sky")?.gameObject;
             dressing=transform.Find("Cathedral field dressing")?.gameObject;
             floor=game.Arena.GetComponent<Renderer>();originalFloor=floor.sharedMaterial;
@@ -177,7 +181,7 @@ namespace EmberArena
         }
         public void HideLibraryRune(){if(libraryRune)libraryRune.SetActive(false);}
         public bool VerifySmokeLibrary(){
-            if(!game.SmokeMode||!LibraryActive||!libraryShelf||!libraryRoot.activeSelf||sunkenCity.activeSelf||openRuins.activeSelf||floor.sharedMaterial!=libraryStone)return false;
+            if(!game.SmokeMode||!LibraryActive||!libraryShelf||!libraryRoot.activeSelf||sunkenCity.activeSelf||openRuins.activeSelf||floor.sharedMaterial!=FloorMaterial())return false;
             var mesh=libraryShelf.GetComponent<MeshFilter>().sharedMesh;var mat=libraryShelf.GetComponent<MeshRenderer>().sharedMaterial;
             if(!mesh||mesh.vertexCount!=4712*LibraryGeometryRules.Instances||mesh.GetIndexCount(0)!=7056*LibraryGeometryRules.Instances||!mat.mainTexture||!mat.GetTexture("_BumpMap")||libraryRoot.GetComponentsInChildren<Collider>(true).Length!=0||libraryRoot.GetComponentsInChildren<Light>(true).Length!=0)return false;
             foreach(var p in mesh.vertices)if(!LibraryGeometryRules.SafeWorld(p.x,p.z))return false;
@@ -197,7 +201,55 @@ namespace EmberArena
             SetRelief(openStone,relief);SetRelief(sunkenStone,relief);SetRelief(libraryStone,relief);SetRelief(cathedralPbr,relief);
             if(libraryStone)ArenaMaterialPipeline.SetSmoothness(libraryStone,specular?.32f:.12f);
             if(cathedralPbr)ArenaMaterialPipeline.SetSmoothness(cathedralPbr,specular?.27f:.12f);
+            SetPomQuality(relief && !mobile && !Application.isMobilePlatform && SystemInfo.graphicsShaderLevel>=45);
             bool deepShadows=DesktopRenderRules.RichSurface(game.Renderer.DesktopUltra,mobile,SystemInfo.graphicsShaderLevel>=35);SetCaster(openRuins,deepShadows);SetCaster(sunkenPillars,deepShadows);SetCaster(sunkenGates,deepShadows);SetCaster(libraryShelf,deepShadows);
+        }
+        // POM materials are distinct floor-only clones; stock Lit remains
+        // assigned to the geometric cliff rim and to all non-Ultra platforms.
+        void SetPomQuality(bool requested){
+            pomActive=false;
+            if(requested&&ArenaMaterialPipeline.IsUniversal&&HasBasaltPbr){
+                var shader=Resources.Load<Shader>("BasaltPom");
+                if(shader&&shader.isSupported){
+                    var originals=new[]{cathedralPbr,openStone,sunkenStone,libraryStone};
+                    bool valid=true;
+                    for(int i=0;i<originals.Length;i++){
+                        var source=originals[i];
+                        if(!source||!source.GetTexture("_ParallaxMap")||!source.GetTexture("_OcclusionMap")){valid=false;break;}
+                        if(!pomFloors[i])pomFloors[i]=surfaceAssets.Own(new Material(shader){name=source.name+" / POM floor"});
+                        pomFloors[i].CopyPropertiesFromMaterial(source);
+                        pomFloors[i].SetFloat("_Parallax",.026f);
+                    }
+                    pomActive=valid;
+                }
+            }
+            if(floor&&appliedMode>=0)floor.sharedMaterial=FloorMaterial();
+            if(!pomActive)Shader.SetGlobalFloat(BasaltBellPulse,0);
+        }
+        Material FloorMaterial(){
+            int index=LibraryActive?3:SunkenActive?2:OpenActive?1:0;
+            if(pomActive&&pomFloors[index])return pomFloors[index];
+            return StockFloorMaterial();
+        }
+        Material StockFloorMaterial()=>LibraryActive?libraryStone:SunkenActive?sunkenStone:OpenActive?openStone:cathedralPbr?cathedralPbr:originalFloor;
+        Material RimMaterial()=>LibraryActive?libraryStone:SunkenActive?sunkenStone:OpenActive?openStone:cathedralPbr?cathedralPbr:originalRim;
+        public void PulseBasaltBell(float time){bellAt=time;}
+        void LateUpdate(){
+            if(!pomActive)return;
+            // Run clock pauses naturally; the effect resets on death/new run
+            // through the existing bell state. No additional combat events.
+            float age=game.GameTime-bellAt;
+            if(bellAt<0||game.MainMenu||game.CombatBell.Affected<=0||age<0){bellAt=-1;Shader.SetGlobalFloat(BasaltBellPulse,0);return;}
+            float envelope=1-Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.85f));
+            Shader.SetGlobalFloat(BasaltBellPulse,envelope);
+            if(envelope<=0)bellAt=-1;
+        }
+        void OnDisable(){bellAt=-1;Shader.SetGlobalFloat(BasaltBellPulse,0);}
+        public bool VerifySmokeBasaltPom(bool expected){
+            if(!game.SmokeMode||!floor||!floor.sharedMaterial)return false;
+            if(pomActive!=expected)return false;
+            bool shaderExpected=floor.sharedMaterial.shader.name=="Ember Abyss/WetBasalt POM";
+            return shaderExpected==expected&&(!rim||rim.sharedMaterial.shader.name!="Ember Abyss/WetBasalt POM")&&floor.GetComponent<MeshCollider>().sharedMesh==game.Assets.Platform;
         }
         static void SetCaster(GameObject piece,bool enabled){if(!piece)return;var r=piece.GetComponent<Renderer>();if(r){r.shadowCastingMode=enabled?ShadowCastingMode.On:ShadowCastingMode.Off;r.receiveShadows=enabled;}}
         static void SetRelief(Material material,bool enabled){
@@ -215,12 +267,12 @@ namespace EmberArena
             bool desired=OpenArenaRules.OpenDuringRun(Mode,game.MainMenu,game.Prologue&&game.Prologue.Active);
             int visual=desired?Mode:0;if(appliedMode==visual)return;appliedMode=visual;OpenActive=desired;SunkenActive=visual==2;LibraryActive=visual==3&&HasLibrary;
             if(cathedral)cathedral.SetActive(!desired);if(dressing)dressing.SetActive(!desired);if(openMarks)openMarks.SetActive(desired);if(openRuins)openRuins.SetActive(desired&&!SunkenActive&&!LibraryActive);if(sunkenCity)sunkenCity.SetActive(SunkenActive);if(libraryRoot)libraryRoot.SetActive(LibraryActive);
-            if(floor)floor.sharedMaterial=LibraryActive?libraryStone:SunkenActive?sunkenStone:desired?openStone:cathedralPbr?cathedralPbr:originalFloor;if(rim)rim.sharedMaterial=LibraryActive?libraryStone:SunkenActive?sunkenStone:desired?openStone:cathedralPbr?cathedralPbr:originalRim;
+            if(floor)floor.sharedMaterial=FloorMaterial();if(rim)rim.sharedMaterial=RimMaterial();
             foreach(var beacon in beacons)if(beacon)beacon.SetActive(!desired);
             if(game.Renderer)game.Renderer.RefreshPresentation();
         }
         public bool VerifySmokeSunken(){
-            if(!game.SmokeMode||!SunkenActive||!OpenActive||!sunkenCity||!sunkenPillars||!sunkenGates||!sunkenCity.activeSelf||openRuins.activeSelf||cathedral.activeSelf||dressing.activeSelf||floor.sharedMaterial!=sunkenStone)return false;
+            if(!game.SmokeMode||!SunkenActive||!OpenActive||!sunkenCity||!sunkenPillars||!sunkenGates||!sunkenCity.activeSelf||openRuins.activeSelf||cathedral.activeSelf||dressing.activeSelf||floor.sharedMaterial!=FloorMaterial())return false;
             if(sunkenCity.GetComponentsInChildren<Collider>(true).Length!=0||sunkenCity.GetComponentsInChildren<Light>(true).Length!=0||sunkenCity.GetComponentsInChildren<MeshRenderer>(true).Length!=3)return false;
             var mesh=sunkenGates.GetComponent<MeshFilter>().sharedMesh;if(!mesh||mesh.vertexCount<1000||mesh.vertexCount>7000||!sunkenGates.GetComponent<MeshRenderer>().sharedMaterial.mainTexture)return false;
             foreach(var v in mesh.vertices)if(v.x*v.x+v.z*v.z<(ArenaRules.Radius+1)*(ArenaRules.Radius+1))return false;
@@ -228,7 +280,7 @@ namespace EmberArena
         }
         public bool VerifySmoke(bool expected){
             if(!game.SmokeMode||SunkenActive||LibraryActive||(sunkenCity&&sunkenCity.activeSelf)||OpenActive!=expected||!cathedral||!dressing||!openMarks||!floor||openMarks.activeSelf!=expected||cathedral.activeSelf==expected||dressing.activeSelf==expected)return false;
-            if(floor.sharedMaterial!=(expected?openStone:cathedralPbr?cathedralPbr:originalFloor)||!floor.GetComponent<MeshCollider>()||floor.GetComponent<MeshCollider>().sharedMesh!=game.Assets.Platform)return false;
+            if(floor.sharedMaterial!=FloorMaterial()||!floor.GetComponent<MeshCollider>()||floor.GetComponent<MeshCollider>().sharedMesh!=game.Assets.Platform)return false;
             if(openMarks.GetComponentsInChildren<Collider>(true).Length!=0||openMarks.GetComponentsInChildren<Light>(true).Length!=0)return false;
             if(!openRuins||openRuins.activeSelf!=expected||openRuins.GetComponentsInChildren<Collider>(true).Length!=0||openRuins.GetComponentsInChildren<Light>(true).Length!=0||openRuins.GetComponentsInChildren<MeshRenderer>(true).Length!=1)return false;
             foreach(var filter in openMarks.GetComponentsInChildren<MeshFilter>(true))foreach(var v in filter.sharedMesh.vertices)if(v.x*v.x+v.z*v.z>=ArenaRules.Radius*ArenaRules.Radius)return false;

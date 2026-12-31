@@ -559,6 +559,7 @@ namespace EmberArena
             for(int i=0;i<10;i++){Sanity.Advance(.05f,1f,true);Renderer.UpdateSanity(.05f,Sanity.TakePulse());}hud.Tick(GameTime,CurrentRecord);
             if(!hud.VerifySmokeSanity()){Debug.LogError("EMBER SMOKE FAIL: sanity HUD");Application.Quit(163);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"40-sanity.png"));
+            if(!Renderer.VerifySmokePhantomInteractions()){Debug.LogError("EMBER SMOKE FAIL: interactive phantom dispel / bounded reward");Application.Quit(166);yield break;}
             Renderer.SetSanityEffects(false);
             if(Renderer.VisiblePhantoms!=0||Sanity.Stage!=2){Debug.LogError("EMBER SMOKE FAIL: effects toggle changes state");Application.Quit(164);yield break;}
             Renderer.SetSanityEffects(true);Player.SetReduceMotion(true);Renderer.UpdateSanity(.05f,true);
@@ -574,7 +575,7 @@ namespace EmberArena
             Player.SetReduceMotion(false);
             if(Quaternion.Angle(observerStill,watchers.SmokePose())<.2f||!watchers.VerifySmoke()||Pool.ActiveEnemies!=0){Debug.LogError("EMBER SMOKE FAIL: observer visibility, animation or bounds");Application.Quit(168);yield break;}
             hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"41-watchers.png"));
-            Player.SetReduceMotion(observerSavedMotion);Restart();
+            if(!watchers.VerifySmokeSkyEye()){Debug.LogError("EMBER SMOKE FAIL: horizon gaze");Application.Quit(47);yield break;}Player.SetReduceMotion(true);if(!watchers.VerifySmokeSkyEye()){Debug.LogError("EMBER SMOKE FAIL: horizon reduced motion");Application.Quit(47);yield break;}Player.SetReduceMotion(observerSavedMotion);Restart();
             Debug.Log("EMBER WATCHER PASS: distant geometry, visible camera, no collider/light/enemy and static reduced motion");
             // Live game metrics use the same path as play; freeze at the actual pause UI.
             GameTime=59.99f;for(int sample=0;sample<12&&Playing;sample++)yield return null;
@@ -931,6 +932,12 @@ namespace EmberArena
             if(!ArchiveClock.Rewarded||Sanity.Value<=archiveSanity||Rewards.Earned!=archiveXp+10){Debug.LogError("EMBER SMOKE FAIL: archive real reward");Application.Quit(45);yield break;}
             Presentation.SetMode(0);TickLibraryClock(.05f);Renderer.SetQuality(2);Player.ResetPlayer();if(Presentation.LibraryActive||!Presentation.VerifySmoke(false)||!Presentation.VerifySmokeSurfaceRelief(false)){Debug.LogError("EMBER SMOKE FAIL: library restoration");Application.Quit(45);yield break;}
             Debug.Log("EMBER LIBRARY PASS: eight authored modules, normal/albedo atlas, safe guard, unique real rune and reward, PC-only URP AO/relief and reversible old styles");
+            Pool.ResetAll();if(!Player.Weapon.VerifySmokeRitualAperture()){Debug.LogError("EMBER SMOKE FAIL: weapon aperture, motion guard or projectile");Application.Quit(46);yield break;}
+            Player.Weapon.ResetWeapon();Pool.ResetAll();Player.Weapon.Tick(.016f,true,false);hud.Tick(GameTime,CurrentRecord);
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"98-combat-aperture.png"));
+            Player.Weapon.ResetWeapon();Pool.ResetAll();
+            Debug.Log("EMBER COMBAT ART PASS: live projectile, animated opening, stable view, reduced motion and reset; interactive phantoms and settled debris");
+            Debug.Log("EMBER CINEMATIC PASS: supported POM floor, stock mobile fallback, horizon gaze and motion guard, horizontal bell wave, bounded fog and grade");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
@@ -1131,6 +1138,7 @@ namespace EmberArena
             var pos=Player.transform.position+Vector3.up*.8f;
             int affected=Pool.ResonanceTargets(pos);
             if(!CombatBell.TryCast(affected,GameTime))return false;
+            Presentation.PulseBasaltBell(GameTime);
             Pool.RingBell(pos);Sanity.SpendResonance();Audio.Play(Sfx.BellStrike,pos,.82f,1,true);
             return true;
         }

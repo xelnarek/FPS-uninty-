@@ -26,7 +26,7 @@ namespace EmberArena
         public int Palette{get;private set;}public string PaletteName=>new[]{"OBSYDIAN","MIEDŹ","SZMARAGD","AMETYST"}[Palette];
         Material bracerStyle;static readonly Color[] paletteColors={new Color(.07f,.065f,.08f),new Color(.46f,.23f,.08f),new Color(.08f,.42f,.29f),new Color(.39f,.17f,.52f)};
         public float groundFriction=MotionRules.GroundFriction, groundAccel=MotionRules.GroundAcceleration, airAccel=MotionRules.AirAcceleration, moveSpeed=MotionRules.GroundSpeed, gravity=24, jumpSpeed=MotionRules.JumpSpeed;
-        float pitch,jumpBuffer,shake,coyote,bobPhase;Vector2 handSway;readonly Transform[] fingers=new Transform[4];
+        float pitch,jumpBuffer,shake,coyote,bobPhase;Vector2 handSway;readonly Transform[] fingers=new Transform[4],distalFingers=new Transform[4];
         // One reusable hard-surface articulated scale replaces five smooth balls.
         static Mesh GauntletScale(){
             var outline=new[]{new Vector2(-.83f,-.48f),new Vector2(.83f,-.48f),new Vector2(1f,0),new Vector2(.64f,.60f),new Vector2(0,.85f),new Vector2(-.64f,.6f),new Vector2(-1,0)};
@@ -49,8 +49,9 @@ namespace EmberArena
                 var joint=new GameObject("Finger joint "+i).transform;joint.SetParent(Hand,false);joint.localPosition=new Vector3(-.083f+i*.054f,.012f,.16f);fingers[i]=joint;
                 var proximal=assets.Primitive(joint,PrimitiveType.Capsule,"Glove first phalanx",assets.Ash,new Vector3(0,0,.043f),new Vector3(.045f,.055f,.045f));proximal.transform.localRotation=Quaternion.Euler(90,0,0);
                 var knuckle=assets.Primitive(joint,PrimitiveType.Sphere,"Copper knuckle guard",assets.Metal,new Vector3(0,.024f,.074f),new Vector3(.046f,.035f,.055f));
-                var tip=assets.Primitive(joint,PrimitiveType.Capsule,"Curved finger tip",assets.Obsidian,new Vector3(0,-.018f,.108f),new Vector3(.038f,.045f,.038f));tip.transform.localRotation=Quaternion.Euler(115,0,0);
-                var claw=assets.MeshObject(joint,"Small glint of talon",assets.Dagger,assets.Metal,new Vector3(0,-.032f,.145f));claw.transform.localRotation=Quaternion.Euler(110,0,0);claw.transform.localScale=new Vector3(.20f,.14f,.20f);
+                var distal=new GameObject("Finger distal joint "+i).transform;distal.SetParent(joint,false);distal.localPosition=new Vector3(0,0,.074f);distalFingers[i]=distal;
+                var tip=assets.Primitive(distal,PrimitiveType.Capsule,"Curved finger tip",assets.Obsidian,new Vector3(0,-.018f,.034f),new Vector3(.038f,.045f,.038f));tip.transform.localRotation=Quaternion.Euler(115,0,0);
+                var claw=assets.MeshObject(distal,"Small glint of talon",assets.Dagger,assets.Metal,new Vector3(0,-.032f,.071f));claw.transform.localRotation=Quaternion.Euler(110,0,0);claw.transform.localScale=new Vector3(.20f,.14f,.20f);
             }
             var thumb=assets.Primitive(Hand,PrimitiveType.Capsule,"Articulated thumb",assets.Ash,new Vector3(-.13f,-.013f,.06f),new Vector3(.06f,.09f,.06f));thumb.transform.localRotation=Quaternion.Euler(65,32,-35);
             var wrist=assets.Primitive(Hand,PrimitiveType.Capsule,"Rounded engraved gauntlet cuff",assets.Obsidian,new Vector3(0,-.045f,-.16f),new Vector3(.24f,.126f,.20f));wrist.transform.localRotation=Quaternion.Euler(90,0,12);bracerStyle=assets.Own(new Material(assets.Obsidian));wrist.GetComponent<Renderer>().sharedMaterial=bracerStyle;SetPalette(0,Game.BestTime,false);SetPalette(PlayerPrefs.GetInt("emberarena.palette",0),Game.BestTime,false);
@@ -116,13 +117,24 @@ namespace EmberArena
             float downward=Vector3.Dot(direction,Vector3.down);if(downward<=.42f)return;
             var v=Velocity;v.y=Mathf.Min(17,Mathf.Max(v.y,0)+11.8f+downward*3.1f);v-=new Vector3(direction.x,0,direction.z)*5.5f;Velocity=v;Kick(2.4f);
         }
-        public void PoseHand(float dt,bool firing,float recoil)
+        public void PoseHand(float dt,bool firing,float recoil,float spring=0)
         {
             float motion=ReduceMotion?.2f:1f;float flow=Velocity.magnitude;float arc=Mathf.Sin(bobPhase)*Mathf.Min(1,flow/8)*motion;
             float slip=Game.Dash.Remaining/RiftStep.Duration*motion;
-            Quaternion pose=Quaternion.Euler(8-recoil*11+arc*2+slip*27,-7+handSway.x*1.6f*motion,11+handSway.y*.7f*motion+arc*2-slip*32);
-            Hand.localRotation=Quaternion.Slerp(Hand.localRotation,pose,Mathf.Min(1,dt*11));
-            for(int i=0;i<fingers.Length;i++)if(fingers[i]){float curl=22+(firing?17:0)+recoil*37+Mathf.Sin(Game.GameTime*3+i*.8f)*2;fingers[i].localRotation=Quaternion.Slerp(fingers[i].localRotation,Quaternion.Euler(curl,(i-1.5f)*3,0),Mathf.Min(1,dt*17));}
+            float stress=Mathf.Clamp01((55f-Game.Sanity.Value)/55f)*motion;
+            float time=Game.GameTime;
+            float tremor=(Mathf.Sin(time*27f)+.36f*Mathf.Sin(time*41f))*stress;
+            float bend=TouchMode?8f:12f;
+            // Directly animate the hand, never the player's targeting camera.
+            Quaternion pose=Quaternion.Euler(8-spring*bend*motion+arc*2+slip*27+tremor*1.8f,
+                -7+handSway.x*1.6f*motion,11+handSway.y*.7f*motion+arc*2-slip*32+spring*3.1f*motion+tremor);
+            Hand.localRotation=Quaternion.Slerp(Hand.localRotation,pose,1-Mathf.Exp(-dt*22));
+            for(int i=0;i<fingers.Length;i++)if(fingers[i]){
+                bool casting=i==0;
+                float curl=22+(firing?(casting?12f:5f):0)+(casting?spring*34f:recoil*9f)*motion+Mathf.Sin(time*3+i*.8f)*2*motion;
+                fingers[i].localRotation=Quaternion.Slerp(fingers[i].localRotation,Quaternion.Euler(curl,(i-1.5f)*3,0),1-Mathf.Exp(-dt*24));
+                if(distalFingers[i])distalFingers[i].localRotation=Quaternion.Euler(8+(casting?spring*36f:recoil*7f)*motion,0,0);
+            }
         }
         public void Tick(float dt)
         {

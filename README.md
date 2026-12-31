@@ -1,5 +1,18 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.44.0 - Oko w mroku i filmowy kontrast
+
+- PC Ultra z wymaganą obsługą GPU: WetBasalt POM 8–20 kroków próbkowania z interpolacją, ograniczona głębia, lokalne samocieniowanie i żar szczelin podczas Dzwonu. Zachowana fizyczna siatka podłoża, standardowy Lit dla telefonu i niższej jakości.
+- Istniejące niebo z ruchomą źrenicą, koroną Fresnela i barwą zależną od zagrożenia. Redukcja ruchu zatrzymuje spojrzenie. Fala Dzwonu biegnie poziomo po ziemi i zanika; nie jest to refrakcja bufora obrazu.
+- Jeden ACES w URP, łagodniejszy bloom i ograniczenie przepaleń, niska mgła przy posadzce z tańszą wersją mobilną. Widoczne sylwetki bez rozświetlania całego świata. Brak nowych colliderów i mechanik walki.
+
+## 1.43.0 - Rytuał strzału, omamy i ciężar walki
+
+- Pięć istniejących form broni ma animowane wieko komory, żar run, sprężyste cofnięcie dłoni, ruch palców i drżenie przy niskiej poczytalności. Ruch wizualny nie odchyla faktycznego celowania.
+- Omamy reagują na skupienie wzroku i przecięcie trajektorią istniejącego pocisku. Dwa skuteczne rozpędzenia na impuls, niewielka odzyskana poczytalność, brak PD, trafień ani zabójstw za fałszywych wrogów.
+- Krótki wyłącznie wizualny hit-stop 25–45 ms; ciemniejsze materiały śmierci, odłamki kości, rdzy i mroku z odbiciem, tarciem i spoczynkiem. Pula ograniczona dla telefonu i trybu ograniczonego ruchu.
+- Istniejące kolizje ciągłe, strefy bezpieczeństwa i warunki celowania bez zmian.
+
 ## 1.42.0 - Biblioteka Szaleństwa i wizualna rozbudowa Ultra
 
 - Czwarta scenografia Biblioteka Szaleństwa: osiem oryginalnych modułów z Blendera, gotyckie łuki, księgi, pęknięte półki i mosiężne detale w jednym statycznym batchu. Własny atlas 1024 albedo, 512 normal; ta sama bezpieczna fizyczna arena. Fioletowa mgła, osobne niebo i ruchomy znak Archiwum: po 3-sekundowym ostrzeżeniu wytrzymaj 1,25 s w znaku, aby uzyskać +12 poczytalności i +10 PD (raz na zdarzenie).

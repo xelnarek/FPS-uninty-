@@ -216,11 +216,11 @@ namespace EmberArena
             if(!Active)return;
             if(!Armed){Deflect(position);return;}
             bool weak=box!=null&&box.isWeakPoint;
-            bool criticalCue=Game.HitFeedback(weak);
-            if(criticalCue){Game.Pool.Impact(position,Assets.ProjectileAmber,1.04f);Game.Pool.Sparks(position,5);Game.Audio.Play(Sfx.CriticalHit,position,.55f,1,true);}
-            else if(Flash<=.03f){Game.Pool.Impact(position,weak?Assets.ProjectileCyan:Assets.ProjectileEmber,weak?.63f:.35f);Game.Pool.Sparks(position,3);}
-            Flash=.11f;if(!weak)Game.Audio.Play(Sfx.EnemyHit,position,.37f);
             float accepted=amount*(weak?HeroRules.Critical(Game.RunHero):1)*Game.Pool.WardMultiplier(this,weak);
+            bool criticalCue=Game.HitFeedback(weak);
+            if(criticalCue){Game.Pool.Impact(position,Assets.ProjectileAmber,1.04f,accepted>0);Game.Pool.Sparks(position,5);Game.Audio.Play(Sfx.CriticalHit,position,.55f,1,true);}
+            else if(Flash<=.03f){Game.Pool.Impact(position,weak?Assets.ProjectileCyan:Assets.ProjectileEmber,weak?.63f:.35f,accepted>0);Game.Pool.Sparks(position,3);}
+            Flash=.11f;if(!weak)Game.Audio.Play(Sfx.EnemyHit,position,.37f);
             float beforeHp=Health;bool marked=bellMark>0&&accepted>0;
             Damage(CombatBellRules.Amplify(accepted,bellMark),box);
             if(marked&&Health<beforeHp)bellMark=0;

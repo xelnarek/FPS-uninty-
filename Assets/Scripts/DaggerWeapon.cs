@@ -8,7 +8,7 @@ namespace EmberArena
         PlayerController player;
         Light handLight;
         Material handMaterial;
-        Transform flare,focusArt,rankRing;
+        Transform flare,focusArt,rankRing,ritualCore; readonly Transform[] shutters=new Transform[2]; Material runeInlay; float visualKick,visualVelocity,runeHeat;
         readonly Transform[] forms=new Transform[5],spinners=new Transform[5];
         readonly Transform[] talons=new Transform[3];
         GameObject castRing;Renderer castRenderer;float castPulse;
@@ -85,6 +85,7 @@ namespace EmberArena
             if(brass.HasProperty("_Metallic"))brass.SetFloat("_Metallic",.58f);
             ArenaMaterialPipeline.SetSmoothness(brass,.38f);
             Mesh plate=a.Own(ForgedPlate());
+            BuildRitualAperture(a,plate);
             Part(a,focusArt,"Raised forged socket",plate,a.Metal,Vector3.zero,new Vector3(.111f,.052f,.13f),Vector3.zero);
             Part(a,focusArt,"Bronze socket bezel",a.IrisRim,brass,new Vector3(0,.032f,0),new Vector3(.094f,.073f,.094f),Vector3.zero);
             Part(a,focusArt,"Ritual seal heart",a.Gem,handMaterial,new Vector3(0,.055f,0),new Vector3(.31f,.18f,.31f),Vector3.zero);
@@ -132,6 +133,40 @@ namespace EmberArena
             Part(a,t,"Obsidian gyroscope cage",a.IrisRim,a.Metal,new Vector3(0,.039f,.055f),new Vector3(.116f,.075f,.116f),new Vector3(-40,0,-50));
             Part(a,t,"Ion filament",a.IrisRim,handMaterial,new Vector3(0,.039f,.055f),new Vector3(.086f,.021f,.086f),new Vector3(90,0,0));
         }
+        // Shared fictional rune chamber; two engraved lids uncover a suspended crystal.
+        // Art-only transforms and shared materials; never participate in aim or collision.
+        void BuildRitualAperture(RetroAssets a,Mesh plate){
+            var blackIron=a.Surface(new Color(.075f,.061f,.063f),new Color(.013f,.004f,.003f));
+            if(blackIron.HasProperty("_Metallic"))blackIron.SetFloat("_Metallic",.72f);
+            ArenaMaterialPipeline.SetSmoothness(blackIron,.34f);
+            runeInlay=a.Surface(new Color(.27f,.035f,.022f),new Color(.48f,.035f,.01f));
+            var mount=Pivot(focusArt,"Engraved ritual aperture",new Vector3(0,.067f,-.091f));
+            ritualCore=Part(a,mount,"Suspended ember crystal",a.Gem,runeInlay,new Vector3(0,.022f,.008f),new Vector3(.21f,.31f,.21f),new Vector3(0,0,45));
+            for(int i=0;i<2;i++){
+                float sign=i==0?-1f:1f;
+                shutters[i]=Pivot(mount,"Rune shutter "+i,new Vector3(sign*.039f,.028f,0));
+                var lid=shutters[i];
+                Part(a,lid,"Black forged shell",plate,blackIron,Vector3.zero,new Vector3(.042f,.044f,.058f),Vector3.zero);
+                for(int j=0;j<3;j++)
+                    Part(a,lid,"Crimson incision",plate,runeInlay,new Vector3((j-1)*.014f,.025f,-.008f),new Vector3(.004f,.003f,.019f),new Vector3(0,sign*27,0));
+            }
+        }
+        void AnimateRitualAperture(float dt){
+            float motion=player.ReduceMotion?.22f:player.TouchMode?.82f:1f;
+            // Critically damped, bounded motion; low FPS may not overshoot the camera.
+            visualKick=Mathf.SmoothDamp(visualKick,0,ref visualVelocity,.10f,12f,dt);
+            float action=Mathf.Clamp01(visualKick);
+            for(int i=0;i<2;i++){
+                float sign=i==0?-1f:1f;
+                shutters[i].localPosition=new Vector3(sign*(.039f+action*.044f*motion),.028f+action*.016f*motion,-action*.047f*motion);
+                shutters[i].localRotation=Quaternion.Euler(-action*18f*motion,0,sign*action*22f*motion);
+            }
+            ritualCore.localRotation=Quaternion.Euler(0,game.GameTime*34f*motion,45);
+            float heat=Mathf.Clamp01(game.Score.Combo/(float)RunScore.OverdriveThreshold);
+            runeHeat=Mathf.Lerp(runeHeat,heat,1-Mathf.Exp(-dt*5));
+            float glow=.34f+runeHeat*.3f+action*.32f*motion;
+            if(runeInlay.HasProperty("_EmissionColor"))runeInlay.SetColor("_EmissionColor",new Color(glow,glow*.095f,glow*.028f));
+        }
         public bool VerifySmokeFocusLayers(){
             if(!game.SmokeMode||!spinners[3])return false;
             var basePlate=spinners[3].Find("Hammered star medallion");var face=spinners[3].Find("Ember star inlay");
@@ -141,7 +176,22 @@ namespace EmberArena
                    Vector3.Dot(face.localPosition-basePlate.localPosition,basePlate.localRotation*Vector3.back)>.026f&&
                    (!handMaterial.HasProperty("_EmissionColor")||handMaterial.GetColor("_EmissionColor").maxColorComponent<=1.05f);
         }
-        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=alternateCooldown=recoil=castPulse=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();}
+        public bool VerifySmokeRitualAperture(){
+            if(!game.SmokeMode||ritualCore==null||shutters[0]==null||shutters[1]==null)return false;
+            bool oldMotion=player.ReduceMotion;
+            player.SetReduceMotion(false);ResetWeapon();AnimateRitualAperture(.016f);
+            var view=player.View.transform.rotation;
+            float closed=Mathf.Abs(shutters[0].localPosition.x);
+            int before=game.Pool.ActiveDaggers;
+            Tick(.016f,true,false);
+            float open=Mathf.Abs(shutters[0].localPosition.x);
+            bool intact=game.Pool.ActiveDaggers>before&&open>closed+.012f&&Mathf.Abs(shutters[1].localPosition.x-open)<.001f&&Quaternion.Angle(view,player.View.transform.rotation)<.05f;
+            player.SetReduceMotion(true);ResetWeapon();AnimateRitualAperture(.016f);Pulse();AnimateRitualAperture(.016f);
+            float reduced=Mathf.Abs(shutters[0].localPosition.x);
+            player.SetReduceMotion(oldMotion);ResetWeapon();AnimateRitualAperture(.016f);
+            bool ok=intact&&reduced<open&&Mathf.Abs(Mathf.Abs(shutters[0].localPosition.x)-closed)<.001f; if(!ok)Debug.LogError($"APERTURE DETAIL: intact={intact} shots={before}/{game.Pool.ActiveDaggers} closed={closed} open={open} reduced={reduced} restored={shutters[0].localPosition.x} angle={Quaternion.Angle(view,player.View.transform.rotation)}");return ok;
+        }
+        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=alternateCooldown=recoil=castPulse=visualKick=visualVelocity=runeHeat=0;if(castRing)castRing.SetActive(false);previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();}
         void ApplyLevel()
         {
             lastLevel=game.Rules.Level;lastEvolved=Evolved;
@@ -204,10 +254,12 @@ namespace EmberArena
                 flare.localScale=Vector3.one*t*(player.ReduceMotion?.35f:1.04f);
                 flare.localRotation=Quaternion.Euler(90,t*56,0);
             }
-            player.Hand.localPosition=Vector3.Lerp(player.Hand.localPosition,handRest+new Vector3(0,recoil*.032f*motion,-recoil*.105f*motion),Mathf.Min(1,dt*18));player.PoseHand(dt,Firing,recoil);
+            AnimateRitualAperture(dt);
+            float spring=Mathf.Clamp01(visualKick);
+            player.Hand.localPosition=Vector3.Lerp(player.Hand.localPosition,handRest+new Vector3(0,spring*.045f*motion,-spring*.112f*motion),1-Mathf.Exp(-dt*24));player.PoseHand(dt,Firing,recoil,spring);
         }
         void Pulse(){
-            castPulse=.19f;
+            castPulse=.19f;visualKick=Mathf.Max(visualKick,Mode==FocusMode.Daggers?.63f:1f);visualVelocity=0;
             var a=game.Assets;
             castRenderer.sharedMaterial=game.Score.Overdrive?a.ProjectileAmber:
                 Mode==FocusMode.Lance||Mode==FocusMode.Daggers&&lastLevel==4?a.ProjectileCyan:
