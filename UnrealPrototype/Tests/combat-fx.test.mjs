@@ -33,10 +33,13 @@ test("impact and blood pools are fully implemented and ticked", () => {
 
   assert.match(header, /FEmberBloodParticle BloodParticles\[BloodParticleCount\]/);
   assert.match(header, /FEmberBloodStain BloodMarks\[BloodStainCount\]/);
+  assert.match(header, /bool bLeavesStain=false/);
   assert.match(magic, /BloodDrops=MakePool/);
   assert.match(magic, /BloodStains=MakePool/);
   assert.match(magic, /SweepSingleByChannel[\s\S]{0,180}ECC_WorldStatic/);
   assert.match(magic, /BloodStains->UpdateInstanceTransform/);
+  assert.match(magic, /Particle\.bLeavesStain=StainsRemaining>0/);
+  assert.match(magic, /Hit\.ImpactNormal\.Z>\.28f&&Particle\.bLeavesStain/);
   assert.match(arena, /TickBlood\(Dt\);/);
 });
 
@@ -44,14 +47,22 @@ test("projectile contact triggers weapon-specific impact and damage feedback", (
   assert.match(magic, /SpawnImpactFX\(Point,Hit\.ImpactNormal\.GetSafeNormal\(\),Bolt\.Form\)/);
   assert.match(magic, /Burst\(Bolt\.Position[\s\S]{0,180}Bolt\.Form\);/);
   assert.match(magic, /Enemy->ReceivePulse\(this,Damage,[\s\S]{0,180}Bolt\.Form,Point\)/);
+  assert.match(magic, /EmberRun::CombatFeedback\(Bolt\.Form\)\.Knockback/);
   assert.match(magic, /SpawnImpactFX\(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind\)/);
   assert.match(magic, /FMath::FRandRange\(bHeavy\?240\.f:155\.f/);
+  assert.match(magic, /EmberRun::CombatFeedback\(Kind\)/);
+  assert.match(magic, /Profile\.Sparks/);
+  assert.match(magic, /Profile\.FlashDuration/);
+  assert.match(magic, /Profile\.FlashScale/);
+  assert.match(magic, /Profile\.Blood/);
+  assert.match(magic, /Profile\.Stains/);
 });
 
 test("enemy reactions include controlled knockback, hit flash and blood spray", () => {
   assert.match(header, /void ReceivePulse\(AEmberRunner\* Source,float Power,const FVector& Force,EmberRun::Focus Form=/);
   assert.match(arena, /void AEmberWraith::ReceivePulse\(AEmberRunner\* Source,float Power,const FVector& Force,EmberRun::Focus Form,const FVector& HitPoint\)/);
-  assert.match(arena, /PushLeft=\(PushLeft\+Force\)\.GetClampedToMaxSize\(128\.f\)/);
+  assert.match(arena, /PushLeft=\(PushLeft\+Force\)\.GetClampedToMaxSize\(Feedback\.Knockback\*1\.35f\)/);
+  assert.match(arena, /EmberRun::CombatFeedback\(Form\)/);
   assert.match(arena, /HitFlash=\.23f/);
   assert.match(arena, /Source->SpawnBloodBurst\(Point,Spray,Form,bFatal\)/);
   assert.match(arena, /-22\.f\*Hit/);
