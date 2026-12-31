@@ -36,9 +36,9 @@ class PipelineTests(unittest.TestCase):
         finally: p.write_bytes(original)
     def test_real_pack(self):
         records=self.verify()
-        self.assertEqual(len(records),18)
-        self.assertEqual(sum(len(x["images"]) for x,_ in records),52)
-        self.assertEqual(sum(x["triangles"] for x,_ in records),114212)
+        self.assertEqual(len(records),20)
+        self.assertEqual(sum(len(x["images"]) for x,_ in records),58)
+        self.assertEqual(sum(x["triangles"] for x,_ in records),126250)
     def test_duplicate_manifest_id(self):
         self.rejected_json("manifest.json",lambda x:x.__setitem__(1,x[0]),"duplicate mesh ID")
     def test_stale_manifest_image(self):
@@ -60,6 +60,11 @@ class PipelineTests(unittest.TestCase):
     def test_wrong_image(self): self.rejected_bytes("SM_Knight/normal.png")
     def test_missing_image(self): self.rejected_bytes("SM_Knight/orm.png",remove=True)
     def test_wrong_geometry_bytes(self): self.rejected_bytes("SM_Knight/SM_Knight.bin")
+    def test_new_enemy_tamper(self):
+        self.rejected_bytes("SM_CinderGolem/SM_CinderGolem.bin")
+        self.rejected_bytes("SM_AshWisp/normal.png")
+        self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_AshWisp").__setitem__("degenerateRemoved",0),"stale manifest field degenerateRemoved")
+        self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_CinderGolem").__setitem__("sourceSha","bad"),"stale manifest field sourceSha")
     def test_native_centimeters_contract(self):
         records=dict((entry["name"],entry) for entry,_ in self.verify())
         floor=records["SM_AbyssFloor"]

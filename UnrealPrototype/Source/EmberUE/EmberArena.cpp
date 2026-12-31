@@ -336,7 +336,8 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
     if(Imported){
         Shape->SetStaticMesh(Imported);
         const auto B=Imported->GetBounds();
-        const float Height[]={158,99,168,173,104};
+        const float Height[]={158,99,168,173,104,235,195};
+        static_assert(sizeof(Height)/sizeof(Height[0])==EmberEnemyRules::VariantCount,"Missing enemy height");
         const float TargetHeight=bEffects?Height[KindId]:150.f;
         const float HalfHeight=bEffects?TargetHeight*.5f:70.f;
         const float Size=FMath::Clamp(TargetHeight/FMath::Max(1.f,float(B.BoxExtent.Z*2)),.4f,2.f);
@@ -351,7 +352,8 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
             Torso->SetRelativeLocation(B.Origin);
             Torso->SetBoxExtent(B.BoxExtent*FVector(.78,.78,.96));
             Torso->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-            const float Elevation[]={.42f,.08f,.14f,.38f,0.f};
+            const float Elevation[]={.42f,.08f,.14f,.38f,0.f,.22f,.30f};
+            static_assert(sizeof(Elevation)/sizeof(Elevation[0])==EmberEnemyRules::VariantCount,"Missing enemy weak point");
             const float Radius=FMath::Min(18.f,TargetHeight*.135f)/Size;
             WeakPoint->SetRelativeLocation(B.Origin+FVector(B.BoxExtent.X,0,B.BoxExtent.Z*Elevation[KindId]));
             WeakPoint->SetSphereRadius(Radius);
@@ -416,11 +418,12 @@ void AEmberWraith::StartTell(AEmberRunner* Target)
     const FVector P=GetActorLocation();FVector Delta=Target->GetActorLocation()-P;Delta.Z=0;
     LockedDirection=Delta.GetSafeNormal();if(LockedDirection.IsNearlyZero())LockedDirection=GetActorForwardVector();
     SetActorRotation(LockedDirection.Rotation());
-    const TCHAR* Calls[]={TEXT("Knight"),TEXT("Maw"),TEXT("Oracle"),TEXT("Bell"),TEXT("Shard")};
+    const TCHAR* Calls[]={TEXT("Knight"),TEXT("Maw"),TEXT("Oracle"),TEXT("Bell"),TEXT("Shard"),TEXT("Cinder"),TEXT("Wisp")};
+    static_assert(sizeof(Calls)/sizeof(Calls[0])==EmberEnemyRules::VariantCount,"Missing enemy cue");
     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(FName(Calls[KindId]),&P,KindId==3?.88f:.58f);
     WarningCenter=P;
     if(KindId==0)WarningCenter=P+LockedDirection*86.f;
-    if(KindId==2){WarningCenter=Target->GetActorLocation();WarningCenter.Z=P.Z;}
+    if(KindId==2||KindId==6){WarningCenter=Target->GetActorLocation();WarningCenter.Z=P.Z;}
     const float Radius=FVector2D(WarningCenter.X,WarningCenter.Y).Size();
     if(Radius>SafeRadius){WarningCenter.X*=SafeRadius/Radius;WarningCenter.Y*=SafeRadius/Radius;}
 }
@@ -450,8 +453,9 @@ void AEmberWraith::UpdateEffects(float Dt)
         Stride+=Dt*(KindId==2?3.2f:Get(KindId).Speed*.048f)*FMath::Lerp(.15f,1.f,MotionBlend);
         const float Sway=Attack.State==Phase::Pursuit&&!bDying?FMath::Sin(Stride)*MotionBlend:0;
         const float Lift=(KindId==2?11.f:4.f)*FMath::Abs(Sway);
+        const float Hover=KindId==6?14.f+5.f*FMath::Sin(Stride*1.35f):0.f;
         const float Lunge=Attack.State==Phase::Strike&&!bDying?16.f:0;
-        Shape->SetRelativeLocation(RestLocation+FVector(Lunge-12.f*Hit-7.f*Tell,0.f,Lift-30.f*Death));
+        Shape->SetRelativeLocation(RestLocation+FVector(Lunge-12.f*Hit-7.f*Tell,0.f,Lift+Hover-30.f*Death));
         Shape->SetRelativeScale3D(RestScale*(bDying?FMath::Max(.02f,1.f-Death):1.f+.06f*Hit+.08f*Tell));
         Shape->SetRelativeRotation(RestRotation+FRotator(8.f*Tell-9.f*Hit-18.f*Death-Lunge*.6f,0,11.f*Hit+4*Sway));
         if(bDying){
@@ -464,11 +468,14 @@ void AEmberWraith::UpdateEffects(float Dt)
     if(!Marks.Num())return;
     const bool bTell=Attack.State==Phase::Tell&&!bDying,bStrike=Attack.State==Phase::Strike&&!bDying;
     const bool bCrest=!bDying&&!bTell&&!bStrike&&Hit<=0&&Attack.State==Phase::Pursuit;
-    const int32 Style=bDying?7:bStrike?6:bTell?KindId:Hit>0?5:bCrest?8+KindId:-1;
+    const int32 Style=VisualStyle(KindId,bDying,bStrike,bTell,Hit>0,bCrest);
     if(Style<0){HideMarks();return;}
     if(Style!=LastMarkStyle){
-        const FLinearColor Tints[]={FLinearColor(.85f,.50f,.12f),FLinearColor(.95f,.16f,.08f),FLinearColor(.60f,.18f,.89f),FLinearColor(.14f,.72f,.91f),FLinearColor(.95f,.32f,.11f),FLinearColor(1.f,.72f,.36f),FLinearColor(1.f,.31f,.10f),FLinearColor(.55f,.13f,.08f)};
-        if(MarkInk){const auto Tint=GateRole==EmberEclipse::Gate::None?Tints[bCrest?KindId:Style]:GateRole==EmberEclipse::Gate::Boss?FLinearColor(.94f,.18f,.08f):FLinearColor(.91f,.48f,.12f);MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tint*(bCrest?1.35f:bStrike?5.4f:3.2f));}
+        const FLinearColor Tints[]={FLinearColor(.85f,.50f,.12f),FLinearColor(.95f,.16f,.08f),FLinearColor(.60f,.18f,.89f),FLinearColor(.14f,.72f,.91f),FLinearColor(.95f,.32f,.11f),
+            FLinearColor(.95f,.34f,.06f),FLinearColor(.42f,.76f,.91f),
+            FLinearColor(1.f,.72f,.36f),FLinearColor(1.f,.31f,.10f),FLinearColor(.55f,.13f,.08f)};
+        static_assert(sizeof(Tints)/sizeof(Tints[0])==FxCrest,"Missing enemy/effect tint");
+        if(MarkInk){const auto Tint=GateRole==EmberEclipse::Gate::None?Tints[VisualTintIndex(Style)]:GateRole==EmberEclipse::Gate::Boss?FLinearColor(.94f,.18f,.08f):FLinearColor(.91f,.48f,.12f);MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tint*(bCrest?1.35f:bStrike?5.4f:3.2f));}
         for(UStaticMeshComponent* C:Marks)if(C)C->SetVisibility(true);LastMarkStyle=Style;
     }
     const FVector P=GetActorLocation();
@@ -480,7 +487,8 @@ void AEmberWraith::UpdateEffects(float Dt)
         // Reuse the four tell components as facial runes between attacks.
         if(bCrest){
             const float RuneSide=I%2?1.f:-1.f;
-            const float Front[]={48,54,60,54,51};
+            const float Front[]={48,54,60,54,51,58,50};
+            static_assert(sizeof(Front)/sizeof(Front[0])==EmberEnemyRules::VariantCount,"Missing enemy rune placement");
             FVector Offset(Front[KindId],RuneSide*16,Body->GetScaledCapsuleHalfHeight()*.26f);
             FVector Dimensions(.07f,.19f,.047f);
             FRotator Twist(0,0,RuneSide*16);
@@ -540,7 +548,7 @@ void AEmberWraith::Tick(float Dt)
     if(Attack.State==Phase::Pursuit){
         const FVector Dir=D.GetSafeNormal();
         const float Speed=S.Speed*EmberPressure::Pursuit(G->Age);
-        const bool Ranged=KindId==2||KindId==3;
+        const bool Ranged=KindId==2||KindId==3||KindId==6;
         const FVector Tangent(-Dir.Y,Dir.X,0);
         const float Lead=EmberPressure::Ramp(G->Age,12,65)*(KindId==1?.46f:.23f);
         const float Flank=EmberPressure::Ramp(Distance,S.Trigger,530.f)*
@@ -611,11 +619,11 @@ void AEmberArenaMode::StartPlay()
 {
     BuildArena();
     BuildHorizon();
-    EnemyMeshes={LoadEmberMesh(TEXT("SM_Knight")),LoadEmberMesh(TEXT("SM_Maw")),LoadEmberMesh(TEXT("SM_Oracle")),LoadEmberMesh(TEXT("SM_BellPriest")),LoadEmberMesh(TEXT("SM_Shatterling"))};
+    EnemyMeshes={LoadEmberMesh(TEXT("SM_Knight")),LoadEmberMesh(TEXT("SM_Maw")),LoadEmberMesh(TEXT("SM_Oracle")),LoadEmberMesh(TEXT("SM_BellPriest")),LoadEmberMesh(TEXT("SM_Shatterling")),LoadEmberMesh(TEXT("SM_CinderGolem")),LoadEmberMesh(TEXT("SM_AshWisp"))};
     Super::StartPlay();
     if(!BenchmarkCount){LoadControls();SetupAudio();StartIntro();}
-    bool bEnemyAssets=EnemyMeshes.Num()==5;for(const auto& M:EnemyMeshes)bEnemyAssets&=M!=nullptr;
-    UE_LOG(LogTemp,Display,TEXT("EMBER ENEMY ASSETS %s"),bEnemyAssets?TEXT("READY"):TEXT("IMPORT REQUIRED"));
+    bool bEnemyAssets=EnemyMeshes.Num()==EmberEnemyRules::VariantCount;for(const auto& M:EnemyMeshes)bEnemyAssets&=M!=nullptr;
+    UE_LOG(LogTemp,Display,TEXT("EMBER ENEMY ASSETS %s count=%d"),bEnemyAssets?TEXT("READY"):TEXT("IMPORT REQUIRED"),EnemyMeshes.Num());
 }
 void AEmberArenaMode::BuildArena()
 {
@@ -872,6 +880,30 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     if(SmokeStage==4&&Age>=1.5f){
         if(!VerifyWeatherRuntime())return Fail(TEXT("weather pool, fog and reset"));
         if(ActiveWraiths<1||SmokeEnemy.IsValid())return Fail(TEXT("retry respawn/old enemy cleanup"));
+        // Actual actor integration smoke for late archetypes, without changing ordinary wave progression.
+        for(int32 Kind=5;Kind<EmberEnemyRules::VariantCount;++Kind){
+            if(!EnemyMeshes.IsValidIndex(Kind)||!EnemyMeshes[Kind])return Fail(TEXT("new enemy asset"));
+            FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+            auto* Probe=GetWorld()->SpawnActor<AEmberWraith>(FVector(Kind==5?-1450.f:1450.f,900.f,75.f),FRotator::ZeroRotator,Params);
+            if(!Probe)return Fail(TEXT("new enemy spawn"));
+            Probe->Configure(EnemyMeshes[Kind].Get(),Kind);
+            if(Probe->KindId!=Kind||!Probe->Alive()||Probe->Shape->GetStaticMesh()!=EnemyMeshes[Kind].Get()||
+               Probe->Durability!=EmberEnemyRules::Get(Kind).Health||
+               Probe->Torso->GetCollisionEnabled()!=ECollisionEnabled::QueryOnly||
+               Probe->WeakPoint->GetCollisionEnabled()!=ECollisionEnabled::QueryOnly){
+                Probe->Destroy();return Fail(TEXT("new enemy configuration"));
+            }
+            Probe->StartTell(Runner);Probe->UpdateEffects(.05f);
+            if(Probe->Attack.State!=EmberEnemyRules::Phase::Tell||Probe->LastMarkStyle!=Kind){
+                Probe->Destroy();return Fail(TEXT("new enemy telegraph style"));
+            }
+            Probe->ReceivePulse(nullptr,100.f,FVector::ZeroVector);Probe->UpdateEffects(.05f);
+            if(Probe->Alive()||Probe->LastMarkStyle!=EmberEnemyRules::FxDeath){
+                Probe->Destroy();return Fail(TEXT("new enemy death style"));
+            }
+            Probe->Destroy();
+        }
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE NEW ENEMIES PASS: IDs 5/6 spawned, mesh/hit zones, tell and death"));
         // Actual runtime components: verify the two authored directional lights
         // select unique priorities instead of competing for the forward pass.
         int32 LightCount=0;TSet<int32> Priorities;

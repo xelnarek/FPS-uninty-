@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-NAMES = frozenset("AbyssFloor AbyssFoundation AbyssRimInlay AbyssArches RivenColumn Knight Maw Oracle BellPriest Shatterling Orb Lance Star Joanna Kluska DarkCrossbow HangingCenser CrimsonBanner".split())
+NAMES = frozenset("AbyssFloor AbyssFoundation AbyssRimInlay AbyssArches RivenColumn Knight Maw Oracle BellPriest Shatterling Orb Lance Star Joanna Kluska DarkCrossbow HangingCenser CrimsonBanner CinderGolem AshWisp".split())
 NAMES = frozenset("SM_" + n for n in NAMES)
 ROLE_FILE = {"base": {"base.jpg", "base.png"}, "normal": {"normal.png"},
              "orm": {"orm.png"}, "ao": {"ao.png"}, "emission": {"emission.png"}}
@@ -43,7 +43,7 @@ def confined(root, name):
     return target
 
 def by_name(data):
-    require(isinstance(data, list) and len(data) == len(NAMES), "Expected all eighteen unique entries")
+    require(isinstance(data, list) and len(data) == len(NAMES), "Expected all twenty unique entries")
     require(all(isinstance(x, dict) and isinstance(x.get("name"), str) for x in data), "Malformed manifest")
     result = {x["name"]: x for x in data}
     require(set(result) == NAMES and len(result) == len(data), "Unexpected or duplicate mesh ID")
@@ -140,7 +140,7 @@ def verify_pack(generated, trusted_manifest, source_project=None):
     result = []
     for name in sorted(NAMES):
         a,b = actual[name],trusted[name]
-        for field in ("vertices","triangles","images","bufferSha","file","degenerate"):
+        for field in ("vertices","triangles","images","bufferSha","sourceSha","file","degenerate","degenerateRemoved"):
             require(a.get(field)==b.get(field), name + ": stale manifest field " + field)
         require(len(a["bounds"])==3 and all(len(x)==2 for x in a["bounds"]) and
                 all(close(a["bounds"][i][j],b["bounds"][i][j]) for i in range(3) for j in range(2)), name + ": manifest bounds changed")
@@ -166,6 +166,48 @@ def verify_pack(generated, trusted_manifest, source_project=None):
             record_source="UnrealPrototype/SourceAssets/CC0Materials/"+runtime["filename"]
             source_hashes={image["sourceSha"] for entry,_ in result for image in entry["images"] if image["source"]==record_source}
             require(source_hashes=={runtime["sha256"]} and file.stat().st_size==runtime["bytes"] and sha(file)==runtime["sha256"], "CC0 runtime source mismatch")
+    # New original enemy inputs are independently pinned before Editor mutation.
+    require(source_project is not None, "Enemy expansion source provenance unavailable")
+    expansion = Path(source_project).resolve()/"SourceAssets/Expansion"
+    provenance = read_json(confined(expansion,"provenance.json"))
+    require(provenance.get("sourceCommit")=="fc0b777f22c12611cda8200588981209df9890f4" and
+            provenance.get("generatorBlob")=="c33e389945b1fdbbe3005b42e2077a15f68da218",
+            "Enemy expansion provenance invalid")
+    expected = {"SM_CinderGolem":("CinderGolem.bytes","81d10f3a630f82ed24d73bf4d07fae19fca93d5b77a8c5c515fecd706b4ad0d3",5328,6744,55,6689),
+                "SM_AshWisp":("AshWisp.bytes","7537ae848c9662e16d99ba42ec1de8ea1620c292be7141d696c9d28fcc08382d",4320,5440,91,5349)}
+    textures = {"base":("ExpansionEnemy_Albedo.png","a7eabd539f298ac17639778c52c633f927c186fa50a46d5a5b2f866ea9d6c5a8"),
+                "normal":("ExpansionEnemy_Normal.png","0bc2645afb25841734744d2b3488cee56baa7e39dcd08eb6661a51c0b65dee18"),
+                "orm":("ExpansionEnemy_Packed.png","e8bf841fab29b242a4d4767cd8d5f247f0cf8bc4bd195d67ede82432ea4abc84")}
+    mesh_records = provenance.get("meshes",[])
+    texture_records = provenance.get("textures",[])
+    require(len(mesh_records)==2 and len(texture_records)==3, "Enemy expansion provenance cardinality")
+    require({x["name"]:(x["file"],x["sha256"],x["vertices"],x["sourceTriangles"],x["degenerateRemoved"],x["triangles"]) for x in mesh_records}==expected,
+            "Enemy expansion source manifest mismatch")
+    require({x["role"]:(x["file"],x["sha256"]) for x in texture_records}==textures,
+            "Enemy expansion texture provenance mismatch")
+    for name,(filename,digest,v,source_t,removed,t) in expected.items():
+        f=confined(expansion,filename)
+        require(sha(f)==digest and f.stat().st_size==12+32*v+6*source_t, name+": original RCW1 bytes changed")
+        with f.open("rb") as stream:
+            head=stream.read(12)
+        require(head[:4]==b"RCW1" and int.from_bytes(head[4:8],"little")==v and int.from_bytes(head[8:12],"little")==source_t*3,
+                name+": source geometry header mismatch")
+        rec=actual[name]
+        require((rec["sourceSha"],rec["vertices"],rec["triangles"],rec.get("degenerateRemoved"))==(digest,v,t,removed),
+                name+": selective conversion contract mismatch")
+        require([i["role"] for i in rec["images"]]==["base","normal","orm"],name+": new enemy roles")
+        for entry in rec["images"]:
+            file,hash_value=textures[entry["role"]]
+            require(entry["source"]=="UnrealPrototype/SourceAssets/Expansion/"+file and entry["sourceSha"]==hash_value,
+                    name+": enemy source texture binding mismatch")
+    for filename,digest in textures.values():
+        f=confined(expansion,filename)
+        require(sha(f)==digest,"Enemy expansion texture bytes changed")
+        with f.open("rb") as stream:
+            head=stream.read(29)
+        require(head[:8]==b"\x89PNG\r\n\x1a\n" and head[12:16]==b"IHDR" and
+                int.from_bytes(head[16:20],"big")==1024 and int.from_bytes(head[20:24],"big")==1024 and head[24:29]==bytes([8,6,0,0,0]),
+                "Enemy expansion texture must be 1024 RGBA8")
     return result
 
 def check_ue_cm_bounds(entry, center, extents):

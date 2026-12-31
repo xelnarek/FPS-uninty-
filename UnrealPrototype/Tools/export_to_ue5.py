@@ -12,7 +12,7 @@ from verify_ue5_pack import verify_pack
 
 PROJECT = Path(__file__).resolve().parents[1]
 TOOLS = ("export-assets.mjs","validate-assets.mjs","test-orm.mjs","png-orm.mjs",
-         "abyss-architecture.mjs","check-blender.py")
+         "abyss-architecture.mjs","check-blender.py","enemy-expansion.mjs")
 def run(command, cwd):
     subprocess.run([str(x) for x in command],cwd=cwd,check=True)
 def verify_blender(blender, tools):

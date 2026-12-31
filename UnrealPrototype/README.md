@@ -9,7 +9,7 @@ After the existing Unreal session finishes, extract the source archive with Gene
 
 ## What is here
 - Windows DX12/SM6, Lumen software indirect lighting and reflections, Virtual Shadow Maps and TSR. Use hardware Lumen only as an explicit A/B experiment after baseline; DLSS/Reflex is not bundled.
-- C++ first-person arena survival: menu, settings, start, pause/resume, retry and results; WASD, mouse, jump, LMB fantasy pulse, five enemy types (Knight, Maw, Oracle, BellPriest, Shatterling) with distinct warning, strike and recovery timings, hit/death effects, escalating waves, health and arena edge guard. Persistent Unity progression/saves are not ported.
+- C++ first-person arena survival: menu, settings, start, pause/resume, retry and results; WASD, mouse, jump, LMB fantasy pulse, seven enemy types (Knight, Maw, Oracle, BellPriest, Shatterling, Cinder Golem, Ash Wisp) with distinct warning, strike and recovery timings, hit/death effects, escalating waves, health and arena edge guard. Persistent Unity progression/saves are not ported.
 - Original Unity source assets decoded from UEM1/RCW1 into glTF 2.0: authored Riven column, Knight, Maw, Oracle, Orb, Lance and Star, plus 36m radius floor, new foundation, boundary inlay, black gothic arches, BellPriest and Shatterling. Imported base color/normal maps, explicit material factors; authored WetBasalt, OssifiedStone, PatinatedBronze and two matching enemy packed maps converted losslessly to glTF RGB ORM (R=AO, G=255-smoothness, B=metal), shared by occlusion and metallic-roughness, without gamma or alpha premultiplication. Authored height/POM is still pending. Other legacy meshes retain constant PBR factors. Static arena meshes use Nanite on import; mobile unsupported in this experiment.
 - The script does not copy entire Unity project or mutate original assets; generated glTF and Unreal assets are local ignored outputs.
 
@@ -35,11 +35,11 @@ The standalone rules can be checked in a Visual Studio Developer Command Prompt 
 
 Importer uses Unreal 5.9 Interchange via synchronous AssetImportTask and validates source image hashes. Existing generated mesh assets lacking the matching material digest stop the import instead of overwriting content; use a clean generated-content copy. Check actual imported UE ORM texture sRGB disabled (Masks compression), base texture sRGB enabled, normal texture linear/normal-map compression, and tangent normal orientation in engine. The export validates original authored texels, not identical Unity runtime lighting/smoothness multipliers or UE material compilation.
 
-Source checks: see Docs/GameplayFlow.md, Docs/abyss-architecture.md and Tests/EmberEnemyRulesTests.cpp. The latter is a standalone C++ test for the five stable IDs, attack windows, impact boundaries, one-hit-per-strike, pause-safe countdown design and deterministic spawn gates. Full Unreal C++/UHT, imported asset and runtime verification remain pending.
+Source checks: see Docs/GameplayFlow.md, Docs/abyss-architecture.md and Tests/EmberEnemyRulesTests.cpp. The latter is a standalone C++ test for the seven stable IDs, attack windows, impact boundaries, one-hit-per-strike, pause-safe countdown design and deterministic spawn gates. Full Unreal C++/UHT, imported asset and runtime verification remain pending.
 
 For a repeatable first native build, use Tools/NativeQA.ps1 (dry-run unless -Execute) and Docs/NativeQA.md. The optional portable staging verifier validates supplied GeneratedImport against the checked-in asset manifest. Native QA markers and packaging gates are source-only until actual compile/import/run succeeds.
 
 
-The editor import creates the emissive projectile and eclipse materials and synthesizes 19 mono sound effects with the bundled Python standard library. The High scalability overrides target software Lumen, VSM, volumetric fog and TSR. Benchmark timings and memory figures must be collected on the actual hardware.
+The editor import creates the emissive projectile and eclipse materials and synthesizes 21 mono sound effects with the bundled Python standard library. The High scalability overrides target software Lumen, VSM, volumetric fog and TSR. Benchmark timings and memory figures must be collected on the actual hardware.
 
 Additional checks from UnrealPrototype include `blender -b --factory-startup --python-exit-code 1 --python Tools/check-blender.py` after export, `python -B Tests/test_sfx.py`, `node --test Tests/check-logs.test.mjs`, and the standalone C++20 Tests/RunTests.cpp executable.

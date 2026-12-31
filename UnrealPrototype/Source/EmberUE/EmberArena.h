@@ -149,6 +149,7 @@ public:
     float RemainingDurability()const{return Durability;}
     bool IsWeakPoint(const FHitResult& Hit)const;
 private:
+    friend class AEmberArenaMode; // Development smoke inspects real configured actors only.
     UPROPERTY() TObjectPtr<UCapsuleComponent> Body;
     UPROPERTY() TObjectPtr<UBoxComponent> Torso;
     UPROPERTY() TObjectPtr<USphereComponent> WeakPoint;
