@@ -256,6 +256,7 @@ namespace EmberArena
             player.SetReduceMotion(oldMotion);ResetWeapon();AnimateRitualAperture(.016f);
             bool ok=intact&&reduced<open&&Mathf.Abs(Mathf.Abs(shutters[0].localPosition.x)-closed)<.001f; if(!ok)Debug.LogError($"APERTURE DETAIL: intact={intact} shots={before}/{game.Pool.ActiveDaggers} closed={closed} open={open} reduced={reduced} restored={shutters[0].localPosition.x} angle={Quaternion.Angle(view,player.View.transform.rotation)}");return ok;
         }
+        internal void RefreshAlternateAfterBell(){alternateCooldown=game.Relics.AfterBell(alternateCooldown,true);}
         public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=alternateCooldown=recoil=castPulse=visualKick=visualVelocity=runeHeat=0;if(castRing)castRing.SetActive(false);previousAuto=previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();}
         void ApplyLevel()
         {
@@ -275,7 +276,7 @@ namespace EmberArena
             quiet=Mathf.Max(0,quiet-dt);
             bool homingActive=homing&&game.Rules.HomingReady;Firing=fire||homingActive;recoil=Mathf.MoveTowards(recoil,0,dt*6.5f);
             modeCooldown=Mathf.Max(0,modeCooldown-dt*game.FireRate);
-            alternateCooldown=Mathf.Max(0,alternateCooldown-dt);
+            alternateCooldown=game.Relics.TickAlternate(alternateCooldown,dt);
             if(Mode!=FocusMode.Daggers){
                 if(fire){quiet=.18f;if(modeCooldown<=0){CastFocus();modeCooldown=FocusRules.Interval(Mode);}}
                 previous=false;spraying=false;holdTime=carry=0;

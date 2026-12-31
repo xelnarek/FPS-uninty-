@@ -1,0 +1,70 @@
+{
+  "BellPriestHigh": {
+    "vertices": 1353,
+    "triangles": 2560,
+    "closed_edges": 3840,
+    "volume": 0.232547,
+    "min": [
+      -0.625,
+      -0.655,
+      -0.5687
+    ],
+    "max": [
+      0.625,
+      0.755,
+      0.5687
+    ],
+    "sha256": "29210c2448ab9edf32b9e0011b874e114150f520814dbe7efd842e720989b18f"
+  },
+  "BellPriestLow": {
+    "vertices": 378,
+    "triangles": 680,
+    "closed_edges": 1020,
+    "volume": 0.249938,
+    "min": [
+      -0.625,
+      -0.655,
+      -0.5687
+    ],
+    "max": [
+      0.625,
+      0.755,
+      0.5687
+    ],
+    "sha256": "1b1ec0997f1bbc95675a8cbef3cef71252ec989757b82aa9fc037e2a5d712467"
+  },
+  "ShatterlingHigh": {
+    "vertices": 1800,
+    "triangles": 936,
+    "closed_edges": 1404,
+    "volume": 0.117957,
+    "min": [
+      -0.5264,
+      -0.3437,
+      -0.416
+    ],
+    "max": [
+      0.5264,
+      0.3439,
+      0.3968
+    ],
+    "sha256": "1f47d5f19b726fb0cb08581e70b4b4271731865b3e71c5c93234f632dc602f0f"
+  },
+  "ShatterlingLow": {
+    "vertices": 648,
+    "triangles": 336,
+    "closed_edges": 504,
+    "volume": 0.107063,
+    "min": [
+      -0.5264,
+      -0.3437,
+      -0.416
+    ],
+    "max": [
+      0.5264,
+      0.3439,
+      0.3968
+    ],
+    "sha256": "4ec24fa22abcfe782dba4c6897b460a2c81f69a935ca338167740837c4233c02"
+  }
+}

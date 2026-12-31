@@ -16,6 +16,9 @@ namespace EmberArena
         public Mesh MawShell,KnightShell,KnightGuardShell;
         public Mesh MothShell,MothWingLeft,MothWingRight;
         public Mesh StitcherShell,FissionShell;public Material StitcherPlating,FissionPlating;public bool ImportedCovenantEnemies{get;private set;}
+        public Mesh BellPriestShell,ShatterlingShell;public Material BellPriestPlating,ShatterlingPlating;
+        Mesh bellHigh,bellLow,shatterHigh,shatterLow;
+        public bool ImportedThreatArt{get;private set;}
         public bool ImportedCombatArmor{get;private set;}
         public bool ImportedBlenderShells{get;private set;}
         public Mesh Crescent,ImpactStar;
@@ -97,6 +100,20 @@ namespace EmberArena
             VeilPlating=veil&&veilColor?Plating("Veil",veilColor,new Color(.046f,.024f,.062f),.54f,.43f):Obsidian;
             TidePlating=tide&&tideColor?Plating("Tide",tideColor,new Color(.020f,.065f,.066f),.34f,.42f):Verdigris;
             CentipedePlating=centipede&&centipedeColor?Plating("Centipede",centipedeColor,new Color(.044f,.030f,.018f),.31f,.39f):Metal;
+            // Distinct original threat silhouettes. Shared resources keep the same gameplay envelopes.
+            bellHigh=BlenderEnemyArt.Load("BellPriestHigh",1800,new Vector3(.65f,.8f,.60f));
+            bellLow=BlenderEnemyArt.Load("BellPriestLow",650,new Vector3(.65f,.8f,.60f));
+            shatterHigh=BlenderEnemyArt.Load("ShatterlingHigh",1800,new Vector3(.54f,.35f,.455f));
+            shatterLow=BlenderEnemyArt.Load("ShatterlingLow",650,new Vector3(.54f,.35f,.455f));
+            foreach(var threat in new[]{bellHigh,bellLow,shatterHigh,shatterLow})if(threat)Own(threat);
+            var bellColor=BlenderEnemyArt.Plating("BellPriest");var shatterColor=BlenderEnemyArt.Plating("Shatterling");
+            bool mobile=Application.isMobilePlatform;
+            var bell=mobile?bellLow:bellHigh;var shatter=mobile?shatterLow:shatterHigh;
+            ImportedThreatArt=bellHigh&&bellLow&&shatterHigh&&shatterLow&&bellColor&&shatterColor;
+            BellPriestShell=bell&&bellColor?bell:SquidShell;
+            ShatterlingShell=shatter&&shatterColor?shatter:SpiderShell;
+            BellPriestPlating=bell&&bellColor?Plating("BellPriest",bellColor,new Color(.07f,.035f,.016f),.61f,.58f):Bone;
+            ShatterlingPlating=shatter&&shatterColor?Plating("Shatterling",shatterColor,new Color(.06f,.018f,.012f),.32f,.64f):Obsidian;
             // Original 1.42 armor retains the prior gameplay envelopes and all hitboxes.
             var maw=BlenderEnemyArt.Load("Maw",2000,new Vector3(.54f,.35f,.455f));
             var knight=BlenderEnemyArt.Load("Knight",2100,new Vector3(1.22f,1.22f,.89f));
@@ -169,9 +186,21 @@ namespace EmberArena
                 MothWingLeft.bounds.max.x<.002f&&MothWingRight.bounds.min.x>-.002f&&
                 Mathf.Abs(MothWingRight.bounds.max.x-1.4f)<.002f&&ClosedMothWing(MothWingLeft)&&ClosedMothWing(MothWingRight);
         }
+        public bool VerifyThreatArt(){
+            if(!ImportedThreatArt||BellPriestShell==SquidShell||ShatterlingShell==SpiderShell)return false;
+            bool mobile=Application.isMobilePlatform;
+            bool ok=BellPriestShell==(mobile?bellLow:bellHigh)&&ShatterlingShell==(mobile?shatterLow:shatterHigh)&&
+                bellHigh.vertexCount==1353&&bellLow.vertexCount==378&&shatterHigh.vertexCount==1800&&shatterLow.vertexCount==648&&
+                bellHigh.GetIndexCount(0)==7680&&bellLow.GetIndexCount(0)==2040&&shatterHigh.GetIndexCount(0)==2808&&shatterLow.GetIndexCount(0)==1008&&
+                (bellHigh.bounds.size-bellLow.bounds.size).sqrMagnitude<.0004f&&(shatterHigh.bounds.size-shatterLow.bounds.size).sqrMagnitude<.004f&&
+                VerifyArmorTexture(BellPriestPlating,512)&&VerifyArmorTexture(ShatterlingPlating,512)&&
+                VerifyPackedArmor(BellPriestPlating,256)&&VerifyPackedArmor(ShatterlingPlating,256);
+            if(ok)Debug.Log("EMBER THREAT ART PASS: bell + 6 volcanic shards, platform LOD and aligned PBR maps");
+            return ok;
+        }
         public bool VerifyBlenderArt(){
             int bossAtlas=Application.isMobilePlatform?512:1024;
-            return VerifyMothArt()&&VerifyPackedArmor(SquidPlating,256)&&VerifyPackedArmor(SpiderPlating,256)&&VerifyPackedArmor(CentipedePlating,256)&&
+            return VerifyThreatArt()&&VerifyMothArt()&&VerifyPackedArmor(SquidPlating,256)&&VerifyPackedArmor(SpiderPlating,256)&&VerifyPackedArmor(CentipedePlating,256)&&
                 VerifyPackedArmor(MawPlating,256)&&VerifyPackedArmor(KnightPlating,256)&&VerifyPackedArmor(KnightGuardPlating,256)&&
                 VerifyPackedArmor(OraclePlating,512)&&VerifyPackedArmor(VeilPlating,512)&&VerifyPackedArmor(TidePlating,512)&&
                 ImportedBlenderShells&&ImportedCombatArmor&&MawShell!=SpiderShell&&KnightShell!=VeilShell&&KnightGuardShell&&
@@ -328,7 +357,7 @@ namespace EmberArena
         {
             var g=new GameObject(name);g.transform.SetParent(parent,false);g.transform.localPosition=pos;
             g.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=mat;renderer.shadowCastingMode=(mesh==SkullShell||mesh==SquidShell||mesh==SpiderShell||mesh==CentipedeShell||mesh==VeilShell||mesh==OracleShell||mesh==TideShell)?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;return g;
+            var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=mat;renderer.shadowCastingMode=(mesh==SkullShell||mesh==SquidShell||mesh==SpiderShell||mesh==CentipedeShell||mesh==VeilShell||mesh==OracleShell||mesh==TideShell||mesh==BellPriestShell||mesh==ShatterlingShell)?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;return g;
         }
         public GameObject Primitive(Transform parent,PrimitiveType type,string name,Material mat,Vector3 pos,Vector3 scale)
         {
