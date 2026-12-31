@@ -109,6 +109,7 @@ void AEmberRunner::BeginPlay(){
     Kluska=MakeModel(LoadEmberMesh(TEXT("SM_Kluska")));
     if(Kluska)Kluska->SetWorldScale3D(FVector(.81f));
     BuildKluskaRig();
+    BuildRoleWeapons();
     UE_LOG(LogTemp,Display,TEXT("EMBER DARK HOUSE %s"),Witch->GetStaticMesh()&&Kluska&&Kluska->GetStaticMesh()&&Crossbow?TEXT("READY"):TEXT("IMPORT REQUIRED"));
     Equip(EmberRun::Focus::Orb);
     Eyes->PostProcessSettings.bOverride_BloomIntensity=true;
@@ -236,6 +237,10 @@ void AEmberRunner::Tick(float Dt)
     if(P.Z< -100.f){SetActorLocation(FVector(0,0,110),false,nullptr,ETeleportType::TeleportPhysics);GetCharacterMovement()->StopMovementImmediately();}
     const float Kick=Kickback;
     const float Bob=FMath::Min(1.f,float(GetVelocity().Size2D()/780.));
+    if(WeaponViewRoot){
+        WeaponViewRoot->SetRelativeLocation(FVector(58-7*Kick,27+Bob*FMath::Sin(9*Age),-27+2.f*Bob*FMath::Sin(18*Age)));
+        WeaponViewRoot->SetRelativeRotation(FRotator(-7.f-13.f*Kick,0.f,3.8f*Bob));
+    }
     Relic->SetRelativeLocation(FVector(52-5*Kick,24+Bob*FMath::Sin(9*Age),-22+1.4f*Bob*FMath::Sin(18*Age)));
     if(IsJoanna()&&Crossbow)Relic->SetRelativeRotation(FRotator(9+Kick*9,-13,2*Bob));
     else if(Form==EmberRun::Focus::Orb)Relic->SetRelativeRotation(FRotator(15+9*Kick,Age*30.f,23+7*FMath::Sin(Age*3.f)));
@@ -287,9 +292,10 @@ AEmberWraith::AEmberWraith()
     Eye->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Eye->SetCastShadow(false);
 }
-void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
+void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects,bool bElite)
 {
     KindId=FMath::Clamp(Kind,0,EmberEnemyRules::VariantCount-1);
+    this->bElite=bEffects&&bElite;
     if(Imported){
         Shape->SetStaticMesh(Imported);
         const auto B=Imported->GetBounds();
@@ -318,7 +324,7 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
             Eye->SetStaticMesh(EngineMesh(TEXT("Sphere")));
             Eye->SetRelativeScale3D(FVector(.65,1,.69)*(Radius/50.f));
         }
-        Shape->SetRelativeScale3D(FVector(Size));
+        Shape->SetRelativeScale3D(FVector(Size*(this->bElite?1.16f:1.f)));
         Shape->SetRelativeLocation(FVector(-B.Origin.X*Size,-B.Origin.Y*Size,
             -HalfHeight-(B.Origin.Z-B.BoxExtent.Z)*Size));
     }else{
@@ -327,7 +333,7 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
         Shape->SetRelativeLocation(FVector::ZeroVector);
     }
     RestLocation=Shape->GetRelativeLocation();RestScale=Shape->GetRelativeScale3D();RestRotation=Shape->GetRelativeRotation();
-    Durability=EmberEnemyRules::Get(KindId).Health;Attack.Reset();HitFlash=DeathLeft=0.f;bDying=false;MotionBlend=0.f;
+    Durability=EmberEnemyRules::Get(KindId).Health*(this->bElite?2.35f:1.f);Attack.Reset();HitFlash=DeathLeft=0.f;bDying=false;MotionBlend=0.f;
     // Rendering benchmark preserves its original three static meshes and allocates no combat effects.
     if(bEffects){
         if(auto* Mode=GetWorld()->GetAuthGameMode<AEmberArenaMode>())
@@ -369,9 +375,18 @@ void AEmberWraith::MoveSwept(const FVector& Delta)
         Detour=.42f;
     }
 }
+EmberEnemyRules::Spec AEmberWraith::CombatSpec()const
+{
+    auto S=EmberEnemyRules::Get(KindId);
+    if(bElite){
+        S.Speed*=1.14f;S.Trigger*=1.08f;S.Windup*=1.08f;
+        S.Recovery*=.82f;S.ImpactRadius*=1.08f;S.Damage*=1.38f;S.RushSpeed*=1.08f;
+    }
+    return S;
+}
 void AEmberWraith::StartTell(AEmberRunner* Target)
 {
-    if(!Target||!Attack.Begin(EmberEnemyRules::Get(KindId)))return;
+    if(!Target||!Attack.Begin(CombatSpec()))return;
     const FVector P=GetActorLocation();FVector Delta=Target->GetActorLocation()-P;Delta.Z=0;
     LockedDirection=Delta.GetSafeNormal();if(LockedDirection.IsNearlyZero())LockedDirection=GetActorForwardVector();
     SetActorRotation(LockedDirection.Rotation());
@@ -387,7 +402,7 @@ void AEmberWraith::StartTell(AEmberRunner* Target)
 void AEmberWraith::ApplyImpact(AEmberRunner* Target,const FVector& Center)
 {
     if(!Target||Target->Health<=0)return;
-    const auto S=EmberEnemyRules::Get(KindId);const FVector P=Target->GetActorLocation();
+    const auto S=CombatSpec();const FVector P=Target->GetActorLocation();
     if(EmberEnemyRules::Within((P-Center).SizeSquared2D(),P.Z-Center.Z,S.ImpactRadius,S.Vertical)&&Attack.ConsumeImpact())Target->Hurt(S.Damage,KindId,GetActorLocation());
 }
 void AEmberWraith::BeginDeath()
@@ -427,7 +442,7 @@ void AEmberWraith::UpdateEffects(float Dt)
             FLinearColor(.95f,.34f,.06f),FLinearColor(.42f,.76f,.91f),
             FLinearColor(1.f,.72f,.36f),FLinearColor(1.f,.31f,.10f),FLinearColor(.55f,.13f,.08f)};
         static_assert(sizeof(Tints)/sizeof(Tints[0])==FxCrest,"Missing enemy/effect tint");
-        if(MarkInk)MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tints[VisualTintIndex(Style)]*(bCrest?2.f:bStrike?9.f:4.f));
+        if(MarkInk)MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tints[VisualTintIndex(Style)]*(bElite?1.55f:1.f)*(bCrest?2.f:bStrike?9.f:4.f));
         for(UStaticMeshComponent* C:Marks)if(C)C->SetVisibility(true);LastMarkStyle=Style;
     }
     const FVector P=GetActorLocation();
@@ -482,7 +497,7 @@ void AEmberWraith::Tick(float Dt)
     auto* PC=GetWorld()->GetFirstPlayerController();
     auto* Target=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Target||Target->Health<=0)return;
-    const auto S=Get(KindId);
+    const auto S=CombatSpec();
     if(!PushLeft.IsNearlyZero()){
         const FVector Delta=PushLeft*(1.f-FMath::Exp(-20.f*Dt));
         if(Attack.State==Phase::Pursuit||Attack.State==Phase::Recovery)MoveSwept(Delta);
@@ -957,7 +972,12 @@ void AEmberArenaMode::SpawnWraith()
         if(FVector::Dist2D(L,P->GetActorLocation())<1200.f)continue;
         FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
         const int32 Type=EmberPressure::EnemyKind(SpawnNumber,Age);
-        if(auto* E=GetWorld()->SpawnActor<AEmberWraith>(L,FRotator::ZeroRotator,Params)){E->Configure(EnemyMeshes.IsValidIndex(Type)?EnemyMeshes[Type].Get():nullptr,Type);++ActiveWraiths;return;}
+        if(auto* E=GetWorld()->SpawnActor<AEmberWraith>(L,FRotator::ZeroRotator,Params)){
+            const bool Elite=EmberPressure::EliteSpawn(SpawnNumber,Age);
+            E->Configure(EnemyMeshes.IsValidIndex(Type)?EnemyMeshes[Type].Get():nullptr,Type,true,Elite);
+            if(Elite)Cue(TEXT("Surge"),&L,.5f);
+            ++ActiveWraiths;return;
+        }
     }
 }
 
@@ -970,7 +990,7 @@ void AEmberRunner::ShowHouse(EmberFlow::Screen Page)
     const bool bHoundVisible=Display||(IsJoanna()&&InRun);
     if(Kluska)Kluska->SetVisibility(bHoundVisible&&!KluskaRoot,true);
     for(UStaticMeshComponent* Part:KluskaParts)if(Part)Part->SetVisibility(bHoundVisible,true);
-    Relic->SetVisibility(InRun,true);
+    SetRoleWeaponVisibility(InRun);
     if(Display){
         Witch->SetWorldLocationAndRotation(FVector(365,178,1),FRotator(0,205,0));
         if(KluskaRoot)KluskaRoot->SetWorldLocationAndRotation(FVector(333,245,1),FRotator(0,209,0));
