@@ -33,6 +33,15 @@ public static class EditorialUiTests
                 for(int j=0;j<i;j++)Check(!cell.Overlap(EditorialUi.TouchCell(j,layout,s.Item1,s.Item2)),"Touch overlap "+i+"/"+j);
             }
         }
+        Check(MobileActionStyle.Edge(0,0)>0.8f&&MobileActionStyle.Edge(.96f,.96f)<0,"Faceted plate, not a circle or rectangle");
+        Check(MobileActionStyle.Edge(.88f,0)>0&&MobileActionStyle.Edge(0,.88f)>0,"Broad flat metal face");
+        Check(MobileActionStyle.FaceHeight(0,0)>MobileActionStyle.FaceHeight(.93f,0),"Raised 3D bevel");
+        Check(MobileActionStyle.IconBottom>MobileActionStyle.LabelTop&&MobileActionStyle.LabelBottom>MobileActionStyle.ChargeTop,"Separate icon, label and charge bands");
+        foreach(var s in new[]{(960f,540f),(890f,490f),(800f,430f),(960f,1500f),(520f,900f)})for(int layout=0;layout<ArenaControlRules.LayoutCount;layout++)for(int k=0;k<EditorialUi.TouchCount;k++){
+            var c=EditorialUi.TouchCell(k,layout,s.Item1,s.Item2);Check(c.W>=42&&c.H>=38,"Usable touch area");
+        }
+        Check(EditorialUi.MasteryBonus(0,0)==0&&EditorialUi.MasteryBonus(0,3)==12&&EditorialUi.MasteryBonus(6,2)==8,"Actual weapon mastery bonuses");
+        Check(EditorialUi.RunGiftBonus(0)==0&&EditorialUi.RunGiftBonus(6)==6,"Separate temporary gift bonus");
         Check(EditorialUi.TouchWidth(0)>=92&&EditorialUi.TouchWidth(3)>=76,"Larger fire and weapon touch targets");
         Check(EditorialUi.TouchY(0)<EditorialUi.TouchY(1)&&EditorialUi.TouchY(2)<EditorialUi.TouchY(3)&&EditorialUi.TouchY(3)<EditorialUi.TouchY(4),"Thumb action grouping");
         Check(DamageNumberRules.Amount(10,8.75f)==1.25f&&DamageNumberRules.Amount(1,-5)==1&&DamageNumberRules.Amount(8,8)==0,"Only effective damage, cap overkill");
