@@ -1,3 +1,4 @@
+#include "EmberBellEye.h"
 #include "EmberArena.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -59,7 +60,7 @@ FString AEmberArenaMode::BellEyeNotice()const{
     if(BellEye.Current()==Phase::Apotheosis)return FString::Printf(TEXT("%d/5 | APOTEOZA +55%% / %.1fs | DZWON %d/2"),Ritual.Stage(),BellEye.Remaining(),BellEye.Charges());
     if(BellEye.Current()==Phase::Eye&&FlowRunner.IsValid()){
         const auto* Player=FlowRunner.Get();const FVector D=BellEyeCenter-Player->GetActorLocation();const float Turn=FMath::FindDeltaAngleDegrees(float(Player->GetControlRotation().Yaw),float(D.Rotation().Yaw));
-        return FString::Printf(TEXT("%d/5 | WEJDŹ W OKO %ds | TRANS. %.0f%% | %dm %+.0f°"),Ritual.Stage(),FMath::CeilToInt(BellEye.Remaining()),BellEye.Progress(),FMath::RoundToInt(D.Size2D()/100.f),Turn);
+        return FString::Printf(TEXT("%d/5 | WEJDŹ W OKO %ds | TRANS. %.0f%% | %dm %+.0f°"),Ritual.Stage(),int32(FMath::CeilToInt(BellEye.Remaining())),BellEye.Progress(),FMath::RoundToInt32(D.Size2D()/100.f),Turn);
     }
     if(BellFloorNotice>0)return TEXT("DZWON / BRAK BEZPIECZNEGO MIEJSCA / ŁADUNEK ZACHOWANY");
     return FString(); // idle charge/status is combined into the existing stage row

@@ -1,0 +1,2 @@
+# Authored glTF payloads have byte-exact SHA-256 manifests.
+UnrealPrototype/SourceAssets/ObserverEye/**/*.gltf text eol=lf

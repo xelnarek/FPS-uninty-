@@ -1,3 +1,4 @@
+#include "EmberWeather.h"
 #include "EmberArena.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -41,14 +42,14 @@ void AEmberArenaMode::BuildWeather(USceneComponent* Parent)
     UStaticMesh* Mesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone"));
     auto* Ink=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance"));
     if(!Mesh||!Ink)return; // no bright default mesh fallback
-    auto* Owner=Parent->GetOwner();if(!Owner)return;
-    auto* Pool=NewObject<UInstancedStaticMeshComponent>(Owner,TEXT("WeatherParticles"));
-    Owner->AddInstanceComponent(Pool);Pool->SetupAttachment(Parent);
+    auto* WeatherOwner=Parent->GetOwner();if(!WeatherOwner)return;
+    auto* Pool=NewObject<UInstancedStaticMeshComponent>(WeatherOwner,TEXT("WeatherParticles"));
+    WeatherOwner->AddInstanceComponent(Pool);Pool->SetupAttachment(Parent);
     Pool->SetMobility(EComponentMobility::Movable);Pool->SetStaticMesh(Mesh);
     Pool->SetCollisionEnabled(ECollisionEnabled::NoCollision);Pool->SetGenerateOverlapEvents(false);
     Pool->SetCanEverAffectNavigation(false);Pool->SetCastShadow(false);Pool->SetReceivesDecals(false);
     Pool->RegisterComponent();WeatherPool=Pool;
-    WeatherInk=UMaterialInstanceDynamic::Create(Ink,Owner);if(WeatherInk)Pool->SetMaterial(0,WeatherInk);
+    WeatherInk=UMaterialInstanceDynamic::Create(Ink,WeatherOwner);if(WeatherInk)Pool->SetMaterial(0,WeatherInk);
     for(int32 I=0;I<EmberWeather::ParticleBudget;++I)
         Pool->AddInstance(FTransform(FRotator::ZeroRotator,FVector(0,0,-500),FVector(.001f)));
     Pool->SetVisibility(false);
@@ -95,7 +96,7 @@ void AEmberArenaMode::ApplyWeatherVisual(EmberWeather::Snapshot State)
     const FLinearColor Color=Rain?FLinearColor(.74f,.055f,.065f):FLinearColor(.72f,.81f,.86f);
     WeatherInk->SetVectorParameterValue(TEXT("Color"),Color*Strength);
     FVector ViewOrigin=FVector::ZeroVector;
-    if(auto* PC=GetWorld()->GetFirstPlayerController())if(auto* Pawn=PC->GetPawn())ViewOrigin=Pawn->GetActorLocation();
+    if(auto* PC=GetWorld()->GetFirstPlayerController())if(APawn* Pawn=PC->GetPawn())ViewOrigin=Pawn->GetActorLocation();
     const int32 Count=WeatherPool->GetInstanceCount();
     for(int32 I=0;I<Count;++I){
         const float Id=float(I),T=WeatherClock;

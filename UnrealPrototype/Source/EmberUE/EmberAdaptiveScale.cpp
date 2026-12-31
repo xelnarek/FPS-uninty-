@@ -1,3 +1,4 @@
+#include "EmberAdaptiveScale.h"
 #include "EmberArena.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
