@@ -16,6 +16,9 @@ int main(){
  seer.Role=EmberRun::Calling::Seer;
  revenant.Role=EmberRun::Calling::Revenant;
  assert(warden.Interval()>seer.Interval()&&seer.Interval()>revenant.Interval());
+ assert(warden.Interval()>.7f&&seer.Interval()>.6f&&revenant.Interval()>.5f);
+ warden.Ranks[int(EmberRun::Gift::Haste)]=4;
+ assert(warden.Interval()<.5f&&warden.Interval()>.3f);
  assert(warden.MaxHP()>revenant.MaxHP()&&revenant.MaxHP()>seer.MaxHP());
  assert(seer.Power()>warden.Power()&&warden.Power()>revenant.Power());
  assert(warden.GiftSynergy(EmberRun::Gift::Ward));
