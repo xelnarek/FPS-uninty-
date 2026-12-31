@@ -593,7 +593,7 @@ void AEmberArenaMode::BuildArena()
         const FVector Center=Radial*2500.f;
         const float Yaw=FMath::RadiansToDegrees(Angle)-90.f;
         Place(W,Terrace,Center,FVector(1),false,true,FRotator(0,Yaw,0));
-        if(Block){
+        if(Block&&Terrace){
             Place(W,Block,Center+FVector(0,0,172),FVector(10.f,8.f,.56f),true,false,FRotator(0,Yaw,0));
             for(int32 Step=0;Step<6;++Step){
                 const float Distance=455.f+Step*92.f;
