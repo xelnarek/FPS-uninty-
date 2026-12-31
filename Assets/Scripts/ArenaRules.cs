@@ -943,6 +943,28 @@ namespace EmberArena
         }
     }
 
+    // Combat resonance is independent from the narrative BellHunt and class ultimate.
+    public sealed class CombatBellRules
+    {
+        public const int SanityCost=8;
+        public const float Radius=7f,Slow=1.8f,FeedbackSeconds=1.4f;
+        public int Charge{get;private set;}
+        public int Affected{get;private set;}
+        float cueUntil;
+        public bool Ready=>Charge==100;
+        public void Kill(bool boss){Charge=Math.Min(100,Charge+(boss?30:10));}
+        public bool TryCast(int affected,float time){
+            if(!Ready||affected<=0||float.IsNaN(time)||float.IsInfinity(time)||time<0)return false;
+            Charge=0;Affected=affected;cueUntil=time+FeedbackSeconds;return true;
+        }
+        public bool FeedbackActive(float time)=>Affected>0&&time>=0&&time<cueUntil;
+        public void Reset(){Charge=Affected=0;cueUntil=0;}
+        public static bool Within(float distanceSquared)=>distanceSquared>=0&&distanceSquared<=Radius*Radius;
+        public static float Stagger(bool boss,bool elite)=>boss||elite?0:.6f;
+        public static float Mark(bool boss,bool elite)=>boss||elite?4f:0f;
+        public static float Amplify(float acceptedDamage,float mark)=>acceptedDamage>0&&mark>0?acceptedDamage*1.25f:acceptedDamage;
+    }
+
     public sealed class RunVitality
     {
         public const int MaxHp=100,MaxRallyHp=20;
@@ -1140,6 +1162,7 @@ namespace EmberArena
         public void Hit(int actualDamage){if(actualDamage>0)Change(-Math.Min(12f,actualDamage*.18f));}
         public void Kill(bool boss){Change(boss?14f:2.5f);}
         public void Shelter(){Change(18f);}
+        public void SpendResonance(){Change(-CombatBellRules.SanityCost);}
         public void Gem(){Change(.8f);}
         public void Advance(float dt,float danger,bool boss)
         {

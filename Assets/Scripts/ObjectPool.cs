@@ -257,7 +257,7 @@ namespace EmberArena
         public int DeathBurstCount{get;private set;}
         int flashIndex;
         GameObject skillSigil;Transform skillRing;readonly Transform[] skillMarks=new Transform[8];float skillLeft;int skillHero;
-        Light impactLight;
+        Transform bellRing;float bellRingLeft;Light impactLight;
         float impactLightLeft,impactLightStart;
         public void Impact(Vector3 where,Material tint,float size){
             var fx=flashes[flashIndex++%flashes.Length];
@@ -304,6 +304,10 @@ namespace EmberArena
             return count==ClassPower.VisualMarks(hero)&&skillSigil.GetComponentsInChildren<Collider>(true).Length==0&&skillSigil.GetComponentsInChildren<Light>(true).Length==0;
         }
         void AnimateImpacts(float dt){
+            if(bellRing&&bellRing.gameObject.activeSelf){
+                bellRingLeft-=dt;if(bellRingLeft<=0)bellRing.gameObject.SetActive(false);
+                else if(!game.Player.ReduceMotion)bellRing.localScale=Vector3.one*Mathf.Lerp(1f,CombatBellRules.Radius,1-Mathf.Pow(bellRingLeft/CombatBellRules.FeedbackSeconds,2));
+            }
             if(skillSigil&&skillSigil.activeSelf){
                 skillLeft-=dt;
                 if(skillLeft<=0)skillSigil.SetActive(false);
@@ -391,6 +395,8 @@ namespace EmberArena
             skillRing.localRotation=Quaternion.Euler(-90,0,0);
             for(int i=0;i<skillMarks.Length;i++)skillMarks[i]=assets.MeshObject(skillSigil.transform,"Class rune "+i,assets.ImpactStar,assets.ProjectileAmber,Vector3.zero).transform;
             skillSigil.SetActive(false);
+            bellRing=assets.MeshObject(transform,"Combat bell resonance",assets.Ring,assets.ProjectileAmber,Vector3.zero).transform;
+            bellRing.localRotation=Quaternion.Euler(-90,0,0);bellRing.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;bellRing.gameObject.SetActive(false);
             impactLight=RetroAssets.Glow(New("Combat impact light").transform,Color.white,3f,0f);
             impactLight.enabled=false;
             for(int i=0;i<flashes.Length;i++){
@@ -429,6 +435,28 @@ namespace EmberArena
         public void ReturnEnemy(EnemyBase e){foreach(var bolt in bolts)bolt.Cancel(e);int i=e.PoolIndex;if(i<0)return;int last=enemies.Count-1;var tail=enemies[last];enemies[i]=tail;tail.PoolIndex=i;enemies.RemoveAt(last);freeEnemies[(int)e.Kind].Push(e);e.Despawn();}
         // A storm orb splashes only unarmored foes, never the direct target twice.
         // Reverse traversal is safe when Kill swaps the current pooled enemy with a checked tail.
+        public bool PrepareSmokeResonance(out EnemyBase near,out EnemyBase far,out EnemyBase elite){
+            near=far=elite=null;if(!game.SmokeMode)return false;ResetAll();var p=game.Player.transform.position;
+            Vector3 a=p+new Vector3(0,1.1f,3),b=p+new Vector3(0,1.1f,10),c=p+new Vector3(3,1.1f,2);
+            if(!SpawnEnemy(EnemyKind.SkullI,a)||!SpawnEnemy(EnemyKind.SkullI,b)||!SpawnEnemy(EnemyKind.SkullI,c,EliteAffix.Carapace))return false;
+            near=enemies[0];far=enemies[1];elite=enemies[2];
+            foreach(var e in enemies)for(int i=0;i<32&&!e.Armed;i++)e.Tick(.05f);
+            near.transform.position=a;far.transform.position=b;elite.transform.position=c;Physics.SyncTransforms();
+            // Arrange two real pooled bolts, independent of the normal caster cooldown.
+            bolts[0].Cast(near,p);bolts[1].Cast(far,p);
+            return near.Armed&&far.Armed&&elite.Armed&&elite.Mutation==EliteAffix.Carapace&&ActiveRiftBolts==2;
+        }
+        public int ResonanceTargets(Vector3 point){
+            int count=0;foreach(var e in enemies)if(e.CanResonate&&CombatBellRules.Within((e.Aim-point).sqrMagnitude))count++;
+            foreach(var bolt in bolts)if(bolt.Active&&CombatBellRules.Within((bolt.Position-point).sqrMagnitude))count++;
+            return count;
+        }
+        public void RingBell(Vector3 point){
+            foreach(var e in enemies)if(e.CanResonate&&CombatBellRules.Within((e.Aim-point).sqrMagnitude))e.Resonate();
+            foreach(var bolt in bolts)if(bolt.Active&&CombatBellRules.Within((bolt.Position-point).sqrMagnitude)){Sparks(bolt.Position,3);bolt.Hide();}
+            if(bellRing){bellRing.position=new Vector3(point.x,.14f,point.z);bellRing.localScale=Vector3.one*(game.Player.ReduceMotion?CombatBellRules.Radius:1f);bellRingLeft=CombatBellRules.FeedbackSeconds;bellRing.gameObject.SetActive(true);}
+        }
+        public bool VerifySmokeBellRing()=>game.SmokeMode&&bellRing&&bellRing.gameObject.activeSelf&&!bellRing.GetComponent<Collider>()&&!bellRing.GetComponent<Light>();
         public void SoulPulse(Vector3 p){foreach(var bolt in bolts)if(bolt.Active&&(bolt.Position-p).sqrMagnitude<100){Sparks(bolt.Position,5);bolt.Hide();}Impact(p+Vector3.up*.5f,game.Assets.ProjectileViolet,1.3f);}
         public void OrbSplash(Vector3 p,EnemyBase direct,float amount,float radius=2.4f){
             radius=Mathf.Clamp(radius,2.4f,3.2f);
@@ -641,6 +669,6 @@ namespace EmberArena
             for(int i=sparks.Count-1;i>=0;i--)sparks[i].Tick(dt);
         }
         public void StopEnemyAudio(){for(int i=0;i<enemies.Count;i++)enemies[i].StopLoop();}
-        public void ResetAll(){if(skillSigil)skillSigil.SetActive(false);skillLeft=0;DeathBurstCount=0;flashIndex=0;if(impactLight)impactLight.enabled=false;impactLightLeft=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
+        public void ResetAll(){if(bellRing)bellRing.gameObject.SetActive(false);bellRingLeft=0;if(skillSigil)skillSigil.SetActive(false);skillLeft=0;DeathBurstCount=0;flashIndex=0;if(impactLight)impactLight.enabled=false;impactLightLeft=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);lightSerial=0;summons.Clear();lastRelease=-999;}
     }
 }
