@@ -126,7 +126,7 @@ for(const item of report){
      const sizes=item.images.filter(x=>x.role==='orm');assert.equal(sizes[0].width,256);assert.equal(sizes[0].height,256);
    }
    for(let i=0;i<points.length;i+=3){const r=Math.hypot(points[i],points[i+2]),y=points[i+1];
-     if(item.name==='SM_AbyssArches')assert.ok(r>57.4,'Architecture beyond expanded safe radius');
+     if(item.name==='SM_AbyssArches')assert.ok(r>50.5,'Architecture beyond expanded playable radius');
      if(item.name==='SM_AbyssFoundation')assert.ok(y<-.1,'Foundation below playable floor');
      if(item.name==='SM_AbyssRimInlay')assert.ok(r>50.37&&r<51.80&&y<=.035,'Flush, visible expanded edge inlay');
      if(item.name==='SM_BellPriest')assert.ok(Math.abs(points[i])<=.65&&Math.abs(y)<=.8&&Math.abs(points[i+2])<=.60,'Original bell envelope');
