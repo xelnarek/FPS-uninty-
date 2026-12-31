@@ -46,7 +46,7 @@ for(const [mesh,asset] of [['SM_AbyssFloor','monastery_stone_floor'],['SM_AbyssF
 }
 console.log('EMBER CC0 SOURCE PASS: six provenance-bound 2048x2048 runtime textures, 3 unchanged source geometry bindings');
 
-const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[7276,12140],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[8632,12344],SM_Maw:[8647,14352],SM_Oracle:[9229,15636],SM_BellPriest:[7580,12884],SM_Shatterling:[4605,7400],SM_Orb:[9385,15680],SM_Lance:[7643,12744],SM_Star:[8991,15000],SM_CinderGolem:[6366,9316],SM_AshWisp:[9056,14034],SM_OrbBolt:[2773,3476],SM_LanceBolt:[1096,1328],SM_StarBolt:[2361,2876]};
+const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[7276,12140],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[8632,12344],SM_Maw:[8647,14352],SM_Oracle:[9229,15636],SM_BellPriest:[7580,12884],SM_Shatterling:[4605,7400],SM_Orb:[9385,15680],SM_Lance:[7643,12744],SM_Star:[8991,15000],SM_CinderGolem:[6366,9316],SM_AshWisp:[9056,14034],SM_OrbBolt:[2773,3476],SM_LanceBolt:[1096,1328],SM_StarBolt:[2361,2876],SM_EmberCenser:[8537,13496],SM_VoidGrimoire:[6270,8800]};
 assert.equal(report.length,Object.keys(expected).length);
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0,derivedFloorPixels=0; const seenNames=new Set();
 for(const item of report){
@@ -98,11 +98,11 @@ for(const item of report){
    if(original)assert.deepEqual(payload,original);
    assert.equal(texUri(mat.normalTexture.index),entry.filename);
   }else if(entry.role==='emission'){
-   assert.ok(['SM_Maw','SM_Oracle'].includes(item.name));assert.ok(original&&payload.equals(original));
+   assert.ok(['SM_Maw','SM_Oracle','SM_EmberCenser','SM_VoidGrimoire'].includes(item.name));assert.ok(original&&payload.equals(original));
    assert.equal(texUri(mat.emissiveTexture.index),entry.filename);assert.equal(mat.emissiveTexture.texCoord,0);assert.deepEqual(mat.emissiveFactor,[.85,.85,.85]);
-   const pixels=readPng(payload);assert.equal(pixels.width,512);assert.equal(pixels.height,512);assert.equal(pixels.channels,3);
+   const pixels=readPng(payload),relic=['SM_EmberCenser','SM_VoidGrimoire'].includes(item.name),size=relic?1024:512;assert.equal(pixels.width,size);assert.equal(pixels.height,size);assert.equal(pixels.channels,3);
    let glow=0;for(let i=0;i<pixels.pixels.length;i+=3)if(Math.max(...pixels.pixels.subarray(i,i+3))>24)glow++;
-   assert.ok(glow>100&&glow<pixels.width*pixels.height*.30,'Emission confined to small organ atlas region');
+   assert.ok(glow>100&&glow<pixels.width*pixels.height*(relic?.1:.30),'Emission confined to small organ atlas region');
   }else if(entry.role==='ao'){
    assert.fail('Unexpected standalone AO binding; all current packed focus roles use ORM');
   }else if(entry.role==='orm'){
@@ -138,7 +138,7 @@ for(const item of report){
  assert.ok(Math.hypot(...cross)>1e-10);
  assert.ok(cross.reduce((t,x,k)=>t+x*(normals[a+k]+normals[b+k]+normals[c+k]),0)>=-1e-7,'Face normal winding');
  }
- if(['SM_DarkCrossbow','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_HangingCenser','SM_CrimsonBanner','SM_Orb','SM_Star','SM_Lance','SM_OrbBolt','SM_LanceBolt','SM_StarBolt','SM_Knight','SM_BellPriest','SM_Shatterling','SM_Maw','SM_Oracle'].includes(item.name)){
+ if(['SM_DarkCrossbow','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_HangingCenser','SM_CrimsonBanner','SM_Orb','SM_Star','SM_Lance','SM_OrbBolt','SM_LanceBolt','SM_StarBolt','SM_Knight','SM_BellPriest','SM_Shatterling','SM_Maw','SM_Oracle','SM_EmberCenser','SM_VoidGrimoire'].includes(item.name)){
    const edges=new Map();let signedVolume=0;
    const p=i=>points.slice(i*3,i*3+3),weld=i=>p(i).map(x=>Math.round(x*1e5)).join(',');
    for(let i=0;i<indices.length;i+=3){
@@ -149,6 +149,25 @@ for(const item of report){
      for(let j=0;j<3;j++){const x=weld(is[j]),y=weld(is[(j+1)%3]),key=[x,y].sort().join('|');const [n,d]=edges.get(key)??[0,0];edges.set(key,[n+1,d+(x<y?1:-1)]);}
    }
    assert.ok(signedVolume>0,'Outward normals');assert.ok([...edges.values()].every(([n,d])=>n===2&&d===0),'Closed watertight topology after seam welding');
+
+   if(['SM_EmberCenser','SM_VoidGrimoire'].includes(item.name)){
+     const name=item.name.slice(3),dir=path.join(project,'SourceAssets/ExpandedFocus'),proof=JSON.parse(fs.readFileSync(path.join(dir,'report.json')))[name];
+     const sourceHashes={EmberCenser:'f7b15dc0339d39ae0a0c5261437b64977b43877a166b378bde296a983fa0be92',VoidGrimoire:'293a95a39fa58b0e4e9d6cc0aae14cac279a581af0d7f397efb0e082c5ba40cf'};
+     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,name+'.bytes'))).digest('hex'),sourceHashes[name]);
+     assert.equal(item.sourceSha,sourceHashes[name]);assert.equal(proof.sha256,item.sourceSha);
+     assert.deepEqual([proof.vertices,proof.triangles],[item.vertices,item.triangles]);assert.equal(edges.size,proof.closed_edges);
+     const bounds=proof.unityBounds.map((axis,i)=>i===2?[-axis[1],-axis[0]]:axis);
+     assert.ok(item.bounds.every((axis,i)=>axis.every((k,j)=>Math.abs(k-bounds[i][j])<1e-6)));
+     const graph=new Map();for(const k of edges.keys()){const [a,b]=k.split('|');if(!graph.has(a))graph.set(a,new Set());if(!graph.has(b))graph.set(b,new Set());graph.get(a).add(b);graph.get(b).add(a);}
+     let components=0;const seen=new Set();for(const p of graph.keys())if(!seen.has(p)){components++;const todo=[p];seen.add(p);while(todo.length)for(const other of graph.get(todo.pop()))if(!seen.has(other)){seen.add(other);todo.push(other);}}
+     assert.equal(components,name==='EmberCenser'?50:69);assert.equal(proof.components,components);
+     assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm','emission']);
+     assert.equal(item.images.find(x=>x.role==='orm').width,1024);assert.equal(item.images.find(x=>x.role==='orm').height,1024);
+     for(const [role,file] of [['base','FocusExpandedAlbedo.jpg'],['normal','FocusExpandedNormal.png'],['orm','FocusExpandedPacked.png'],['emission','FocusExpandedEmission.png']]){
+       const digest=crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,file))).digest('hex');
+       assert.equal(item.images.find(x=>x.role===role).sourceSha,digest);
+     }
+   }
    if(['SM_Orb','SM_Star'].includes(item.name)){
      const name=item.name.slice(3),dir=path.join(project,'SourceAssets/FocusRelics'),proof=JSON.parse(fs.readFileSync(path.join(dir,'report.json')))[name];
      const bounds={Orb:[[-.99,.99],[-.7826,.7826],[-.99,.99]],Star:[[-1.04,1.04],[-.09,.228],[-.9007,.9007]]}[name];
@@ -286,5 +305,5 @@ assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-36,36],[0,0]
 assert.deepEqual(report.find(r=>r.name==='SM_Lance').images.map(x=>x.role),['base','normal','orm']);
 assert.deepEqual(report.find(r=>r.name==='SM_DarkCrossbow').images.map(x=>x.role),['base','normal']);
 for(const name of ['SM_Orb','SM_Star'])assert.deepEqual(report.find(r=>r.name===name).images.map(x=>x.role),['base','normal','orm']);
-assert.equal(texcount,67);
+assert.equal(texcount,75);
 console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' verified source channel comparisons ('+derivedFloorPixels+' derived floor roughness; '+(exactPixels*3-derivedFloorPixels)+' raw channel matches)'+(staged?' (remaining staged textures verified against committed hashes).':'.'));

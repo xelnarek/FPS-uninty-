@@ -36,10 +36,17 @@ class PipelineTests(unittest.TestCase):
         finally: p.write_bytes(original)
     def test_real_pack(self):
         records=self.verify()
-        self.assertEqual(len(records),23)
-        self.assertEqual(sum(len(x["images"]) for x,_ in records),67)
-        self.assertEqual(sum(x["triangles"] for x,_ in records),209728)
+        self.assertEqual(len(records),25)
+        self.assertEqual(sum(len(x["images"]) for x,_ in records),75)
+        self.assertEqual(sum(x["triangles"] for x,_ in records if x["name"] not in {"SM_EmberCenser","SM_VoidGrimoire"}),209728)
+        self.assertEqual(sum(x["triangles"] for x,_ in records),232024)
         self.assertEqual(next(x["triangles"] for x,_ in records if x["name"]=="SM_Knight"),12344)
+        names={x["name"]:{i["role"] for i in x["images"]} for x,_ in records}
+        for name in ("SM_EmberCenser","SM_VoidGrimoire"):
+            self.assertEqual(names[name],{"base","normal","orm","emission"})
+    def test_new_relic_corruption(self):
+        self.rejected_bytes("SM_EmberCenser/SM_EmberCenser.bin")
+        self.rejected_bytes("SM_VoidGrimoire/emission.png")
     def test_duplicate_manifest_id(self):
         self.rejected_json("manifest.json",lambda x:x.__setitem__(1,x[0]),"duplicate mesh ID")
     def test_stale_manifest_image(self):

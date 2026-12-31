@@ -16,6 +16,7 @@
 #include "EmberBellEye.h"
 #include "EmberRitualMind.h"
 #include "EmberRitualBook.h"
+#include "EmberArmory.h"
 #include "EmberArena.generated.h"
 
 class AEmberWraith;
@@ -47,7 +48,11 @@ struct FEmberBolt
     float VisualInitialRange=0.f;
     float Range=0, Flash=0, Power=0;
     EmberRun::Focus Form=EmberRun::Focus::Orb;
-    TWeakObjectPtr<AActor> Pierced;
+    EmberArmory::Slot Armament=EmberArmory::Slot::Orb;
+    EmberArmory::Attack AttackMode=EmberArmory::Attack::Primary;
+    EmberArmory::ShotSpec Recipe;
+    TWeakObjectPtr<AActor> Pierced[2];
+    int32 PierceCount=0;
 };
 
 UCLASS()
@@ -72,6 +77,9 @@ public:
     TWeakObjectPtr<AEmberWraith> Marked, Pursued, Exposed;
     bool IsJoanna()const{return Trial.Role==EmberRun::Calling::Joanna;}
     EmberRun::Focus Form=EmberRun::Focus::Orb;
+    EmberArmory::Slot Armament=EmberArmory::Slot::Orb;
+    EmberArmory::Mastery WeaponMastery;
+    float SpecialReadyAt()const{return NextSpecial;}
     void SetIntroCamera(float Progress);
     void Reward(int32 Kind);
     float HitMarker=0.f, CriticalMarker=0.f, DamageFlash=0.f;
@@ -103,6 +111,10 @@ private:
     void CycleRitualFocus();
     void CycleFocus();
     void Equip(EmberRun::Focus Next);
+    void EquipArmament(EmberArmory::Slot Next);
+    unsigned ArmoryMask=0;
+    void WheelNext(); void WheelPrevious();
+    void StartAlternate(); void StopAlternate(); void SpecialAttack();
     static constexpr int32 BoltCount=24;
     FEmberBolt Bolts[BoltCount];
     FVector StepDirection=FVector::ZeroVector;
@@ -128,8 +140,8 @@ private:
     float Kickback=0,BaseFov=95.f;
     void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed,bool bDeath=false,EmberRun::Focus Kind=EmberRun::Focus::Orb);
     void TickSparks(float Dt);
-    float NextPulse=0.f, GlowUntil=0.f;
-    bool bFallen=false; bool bPulseHeld=false; bool bFlowActive=true;
+    float NextPulse=0.f, NextSpecial=0.f, GlowUntil=0.f;
+    bool bFallen=false; bool bPulseHeld=false; bool bAltHeld=false; bool bFlowActive=true;
     float MouseSensitivity=1.f;
     FVector SuspendedVelocity=FVector::ZeroVector; uint8 SuspendedMovement=0;
     bool CanRun() const;
@@ -141,6 +153,7 @@ private:
     void Turn(float Value);
     void Look(float Value);
     void Pulse();
+    void CastArmory(EmberArmory::Attack Mode);
 };
 
 UCLASS()
@@ -255,6 +268,7 @@ private:
     bool ApplyAdaptiveScale(int32 Percent);
     void UpdateAdaptiveRenderScale();
     bool VerifyAdaptiveScaleRuntime();
+    bool VerifyArmoryRuntime(AEmberRunner* Runner);
     void ApplyUserRenderScale();
     void CycleRenderScale();
     float ActualRenderScale()const;

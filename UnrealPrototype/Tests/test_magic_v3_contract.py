@@ -34,8 +34,18 @@ class MagicV3Integration(unittest.TestCase):
         self.assertNotIn('SetWorldScale3D(FVector(.09f',impact)
     def test_real_logical_range_and_trace(self):
         pulse=body('Pulse','TickBolts')
-        self.assertRegex(pulse,r'Bolt\.Range\s*=.*?;Bolt\.Form=Form;\s*Bolt\.VisualInitialRange=Bolt\.Range;')
-        tick=MAGIC.split('void AEmberRunner::TickBolts(',1)[1]
+        self.assertIn('Bolt.Range=Recipe.Range;Bolt.Form=Form;Bolt.Armament=Armament;Bolt.AttackMode=AttackMode;Bolt.Recipe=Recipe;',pulse)
+        self.assertIn('Bolt.Recipe.Spell.Speed*=Trial.BoltSpeed();',pulse)
+        self.assertIn('Bolt.VisualInitialRange=Bolt.Range;',pulse)
+        self.assertLess(pulse.index('EmberArmory::CanCast'),pulse.index('NextPulse=Mode->Age'))
+        self.assertLess(pulse.index('EmberArmory::CanCast'),pulse.index('NextSpecial=Mode->Age'))
+        tick=MAGIC.split('void AEmberRunner::TickBolts(',1)[1].split('bool AEmberArenaMode::VerifyArmoryRuntime',1)[0]
+        self.assertIn('const auto& Recipe=Bolt.Recipe;',tick)
+        self.assertIn('Spec.Speed*Dt',tick)
+        self.assertIn('EmberArmory::HitScale(Recipe,Bolt.PierceCount)',tick)
+        self.assertIn('EmberArmory::Splash(Recipe,Delta.Size(),*It==Enemy)',tick)
+        self.assertNotIn('Trial.BoltSpeed()',tick)
+        self.assertNotIn('EmberArmory::Recipe(',tick)
         self.assertIn('const float Distance=Bolt.VisualInitialRange-Bolt.Range+Travel;',tick)
         self.assertIn('SweepSingleByChannel(Hit,Bolt.Position,End,FQuat::Identity,ECC_Visibility,',tick)
         self.assertIn('FCollisionShape::MakeSphere(Spec.Radius),Params)',tick)

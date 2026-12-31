@@ -368,7 +368,9 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
         }
         case EmberFlow::Effect::AcceptGift:{
             const float MaxBefore=Runner->Trial.MaxHP();
-            Runner->Trial.Choose(Pick);
+            const auto Gift=Runner->Trial.Choosing&&Pick>=0&&Pick<3?Runner->Trial.Choices[Pick]:EmberRun::Gift::Count;
+            const bool Accepted=Runner->Trial.Choose(Pick);
+            Runner->WeaponMastery.Credit(Runner->Armament,Gift,Accepted);
             Runner->Health+=Runner->Trial.MaxHP()-MaxBefore;
             break;
         }
@@ -595,7 +597,7 @@ void AEmberArenaHud::DrawHUD()
         const int32 Points=Trial.Points();
         HudLabel(Points>0?FString::Printf(TEXT("TAB / ROZWÓJ +%d"),Points):FString(TEXT("TAB / ROZWÓJ")),
             DevelopLabel,.88f,Points>0?Ice:Ivory);
-        const TCHAR* Weapons[]={TEXT("KULA  /  WYBUCH"),TEXT("LANCA  /  PRZEBICIE"),TEXT("GWIAZDA  /  SALWA")};
+        const TCHAR* Weapons[]={TEXT("KULA / WYBUCH"),TEXT("LANCA / PRZEBICIE"),TEXT("GWIAZDA / SALWA"),TEXT("KADZIELNICA / ŻAR"),TEXT("GRYMUAR / OTCHŁAŃ")};
         const TCHAR* Bolts[]={TEXT("KUSZA  /  ŻAR"),TEXT("KUSZA  /  CIERŃ"),TEXT("KUSZA  /  RÓJ")};
         if(R->IsJoanna()){
             const auto& Hunt=R->Hunt;
@@ -612,18 +614,23 @@ void AEmberArenaHud::DrawHUD()
                 if(Pin.Z>0)DrawLine(Pin.X-6*V.Scale,Pin.Y,Pin.X+6*V.Scale,Pin.Y,Open?Red:Gold,3*V.Scale);
             }
         }
-        const auto Spec=EmberCalling::Weapon(Trial.Role,R->Form);
-        const TCHAR* FocusLabel=(R->IsJoanna()?Bolts:Weapons)[int32(R->Form)];
-        if(!R->IsJoanna()&&R->Form==EmberCalling::StartingFocus(Trial.Role)){
+        const int32 WeaponRank=R->WeaponMastery.Level(R->Armament);
+        const auto Spec=EmberArmory::Recipe(Trial.Role,R->Armament,EmberArmory::Attack::Primary,WeaponRank).Spell;
+        const TCHAR* FocusLabel=R->IsJoanna()?Bolts[int32(R->Form)]:Weapons[int32(R->Armament)];
+        if(!R->IsJoanna()&&R->Armament==EmberArmory::BaseSlot(EmberCalling::StartingFocus(Trial.Role))){
             FocusLabel=Trial.Role==EmberRun::Calling::Warden?TEXT("LANCA / ODRZUT +50%"):
                 Trial.Role==EmberRun::Calling::Seer?TEXT("KULA / WYBUCH 2,8 m"):TEXT("GWIAZDA / 7 / 19 m");
         }
         HudLabel(FString::Printf(TEXT("%s / %s"),G->IsRitual()?TEXT("X"):TEXT("Q"),FocusLabel),
             WeaponName,.90f,Ivory,true);
         HudLabel(FString::Printf(TEXT("OBR. %d × %.2f  ·  %.2f s"),Spec.Count,
-            GiftMetric(Trial,EmberRun::Gift::Talon,R->Form,G->RitualCastMultiplier()),
-            GiftMetric(Trial,EmberRun::Gift::Haste,R->Form)),WeaponStats,.75f,Ice,true);
-        HudLabel(TEXT("WASD RUCH  ·  LPM STRZAŁ  ·  F UNIK"),MovementLabel,.73f,Ivory);
+            GiftMetric(Trial,EmberRun::Gift::Talon,R->Armament,G->RitualCastMultiplier()),
+            GiftMetric(Trial,EmberRun::Gift::Haste,R->Armament)),WeaponStats,.75f,Ice,true);
+        const auto Alt=EmberArmory::Recipe(Trial.Role,R->Armament,EmberArmory::Attack::Alternate,WeaponRank).Spell;
+        const TCHAR* Specials[]={TEXT("IMPULS"),TEXT("PRZESZYCIE"),TEXT("KORONA"),TEXT("ŻAR"),TEXT("WIR")};
+        const float Ready=FMath::Max(0.f,R->SpecialReadyAt()-G->Age);
+        HudLabel(FString::Printf(TEXT("PPM %d×%.1f  ·  ŚPM %s %s  ·  RELIKT %d/2"),Alt.Count,Alt.Damage*Trial.Power()*G->RitualCastMultiplier(),Specials[int32(R->Armament)],Ready>0?*FString::Printf(TEXT("%.1fs"),Ready):TEXT("GOT."),WeaponRank),ArmoryModePanel,.77f,Ice,true);
+        HudLabel(TEXT("WASD RUCH  ·  LPM STRZAŁ  ·  ROLKA BROŃ  ·  F UNIK"),MovementLabel,.73f,Ivory);
         HudLabel(TEXT("SPACJA SKOK  ·  ESC PAUZA"),PauseLabel,.73f,Ivory);
         return;
     }
@@ -802,8 +809,8 @@ void AEmberArenaHud::DrawHUD()
             Center(LOCTEXT("GiftBefore","TERAZ").ToString(),L.BeforeTag,.74f,Muted);
             Center(LOCTEXT("GiftAfter","PO WYBORZE").ToString(),L.AfterTag,.74f,Ice);
             const float Cast=G->RitualCastMultiplier();
-            Center(Value(Gift,GiftMetric(Trial,Gift,R->Form,Cast)),L.BeforeValue,1.03f,Ivory);
-            Center(Value(Gift,GiftMetric(After,Gift,R->Form,Cast)),L.AfterValue,1.07f,Ice);
+            Center(Value(Gift,GiftMetric(Trial,Gift,R->Armament,Cast)),L.BeforeValue,1.03f,Ivory);
+            Center(Value(Gift,GiftMetric(After,Gift,R->Armament,Cast)),L.AfterValue,1.07f,Ice);
             Line(B.X+B.W*.5f,B.Y+103,B.X+B.W*.5f,B.Y+149,FLinearColor(.27f,.25f,.21f));
             Center(Effect[Id].ToString(),L.Effect,.80f,Ivory);
             FString ContextLine=Context[Id].ToString();
@@ -815,6 +822,15 @@ void AEmberArenaHud::DrawHUD()
                 CompletesPair=true;
                 ContextLine=ResonanceEffects[J].ToString();
                 RankLine+=FString::Printf(TEXT("  ·  NOWY: %s"),*ResonanceNames[J].ToString());
+            }
+            if(R->WeaponMastery.CanCredit(R->Armament,Gift)){
+                const int32 NextRank=R->WeaponMastery.Level(R->Armament)+1;
+                if(!CompletesPair){
+                    const TCHAR* RankOne[]={TEXT("PPM: większy wybuch"),TEXT("PPM: trzeci cel"),TEXT("PPM: pięć skupionych"),TEXT("PPM: wybuch 2,7 m"),TEXT("PPM: przebija cel")};
+                    const TCHAR* RankTwo[]={TEXT("ŚPM: wybuch 4 m"),TEXT("ŚPM: silniejszy odrzut"),TEXT("ŚPM: zasięg 19 m"),TEXT("ŚPM: większy wybuch"),TEXT("ŚPM: trzeci cel")};
+                    ContextLine=(NextRank==1?RankOne:RankTwo)[int32(R->Armament)];
+                }
+                RankLine+=FString::Printf(TEXT(" · BROŃ %d/2"),NextRank);
             }
             Center(ContextLine,L.Context,.76f,CompletesPair?Ice:Muted);
             Center(RankLine,L.Rank,.80f,CompletesPair?Ice:Accent);

@@ -1124,5 +1124,119 @@
         0.7083017826080322
       ]
     ]
+  },
+  {
+    "name": "SM_EmberCenser",
+    "file": "SM_EmberCenser/SM_EmberCenser.gltf",
+    "vertices": 8537,
+    "triangles": 13496,
+    "sourceSha": "f7b15dc0339d39ae0a0c5261437b64977b43877a166b378bde296a983fa0be92",
+    "reordered": 13496,
+    "degenerate": 0,
+    "bufferSha": "2f55f376ed9d862d83efb7d73bb5dfc75fbaca1db24b762b88da00801e13aa74",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/ExpandedFocus/FocusExpandedAlbedo.jpg",
+        "sourceSha": "afd159c52168ba3e0785b6a9f2bf439e668310e5dc9e4b175e13746aa8dd51a8",
+        "sha": "afd159c52168ba3e0785b6a9f2bf439e668310e5dc9e4b175e13746aa8dd51a8"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/ExpandedFocus/FocusExpandedNormal.png",
+        "sourceSha": "9f8b1d12af5ca40bd27709cea93db2539cd9ef898bfe2d2a500164dc2998b233",
+        "sha": "9f8b1d12af5ca40bd27709cea93db2539cd9ef898bfe2d2a500164dc2998b233"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/ExpandedFocus/FocusExpandedPacked.png",
+        "sourceSha": "95905f03bd672b3907ab768f9290d8c55ee3f3fec6f02c915de583eeddaea087",
+        "sha": "2cb46846d3ae9ec07826ebb952dd6b84d4b5447c7a2d323b112e743751ccfae4",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      },
+      {
+        "role": "emission",
+        "filename": "emission.png",
+        "source": "UnrealPrototype/SourceAssets/ExpandedFocus/FocusExpandedEmission.png",
+        "sourceSha": "8479a2670aaaf63503e124365aa4bb8181fc2f36264e72bbaac274b5f91f4054",
+        "sha": "8479a2670aaaf63503e124365aa4bb8181fc2f36264e72bbaac274b5f91f4054"
+      }
+    ],
+    "bounds": [
+      [
+        -0.5589866042137146,
+        0.5589866042137146
+      ],
+      [
+        -0.7599999904632568,
+        1.2638399600982666
+      ],
+      [
+        -0.5589866042137146,
+        0.5589866042137146
+      ]
+    ]
+  },
+  {
+    "name": "SM_VoidGrimoire",
+    "file": "SM_VoidGrimoire/SM_VoidGrimoire.gltf",
+    "vertices": 6270,
+    "triangles": 8800,
+    "sourceSha": "293a95a39fa58b0e4e9d6cc0aae14cac279a581af0d7f397efb0e082c5ba40cf",
+    "reordered": 8800,
+    "degenerate": 0,
+    "bufferSha": "861f9b1c3bbba0e9aa1680d410d8017f2743872ebd5bb200e948b819bc440c4f",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/ExpandedFocus/FocusExpandedAlbedo.jpg",
+        "sourceSha": "afd159c52168ba3e0785b6a9f2bf439e668310e5dc9e4b175e13746aa8dd51a8",
+        "sha": "afd159c52168ba3e0785b6a9f2bf439e668310e5dc9e4b175e13746aa8dd51a8"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/ExpandedFocus/FocusExpandedNormal.png",
+        "sourceSha": "9f8b1d12af5ca40bd27709cea93db2539cd9ef898bfe2d2a500164dc2998b233",
+        "sha": "9f8b1d12af5ca40bd27709cea93db2539cd9ef898bfe2d2a500164dc2998b233"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/ExpandedFocus/FocusExpandedPacked.png",
+        "sourceSha": "95905f03bd672b3907ab768f9290d8c55ee3f3fec6f02c915de583eeddaea087",
+        "sha": "2cb46846d3ae9ec07826ebb952dd6b84d4b5447c7a2d323b112e743751ccfae4",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      },
+      {
+        "role": "emission",
+        "filename": "emission.png",
+        "source": "UnrealPrototype/SourceAssets/ExpandedFocus/FocusExpandedEmission.png",
+        "sourceSha": "8479a2670aaaf63503e124365aa4bb8181fc2f36264e72bbaac274b5f91f4054",
+        "sha": "8479a2670aaaf63503e124365aa4bb8181fc2f36264e72bbaac274b5f91f4054"
+      }
+    ],
+    "bounds": [
+      [
+        -0.624180018901825,
+        0.5523062348365784
+      ],
+      [
+        -0.7300000190734863,
+        0.7300000190734863
+      ],
+      [
+        -0.31522101163864136,
+        0.2949792146682739
+      ]
+    ]
   }
 ]

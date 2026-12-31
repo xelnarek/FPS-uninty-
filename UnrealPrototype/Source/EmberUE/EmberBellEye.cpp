@@ -82,13 +82,15 @@ bool AEmberArenaMode::VerifyBellEyeRuntime(AEmberRunner* Runner){
     for(int32 I=0;I<40;++I)UpdateBellEye(Runner,.1f);
     if(BellEye.Current()!=EmberBellEye::Phase::Apotheosis||RitualMagicMultiplier()!=EmberBellEye::DamageBoost)return false;
     for(UStaticMeshComponent* Mark:BellEyeMarks)if(Mark&&Mark->IsVisible())return false;
-    const float Expected=Runner->Trial.Power()*EmberCalling::Weapon(Runner->Trial.Role,Runner->Form).Damage*EmberBellEye::DamageBoost;
+    const float Expected=Runner->Trial.Power()*EmberArmory::Recipe(Runner->Trial.Role,Runner->Armament,EmberArmory::Attack::Primary,0).Spell.Damage*EmberBellEye::DamageBoost;
     if(!Runner->ShootForSmoke())return false;bool Found=false;
     for(const auto& Bolt:Runner->Bolts)if(Bolt.Range>0){if(!FMath::IsNearlyEqual(Bolt.Power,Expected,.001f))return false;Found=true;}
     if(!Found)return false;
     for(int32 I=0;I<80;++I)UpdateBellEye(Runner,.1f);
     if(RitualMagicMultiplier()!=1.f||BellEye.Current()!=EmberBellEye::Phase::Idle)return false;
-    Runner->CycleRitualFocus();if(Runner->Form==Prior)return false;Runner->CycleRitualFocus();Runner->CycleRitualFocus();if(Runner->Form!=Prior)return false;
+    const auto BeforeSlot=Runner->Armament;Runner->CycleRitualFocus();if(Runner->Armament==BeforeSlot)return false;
+    const int32 CycleCount=(EmberArmory::Availability(Runner->ArmoryMask,Runner->IsJoanna())&EmberArmory::ExtraMask)?5:3;
+    for(int32 I=1;I<CycleCount;++I)Runner->CycleRitualFocus();if(Runner->Armament!=BeforeSlot||Runner->Form!=Prior)return false;
     Runner->SetActorLocation(Saved,false);ResetBellEye();
     if(BellEye.Charges()!=0||RitualMagicMultiplier()!=1.f)return false;
     UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE BELL EYE PASS: actual seal charge, Q, floor ring, pause, occupancy, real boosted cast power, expiry, X and reset"));return true;

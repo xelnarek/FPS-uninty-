@@ -46,7 +46,7 @@ bool AEmberArenaMode::VerifyRitualMindRuntime(AEmberRunner* Runner){
         if(RitualMind.Light()<EmberRitualMind::BrightThreshold)return false;}
     Runner->SetActorLocation(FVector(0,0,88),false);UpdateRitualMind(Runner,.1f);
     if(RitualMind.Light()>=EmberRitualMind::DarkThreshold||!FMath::IsNearlyEqual(RitualCastMultiplier(),EmberRitualMind::DarkBonus,.001f))return false;
-    const float Expected=Runner->Trial.Power()*EmberCalling::Weapon(Runner->Trial.Role,Runner->Form).Damage*EmberRitualMind::DarkBonus;
+    const float Expected=Runner->Trial.Power()*EmberArmory::Recipe(Runner->Trial.Role,Runner->Armament,EmberArmory::Attack::Primary,0).Spell.Damage*EmberRitualMind::DarkBonus;
     if(!Runner->ShootForSmoke())return false;bool Found=false;
     for(const auto& Bolt:Runner->Bolts)if(Bolt.Range>0){if(!FMath::IsNearlyEqual(Bolt.Power,Expected,.001f))return false;Found=true;}
     if(!Found)return false;
