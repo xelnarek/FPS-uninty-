@@ -6,7 +6,7 @@ namespace EmberArena
     {
         public const int EnemyMarkerCap=10;
         public const float Radius=ArenaRules.Radius, RefreshSeconds=.20f;
-        static readonly float[] Sizes={136,120,104,88};
+        static readonly float[] Sizes={104,96,88};
         public readonly struct Point {public readonly float X,Y;public Point(float x,float y){X=x;Y=y;}}
         static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         public static Point Project(float x,float z){
@@ -21,7 +21,7 @@ namespace EmberArena
         // Captions and fixed touch controls have priority. Search only at layout
         // changes, prefer the outer flanks; never force an overlay into cramped space.
         public static bool Clear(CaptionBox box,float w,float h,IList<CaptionBox> blocked){
-            if(!box.Inside(w,h)||box.W<87.99f||Math.Abs(box.H-box.W)>.01f)return false;
+            if(!box.Inside(w,h)||box.W<87.99f||box.W>104.01f||Math.Abs(box.H-box.W)>.01f)return false;
             for(int i=0;i<blocked.Count;i++)if(box.Overlaps(blocked[i],6))return false;
             return true;
         }
