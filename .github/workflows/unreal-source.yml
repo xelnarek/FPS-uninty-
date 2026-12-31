@@ -5,10 +5,12 @@ on:
     branches: [experiment/unreal-pc]
     paths:
       - 'UnrealPrototype/**'
+      - 'Start-EmberAbyssNativeBuild.ps1'
       - '.github/workflows/unreal-source.yml'
   pull_request:
     paths:
       - 'UnrealPrototype/**'
+      - 'Start-EmberAbyssNativeBuild.ps1'
       - '.github/workflows/unreal-source.yml'
   workflow_dispatch:
 
