@@ -102,10 +102,10 @@ namespace EmberArena
         public int EvolutionMask{get{int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(Evolved((FocusMode)i))mask|=1<<i;return mask;}}
         public int EvolutionUnlocks(PerkKind pick){if(!CanChoose(pick)||!IsOffered(pick))return 0;int mask=0;for(int i=0;i<EvolutionRules.Forms;i++)if(!Evolved((FocusMode)i)&&Recipe((FocusMode)i,pick))mask|=1<<i;return mask;}
         // Each independent two-gift build works in either acquisition order.
-        static readonly PerkKind[] SynergyA={PerkKind.Harvest,PerkKind.Chorus,PerkKind.Anchor,PerkKind.Prism,PerkKind.Quickfire,PerkKind.Strider,PerkKind.Capacitor};
-        static readonly PerkKind[] SynergyB={PerkKind.Bloodchain,PerkKind.Echo,PerkKind.Resonance,PerkKind.Focus,PerkKind.Focus,PerkKind.Breakwater,PerkKind.Counterpulse};
-        static readonly string[] SynergyNames={"KRWAWY POMRUK","CHÓR OTCHŁANI","GRAWITACYJNY WĘZEŁ","PRYZMAT ŻARU","SERCE OGNIA","PĘD PRZYPŁYWU","PRZECIĄŻENIE"};
-        public const int SynergyCount=7;
+        static readonly PerkKind[] SynergyA={PerkKind.Harvest,PerkKind.Chorus,PerkKind.Anchor,PerkKind.Prism,PerkKind.Quickfire,PerkKind.Strider,PerkKind.Capacitor,PerkKind.Salt,PerkKind.Harvest};
+        static readonly PerkKind[] SynergyB={PerkKind.Bloodchain,PerkKind.Echo,PerkKind.Resonance,PerkKind.Focus,PerkKind.Focus,PerkKind.Breakwater,PerkKind.Counterpulse,PerkKind.Anchor,PerkKind.Counterpulse};
+        static readonly string[] SynergyNames={"KRWAWY POMRUK","CHÓR OTCHŁANI","GRAWITACYJNY WĘZEŁ","PRYZMAT ŻARU","SERCE OGNIA","PĘD PRZYPŁYWU","PRZECIĄŻENIE","MROŹNA KOTWICA","KRWAWA KONTRA"};
+        public const int SynergyCount=9;public float ChillDuration=>HasSynergy(7)?1.65f:.85f;public int PerfectEvadeHeal=>HasSynergy(8)?6:0;
         bool RecipeSynergy(int i,PerkKind pick)=>i>=0&&i<SynergyCount&&WithPick(SynergyA[i],pick)>0&&WithPick(SynergyB[i],pick)>0;
         public bool HasSynergy(int i)=>RecipeSynergy(i,(PerkKind)(-1));
         public int SynergyMask{get{int mask=0;for(int i=0;i<SynergyCount;i++)if(HasSynergy(i))mask|=1<<i;return mask;}}

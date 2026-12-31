@@ -850,6 +850,22 @@ namespace EmberArena
                 if(Pool.ActiveDaggers!=FocusAlternate.Count(form)||Rules.Charges!=charges-1){Debug.LogError("EMBER SMOKE FAIL: alternate cooldown "+form);Application.Quit(239);yield break;}
             }
             Debug.Log("EMBER ALT FIRE PASS: four weapon forms, real pooled projectiles, charge cost and cooldown");
+            // Actual chilled enemy and exactly one healing trigger for a perfect dodge.
+            Restart();Relics.Offer();if(!Relics.Choose(PerkKind.Salt)){Debug.LogError("EMBER SMOKE FAIL: frost synergy salt");Application.Quit(40);yield break;}
+            Relics.Offer();if(!Relics.Choose(PerkKind.Anchor)||!Relics.HasSynergy(7)){Debug.LogError("EMBER SMOKE FAIL: frost synergy anchor");Application.Quit(40);yield break;}
+            Pool.ResetAll();Pool.SpawnEnemy(EnemyKind.SkullI,new Vector3(0,1.1f,4.0f));
+            var frostTarget=FindAnyObjectByType<EnemyBase>();for(int i=0;i<32&&frostTarget&&!frostTarget.Armed;i++)frostTarget.Tick(.05f);
+            if(!frostTarget||!frostTarget.Armed||!frostTarget.WeaponHit(FocusMode.Scythe,.10f,null,frostTarget.Aim)||Mathf.Abs(frostTarget.SmokeChillRemaining-1.65f)>.001f){Debug.LogError("EMBER SMOKE FAIL: real frost duration");Application.Quit(40);yield break;}
+            frostTarget.Tick(.05f);hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"86-frost-anchor.png"));
+            Restart();Relics.Offer();if(!Relics.Choose(PerkKind.Harvest)){Debug.LogError("EMBER SMOKE FAIL: counter synergy harvest");Application.Quit(41);yield break;}
+            Relics.Offer();if(!Relics.Choose(PerkKind.Counterpulse)||!Relics.HasSynergy(8)){Debug.LogError("EMBER SMOKE FAIL: counter synergy unlock");Application.Quit(41);yield break;}
+            Vitality.TakeHit(30);int counterHp=Vitality.Hp;
+            if(!Dash.Begin()){Debug.LogError("EMBER SMOKE FAIL: counter dash");Application.Quit(41);yield break;}EnemyContact(Player.transform.position);EnemyContact(Player.transform.position);
+            if(Vitality.Hp!=counterHp+6){Debug.LogError("EMBER SMOKE FAIL: counter healing once");Application.Quit(41);yield break;}
+            for(int i=0;i<4;i++)Dash.Tick(.05f);Dash.Refresh();if(!Dash.Begin()){Debug.LogError("EMBER SMOKE FAIL: consecutive dash");Application.Quit(41);yield break;}EnemyContact(Player.transform.position);EnemyContact(Player.transform.position);hud.Tick(GameTime,CurrentRecord);
+            if(Vitality.Hp!=counterHp+12||!hud.VerifySmokeCounterHeal(6)||!hud.VerifySmokeResourceColors()){Debug.LogError("EMBER SMOKE FAIL: counter HUD or resources");Application.Quit(41);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"87-blood-counter-hud.png"));
+            Debug.Log("EMBER NEW SYNERGIES PASS: real frost duration, one heal per dodge, consecutive dodge, cue and resource colours");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
@@ -1102,9 +1118,14 @@ namespace EmberArena
         public void EnemyContact(Vector3 position,int damage=34)
         {
             if(!Playing)return;
-            bool counter=Dash.Riposte>0;
+            int evadeCount=Dash.PerfectEvades;
             if(Dash.Evade()){
-                if(!counter){if(Relics.Rank(PerkKind.Counterpulse)>0)Pool.SoulPulse(Player.transform.position);Pool.Sparks(position,10);Audio.Play(Sfx.EnemyDeflect,position,.68f,1.32f);}
+                if(Dash.PerfectEvades!=evadeCount){
+                    if(Relics.Rank(PerkKind.Counterpulse)>0)Pool.SoulPulse(Player.transform.position);
+                    int beforeHeal=Vitality.Hp;Vitality.Heal(Relics.PerfectEvadeHeal);int healed=Vitality.Hp-beforeHeal;
+                    if(healed>0){hud.MarkCounterHeal(healed);Audio.Play(Sfx.GemChime,Player.transform.position,.46f,1.15f,true);}
+                    Pool.Sparks(position,10);Audio.Play(Sfx.EnemyDeflect,position,.68f,1.32f);
+                }
                 return;
             }
             bool fresh=Relics.Remaining(RelicKind.Veil)>0||Relics.WardReady;

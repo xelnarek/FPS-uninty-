@@ -54,7 +54,7 @@ namespace EmberArena
         public void RiskPickup(){riskUntil=game.GameTime+.8f;}
         bool confirmRefund;
         Text refund;
-        int previousXp=-1,previousDash=-1;
+        int previousXp=-1,previousDash=-1,counterHeal;public void MarkCounterHeal(int healed){counterHeal=Mathf.Max(0,healed);previousDash=-99;}
         bool previousDashTouch;
         string previousPhase;
         Sprite plate,deckFrame,menuButtonFace;
@@ -1405,7 +1405,7 @@ namespace EmberArena
             if(now<nextCriticalCue)return false;
             nextCriticalCue=now+.12f;return true;
         }
-        public void ClearHitFeedback(){ClearDamageNumbers();stageUntil=checkpointUntil=loreUntil=contractUntil=0;lastStageKey=-1;lastLore=-1;hitPulse=criticalUntil=nextCriticalCue=0;UpdateCriticalMarker(Time.unscaledTime);}
+        public void ClearHitFeedback(){ClearDamageNumbers();counterHeal=0;previousDash=-99;stageUntil=checkpointUntil=loreUntil=contractUntil=0;lastStageKey=-1;lastLore=-1;hitPulse=criticalUntil=nextCriticalCue=0;UpdateCriticalMarker(Time.unscaledTime);}
         public bool CriticalVisible=>criticalCaption&&criticalCaption.gameObject.activeSelf;
         void UpdateCriticalMarker(float now){
             float left=criticalUntil-now;bool visible=left>0;
@@ -1446,7 +1446,7 @@ namespace EmberArena
         void UpdateSanityHud(){
             var sanity=game.Sanity;int points=Mathf.FloorToInt(sanity.Value),key=points+101*sanity.Stage;
             if(key==lastSanityKey)return;lastSanityKey=key;
-            var tint=sanity.Stage==2?new Color(.85f,.55f,1):sanity.Stage==1?Gold:Ice;
+            var tint=sanity.Stage==2?new Color(1,.63f,.93f):sanity.Stage==1?new Color(.88f,.58f,1):new Color(.71f,.49f,.95f);
             sanityText.color=sanityFill.color=tint;
             sanityText.text="POCZYTALNOŚĆ "+points+"%"+(sanity.Stage==2?"\nMAGNES −15%":sanity.Stage==1?"\nNIEPOKÓJ":"");
             sanityFill.rectTransform.sizeDelta=new Vector2(174*points/100f,0);
@@ -1561,6 +1561,8 @@ namespace EmberArena
                 if(button.gameObject.activeSelf&&(sanity.Overlaps(HudRect(button))||xp.Overlaps(HudRect(button)))){if(game.SmokeMode)Debug.Log("EMBER HUD overlap "+button.name+" "+HudRect(button)+" xp="+xp+" sanity="+sanity);return false;}
             return true;
         }
+        public bool VerifySmokeResourceColors()=>game.SmokeMode&&healthFill.color.r>healthFill.color.g&&healthFill.color.r>healthFill.color.b&&sanityFill.color.b>=sanityFill.color.r&&sanityFill.color.b>sanityFill.color.g&&(!game.Rules.HomingReady||homingButton.color.b>homingButton.color.r);
+        public bool VerifySmokeCounterHeal(int amount)=>game.SmokeMode&&counterHeal==amount&&stepState.text.Contains("+"+amount+" PŻ");
         public bool VerifySmokeSanity(){
             if(!game.SmokeMode||!sanityText.text.Contains("MAGNES −15%"))return false;
             bool prior=touch.activeSelf;SetTouch(false);Canvas.ForceUpdateCanvases();bool valid=VerifySanityLayout();
@@ -1574,7 +1576,7 @@ namespace EmberArena
                 lastHp=vitality.Hp;
                 healthText.text=(lastHp<=vitality.Capacity*.35f?"NISKIE ":"")+"PŻ "+lastHp+" / "+vitality.Capacity;
                 healthText.color=lastHp<=35?new Color(1,.48f,.37f):ivory;
-                healthFill.color=lastHp<=35?new Color(1,.18f,.12f):lastHp<=65?Gold:Ice;
+                healthFill.color=lastHp<=35?new Color(1,.19f,.17f):lastHp<=65?new Color(.92f,.27f,.24f):new Color(.80f,.24f,.27f);
                 healthFill.rectTransform.sizeDelta=new Vector2(174*lastHp/(float)vitality.Capacity,0);
             }
             float danger=Mathf.Clamp01((35-vitality.Hp)/35f)*.24f;
@@ -1602,7 +1604,7 @@ namespace EmberArena
             string bossName=boss?boss.BossTitle+(boss.Enraged?" • FURIA":""):"";if(lastBoss!=hp||lastBossTitle!=bossName){lastBoss=hp;lastBossTitle=bossName;bossRail.gameObject.SetActive(hp>=0);if(hp>=0){bossFill.rectTransform.sizeDelta=new Vector2(248*hp/100f,0);bossText.text=bossName+"  "+hp+"%";bossFill.color=boss.Enraged?new Color(1,.28f,.12f):new Color(.65f,.2f,.98f);}}
             var rules=game.Rules;int altMode=(int)game.Player.Weapon.Mode;if(lastLevel==rules.Level&&lastGems==rules.Gems&&lastCharges==rules.Charges&&lastAltMode==altMode)return;
             lastLevel=rules.Level;lastGems=rules.Gems;lastCharges=rules.Charges;lastAltMode=altMode;
-            if(homingButton){homingButton.color=rules.HomingReady?new Color(.69f,.33f,.92f,.96f):new Color(.37f,.41f,.47f,.92f);homingLabel.color=rules.HomingReady?new Color(.91f,.74f,1):new Color(.72f,.76f,.80f);string label=altMode==0?"MOC":"ALT";homingLabel.text=!rules.HomingEnabled?label+"\nOD POZ. 3":rules.HomingReady?label+"\n"+rules.Charges:label+"\nBRAK";}
+            if(homingButton){homingButton.color=rules.HomingReady?new Color(.25f,.54f,.95f,.96f):new Color(.37f,.41f,.47f,.92f);homingLabel.color=rules.HomingReady?new Color(.72f,.90f,1):new Color(.72f,.76f,.80f);string label=altMode==0?"MOC":"ALT";homingLabel.text=!rules.HomingEnabled?label+"\nOD POZ. 3":rules.HomingReady?label+"\n"+rules.Charges:label+"\nBRAK";}
             string power=altMode==0?"HOMING":"ALT";
             string detail=rules.Level==1?rules.Gems+"/10":rules.Level==2?rules.Gems+"/70":rules.Level==3?rules.Charges+"/150 • "+power:"MAX • "+power+": "+rules.Charges;
             progressLabel.text="MOC "+rules.Level+" / 4\n"+detail;
@@ -1699,8 +1701,8 @@ namespace EmberArena
             }
             int state=dash.Riposte>0?-2:dash.Dodging?-1:Mathf.CeilToInt(dash.Recharge*10);
             bool touchMode=game.Player.TouchMode;
-            if(state!=previousDash||touchMode!=previousDashTouch){
-                stepState.text=state==-2?"KONTRA   +50%":state==-1?"USKOK":state>0?"UNIK    "+(state*.1f).ToString("0.0")+" s":game.Player.TouchMode?"UNIK GOTOWY":"[F]  UNIK GOTOWY";
+            if(state!=-2)counterHeal=0;if(state!=previousDash||touchMode!=previousDashTouch){
+                stepState.text=state==-2?(counterHeal>0?"KONTRA +50% / +"+counterHeal+" PŻ":"KONTRA   +50%"):state==-1?"USKOK":state>0?"UNIK    "+(state*.1f).ToString("0.0")+" s":game.Player.TouchMode?"UNIK GOTOWY":"[F]  UNIK GOTOWY";
                 dashFill.color=state<0?Gold:Ice;previousDash=state;previousDashTouch=touchMode;
             }
             if(dashButton)dashButton.color=dash.Recharge>0?new Color(.6f,.68f,.71f):Ice;
@@ -1761,6 +1763,7 @@ namespace EmberArena
                 int synergy=game.Relics.SynergyUnlocks(kind);
                 bool mastery=kind==ClassMastery.Gift(game.RunHero);
                 perkEvolution[i].text=mastery?(synergy!=0?(count>0?"KLASA + SYNERGIA\n+ EWOLUCJA":"KLASA +6%\nSYNERGIA"):count>0?"KLASA +6%\nEWOLUCJA":"KLASA\n+6% BRONI"):synergy!=0?(count>0?"SYNERGIA +\nEWOLUCJA":"SYNERGIA\nNOWA"):count==0?"":count==1?"EWOLUCJA\n"+shortName:"EWOLUCJE\n×"+count;
+                if(!mastery&&count==0){if((synergy&128)!=0)perkEvolution[i].text="MROŹNA KOTWICA\n1,65 s spowolnienia";else if((synergy&256)!=0)perkEvolution[i].text="KRWAWA KONTRA\nIdealny unik +6 PŻ";}
                 rect.localScale=Vector3.one;
             }
             safeRoot.gameObject.SetActive(false);overlay.SetActive(true);menuCard.SetActive(false);

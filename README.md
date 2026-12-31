@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.38.0 - Nowe synergie i semantyka HUD
+
+- Mroźna Kotwica (Sól Głębin + Kotwica): spowolnienie zwykłego przeciwnika trwa 1,65 s zamiast 0,85 s.
+- Krwawa Kontra (Krwawe Żniwo + Odwet): idealny unik przywraca do 6 PŻ, raz na unik, z rzeczywistym komunikatem odzyskanego życia.
+- Odrębne kolory zasobów: czerwone PŻ, fioletowa poczytalność, niebieska moc/ALT i turkusowy unik.
+- Audyt przekazanej specyfikacji i plan kolejnych partii: docs/DESIGN_SPEC_AUDIT_138.md.
 ## 1.37.0 - Zatopione Miasto
 
 - Trzecia oprawa areny: oryginalne zalane ruiny, osiem popękanych bram w jednym meshu i przytłumiona morska poświata. Wykorzystano istniejące kolumny z Blendera, bez dodatkowych kolizji ani świateł. Ustawienia → Obraz / Efekty → Scenografia areny. Pierwotne Katedra i Otchłań pozostają dostępne.

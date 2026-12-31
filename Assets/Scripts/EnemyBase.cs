@@ -33,7 +33,7 @@ namespace EmberArena
         protected AudioSource Loop;
         protected float Age,Telegraph,Flash;
         public Vector3 Travel {get;private set;}
-        float chill, brand, stagger;
+        float chill, brand, stagger;public float SmokeChillRemaining=>Game&&Game.SmokeMode?chill:0;
         FocusMode? killingForm;
         public bool WeaponHit(FocusMode mode,float power,EnemyHitbox box,Vector3 where){
             float previous=Health;
@@ -49,7 +49,7 @@ namespace EmberArena
             if(Active){
                 if(mode==FocusMode.EmberStar)brand=2.2f;
                 if(BossTitle==null&&Kind!=EnemyKind.Centipede){
-                    if(mode==FocusMode.Scythe||(box&&box.isWeakPoint&&Game.Relics.Rank(PerkKind.Salt)>0))chill=.85f;
+                    if(mode==FocusMode.Scythe||(box&&box.isWeakPoint&&Game.Relics.Rank(PerkKind.Salt)>0))chill=Game.Relics.ChillDuration;
                     if(mode==FocusMode.StormOrb)stagger=.32f;
                 }
             }
