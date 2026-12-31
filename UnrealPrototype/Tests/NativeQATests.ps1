@@ -22,6 +22,7 @@ if($bootstrapErrors.Count){throw $bootstrapErrors[0]}
 $bootstrapText=Get-Content -Raw -LiteralPath $bootstrap
 $expectedShaDeclaration = '[string]$AssetSha256 = ''d5e7f6390c2ba5095c160fdd5046929e19df9b254df455e4955f30564dc994ec'''; if(-not $bootstrapText.Contains($expectedShaDeclaration)){throw 'Bootstrap asset SHA256 pin is missing'}
 if($bootstrapText -notmatch '\$meshCount -ne 31' -or $bootstrapText -notmatch '\$textureCount -ne 86'){throw 'Bootstrap must gate 31 meshes and 86 texture bindings'}
+if(!$bootstrapText.Contains('Preflight every asset destination before copying') -or !$bootstrapText.Contains('Archive path escapes repository')){throw 'Bootstrap must preflight all destination paths before copying any file'}
 $sourceText=Get-Content -Raw -LiteralPath $script
 $meshMatch=[regex]::Match($sourceText,'(?s)\$requiredMesh=@\((?<items>.*?)\)\s*function')
 if(!$meshMatch.Success){throw 'Native QA required mesh list missing'}
