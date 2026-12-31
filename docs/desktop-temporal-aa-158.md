@@ -1,0 +1,13 @@
+# Desktop temporal anti-aliasing (1.58 candidate)
+
+- URP 17.6 source audit: TAA requires post-processing, initialized history, one sample, no overlay/stack, no dynamic resolution and motion-vector renderer. UniversalRenderer implements motion vectors. Our PC game renders one offscreen world RT then composites native overlay. **STP intentionally not enabled:** URP STP needs an image-scaling/upscaler path; our custom target size plus UI scaling is not that path.
+- Optional PC AA mode, persisted ID 5; former AUTO/OFF/FXAA/SMAA/MSAA IDs and AUTO defaults untouched. TAA only High/Ultra, desktop, >=4 GB reported VRAM, <=4.2 M render pixels, real created single-sample RT, base URP camera without stack or dynamic resolution, unit URP scale, supported motion vectors. 4K/SSAA, Android and insufficient hardware retain bounded SMAA/FXAA; Android menu skips TAA. AA methods never stack.
+- Native High TAA: 0.72 history blend, 0.75 jitter, -0.2 mip bias, 0.8 variance clamp and restrained 0.12 CAS sharpening. Grade detail sharpening bypassed while TAA is configured, avoiding two sharpeners.
+- Clear temporal history on RT changes, scene/presentation and large view/position/FOV/context/time discontinuities. After four distinct rendered frames with missing or stale history, reject temporal for current choice and apply spatial fallback next update. User can retry by changing AA mode. Restore previous camera TAA settings on destruction.
+- No new shader package, duplicate world targets or extra render cameras. URP owns history lifetime. Additional URP history/motion-vector pass is optional; no claim of free performance or temporal upscaling.
+
+## Verification
+- Full pure RulesTests pass including mobile/4K/VRAM/quality/renderer guards, cycle, no multisampling with temporal, fallback. Existing native smoke runs the new actual history test; no capture count changes.
+- Unity-reference C# compile pass (only existing FindObjectsByType deprecation warnings).
+- Diagnostic native run on RTX 2060 (5954 MB), Direct3D 11, Unity 6000.6.12f1, separate copy of the actual 1.57 portable player with rebuilt 1.58 Assembly-CSharp.dll; no changed game assets. Batch mode required explicit world render and 1-pixel GPU readback, not just WaitForEndOfFrame. Actual marker: EMBER TAA HISTORY PASS: actual native accumulation 1056 to 1059, 4 frames, reset, no MSAA, 4K/mobile fallback. Prior startup, menu, guide, options, clarity and subsequent Ultra/art/prologue/touch layouts also passed. Diagnostic deliberately stopped after targeted proof. Native temporal accumulation evidence, not a complete 1.58 release test, benchmark, visual comparison or physical Android-device test.
+- Full rebuilt Windows/Android and regular release smoke remain integration gates.

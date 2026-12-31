@@ -11,7 +11,7 @@ namespace EmberArena
     public sealed class RetroRenderer : MonoBehaviour
     {
         readonly MobileRenderGovernor governor=new MobileRenderGovernor();GameLoopManager game;RenderTexture target;float nextTargetRetry;Material sky;Camera world;GameObject canvasObject;RawImage output;AspectRatioFitter fit;int screenW,screenH;bool adaptive;
-        UniversalRenderPipelineAsset runtimeUrp; RenderPipelineAsset previousQualityPipeline; UniversalAdditionalCameraData urpCamera; bool previousUrpShadows,previousPostProcessing,previousUrpDithering,previousHdrOutput; AntialiasingMode previousAntialiasing;AntialiasingQuality previousAaQuality;LayerMask previousVolumeMask;
+        UniversalRenderPipelineAsset runtimeUrp; RenderPipelineAsset previousQualityPipeline; UniversalAdditionalCameraData urpCamera; bool previousUrpShadows,previousPostProcessing,previousUrpDithering,previousHdrOutput; AntialiasingMode previousAntialiasing;AntialiasingQuality previousAaQuality;TemporalAA.Settings previousTaaSettings;LayerMask previousVolumeMask;
         ScreenSpaceAmbientOcclusion cinematicAo;bool previousAo;Volume postVolume;VolumeProfile postProfile;Bloom postBloom;Tonemapping postTone;FilmGrain postGrain;
         bool previousStreaming;float previousStreamingBudget;
         ShadowQuality previousShadows;ShadowResolution previousShadowResolution;AnisotropicFiltering previousAnisotropic;
@@ -24,18 +24,21 @@ namespace EmberArena
         public bool HdrRequested{get;private set;}=true;
         public bool NativeResolution{get;private set;}
         int desktopResolution,aaChoice;
+        bool temporalPoseValid;Vector3 temporalPosition;Quaternion temporalRotation;float temporalFov,temporalClock;int temporalContext;int temporalResets;bool temporalRejected,temporalFallbackPending;int temporalMisses,lastTemporalFrame=-1;
+        public bool TemporalConfigured=>urpCamera&&urpCamera.antialiasing==AntialiasingMode.TemporalAntiAliasing;
         public int AaChoice=>aaChoice;
         public string AaName{
             get{
                 string active=target&&world&&world.allowMSAA&&target.antiAliasing>1?"MSAA "+target.antiAliasing+"x":
+                    TemporalConfigured?"TAA":
                     urpCamera&&urpCamera.antialiasing==AntialiasingMode.SubpixelMorphologicalAntiAliasing?"SMAA":
                     urpCamera&&urpCamera.antialiasing==AntialiasingMode.FastApproximateAntialiasing?"FXAA":"WYŁ.";
-                string requested=aaChoice==ClarityRules.Auto?"AUTO":aaChoice==ClarityRules.Off?"WYŁ.":aaChoice==ClarityRules.Fxaa?"FXAA":aaChoice==ClarityRules.Smaa?"SMAA":"MSAA";
+                string requested=aaChoice==ClarityRules.Auto?"AUTO":aaChoice==ClarityRules.Off?"WYŁ.":aaChoice==ClarityRules.Fxaa?"FXAA":aaChoice==ClarityRules.Smaa?"SMAA":aaChoice==ClarityRules.Taa?"TAA":"MSAA";
                 return aaChoice==ClarityRules.Off?active:active.StartsWith(requested)&&aaChoice!=ClarityRules.Auto?active:requested+" → "+active;
             }
         }
-        public void SetAa(int value){aaChoice=ClarityRules.Choice(value);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.aa",aaChoice);PlayerPrefs.Save();}Resize(Screen.width,Screen.height,adaptive);}
-        public void CycleAa()=>SetAa(ClarityRules.Next(aaChoice));
+        public void SetAa(int value){temporalRejected=temporalFallbackPending=false;temporalMisses=0;lastTemporalFrame=-1;aaChoice=ClarityRules.Choice(value);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.aa",aaChoice);PlayerPrefs.Save();}Resize(Screen.width,Screen.height,adaptive);}
+        public void CycleAa()=>SetAa(ClarityRules.Next(aaChoice,adaptive));
         public string HdrName=>HdrActive?"FP16 → SDR":!HdrRequested?"WYŁ. / SDR":!HdrSupported?"SDR / BRAK WSP.":Quality==0?"SDR / NISKA":"SDR / LIMIT";
         bool PremiumMobile=>ClarityRules.PremiumMobile(adaptive,SystemInfo.systemMemorySize,Quality);
         public bool DesktopUltra{get;private set;}
@@ -328,6 +331,7 @@ namespace EmberArena
         }
         void LateUpdate(){
             UpdateOptics();
+            TrackTemporalPose();
             SyncWeather();
             if(game&&(phantomShown||sanityTint>0)&&(!game.Playing||game.Player.ReduceMotion))ClearSanityEffects();
             if(!curtain||!world)return;
@@ -354,7 +358,7 @@ namespace EmberArena
         }
         public void SetDarkness(int preset){Darkness=AbyssLightRules.Preset(preset);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.darkness",Darkness);PlayerPrefs.Save();}ApplyAtmosphere();}
         public void SetNightContext(bool active){if(nightContext==active)return;nightContext=active;ApplyAtmosphere();}
-        public void RefreshPresentation(){ApplyAtmosphere();}
+        public void RefreshPresentation(){ApplyAtmosphere();InvalidateTemporalHistory();}
         void ApplyAtmosphere(bool staticLights=true){
             int mode=ActiveDarkness;bool open=IsOpen,sunken=IsSunken,library=IsLibrary;
             float ambient=library?(mode==0?.86f:mode==1?.56f:.29f):sunken?(mode==0?.90f:mode==1?.62f:.30f):open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
@@ -440,7 +444,7 @@ namespace EmberArena
         }
         public void Setup(Camera camera)
         {
-            world=camera;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();aaChoice=game.SmokeMode?ClarityRules.Auto:ClarityRules.Choice(PlayerPrefs.GetInt("emberarena.aa",ClarityRules.Auto));weatherFx=new AbyssWeatherEffects();Darkness=game.SmokeMode?1:AbyssLightRules.Preset(PlayerPrefs.GetInt("emberarena.darkness",1));var lights=GetComponentsInChildren<Light>(true);var list=new System.Collections.Generic.List<Light>();foreach(var l in lights)if(l.transform.parent==transform)list.Add(l);arenaLights=list.ToArray();arenaIntensities=new float[arenaLights.Length];for(int i=0;i<arenaLights.Length;i++)arenaIntensities[i]=arenaLights[i].intensity;
+            world=camera;RenderPipelineManager.endCameraRendering+=CheckTemporalFrame;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();aaChoice=game.SmokeMode?ClarityRules.Auto:ClarityRules.Choice(PlayerPrefs.GetInt("emberarena.aa",ClarityRules.Auto));weatherFx=new AbyssWeatherEffects();Darkness=game.SmokeMode?1:AbyssLightRules.Preset(PlayerPrefs.GetInt("emberarena.darkness",1));var lights=GetComponentsInChildren<Light>(true);var list=new System.Collections.Generic.List<Light>();foreach(var l in lights)if(l.transform.parent==transform)list.Add(l);arenaLights=list.ToArray();arenaIntensities=new float[arenaLights.Length];for(int i=0;i<arenaLights.Length;i++)arenaIntensities[i]=arenaLights[i].intensity;
             previousContactAtmosphere=Shader.GetGlobalVector(ContactAtmosphereId);
             previousShadows=QualitySettings.shadows;previousShadowDistance=QualitySettings.shadowDistance;
             previousShadowResolution=QualitySettings.shadowResolution;previousShadowCascades=QualitySettings.shadowCascades;
@@ -510,7 +514,7 @@ namespace EmberArena
                 previousQualityPipeline=QualitySettings.renderPipeline;
                 runtimeUrp=Instantiate(source);runtimeUrp.name="Ember runtime graphics budget";runtimeUrp.hideFlags=HideFlags.DontSave;
                 urpCamera=world.GetUniversalAdditionalCameraData();previousUrpShadows=urpCamera.renderShadows;
-                previousPostProcessing=urpCamera.renderPostProcessing;previousAntialiasing=urpCamera.antialiasing;previousAaQuality=urpCamera.antialiasingQuality;previousUrpDithering=urpCamera.dithering;previousHdrOutput=urpCamera.allowHDROutput;previousVolumeMask=urpCamera.volumeLayerMask;
+                previousPostProcessing=urpCamera.renderPostProcessing;previousAntialiasing=urpCamera.antialiasing;previousAaQuality=urpCamera.antialiasingQuality;previousTaaSettings=urpCamera.taaSettings;previousUrpDithering=urpCamera.dithering;previousHdrOutput=urpCamera.allowHDROutput;previousVolumeMask=urpCamera.volumeLayerMask;
                 foreach(var rendererData in runtimeUrp.rendererDataList)if(rendererData)foreach(var feature in rendererData.rendererFeatures)if(feature is ScreenSpaceAmbientOcclusion ao){cinematicAo=ao;previousAo=ao.isActive;break;}
                 QualitySettings.renderPipeline=runtimeUrp;
                 var volumeObject=new GameObject("Ember cinematic volume");volumeObject.transform.SetParent(transform,false);volumeObject.layer=0;
@@ -526,15 +530,49 @@ namespace EmberArena
             foreach(var light in arenaLights)if(light&&light.shadows!=LightShadows.None){light.shadows=Quality>=2&&!adaptive?LightShadows.Soft:LightShadows.Hard;if(light.type==LightType.Directional)light.GetUniversalAdditionalLightData().softShadowQuality=DesktopUltra&&!adaptive?SoftShadowQuality.High:SoftShadowQuality.Medium;}
             ApplyPostEffects(adaptive);
         }
+        // URP 17.6 TAA works with one non-MSAA base camera targeting our
+        // off-screen RT. STP is intentionally not requested: the UI output
+        // already scales that target and has no separate temporal upscale path.
+        bool TemporalReady(bool forMobile){
+            bool ready=!temporalRejected&&world&&target&&target.IsCreated()&&target.antiAliasing==1&&!world.allowDynamicResolution&&
+                urpCamera&&urpCamera.renderType==CameraRenderType.Base&&urpCamera.cameraStack.Count==0&&
+                urpCamera.scriptableRenderer is UniversalRenderer&&runtimeUrp&&Mathf.Approximately(runtimeUrp.renderScale,1f)&&SystemInfo.supportsMotionVectors;
+            return ClarityRules.TemporalEligible(Quality,forMobile,Width,Height,SystemInfo.graphicsMemorySize,ready);
+        }
+        void CheckTemporalFrame(ScriptableRenderContext context,Camera rendered){
+            if(rendered!=world||!TemporalConfigured||lastTemporalFrame==Time.frameCount)return;lastTemporalFrame=Time.frameCount;
+            if(TemporalHistoryVersion()>=Time.frameCount-1){temporalMisses=0;return;}
+            if(++temporalMisses<4)return;temporalRejected=temporalFallbackPending=true;
+            Debug.LogWarning("EMBER TAA: active camera failed to produce temporal history, falling back to spatial AA");
+        }
+        public void InvalidateTemporalHistory(){
+            temporalPoseValid=false;
+            if(TemporalConfigured&&!urpCamera.resetHistory){urpCamera.resetHistory=true;temporalResets++;}
+        }
+        void TrackTemporalPose(){
+            if(!TemporalConfigured||!world||!game){temporalPoseValid=false;return;}
+            var tr=world.transform;var p=tr.position;var q=tr.rotation;float fov=world.fieldOfView,clock=game.GameTime;
+            int context=(game.MainMenu?1:0)|(game.Paused?2:0)|((game.Prologue&&game.Prologue.Active)?4:0)|(game.Playing?8:0);
+            if(temporalPoseValid&&((p-temporalPosition).sqrMagnitude>4f||Quaternion.Angle(q,temporalRotation)>42f||Mathf.Abs(fov-temporalFov)>7f||context!=temporalContext||clock<temporalClock-.05f))
+                InvalidateTemporalHistory();
+            temporalPoseValid=true;temporalPosition=p;temporalRotation=q;temporalFov=fov;temporalClock=clock;temporalContext=context;
+        }
         void ApplyPostEffects(bool forMobile){
             if(!urpCamera||!postBloom||!postTone||!postGrain)return;
             bool enabled=Quality>0;
             bool aoEnabled=DesktopRenderRules.RichSurface(DesktopUltra,forMobile,cinematicAo&&SystemInfo.graphicsShaderLevel>=35);if(cinematicAo&&cinematicAo.isActive!=aoEnabled)cinematicAo.SetActive(aoEnabled);
             urpCamera.renderPostProcessing=enabled;
             // Post AA only when the actual render target is not multisampled.
-            int postAa=ClarityRules.PostMode(aaChoice,Quality,forMobile,Width,Height,target?target.antiAliasing:1,true);
-            urpCamera.antialiasing=postAa==ClarityRules.Smaa?AntialiasingMode.SubpixelMorphologicalAntiAliasing:postAa==ClarityRules.Fxaa?AntialiasingMode.FastApproximateAntialiasing:AntialiasingMode.None;
+            bool wasTemporal=TemporalConfigured;
+            int postAa=ClarityRules.PostMode(aaChoice,Quality,forMobile,Width,Height,target?target.antiAliasing:1,true,aaChoice==ClarityRules.Taa&&TemporalReady(forMobile));
+            urpCamera.antialiasing=postAa==ClarityRules.Taa?AntialiasingMode.TemporalAntiAliasing:postAa==ClarityRules.Smaa?AntialiasingMode.SubpixelMorphologicalAntiAliasing:postAa==ClarityRules.Fxaa?AntialiasingMode.FastApproximateAntialiasing:AntialiasingMode.None;
             urpCamera.antialiasingQuality=!forMobile&&Quality>=2?AntialiasingQuality.High:AntialiasingQuality.Medium;
+            if(TemporalConfigured){
+                ref var settings=ref urpCamera.taaSettings;
+                settings.quality=TemporalAAQuality.High;settings.baseBlendFactor=.72f;settings.jitterScale=.75f;
+                settings.mipBias=-.2f;settings.varianceClampScale=.8f;settings.contrastAdaptiveSharpening=.12f;
+                if(!wasTemporal)InvalidateTemporalHistory();
+            }else if(wasTemporal)temporalPoseValid=false;
             urpCamera.allowHDROutput=false; // Internal HDR tonemapping, not HDR10 display output.
             if(runtimeUrp){
                 runtimeUrp.supportsHDR=world&&world.allowHDR;
@@ -595,7 +633,7 @@ namespace EmberArena
             bool urpPost=urpCamera&&urpCamera.renderPostProcessing&&postBloom;
             float bloom=!urpPost&&!forMobile&&Quality==2?.15f:0f;
             gradeMaterial.SetFloat(GradeStrengthId,strength);
-            float detail=SurfaceClarityRules.DetailStrength(Quality,forMobile,urpPost,Width,Height,screenW,screenH);
+            float detail=TemporalConfigured?0:SurfaceClarityRules.DetailStrength(Quality,forMobile,urpPost,Width,Height,screenW,screenH);
             gradeMaterial.SetFloat(DetailStrengthId,detail);
             if(detail>0)gradeMaterial.EnableKeyword("EMBER_SURFACE_DETAIL");else gradeMaterial.DisableKeyword("EMBER_SURFACE_DETAIL");
             gradeMaterial.SetFloat(VignetteStrengthId,vignette);
@@ -642,8 +680,8 @@ namespace EmberArena
             fit.aspectRatio=(float)target.width/target.height;
             world.allowHDR=target.format==RenderTextureFormat.ARGBHalf;world.allowMSAA=target.antiAliasing>1;
             output.material=gradeMaterial?gradeMaterial:null;
-            ApplyPostEffects(adapt);if(gradeMaterial)ApplyColorGrade(adapt);
             world.targetTexture=target;output.texture=target;output.enabled=true;
+            ApplyPostEffects(adapt);InvalidateTemporalHistory();if(gradeMaterial)ApplyColorGrade(adapt);
         }
         readonly MobileThermalPolicy thermal=new MobileThermalPolicy();float nextThermalPoll;int thermalStatus=-1;bool thermalUnavailable;
         void PollAndroidThermal(){
@@ -658,6 +696,7 @@ namespace EmberArena
 #endif
         }
         void Update(){
+            if(temporalFallbackPending){temporalFallbackPending=false;ApplyPostEffects(adaptive);ApplyColorGrade(adaptive);}
 #if UNITY_STANDALONE_WIN
             if(!adaptive&&(Screen.width!=screenW||Screen.height!=screenH||((!target||!target.IsCreated())&&Time.unscaledTime>=nextTargetRetry)))Resize(Screen.width,Screen.height,false);
 #endif
@@ -696,6 +735,49 @@ namespace EmberArena
             SetAa(oldAa);SetHdr(oldHdr);SetDesktopResolution(oldMode);SetQuality(old);
             if(pass)Debug.Log("EMBER CLARITY PASS: actual 1440p auto, selectable AA, single-pass fallback at 4K, FP16 internal precision with SDR output");
             return pass;
+        }
+        // Native evidence: the accumulation version must actually advance on
+        // successive rendered frames, not just the camera preference changing.
+        bool TemporalHistoryAllocated(){
+            var handle=urpCamera?urpCamera.history.GetHistoryForRead<TaaHistory>()?.GetAccumulationTexture():null;
+            return handle!=null&&handle.rt&&handle.rt.IsCreated();
+        }
+        int TemporalHistoryVersion(){
+            if(!urpCamera)return -1;
+            var history=urpCamera.history.GetHistoryForRead<TaaHistory>();
+            var handle=history?.GetAccumulationTexture();
+            return handle!=null&&handle.rt&&handle.rt.IsCreated()&&handle.rt.width==Width&&handle.rt.height==Height?history.GetAccumulationVersion():-1;
+        }
+        void SampleTemporalPixel(Texture2D probe){var previous=RenderTexture.active;try{RenderTexture.active=target;probe.ReadPixels(new Rect(Width/2,Height/2,1,1),0,0,false);}finally{RenderTexture.active=previous;}}
+        public System.Collections.IEnumerator VerifySmokeTemporal(System.Action<bool> done){
+            if(!game.SmokeMode||adaptive){done(!TemporalConfigured);yield break;}
+            int old=QualityChoice,oldMode=DesktopResolutionMode,oldAa=aaChoice;bool oldHdr=HdrRequested;
+            SetQuality(2);SetHdr(true);SetDesktopResolution(1);SetAa(ClarityRules.Taa);Resize(1920,1080,false);
+            bool eligible=TemporalReady(false),pass=target&&target.antiAliasing==1;
+            int first=-1,last=-1,frames=0;
+            if(eligible){
+                pass&=TemporalConfigured&&world.targetTexture==target&&output.texture==target&&!world.allowMSAA&&urpCamera.renderPostProcessing&&urpCamera.taaSettings.quality==TemporalAAQuality.High&&Mathf.Abs(gradeMaterial.GetFloat(DetailStrengthId))<.001f;
+                var probe=new Texture2D(1,1,target.format==RenderTextureFormat.ARGBHalf?TextureFormat.RGBAHalf:TextureFormat.RGBA32,false,true);
+                for(int i=0;i<5;i++){
+                    world.Render();SampleTemporalPixel(probe);yield return new WaitForEndOfFrame();int version=TemporalHistoryVersion();
+                    if(version>=0&&version>last){if(first<0)first=version;last=version;frames++;}
+                }
+                pass&=frames>=3&&last>first;
+                // A manual reset represents a scene cut; rendered history must resume.
+                TrackTemporalPose();var pose=world.transform.rotation;int resets=temporalResets;
+                world.transform.rotation=Quaternion.Euler(0,90,0)*pose;TrackTemporalPose();world.transform.rotation=pose;
+                pass&=urpCamera.resetHistory&&temporalResets>resets;
+                world.Render();SampleTemporalPixel(probe);yield return new WaitForEndOfFrame();world.Render();SampleTemporalPixel(probe);yield return new WaitForEndOfFrame();
+                pass&=TemporalHistoryVersion()>last;
+                SetDesktopResolution(4);Resize(1920,1080,false);pass&=!TemporalConfigured&&urpCamera.antialiasing==AntialiasingMode.FastApproximateAntialiasing;
+                SetAa(ClarityRules.Fxaa);world.Render();yield return new WaitForEndOfFrame();world.Render();yield return new WaitForEndOfFrame();pass&=!TemporalHistoryAllocated();Destroy(probe);
+                SetAa(ClarityRules.Taa);
+                SetDesktopResolution(1);Resize(1920,1080,true);pass&=!TemporalConfigured&&target.antiAliasing==1;
+            }else pass&=!TemporalConfigured;
+            SetAa(oldAa);SetHdr(oldHdr);SetDesktopResolution(oldMode);SetQuality(old);Resize(Screen.width,Screen.height,adaptive);
+            if(!pass)Debug.LogError("EMBER TAA DIAG: eligible="+eligible+" frames="+frames+" first="+first+" last="+last);
+            if(pass)Debug.Log(eligible?"EMBER TAA HISTORY PASS: actual native accumulation "+first+" to "+last+", "+frames+" frames, reset, no MSAA, 4K/mobile fallback":"EMBER TAA FALLBACK PASS: device/pipeline does not meet PC temporal budget");
+            done(pass);
         }
         public bool VerifySmokeAspect(){int q=Quality;bool native=NativeResolution;NativeResolution=false;Quality=1;Resize(2400,1080,true);bool pass=Mathf.Abs(Width-1800)<=2&&Height==810;Debug.Log("EMBER aspect landscape "+Width+"x"+Height);Resize(1080,2400,true);pass&=Mathf.Abs(Width-364)<=2&&Height==810;Debug.Log("EMBER aspect portrait "+Width+"x"+Height);Quality=q;NativeResolution=native;Resize(Screen.width,Screen.height,adaptive);return pass;}
         public bool VerifySmokeColorGrade(){
@@ -756,6 +838,7 @@ namespace EmberArena
         }
         public bool VerifyArt(){bool ready=sky&&sky.shader.isSupported&&target&&target.IsCreated();if(!game.SmokeMode||adaptive)return ready&&Width>=1280&&Height>=720;int old=DesktopResolutionMode;SetDesktopResolution(0);Resize(1280,720,false);bool pass=ready&&target&&target.IsCreated()&&Width==1280&&Height==720;Debug.Log("EMBER ART TARGET: "+Width+"x"+Height+" shader="+(sky&&sky.shader.isSupported)+" actual screen="+Screen.width+"x"+Screen.height);SetDesktopResolution(old);return pass;}public static void Stretch(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
         void OnDestroy(){
+            RenderPipelineManager.endCameraRendering-=CheckTemporalFrame;
             weatherFx?.Dispose();
             if(phantomMaterial)Destroy(phantomMaterial);if(inkMaterial)Destroy(inkMaterial);
             if(curtain)Destroy(curtain.gameObject);
@@ -769,7 +852,7 @@ namespace EmberArena
             if(canvasObject)Destroy(canvasObject);
             if(cinematicAo)cinematicAo.SetActive(previousAo);
             if(runtimeUrp){
-                if(urpCamera){urpCamera.renderShadows=previousUrpShadows;urpCamera.renderPostProcessing=previousPostProcessing;urpCamera.antialiasing=previousAntialiasing;urpCamera.antialiasingQuality=previousAaQuality;urpCamera.dithering=previousUrpDithering;urpCamera.allowHDROutput=previousHdrOutput;urpCamera.volumeLayerMask=previousVolumeMask;}
+                if(urpCamera){urpCamera.renderShadows=previousUrpShadows;urpCamera.renderPostProcessing=previousPostProcessing;urpCamera.antialiasing=previousAntialiasing;urpCamera.antialiasingQuality=previousAaQuality;urpCamera.taaSettings=previousTaaSettings;urpCamera.dithering=previousUrpDithering;urpCamera.allowHDROutput=previousHdrOutput;urpCamera.volumeLayerMask=previousVolumeMask;}
                 if(QualitySettings.renderPipeline==runtimeUrp)QualitySettings.renderPipeline=previousQualityPipeline;
                 Destroy(runtimeUrp);
             }
