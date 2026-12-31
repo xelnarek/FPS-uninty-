@@ -1619,6 +1619,20 @@ namespace EmberArena
         }
     }
 
+    // Polish count agreement for compact HUD counters (1 / 2-4 / all other values).
+    public static class PolishCountRules
+    {
+        public static string Format(int count,string singular,string few,string many)
+        {
+            long magnitude=count<0?-(long)count:count;
+            long lastTwo=magnitude%100;
+            int last=(int)(magnitude%10);
+            string noun=magnitude==1?singular:
+                last>=2&&last<=4&&!(lastTwo>=12&&lastTwo<=14)?few:many;
+            return count.ToString(System.Globalization.CultureInfo.InvariantCulture)+" "+noun;
+        }
+    }
+
     // Rectangles in safe-area UI units, measured from its lower left.
     public readonly struct CaptionBox
     {

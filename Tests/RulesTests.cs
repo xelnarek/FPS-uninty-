@@ -46,6 +46,38 @@ static class RulesTests
         Check(MobileAssistRules.AutoShot(true,false,false,1,7,9)&&!MobileAssistRules.AutoShot(false,false,false,1,7,9)&&
             !MobileAssistRules.AutoShot(true,false,true,1,7,9)&&!MobileAssistRules.AutoShot(true,true,false,1,7,9)&&
             !MobileAssistRules.AutoShot(true,false,false,.97f,8,9)&&!MobileAssistRules.AutoShot(true,false,false,1,10,9),"auto fire priority and visibility");
+        Check(PolishCountRules.Format(0,"cel","cele","celów")=="0 celów"&&
+            PolishCountRules.Format(1,"cel","cele","celów")=="1 cel"&&
+            PolishCountRules.Format(2,"cel","cele","celów")=="2 cele"&&
+            PolishCountRules.Format(4,"cel","cele","celów")=="4 cele"&&
+            PolishCountRules.Format(5,"cel","cele","celów")=="5 celów"&&
+            PolishCountRules.Format(12,"cel","cele","celów")=="12 celów"&&
+            PolishCountRules.Format(14,"cel","cele","celów")=="14 celów"&&
+            PolishCountRules.Format(22,"cel","cele","celów")=="22 cele"&&
+            PolishCountRules.Format(25,"cel","cele","celów")=="25 celów"&&
+            PolishCountRules.Format(int.MinValue,"cel","cele","celów")=="-2147483648 celów",
+            "Polish HUD count agreement, teens and integer bounds");
+        var mapEdge=TacticalMapRules.Project(24,0);
+        var mapDiagonal=TacticalMapRules.Project(24,24);
+        Check(mapEdge.X==1&&mapEdge.Y==0&&Math.Abs(mapDiagonal.X*mapDiagonal.X+mapDiagonal.Y*mapDiagonal.Y-1)<.0001f,
+            "tactical map normalized projection");
+        var mapSafe=TacticalMapRules.Project(24,24,0);
+        Check(mapSafe.X==0&&mapSafe.Y==0&&
+            !TacticalMapRules.Visible(1,9,true,false,0)&&
+            !TacticalMapRules.Visible(1,-1,true,false)&&
+            TacticalMapRules.Visible(81,9,true,false)&&
+            !TacticalMapRules.Visible(81.01f,9,true,false)&&
+            !TacticalMapRules.Visible(1,float.NaN,true,false)&&
+            !TacticalMapRules.Visible(1,9,false,false)&&
+            !TacticalMapRules.Visible(1,9,true,true),
+            "tactical map rejects invalid radius, fog, frustum and occlusion");
+        var noObstacles=new CaptionBox[0];
+        Check(TacticalMapRules.TryPlacePreferred(960,540,noObstacles,out var mapBox)&&
+            TacticalMapRules.Clear(mapBox,960,540,noObstacles),
+            "tactical map finds a safe HUD slot");
+        var fullyBlocked=new[]{new CaptionBox(0,0,960,540)};
+        Check(!TacticalMapRules.TryPlacePreferred(960,540,fullyBlocked,out _),
+            "tactical map hides rather than covering a fully reserved screen");
         var style=new RunRewards();style.Begin();
         Check(style.CounterBonus(0,1)==0&&style.CounterBonus(1,1)==4&&style.CounterBonus(1,1)==0&&style.CounterBonus(2,0)==0,"one earned counter per dodge");
         Check(style.DiscoveryBonus(3,1)==22&&style.DiscoveryBonus(3,1)==0&&style.DiscoveryBonus(7,3)==16,"new recipes only");

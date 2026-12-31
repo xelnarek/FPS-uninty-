@@ -10,12 +10,12 @@ namespace EmberArena
         public readonly struct Point {public readonly float X,Y;public Point(float x,float y){X=x;Y=y;}}
         static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         public static Point Project(float x,float z,float radius=Radius){
-            if(!Finite(x)||!Finite(z))return new Point(0,0);
+            if(!Finite(x)||!Finite(z)||!Finite(radius)||radius<=0)return new Point(0,0);
             double norm=Math.Sqrt((double)x*x+(double)z*z);double scale=norm>radius?1d/norm:1d/radius;
             return new Point((float)(x*scale),(float)(z*scale));
         }
         public static bool Visible(float distanceSquared,float sight,bool inView,bool blocked,float radius=Radius){
-            if(!inView||blocked||!Finite(sight)||!Finite(distanceSquared)||sight<=0||distanceSquared<0)return false;
+            if(!inView||blocked||!Finite(sight)||!Finite(radius)||radius<=0||!Finite(distanceSquared)||sight<=0||distanceSquared<0)return false;
             sight=Math.Min(radius,sight);return distanceSquared<=sight*sight;
         }
         // Captions and fixed touch controls have priority. Search only at layout

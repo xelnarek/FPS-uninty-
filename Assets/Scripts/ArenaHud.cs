@@ -1919,7 +1919,10 @@ namespace EmberArena
                 if(lastStageKey==campaignKey)return;lastStageKey=campaignKey;
                 string goals=campaign.Phase==CampaignPhase.BossReady?"POKONAJ "+ArenaCodex.Name(campaign.Mission.Boss.Value).ToUpperInvariant():
                     campaign.Phase==CampaignPhase.Complete?"MISJA UKOŃCZONA":campaign.Phase==CampaignPhase.Failed?"MISJA NIEUKOŃCZONA":
-                    campaign.SecondsLeft+" s / wrogowie "+campaign.KillsLeft+(campaign.GemsLeft>0?" / klejnoty "+campaign.GemsLeft:"")+(campaign.EvadesLeft>0?" / uniki "+campaign.EvadesLeft:"")+(campaign.BellsLeft>0?" / Dzwon "+campaign.BellsLeft:"");
+                    campaign.SecondsLeft+" s / "+PolishCountRules.Format(campaign.KillsLeft,"wróg","wrogowie","wrogów")+
+                    (campaign.GemsLeft>0?" / "+PolishCountRules.Format(campaign.GemsLeft,"klejnot","klejnoty","klejnotów"):"")+
+                    (campaign.EvadesLeft>0?" / "+PolishCountRules.Format(campaign.EvadesLeft,"unik","uniki","uników"):"")+
+                    (campaign.BellsLeft>0?" / "+PolishCountRules.Format(campaign.BellsLeft,"dzwon","dzwony","dzwonów"):"");
                 stageText.text="AKT "+campaign.Mission.Act+"/3 • MISJA "+(campaign.Mission.Index+1)+"/9\n"+goals;
                 stageText.color=campaign.Phase==CampaignPhase.Complete?Gold:campaign.Phase==CampaignPhase.BossReady?Ice:ivory;return;
             }
@@ -1929,7 +1932,7 @@ namespace EmberArena
                 if(lastStageKey==expeditionKey)return;lastStageKey=expeditionKey;
                 string scene=expedition.Scene==0?"KATEDRA":expedition.Scene==2?"ZATOPIONE MIASTO":"OTCHŁAŃ";
                 stageText.text=expedition.Phase==ExpeditionPhase.Portal?(expedition.FinalAct?"WEJDŹ W TURKUSOWE WYJŚCIE\nPielgrzymka ukończona":"WYBIERZ PORTAL\nTURKUS: +20 PŻ / +10 PD\nZŁOTO: +40 PD / +15% ciosy"):
-                    expedition.Phase==ExpeditionPhase.Complete?"PIELGRZYMKA UKOŃCZONA":"AKT "+expedition.Act+"/3 / "+scene+"\n"+(expedition.Phase==ExpeditionPhase.Boss?"POKONAJ BOSSA":"Przetrwaj "+expedition.SecondsLeft+" s / pokonaj "+expedition.KillsLeft)+(expedition.Risky?"\nRYZYKO +15% OBRAŻEŃ":"");
+                    expedition.Phase==ExpeditionPhase.Complete?"PIELGRZYMKA UKOŃCZONA":"AKT "+expedition.Act+"/3 / "+scene+"\n"+(expedition.Phase==ExpeditionPhase.Boss?"POKONAJ BOSSA":"Przetrwaj "+expedition.SecondsLeft+" s / pokonaj "+PolishCountRules.Format(expedition.KillsLeft,"wroga","wrogów","wrogów"))+(expedition.Risky?"\nRYZYKO +15% OBRAŻEŃ":"");
                 stageText.color=expedition.Phase==ExpeditionPhase.Portal?Ice:expedition.Risky?Gold:ivory;return;
             }
             var ritual=game.Bell.Rules;
@@ -1955,7 +1958,7 @@ namespace EmberArena
             if(lastStageKey==key)return;lastStageKey=key;
             string objective=game.RunMode==RunOptions.Rush?(stage<5?"Pokonaj bossa "+stage+"/4":"Rytuał bez końca"):stage==1?"Przetrwaj "+seconds+" s":stage==2?"Pokonaj Strażnika":stage==3?"Pokonaj Wyrocznię":stage==4?"Przetrwaj "+seconds+" s":"Próba bez końca";
             stageText.text=cleared?"ETAP ZALICZONY\n+20 PD • +20 PŻ":"ETAP "+stage+"/5\n"+objective;
-            string seal=sealCleared?"PIECZĘĆ "+cp.Completed+"/6  +"+cp.Reward+" PD":cp.Final?"6/6 • PIECZĘCIE ZDOBYTE":game.RunMode==RunOptions.Rush?"PIECZĘĆ "+(cp.Completed+1)+"/6  • Boss "+cpBoss:"PIECZĘĆ "+(cp.Completed+1)+"/6  • "+(cpTime>0?cpTime+"s ":"")+(cpKills>0?cpKills+" celów ":"")+(cpBoss>0?cpBoss+" boss":"");
+            string seal=sealCleared?"PIECZĘĆ "+cp.Completed+"/6  +"+cp.Reward+" PD":cp.Final?"6/6 • PIECZĘCIE ZDOBYTE":game.RunMode==RunOptions.Rush?"PIECZĘĆ "+(cp.Completed+1)+"/6  • "+PolishCountRules.Format(cpBoss,"boss","bossów","bossów"):"PIECZĘĆ "+(cp.Completed+1)+"/6  • "+(cpTime>0?cpTime+"s ":"")+(cpKills>0?PolishCountRules.Format(cpKills,"cel","cele","celów")+" ":"")+(cpBoss>0?PolishCountRules.Format(cpBoss,"boss","bossów","bossów"):"");
             if(contractWon)seal="WYZWANIE ZALICZONE  +"+lastContractReward+" PD";
             else if(showContract&&!sealCleared)seal="WYZWANIE: "+contracts.Description(game.Score.Kills,game.Rules.Gems,game.Dash.PerfectEvades);
             bool loreNew=newLore&&lastLore>=0&&Time.unscaledTime<loreUntil;
