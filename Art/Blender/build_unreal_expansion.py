@@ -538,48 +538,57 @@ def build_asset(name, family, builder):
 
 def add_gallery_scene(objects):
     floor_mat = bpy.data.materials.new("PreviewOnly_Black")
-    floor_mat.diffuse_color = (.018, .024, .034, 1)
+    floor_mat.diffuse_color = (.055, .068, .086, 1)
     floor_mat.use_nodes = True
-    floor_mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (.018, .024, .034, 1)
-    bpy.ops.mesh.primitive_plane_add(size=38, location=(0, 0, -.42))
+    floor_mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (.055, .068, .086, 1)
+    bpy.ops.mesh.primitive_plane_add(size=46, location=(0, 0, -.42))
     plane = bpy.context.object
     plane.name = "Preview only - not exported"
     plane.data.materials.append(floor_mat)
-    # A two-row gallery keeps every authored item visible in the source .blend.
+    # A three-row gallery keeps every authored item visible in the source .blend.
     for index, obj in enumerate(objects):
         col = index % 6
         row = index // 6
-        obj.location = ((col - 2.5) * 5.6, (row - .5) * 6.3, 0)
+        obj.location = ((col - 2.5) * 5.3, (row - 1.0) * 6.0, 0)
         obj["GalleryIndex"] = index
     def aim(light, target):
         light.rotation_euler = (Vector(target) - light.location).to_track_quat("-Z", "Y").to_euler()
     data = bpy.data.lights.new("Cool studio key", "AREA")
-    data.energy = 2600
+    data.energy = 4600
     data.shape = "DISK"
-    data.size = 18
+    data.size = 16
     key = bpy.data.objects.new("Cool studio key", data)
     bpy.context.collection.objects.link(key)
     key.location = (0, -13, 20)
     aim(key, (0, 0, 1))
     data = bpy.data.lights.new("Warm rim", "AREA")
-    data.energy = 1800
+    data.energy = 2900
     data.color = (1.0, .34, .12)
-    data.size = 12
+    data.size = 14
     rim = bpy.data.objects.new("Warm rim", data)
     bpy.context.collection.objects.link(rim)
     rim.location = (13, 7, 11)
     aim(rim, (0, 0, 1))
+    data = bpy.data.lights.new("Soft frontal fill", "AREA")
+    data.energy = 3200
+    data.color = (.52, .66, 1.0)
+    data.shape = "DISK"
+    data.size = 22
+    fill = bpy.data.objects.new("Soft frontal fill", data)
+    bpy.context.collection.objects.link(fill)
+    fill.location = (-15, 1, 16)
+    aim(fill, (0, 1.5, 1.0))
     cam_data = bpy.data.cameras.new("Expansion gallery camera")
     cam = bpy.data.objects.new("Expansion gallery camera", cam_data)
     bpy.context.collection.objects.link(cam)
-    cam.location = (21, -32, 24)
-    aim(cam, (0, 0, 1))
+    cam.location = (19, -29, 22)
+    aim(cam, (0, 1.5, 1.1))
     cam_data.type = "ORTHO"
-    cam_data.ortho_scale = 42
+    cam_data.ortho_scale = 38
     bpy.context.scene.camera = cam
     world = bpy.data.worlds.new("Ember Expansion Preview") if not bpy.data.worlds else bpy.data.worlds[0]
     bpy.context.scene.world = world
-    world.color = (.025, .030, .044)
+    world.color = (.12, .15, .20)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -588,6 +597,8 @@ def add_gallery_scene(objects):
     scene.render.resolution_y = 840
     scene.render.resolution_percentage = 100
     scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = .35
+    scene.view_settings.gamma = 1.0
     scene.render.filepath = str(ART / "UnrealExpansionPreview.png")
     if not OPT.no_render:
         bpy.ops.render.render(write_still=True)
