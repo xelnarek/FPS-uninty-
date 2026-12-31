@@ -6,9 +6,12 @@
 #include "GameFramework/HUD.h"
 #include "EmberFlow.h"
 #include "EmberVideoModes.h"
+#include "EmberAdaptiveScale.h"
 #include "EmberRun.h"
 #include "EmberPressure.h"
 #include "EmberEnemyRules.h"
+#include "EmberViewMotion.h"
+#include "EmberWeather.h"
 #include "EmberArena.generated.h"
 
 class AEmberWraith;
@@ -17,6 +20,8 @@ class UPointLightComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UInstancedStaticMeshComponent;
+class UExponentialHeightFogComponent;
+class USceneComponent;
 class UCapsuleComponent;
 class UBoxComponent;
 class USphereComponent;
@@ -104,6 +109,11 @@ private:
     static constexpr int32 SparkCount=48;
     FEmberSpark Particles[SparkCount];
     int32 SparkIndex=0;
+    EmberViewMotion::Motion ViewMotion;
+    FRotator ViewLastLook=FRotator::ZeroRotator;
+    bool bViewLookReady=false;
+    void ApplyViewModelPose();
+    void TickViewModel(float Dt);
     float Kickback=0,BaseFov=95.f;
     void Burst(const FVector& Point,const FVector& Normal,int32 Count,float Speed,bool bDeath=false);
     void TickSparks(float Dt);
@@ -144,7 +154,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MarkInk;
     EmberEnemyRules::AttackClock Attack;
     int32 KindId=0, LastMarkStyle=-1;
-    float Stride=0.f,Side=1.f,Detour=0.f;
+    float Stride=0.f,Side=1.f,Detour=0.f,MotionBlend=0.f;
     float Durability=3.f, HitFlash=0.f, DeathLeft=0.f;
     bool bDying=false;
     FVector RestLocation=FVector::ZeroVector, RestScale=FVector::OneVector;
@@ -177,6 +187,7 @@ public:
     const EmberFlow::SessionBest& GetBest()const{return Best;}
     bool ReserveAttack(bool Ranged){return Director.Reserve(Age,Ranged);}
     bool CanPlay()const{return Flow.CanSimulate();}
+    FString WeatherNotice()const;
     bool IsNativeSmoke()const{return bNativeSmoke;}
     void MenuNavigate(int32 Direction);
     void MenuConfirm();
@@ -203,6 +214,13 @@ private:
     bool bVideoDraft=false;
     float VideoPriorScale=100.f;
     bool bSuperSampleRequested=false,bOwnScreenPercentage=false;
+    bool bAutoRenderScaleRequested=false,bAutoScaleBlocked=false;
+    EmberAdaptive::Controller AutoRenderScale;
+    double AutoScalePrevious=0,AutoScaleWarmUntil=0;
+    bool AutoScaleSupported()const;
+    bool ApplyAdaptiveScale(int32 Percent);
+    void UpdateAdaptiveRenderScale();
+    bool VerifyAdaptiveScaleRuntime();
     void ApplyUserRenderScale();
     void CycleRenderScale();
     float ActualRenderScale()const;
@@ -228,6 +246,18 @@ private:
     float HorizonClock=0,NextAshUpdate=0;
     void BuildHorizon();
     void UpdateHorizon(float Dt);
+    // Weather is a presentation-only pooled layer, independent from combat RNG.
+    EmberWeather::State Weather;
+    uint32 WeatherSessionSeed=0,WeatherRunSerial=0;
+    float WeatherClock=0,NextWeatherUpdate=0,WeatherFogBase=0,WeatherFloorBase=0;
+    UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> WeatherFog;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> WeatherPool;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WeatherInk;
+    void BuildWeather(USceneComponent* Parent);
+    void ResetWeather();
+    void UpdateWeather(float Dt);
+    void ApplyWeatherVisual(EmberWeather::Snapshot State);
+    bool VerifyWeatherRuntime();
     void SpawnWraith();
     void BuildBenchmark(AEmberRunner* Runner);
     void SampleBenchmark();

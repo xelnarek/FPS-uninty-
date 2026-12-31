@@ -21,6 +21,22 @@ namespace EmberEnemyRules {
             HorizontalSq>=0&&Radius>0&&Height>=0&&HorizontalSq<=Radius*Radius&&std::abs(DeltaZ)<=Height;
     }
     inline float SafeDt(float Dt){return std::isfinite(Dt)&&Dt>0?(Dt<.10f?Dt:.10f):0.f;}
+    // Exponential response keeps enemy facing smooth and frame-rate independent.
+    constexpr float TurnRate(int Id){
+        switch(Id){
+        case 1:return 12.f;
+        case 2:return 4.5f;
+        case 3:return 5.5f;
+        case 4:return 8.f;
+        default:return 7.f;
+        }
+    }
+    inline float TurnAlpha(float Dt,float Rate){
+        const float D=SafeDt(Dt);
+        if(D<=0||!std::isfinite(Rate)||Rate<=0)return 0.f;
+        return 1.f-std::exp(-Rate*D);
+    }
+    inline float MotionAlpha(float Dt){return TurnAlpha(Dt,10.f);}
     enum class Phase { Pursuit,Tell,Strike,Recovery };
     enum class Transition { None,Released,Recovered };
     // One phase transition per tick. Large frames deliberately slow the ritual
@@ -31,6 +47,9 @@ namespace EmberEnemyRules {
         bool Spent=false;
         void Reset(){State=Phase::Pursuit;Left=0;Spent=false;}
         bool Begin(const Spec& S){if(State!=Phase::Pursuit)return false;State=Phase::Tell;Left=S.Windup;Spent=false;return true;}
+        // Consume only the part of this frame actually left in the committed strike.
+        // Evaluate BEFORE advancing the clock. Tell/recovery cannot move the rush.
+        float StrikeStep(float Dt)const{const float D=SafeDt(Dt);return State==Phase::Strike&&Left>0?(Left<D?Left:D):0.f;}
         Transition Advance(float Dt,const Spec& S){
             const float D=SafeDt(Dt);
             if(State==Phase::Pursuit||D<=0)return Transition::None;

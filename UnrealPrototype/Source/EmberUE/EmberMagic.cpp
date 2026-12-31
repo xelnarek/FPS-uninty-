@@ -43,6 +43,7 @@ void AEmberRunner::SetupMagic()
         AddInstanceComponent(Part);
         Part->SetupAttachment(Local?Relic.Get():GetRootComponent());
         if(!Local)Part->SetAbsolute(true,true,true);
+        else Part->FirstPersonPrimitiveType=EFirstPersonPrimitiveType::FirstPerson;
         Part->SetMobility(EComponentMobility::Movable);
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Part->SetCanEverAffectNavigation(false);
@@ -138,9 +139,7 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
     Form=Next;
     const bool Bow=IsJoanna()&&Crossbow;
     Relic->SetStaticMesh(Bow?Crossbow.Get():Weapons[Slot].Get());
-    Relic->SetRelativeScale3D(FVector(Bow?.52f:Slot==1?.17f:.12f));
-    Core->SetRelativeLocation(Bow?FVector(28,0,8):FVector::ZeroVector);
-    Core->SetRelativeScale3D(FVector(Bow?.1f:.63f));
+    ApplyViewModelPose();
     if(Flames[Slot])Core->SetMaterial(0,Flames[Slot]);
     const FLinearColor Colors[]={FLinearColor(1,.24f,.06f),FLinearColor(.05f,.52f,1),FLinearColor(.74f,.1f,1)};
     PulseGlow->SetLightColor(Colors[Slot]);
@@ -149,7 +148,7 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
 void AEmberRunner::SwitchFocus()
 {
     if(!CanRun())return;
-    Equip(EmberRun::Focus((int32(Form)+1)%3));
+    Equip(EmberRun::Focus((int32(Form)+1)%3));ViewMotion.Swap();
     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Select"),nullptr,.48f);
 }
 
@@ -197,8 +196,9 @@ void AEmberRunner::Pulse()
     NextPulse=Mode->Age+Trial.Interval()*Spec.Delay;
     GlowUntil=Mode->Age+.09f;
     Kickback=EmberRun::Recoil(Form);
+    ViewMotion.Cast(Kickback);
     PulseGlow->SetIntensity(800.f*Kickback);
-    Burst(Relic->GetComponentLocation(),Eyes->GetForwardVector(),Form==EmberRun::Focus::Star?9:5,285.f);
+    Burst(Relic->Bounds.Origin,Eyes->GetForwardVector(),Form==EmberRun::Focus::Star?9:5,285.f);
     const TCHAR* Casts[]={TEXT("Cast"),TEXT("Pierce"),TEXT("Scatter")};
     Mode->Cue(FName(Casts[int32(Form)]),nullptr,.48f);
     // The local view's control rotation is current even before the camera
@@ -217,7 +217,7 @@ void AEmberRunner::Pulse()
         Bolt.Power=Trial.Power()*Spec.Damage;Bolt.Range=3700.f;Bolt.Form=Form;
         auto* Part=BoltMeshes[I].Get();
         if(Flames[int32(Form)])Part->SetMaterial(0,Flames[int32(Form)]);
-        Part->SetWorldLocationAndRotation(Relic->GetComponentLocation(),Bolt.Direction.Rotation());
+        Part->SetWorldLocationAndRotation(Relic->Bounds.Origin,Bolt.Direction.Rotation());
         const auto Style=EmberMagicVisual::Style(int32(Form));
         Part->SetWorldScale3D(FVector(Style.HeadLength/100.f,Style.HeadWidth/100.f,Style.HeadWidth/100.f));
         auto* Trail=TrailMeshes[I].Get();

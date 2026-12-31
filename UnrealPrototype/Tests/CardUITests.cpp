@@ -1,0 +1,44 @@
+#include "../Source/EmberUE/EmberCardUI.h"
+#include <cassert>
+#include <cstdio>
+constexpr bool Layout(){
+    using namespace EmberFlow;
+    for(Screen Page:{Screen::Calling,Screen::Draft,Screen::Talents,Screen::Main,Screen::Paused,Screen::Results,Screen::Settings,Screen::VideoConfirm}){
+        for(int I=0;I<MenuCount(Page);++I){
+            const auto B=MenuRect(Page,I);
+            if(!B.Inside(960,540))return false;
+            if((Page==Screen::Calling||Page==Screen::Draft||Page==Screen::Talents)&&!EmberCardUI::SectionsFit(B))return false;
+            for(int J=I+1;J<MenuCount(Page);++J)if(B.Overlap(MenuRect(Page,J)))return false;
+            for(auto D:{Viewport(1280,720),Viewport(1920,1080),Viewport(2560,1080),Viewport(800,600)}){
+                if(Hit(Page,D,D.X(B.X+B.W/2),D.Y(B.Y+B.H/2))!=I)return false;
+            }
+        }
+    }
+    return true;
+}
+static_assert(Layout());
+static_assert(EmberCardUI::HudFraction()<.20f);
+int main(){
+    using namespace EmberRun;
+    using namespace EmberCardUI;
+    assert(CallingPreview(0).MaxHP()==125);
+    assert(CallingPreview(1).MaxHP()==80&&CallingPreview(1).Power()>1.39f);
+    assert(CallingPreview(2).MaxHP()==100&&CallingPreview(2).Cooldown()<2.f&&CallingPreview(2).Leech()==1.5f);
+    assert(CallingPreview(3).MaxHP()==95);
+    for(int I=0;I<GiftCount;++I){
+        Trial T;T.Choosing=true;T.Choices[1]=Gift(I);T.Dread=80;T.Ranks[I]=2;
+        const auto Preview=GiftPreview(T,1);
+        assert(T.Ranks[I]==2&&T.Choosing&&T.Dread==80);
+        assert(Preview.Ranks[I]==3&&!Preview.Choosing);
+        switch(Gift(I)){
+            case Gift::Blood:assert(Preview.Leech()==T.Leech()+1);break;
+            case Gift::Haste:assert(Preview.Interval()<T.Interval());break;
+            case Gift::Ward:assert(Preview.MaxHP()==T.MaxHP()+18);break;
+            case Gift::Talon:assert(Preview.Power()>T.Power());break;
+            case Gift::Step:assert(Preview.Cooldown()<T.Cooldown());break;
+            case Gift::Sanity:assert(Preview.Dread==0);break;
+            default:assert(false);
+        }
+    }
+    std::printf("Card/HUD layout and 4 classes + 6 gift previews PASS; estimated max HUD reservation %.2f%%\n",HudFraction()*100);
+}

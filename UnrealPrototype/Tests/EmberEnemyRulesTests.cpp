@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 int main(){
  using namespace EmberEnemyRules;
  static_assert(VariantCount==5 && int(Kind::Knight)==0 && int(Kind::Maw)==1 && int(Kind::Oracle)==2 && int(Kind::BellPriest)==3 && int(Kind::Shatterling)==4);
@@ -12,6 +13,24 @@ int main(){
  assert(Within(100.f*100.f,115.f,100.f,115.f));
  assert(!Within(10001.f,0.f,100.f,115.f));
  assert(!Within(1.f,115.001f,100.f,115.f));
+ assert(TurnRate(0)>0&&TurnRate(1)>TurnRate(2)&&TurnRate(4)>TurnRate(3));
+ assert(TurnAlpha(0.f,7.f)==0.f&&TurnAlpha(NAN,7.f)==0.f);
+ assert(TurnAlpha(.016f,7.f)>0.f&&TurnAlpha(.016f,7.f)<1.f);
+ assert(TurnAlpha(.05f,7.f)>TurnAlpha(.016f,7.f));
+ assert(TurnAlpha(.016f,12.f)>TurnAlpha(.016f,7.f));
+ assert(TurnAlpha(.016f,NAN)==0.f&&TurnAlpha(.016f,0.f)==0.f);
+ // The committed rush has exactly StrikeTime seconds of movement, even on a hitch.
+ for(float frame:{.0166667f,.0333333f,.05f,.10f,.5f}){
+   AttackClock c;assert(c.Begin(maw));float distance=0;int impacts=0;
+   for(int i=0;i<500&&c.State!=Phase::Pursuit;i++){
+     const float travel=c.StrikeStep(frame);distance+=maw.RushSpeed*travel;
+     if(travel>0&&c.ConsumeImpact())++impacts;
+     c.Advance(frame,maw);
+   }
+   assert(c.State==Phase::Pursuit&&std::abs(distance-maw.StrikeTime*maw.RushSpeed)<.01f&&impacts==1);
+ }
+ assert(MotionAlpha(.1f)>MotionAlpha(.05f));
+ assert(std::abs((1.f-MotionAlpha(.05f))*(1.f-MotionAlpha(.05f))-(1.f-MotionAlpha(.1f)))<.00001f);
  assert(!Within(NAN,0.f,100.f,115.f) && !Within(-1.f,0.f,100.f,115.f));
  AttackClock clock; assert(clock.State==Phase::Pursuit && clock.Begin(maw));
  assert(!clock.Begin(maw)&&clock.Advance(NAN,maw)==Transition::None&&clock.Advance(-1.f,maw)==Transition::None);

@@ -46,11 +46,13 @@ void AEmberArenaMode::BuildHorizon()
         Ash->SetMaterial(0,AshInk);
     }
     for(int32 I=0;I<128;++I)Ash->AddInstance(FTransform::Identity);
+    BuildWeather(Root);
     UpdateHorizon(0);
 }
 
 void AEmberArenaMode::UpdateHorizon(float Dt)
 {
+    UpdateWeather(Dt);
     if(!Ash)return;
     HorizonClock+=Dt;
     if(HorizonClock<NextAshUpdate)return;
