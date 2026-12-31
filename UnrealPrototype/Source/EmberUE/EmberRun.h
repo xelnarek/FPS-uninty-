@@ -10,7 +10,13 @@ constexpr Spell Weapon(Focus Form){
         Form==Focus::Lance?Spell{1,10500,2.25f,2.1f,6.f}:Spell{1,6400,1.f,1.f,5.f};
 }
 constexpr float Recoil(Focus F){return F==Focus::Lance?1.65f:F==Focus::Star?1.23f:.72f;}
-constexpr float Push(Focus F){return F==Focus::Lance?76.f:F==Focus::Star?16.f:35.f;}
+constexpr float Push(Focus F){return F==Focus::Lance?88.f:F==Focus::Star?28.f:58.f;}
+struct ImpactProfile { int Sparks,Blood,Stains; float Speed,Knockback,FlashScale,FlashDuration; };
+constexpr ImpactProfile CombatFeedback(Focus F){
+    return F==Focus::Lance?ImpactProfile{20,24,4,820.f,88.f,1.05f,.15f}:
+        F==Focus::Star?ImpactProfile{11,12,2,520.f,28.f,.68f,.13f}:
+        ImpactProfile{16,20,3,600.f,58.f,.88f,.18f};
+}
 constexpr float Splash(float Distance,bool Direct){
     return Direct||Distance<0||Distance>=220?0.f:.65f*(1.f-Distance/220.f);
 }
