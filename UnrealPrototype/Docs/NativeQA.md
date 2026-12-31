@@ -9,6 +9,20 @@ Leave the editor and workers running. From this revision, `node Tools/check-logs
 Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (74 bindings including all Blender expansion albedo, normal and ORM maps). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
 
 ## Commands (explicit execution required)
+### One-command Windows orchestration
+
+For a portable source checkout plus the validated Blender/Unreal expansion ZIP, extract the ZIP at the repository root and run from the project checkout:
+
+    pwsh -NoProfile -File UnrealPrototype\Tools\Run-EmberAbyssNativeQA.ps1 -EngineRoot "D:\unreal eng\UE_5.9" -RunId first-win64
+
+The orchestrator runs Preflight, staged Export, Build, full Editor Import, native Smoke and Benchmark in order. It stops after automated native checks and creates `Saved/EmberQA/first-win64/manual-qa-template.json` with matching source, asset and import digests; every manual flag is deliberately false.
+
+Copy that template to `manual-qa.json`, open the native project/game, perform the checklist below, and set a flag to true only after personally verifying that item. Then Package and VerifyPackage run in sequence:
+
+    pwsh -NoProfile -File UnrealPrototype\Tools\Run-EmberAbyssNativeQA.ps1 -FromStage Package -EngineRoot "D:\unreal eng\UE_5.9" -RunId first-win64 -ManualQaPath "D:\unreal eng\FPS-uninty-\UnrealPrototype\Saved\EmberQA\first-win64\manual-qa.json"
+
+After successful verification the executable is at `UnrealPrototype\Saved\EmberQA\first-win64\Package\Windows\EmberUE.exe`. No package or EXE is reported as ready before the native build, import, smoke, benchmark, manual gate and packaged-runtime smoke have passed. To resume a failed stage, use `-FromStage` for the first stage without evidence; choose a fresh RunId only when any earlier evidence or outputs must be regenerated.
+
 
 Use one RunId, e.g. first-win64. Without -Execute every invocation only prints the plan.
 If you have the full original Unity asset checkout, pass -UnityRoot with that root. If using the portable source+GeneratedImport ZIP, use -UseStagedAssets; the staged validator verifies every binary mesh and texture against the checked-in manifest, including ORM decoding, geometry and the two included authored enemy source snapshots. It does not claim another comparison to unavailable raw Unity masks.
