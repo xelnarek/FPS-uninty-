@@ -184,6 +184,7 @@ void AEmberRunner::ResetRunState(){
     Kluska->SetWorldLocationAndRotation(FVector(175,-110,1),FRotator::ZeroRotator);
     LastThreat=-1;LastDamage=DamageBearing=0.f;
     Health=Trial.MaxHP();HitMarker=CriticalMarker=DamageFlash=Kickback=0;
+    CameraRecoilPitch=CameraRecoilYaw=0.f;
     TickSparks(1.f);
     ResetBloodFX();
     for(auto& Bolt:Bolts)Bolt=FEmberBolt{};
@@ -210,6 +211,15 @@ void AEmberRunner::Tick(float Dt)
     TickSparks(Dt);
     TickBlood(Dt);
     Kickback*=FMath::Exp(-16.f*Dt);
+    if(auto* Controller=GetController()){
+        const float Recovery=1.f-FMath::Exp(-8.f*Dt);
+        const float PitchStep=CameraRecoilPitch*Recovery;
+        const float YawStep=CameraRecoilYaw*Recovery;
+        if(PitchStep>.0001f||FMath::Abs(YawStep)>.0001f)
+            Controller->SetControlRotation(Controller->GetControlRotation()-FRotator(PitchStep,YawStep,0.f));
+        CameraRecoilPitch=FMath::Max(0.f,CameraRecoilPitch-PitchStep);
+        CameraRecoilYaw-=YawStep;
+    }
     Eyes->SetFieldOfView(BaseFov+1.25f*Kickback);
     DamageFlash=FMath::Max(0.f,DamageFlash-Dt);
     Eyes->PostProcessSettings.VignetteIntensity=.24f+Trial.Dread*.0028f;
