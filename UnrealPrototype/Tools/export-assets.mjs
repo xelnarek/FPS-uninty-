@@ -124,10 +124,13 @@ const expansionMap={
  SM_AbyssBrazier:['AbyssBrazier.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.24,.58],
  SM_AbyssReliquary:['AbyssReliquary.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.28,.52],
  SM_AbyssRubble:['AbyssRubble.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.12,.78],
- SM_AbyssTerrace:['AbyssTerrace.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.18,.68]
+ SM_AbyssTerrace:['AbyssTerrace.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.18,.68],
+ SM_OrbBolt:['OrbBolt.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38],
+ SM_LanceBolt:['LanceBolt.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38],
+ SM_StarBolt:['StarBolt.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38]
 };
 const generatedExpansion=new Map((expansionManifest.assets||[]).map(x=>[x.name,x]));
-if(generatedExpansion.size!==Object.keys(expansionMap).length)throw Error('Blender manifest does not contain exactly 12 expansion models');
+if(generatedExpansion.size!==Object.keys(expansionMap).length)throw Error('Blender manifest does not contain exactly 15 expansion models');
 const expansionSpecs=[];
 for(const [name,parts] of Object.entries(expansionMap)){
  const [binary,albedo,normal,packed,metal,rough]=parts;

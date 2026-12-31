@@ -81,7 +81,7 @@ function Show-Plan {
     Write-Host "EMBER SOURCE QA PLAN (no actions): project=$project; engine=$EngineRoot; Unity source=$UnityRoot"
     Write-Host "1. Preflight: UE 5.9 and UBT Win64 SDK valid (10.0.26100.0 preferred). No SDK installation."
     Write-Host "2. Export: Node exporter, verifier, ORM fixtures. 3. Build: EmberUEEditor Win64 Development."
-    Write-Host "4. Import: UnrealEditor-Cmd -ExecutePythonScript=...\import_ember.py (full-editor import); validate all 27 assets + saved map."
+    Write-Host "4. Import: UnrealEditor-Cmd -ExecutePythonScript=...\import_ember.py (full-editor import); validate all 31 assets + saved map."
     Write-Host "5. Smoke: uncooked -game -EmberSmoke, actual simulation/menu checks. 6. Benchmark: -EmberBenchmark=22 and 48."
     Write-Host "7. Manual QA checklist + matching source digest, then UAT BuildCookRun Development Win64 package."
     Write-Host "8. VerifyPackage: run the actual portable EXE and require every art/audio/combat marker. 9. Zip: requires matching verified package digest."

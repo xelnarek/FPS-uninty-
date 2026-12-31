@@ -166,6 +166,11 @@ void AEmberRunner::Pulse()
         Bolt.Direction=Aim.RotateAngleAxis(EmberRun::Spread(Shot++,Spec.Count),Up);
         Bolt.Power=Trial.Power()*Spec.Damage;Bolt.Range=3700.f;Bolt.Form=Form;
         auto* Part=BoltMeshes[I].Get();
+        const TCHAR* ProjectileNames[]={TEXT("SM_OrbBolt"),TEXT("SM_LanceBolt"),TEXT("SM_StarBolt")};
+        const FString ProjectilePath=FString::Printf(TEXT("/Game/Ember/Meshes/%s.%s"),
+            ProjectileNames[int32(Form)],ProjectileNames[int32(Form)]);
+        if(auto* Projectile=LoadObject<UStaticMesh>(nullptr,*ProjectilePath))Part->SetStaticMesh(Projectile);
+        else Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
         if(Flames[int32(Form)])Part->SetMaterial(0,Flames[int32(Form)]);
         Part->SetWorldLocationAndRotation(Relic->GetComponentLocation(),Bolt.Direction.Rotation());
         Part->SetWorldScale3D(FVector(.22f,.065f,.065f));
@@ -193,6 +198,12 @@ void AEmberRunner::TickBolts(float Dt)
         const auto Spec=EmberRun::Weapon(Bolt.Form);
         const float Travel=FMath::Min(Bolt.Range,Spec.Speed*Trial.BoltSpeed()*Dt);
         const FVector End=Bolt.Position+Bolt.Direction*Travel;
+        Bolt.TrailClock+=Dt;
+        if(Bolt.TrailClock>=.10f){
+            Bolt.TrailClock=FMath::Fmod(Bolt.TrailClock,.10f);
+            Burst(Bolt.Position+Bolt.Direction*(Travel*.60f),-Bolt.Direction,1,
+                Orb?95.f:Lance?155.f:125.f);
+        }
         FCollisionQueryParams Params(SCENE_QUERY_STAT(EmberBolt),false,this);
         if(Bolt.Pierced.IsValid())Params.AddIgnoredActor(Bolt.Pierced.Get());
         // A lance sweeps the rest of the same frame after its first target.

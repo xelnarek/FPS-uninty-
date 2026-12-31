@@ -403,6 +403,35 @@ def build_terrace():
     cylinder("Terrace central seal", (0, -.25, 2.04), .62, .12, 12)
     torus("Terrace seal ring", (0, -.25, 2.12), .72, .045)
 
+def build_orb_bolt():
+    sphere("Orb bolt incandescent core", (0, 0, 0), (.42, .42, .42), 20, 12)
+    for rot in ((0, 0, 0), (math.pi / 2, 0, 0), (0, math.pi / 2, 0)):
+        torus("Orb bolt containment ring", (0, 0, 0), .58, .055, rot)
+    for i in range(6):
+        a = i * math.tau / 6
+        cone("Orb bolt crystal barb", (.62 * math.cos(a), .62 * math.sin(a), .0),
+             .12, .012, .36, 8, (0, .22 * math.sin(a), -a))
+    cylinder("Orb bolt aft socket", (0, 0, -.54), .22, .28, 10)
+
+def build_lance_bolt():
+    cylinder("Lance bolt spine", (0, 0, 0), .105, 1.48, 12)
+    cone("Lance bolt piercing head", (0, 0, .92), .28, .012, .74, 10)
+    cone("Lance bolt tail", (0, 0, -.86), .16, .025, .32, 8)
+    for side in (-1, 1):
+        cube("Lance bolt stabilizer", (side * .19, 0, -.46),
+             (.38, .08, .28), .025, (0, side * .25, side * .08))
+    torus("Lance bolt collar", (0, 0, .48), .16, .035)
+
+def build_star_bolt():
+    sphere("Star bolt heart", (0, 0, 0), (.30, .30, .30), 18, 10)
+    torus("Star bolt halo", (0, 0, 0), .48, .045, (math.pi / 2, 0, 0))
+    for i in range(8):
+        a = i * math.tau / 8
+        cone("Star bolt point", (.55 * math.cos(a), .55 * math.sin(a), 0),
+             .16, .008, .48, 8, (0, .18 * math.sin(a), -a))
+    cone("Star bolt forward needle", (0, 0, .62), .18, 0, .62, 9)
+    cylinder("Star bolt rear cap", (0, 0, -.47), .18, .24, 9)
+
 def set_uv_and_export(obj, name, material_key):
     mesh = obj.data
     mesh.update()
@@ -492,7 +521,7 @@ def build_asset(name, family, builder):
             x, y, z = vertex.co
             vertex.co = Vector((-y, x, z))
     # Hand-held lance/crossbow shafts point forward along +X in the FPS view.
-    elif name in ("SM_DarkCrossbowForge", "SM_LanceFocusMk2"):
+    elif name in ("SM_DarkCrossbowForge", "SM_LanceFocusMk2", "SM_OrbBolt", "SM_LanceBolt", "SM_StarBolt"):
         for vertex in obj.data.vertices:
             x, y, z = vertex.co
             vertex.co = Vector((z, x, y))
@@ -578,6 +607,9 @@ def main():
     objects.append(build_asset("SM_AbyssReliquary", "stone", build_reliquary))
     objects.append(build_asset("SM_AbyssRubble", "stone", build_rubble))
     objects.append(build_asset("SM_AbyssTerrace", "stone", build_terrace))
+    objects.append(build_asset("SM_OrbBolt", "relic", build_orb_bolt))
+    objects.append(build_asset("SM_LanceBolt", "relic", build_lance_bolt))
+    objects.append(build_asset("SM_StarBolt", "relic", build_star_bolt))
     add_gallery_scene(objects)
     manifest = {
         "schema": "ember.unreal-expansion.v1",

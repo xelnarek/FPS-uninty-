@@ -61,9 +61,10 @@ QA still required before shipping.
 ## Unreal Engine 5.9 expansion (Blender 4.3.2)
 
 The separate UE branch also contains an original Blender-authored expansion. The
-script creates two new enemies (Cinder Golem and Ash Wisp), four revised relic /
-crossbow meshes, and six arena props (cardinal cathedral gate, obelisk, brazier,
-reliquary, clustered rubble and four climbable terrace instances). Each family has 1024px albedo, tangent normal,
+script creates 15 original models: two new enemies (Cinder Golem and Ash Wisp), four
+revised relic/crossbow meshes, three dedicated projectile meshes, and six arena props
+(cardinal cathedral gate, obelisk, brazier, reliquary, clustered rubble and a climbable
+terrace model placed four times). Each family has 1024px albedo, tangent normal,
 and linear packed ORM source maps. Meshes are joined per asset, UV-unwrapped and
 exported as RCW1 geometry with a SHA-256 manifest.
 
@@ -82,7 +83,7 @@ is the editable authoring source; UnrealExpansionPreview.png is a Blender
 studio render, not an in-game screenshot.
 
 The expansion grows the circular play surface from 36m to 52m radius (about
-2.1x area), adds four raised gothic overlooks with six-step approaches and simple invisible collision boxes, and moves the safe movement limit to 50.5m, and relocates its inlays,
+2.1x area), adds four raised gothic overlooks with six-step approaches and simple invisible collision boxes, moves the safe movement limit to 50.5m, and relocates its inlays,
 foundation, outer arches, columns, spawn ring and practical lights to match.
 The outer rubble ring stays inside the movement boundary; the large colonnade
 remains outside it. Native Unreal editor/package and real-time performance

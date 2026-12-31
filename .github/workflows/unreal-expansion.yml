@@ -44,12 +44,12 @@ jobs:
             --output "$RUNNER_TEMP/blender-4.3.2.tar.xz"
           tar -xf "$RUNNER_TEMP/blender-4.3.2.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/blender-4.3.2-linux-x64" >> "$GITHUB_PATH"
-      - name: Author and save the 12 Blender models and PBR textures
+      - name: Author and save the 15 Blender models and PBR textures
         run: |
           blender --version
           blender -b -t 4 --python-exit-code 1 \
             --python Art/Blender/build_unreal_expansion.py -- --root "$GITHUB_WORKSPACE" --resolution 1024
-      - name: Export the 28-model Unreal glTF staging set
+      - name: Export the 31-model Unreal glTF staging set
         run: node UnrealPrototype/Tools/export-assets.mjs .
       - name: Verify geometry, source hashes, UVs, winding and raw PBR channels
         run: node UnrealPrototype/Tools/validate-assets.mjs .

@@ -31,7 +31,7 @@ class UAudioComponent;
 struct FEmberBolt
 {
     FVector Position=FVector::ZeroVector,Direction=FVector::ForwardVector;
-    float Range=0, Flash=0, Power=0;
+    float Range=0, Flash=0, Power=0, TrailClock=0;
     EmberRun::Focus Form=EmberRun::Focus::Orb;
     TWeakObjectPtr<AActor> Pierced;
 };
