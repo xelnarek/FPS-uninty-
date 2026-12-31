@@ -238,7 +238,7 @@ namespace EmberArena
             chains.Finish(root.transform, assets, "Suspended chain reliquaries", iron);
             bronze.Finish(root.transform, assets, "Chased bronze banner trim", agedBronze);
             cores.Finish(root.transform, assets, "Reliquary ember cores", assets.Amber);
-            rubble.Finish(root.transform, assets, "Broken ashlar floor fragments", assets.Stone);
+            var ossified=Resources.Load<Material>("OssifiedStoneAnchor");rubble.Finish(root.transform, assets, "Broken ashlar floor fragments", ossified?ossified:assets.Stone);
             fractures.Finish(root.transform, assets, "Fine floor fractures", assets.Obsidian);
         }
 

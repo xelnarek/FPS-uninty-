@@ -163,7 +163,7 @@ namespace EmberArena
         protected virtual float HP=>1f;
         public void Spawn(Vector3 p,EliteAffix mutation=EliteAffix.None)
         {
-            Mutation=EliteRules.Valid(Kind,mutation);
+            Mutation=EliteRules.Valid(Kind,mutation);if(MainRenderer){MainRenderer.SetPropertyBlock(null);block.Clear();}tintActive=false;
             if(contact){contact.enabled=false;contactOpacity=-1;}
             transform.SetPositionAndRotation(p,Quaternion.identity);
             Travel=Vector3.zero;brand=chill=stagger=bellMark=0;Active=true;Enraged=false;gameObject.SetActive(true);Age=0;deflectAt=0;Telegraph=EliteRules.Warning(Mutation);Flash=0;Health=HP*EliteRules.Health(Mutation);
@@ -178,9 +178,17 @@ namespace EmberArena
             // A stable body does not need a material property upload every frame.
             brand=Mathf.Max(0,brand-dt);chill=Mathf.Max(0,chill-dt);stagger=Mathf.Max(0,stagger-dt);bellMark=Mathf.Max(0,bellMark-dt);
             bool animateTint=Telegraph>0||Flash>0||Enraged||brand>0||chill>0||stagger>0||bellMark>0;
-            if(MainRenderer&&(animateTint||tintActive)){MainRenderer.GetPropertyBlock(block);block.SetColor(Emission,Telegraph>0?new Color(1.7f,.06f,.025f)*(1.1f+.35f*Mathf.Sin(Age*25)):Flash>0?new Color(.92f,.40f,.13f):
-                bellMark>0?new Color(1.25f,.76f,.16f):stagger>0?new Color(.6f,.2f,1):brand>0?new Color(1.55f,.39f,.025f)*(1+.3f*Mathf.Sin(Age*21)):
-                chill>0?new Color(.03f,.67f,.33f):Enraged?new Color(1.45f,.13f,.04f)*(1+.18f*Mathf.Sin(Age*9)):MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black);MainRenderer.SetPropertyBlock(block);}
+            // Emission is an additive cue, never a white material replacement.
+            // An unmarked body has no property block; the normal Lit material
+            // remains batchable and preserves the Blender-painted surface.
+            if(MainRenderer&&animateTint){
+                var original=MainRenderer.sharedMaterial.HasProperty(Emission)?MainRenderer.sharedMaterial.GetColor(Emission):Color.black;
+                float wave=Game.Player.ReduceMotion?0:Mathf.Sin(Age*9)*.04f;
+                Color cue=Telegraph>0?new Color(.25f+wave,.035f,.015f):Flash>0?new Color(.32f,.11f,.045f):
+                    bellMark>0?new Color(.30f,.16f,.035f):stagger>0?new Color(.10f,.04f,.25f):brand>0?new Color(.30f+wave,.08f,.015f):
+                    chill>0?new Color(.015f,.22f,.095f):new Color(.28f+wave,.045f,.017f);
+                block.Clear();block.SetColor(Emission,original+cue);MainRenderer.SetPropertyBlock(block);
+            }else if(MainRenderer&&tintActive){MainRenderer.SetPropertyBlock(null);block.Clear();}
             tintActive=animateTint;
             if(eliteMark&&Mutation!=EliteAffix.None&&!Game.Player.ReduceMotion)eliteMark.transform.localRotation=Quaternion.Euler(0,Age*55f,0);
             if(Telegraph>0){float radius=(BossTitle==null?1.05f:2.1f)*(.45f+.55f*Telegraph/EliteRules.Warning(Mutation));warning.transform.localScale=new Vector3(radius,1,radius);return;}
@@ -259,6 +267,6 @@ namespace EmberArena
             Vector3 dir=target-transform.position;if(dir.sqrMagnitude>.0001f)transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(dir),Mathf.Clamp01(speed*dt));
         }
         public void StopLoop(){if(Loop)Loop.Stop();}
-        public virtual void Despawn(){Active=false;Mutation=EliteAffix.None;if(eliteMark)eliteMark.SetActive(false);PoolIndex=-1;if(Loop)Loop.Stop();gameObject.SetActive(false);}
+        public virtual void Despawn(){if(MainRenderer){MainRenderer.SetPropertyBlock(null);block.Clear();}tintActive=false;Active=false;Mutation=EliteAffix.None;if(eliteMark)eliteMark.SetActive(false);PoolIndex=-1;if(Loop)Loop.Stop();gameObject.SetActive(false);}
     }
 }

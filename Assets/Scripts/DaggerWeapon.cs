@@ -262,8 +262,8 @@ namespace EmberArena
             Color color=lastLevel==1?new Color(1,.17f,.07f):lastLevel==2?new Color(1,.54f,.08f):lastLevel==3?new Color(.65f,.2f,1):new Color(.23f,.95f,1);
             if(Mode==FocusMode.Lance)color=new Color(.18f,.72f,1f);else if(Mode==FocusMode.Scythe)color=new Color(.25f,1f,.42f);else if(Mode==FocusMode.EmberStar)color=new Color(1f,.75f,.08f);else if(Mode==FocusMode.StormOrb)color=new Color(.76f,.40f,1f);
             if(lastEvolved)color=Color.Lerp(color,new Color(1f,.88f,.46f),.42f);
-            ArenaMaterialPipeline.SetBaseColor(handMaterial,color*.65f);if(handMaterial.HasProperty("_EmissionColor"))handMaterial.SetColor("_EmissionColor",color*VisualDepthRules.FocusEmission(lastLevel,lastEvolved));
-            handLight.color=color;handLight.intensity=.95f+lastLevel*.27f;handLight.range=5+lastLevel;
+            ArenaMaterialPipeline.SetBaseColor(handMaterial,color*.38f);if(handMaterial.HasProperty("_EmissionColor"))handMaterial.SetColor("_EmissionColor",color*VisualDepthRules.FocusEmission(lastLevel,lastEvolved));
+            handLight.color=color;handLight.intensity=.74f+lastLevel*.18f;handLight.range=5+lastLevel;
             int index=ArtIndex(Mode);
             for(int i=0;i<forms.Length;i++)forms[i].gameObject.SetActive(i==index);
             rankRing.gameObject.SetActive(lastLevel>=2||lastEvolved);float seal=.105f+lastLevel*.009f+(lastEvolved?.032f:0);rankRing.localScale=new Vector3(seal,.033f,seal);
@@ -311,7 +311,7 @@ namespace EmberArena
             spinners[art].localScale=Vector3.one*(1+action*.06f*motion);
             if(art==0)for(int i=0;i<talons.Length;i++)talons[i].localRotation=Quaternion.Euler(-action*24*motion,0,(i-1)*(12+action*24*motion));
             float flash=player.ReduceMotion?0:Mathf.Clamp01(castPulse/.19f);
-            int darkness=game.Renderer.ActiveDarkness;handLight.intensity=.95f+lastLevel*.27f+flash*flash*1.25f+AbyssLightRules.Lantern(darkness,flash,player.ReduceMotion);handLight.range=5+lastLevel+(darkness>0?4f:0);handLight.renderMode=darkness>0?LightRenderMode.ForcePixel:LightRenderMode.Auto;
+            int darkness=game.Renderer.ActiveDarkness;handLight.intensity=.74f+lastLevel*.18f+flash*flash*.72f+AbyssLightRules.Lantern(darkness,flash,player.ReduceMotion);handLight.range=5+lastLevel+(darkness>0?4f:0);handLight.renderMode=darkness>0?LightRenderMode.ForcePixel:LightRenderMode.Auto;
             castPulse=Mathf.Max(0,castPulse-dt);if(castRing.activeSelf!=(castPulse>0))castRing.SetActive(castPulse>0);if(castRing.activeSelf){float outwards=1-castPulse/.19f;float size=.10f+outwards*.22f;castRing.transform.localScale=new Vector3(size,.16f,Mode==FocusMode.Lance?size*.72f:size);castRing.transform.localPosition=new Vector3(0,.085f,.25f+outwards*.22f);}
             if(castRing.activeSelf){
                 float t=castPulse/.19f;
