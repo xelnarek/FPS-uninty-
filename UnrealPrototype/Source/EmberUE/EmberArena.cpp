@@ -780,6 +780,10 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
         if(!Runner->KluskaRoot||Runner->KluskaParts.Num()<48||Runner->KluskaLegRoots.Num()!=4||
             Runner->KluskaKneeRoots.Num()!=4||Runner->KluskaEars.Num()!=2||Runner->KluskaEyes.Num()!=2)
             return Fail(TEXT("Kluska articulated rig"));
+        if(!Runner->WeaponViewRoot||Runner->WardenWeaponParts.Num()<12||
+            Runner->SeerWeaponParts.Num()<15||Runner->RevenantWeaponParts.Num()<9)
+            return Fail(TEXT("class weapon models"));
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE WEAPONS PASS: Warden maul, Seer scepter and Revenant scythe"));
         UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE FX PASS: weapon spark pools, impact flashes, blood pools and Kluska rig"));
         for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){SmokeEnemy=*It;break;}
         if(!SmokeEnemy.IsValid()||ActiveWraiths<1)return Fail(TEXT("spawn"));
