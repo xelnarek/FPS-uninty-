@@ -83,6 +83,17 @@ test("restarting a run clears active blood particles and persistent stains", () 
   assert.ok(magic.includes("if(BloodStains)BloodStains->MarkRenderStateDirty();"));
 });
 
+test("weapon firing applies bounded camera recoil with a smooth return", () => {
+  assert.ok(header.includes("float CameraRecoilPitch=0.f,CameraRecoilYaw=0.f;"));
+  assert.ok(magic.includes("const float PitchKick=FMath::Clamp(Kickback*.28f,.16f,.48f);"));
+  assert.ok(magic.includes("CameraRecoilPitch=FMath::Min(2.2f,CameraRecoilPitch+PitchKick);"));
+  assert.ok(magic.includes("Controller->SetControlRotation(Controller->GetControlRotation()+FRotator(PitchKick,YawKick,0.f));"));
+  assert.ok(magic.includes("Controller&&!Mode->IsNativeSmoke()"));
+  assert.ok(arena.includes("const float Recovery=1.f-FMath::Exp(-8.f*Dt);"));
+  assert.ok(arena.includes("Controller->SetControlRotation(Controller->GetControlRotation()-FRotator(PitchStep,YawStep,0.f));"));
+  assert.ok(arena.includes("CameraRecoilPitch=CameraRecoilYaw=0.f;"));
+});
+
 test("Kluska rig is created, shown, followed and animated during the game", () => {
   assert.match(arena, /BuildKluskaRig\(\);/);
   assert.match(arena, /EMBER NATIVE FX PASS/);
