@@ -96,7 +96,7 @@ for(const item of report){
   }
   texcount++;
  }
- if(['SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_BellPriest','SM_Shatterling'].includes(item.name))assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
+ if(['SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_AbyssTerrace','SM_BellPriest','SM_Shatterling'].includes(item.name))assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
  for(let i=0;i<indices.length;i+=3){const [a,b,c]=indices.slice(i,i+3).map(x=>x*3);
  const u=[0,1,2].map(k=>points[b+k]-points[a+k]),v=[0,1,2].map(k=>points[c+k]-points[a+k]);
  const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
@@ -137,5 +137,5 @@ for(const item of report){
 }
 assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-52,52],[0,0],[-52,52]]);
 for(const name of ['SM_Orb','SM_Lance','SM_Star'])assert.deepEqual(report.find(r=>r.name===name).images.map(x=>x.role),['base','normal','ao']);
-assert.equal(texcount,74);
+assert.equal(texcount,77);
 console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' verified source channel comparisons ('+derivedFloorPixels+' derived floor roughness; '+(exactPixels*3-derivedFloorPixels)+' raw channel matches)'+(staged?' (remaining staged textures verified against committed hashes).':'.'));
