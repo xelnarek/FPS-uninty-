@@ -30,10 +30,14 @@ void AEmberRunner::SetupMagic()
     auto* Cylinder=EmberPrimitive(TEXT("Cylinder"));
     auto* Radiance=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance"));
     auto* Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberSurface.M_EmberSurface"));
-    if(!Sphere||!Cone||!Cylinder||!Radiance){
-        UE_LOG(LogTemp,Warning,TEXT("EMBER MAGIC FX FALLBACK: required primitive or radiance material missing"));
+    if(!Sphere){
+        UE_LOG(LogTemp,Error,TEXT("EMBER MAGIC FX DISABLED: engine sphere primitive missing"));
         return;
     }
+    if(!Radiance)
+        UE_LOG(LogTemp,Warning,TEXT("EMBER MAGIC FX: radiance material missing; using default surface fallback"));
+    if(!Cone)Cone=Sphere;
+    if(!Cylinder)Cylinder=Sphere;
 
     const TCHAR* ProjectileNames[]={TEXT("SM_OrbBolt"),TEXT("SM_LanceBolt"),TEXT("SM_StarBolt")};
     const FLinearColor Tints[]={FLinearColor(7.f,1.35f,.12f),FLinearColor(.18f,3.5f,8.f),FLinearColor(5.2f,.55f,8.f)};
@@ -53,7 +57,7 @@ void AEmberRunner::SetupMagic()
         bProjectileAssets&=Projectile!=nullptr;
         ProjectileVisuals.Add(Projectile?Projectile:Sphere);
 
-        auto* Ink=UMaterialInstanceDynamic::Create(Radiance,this,FName(*FString::Printf(TEXT("EmberWeaponGlow%d"),Slot)));
+        auto* Ink=Radiance?UMaterialInstanceDynamic::Create(Radiance,this,FName(*FString::Printf(TEXT("EmberWeaponGlow%d"),Slot))):nullptr;
         if(Ink)Ink->SetVectorParameterValue(TEXT("Color"),Tints[Slot]);
         Flames.Add(Ink);
 
@@ -77,7 +81,8 @@ void AEmberRunner::SetupMagic()
         Flash->SetupAttachment(GetRootComponent());
         Flash->SetAbsolute(true,true,true);
         Flash->SetMobility(EComponentMobility::Movable);
-        Flash->SetStaticMesh(EmberPrimitive(FlashMeshes[Slot]));
+        UStaticMesh* FlashMesh=EmberPrimitive(FlashMeshes[Slot]);
+        Flash->SetStaticMesh(FlashMesh?FlashMesh:Sphere);
         Flash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Flash->SetCanEverAffectNavigation(false);
         Flash->SetCastShadow(false);
@@ -104,7 +109,8 @@ void AEmberRunner::SetupMagic()
         return Pool;
     };
 
-    auto* BloodSurface=UMaterialInstanceDynamic::Create(Surface?Surface:Radiance,this,TEXT("EmberBloodSurface"));
+    UMaterialInterface* BloodSource=Surface?Surface:Radiance;
+    auto* BloodSurface=BloodSource?UMaterialInstanceDynamic::Create(BloodSource,this,TEXT("EmberBloodSurface")):nullptr;
     if(BloodSurface){
         BloodSurface->SetVectorParameterValue(TEXT("Color"),FLinearColor(.19f,.004f,.012f,1.f));
         BloodSurface->SetScalarParameterValue(TEXT("Roughness"),.94f);
@@ -319,11 +325,13 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
     Relic->SetStaticMesh(Bow?Crossbow.Get():Weapons[Slot].Get());
     const bool ForgedBow=Bow&&Crossbow->GetName()==TEXT("SM_DarkCrossbowForge");
     Relic->SetRelativeScale3D(FVector(Bow?(ForgedBow?.22f:.52f):Slot==1?.17f:.12f));
-    Core->SetRelativeLocation(Bow?FVector(28,0,8):FVector::ZeroVector);
-    Core->SetRelativeScale3D(FVector(Bow?.1f:.63f));
-    if(Flames.IsValidIndex(Slot)&&Flames[Slot])Core->SetMaterial(0,Flames[Slot].Get());
+    if(Core){
+        Core->SetRelativeLocation(Bow?FVector(28,0,8):FVector::ZeroVector);
+        Core->SetRelativeScale3D(FVector(Bow?.1f:.63f));
+        if(Flames.IsValidIndex(Slot)&&Flames[Slot])Core->SetMaterial(0,Flames[Slot].Get());
+    }
     const FLinearColor Colors[]={FLinearColor(1.f,.24f,.06f),FLinearColor(.05f,.52f,1.f),FLinearColor(.74f,.1f,1.f)};
-    PulseGlow->SetLightColor(Colors[Slot]);
+    if(PulseGlow)PulseGlow->SetLightColor(Colors[Slot]);
 }
 
 void AEmberRunner::SwitchFocus()
