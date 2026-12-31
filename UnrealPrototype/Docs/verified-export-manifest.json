@@ -1,0 +1,146 @@
+[
+  {
+    "name": "SM_AbyssFloor",
+    "file": "SM_AbyssFloor/SM_AbyssFloor.gltf",
+    "vertices": 129,
+    "triangles": 128,
+    "sourceSha": "procedural matching 36m radius",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "13d32fe9c0d86497406e5f3be646539c108f87bdefeceabb332853b04c1f18f3",
+    "bounds": [
+      [
+        -36,
+        36
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        -36,
+        36
+      ]
+    ]
+  },
+  {
+    "name": "SM_RivenColumn",
+    "file": "SM_RivenColumn/SM_RivenColumn.gltf",
+    "vertices": 2824,
+    "triangles": 2576,
+    "sourceSha": "9532a0bf00995a46d4b5078de2a484e06d1f29c6b480da1f0064d47c661160b3",
+    "reordered": 2576,
+    "degenerate": 0,
+    "bufferSha": "0245d671ef756b8c8d80875473a46043669c319cbe2ff074d86fc5636c23d53e",
+    "bounds": [
+      [
+        -1.5744589567184448,
+        1.5744589567184448
+      ],
+      [
+        -1.5499999523162842,
+        13.619999885559082
+      ],
+      [
+        -1.5744589567184448,
+        1.5744589567184448
+      ]
+    ]
+  },
+  {
+    "name": "SM_Knight",
+    "file": "SM_Knight/SM_Knight.gltf",
+    "vertices": 1496,
+    "triangles": 2880,
+    "sourceSha": "b5e5b611c2193d80efea3b2fb172dbf7732cab758562c254a690b08e8b3d6b83",
+    "reordered": 2880,
+    "degenerate": 0,
+    "bufferSha": "24307580c9828c003b06e0062b07c04bf51473fc6c2222378f24f476ff5b8fe9",
+    "bounds": [
+      [
+        -1.22,
+        1.22
+      ],
+      [
+        -1.13,
+        0.81
+      ],
+      [
+        -0.7002,
+        0.6304
+      ]
+    ]
+  },
+  {
+    "name": "SM_Maw",
+    "file": "SM_Maw/SM_Maw.gltf",
+    "vertices": 1562,
+    "triangles": 3000,
+    "sourceSha": "525a5b182dc6d6d66f1f1a12a481f83d23652797ca7158bf3dc9fca1c8e82ff0",
+    "reordered": 3000,
+    "degenerate": 0,
+    "bufferSha": "ef3e3bdb31b70c45e06b415d4d0c47724f405689b8a2b654f2870d13ff697a43",
+    "bounds": [
+      [
+        -0.54,
+        0.54
+      ],
+      [
+        -0.34,
+        0.35
+      ],
+      [
+        -0.3671,
+        0.455
+      ]
+    ]
+  },
+  {
+    "name": "SM_Oracle",
+    "file": "SM_Oracle/SM_Oracle.gltf",
+    "vertices": 1980,
+    "triangles": 3840,
+    "sourceSha": "177d4f5703a2908df7b67ecd69abc6620d40df9e072f360d464fae03b2825bef",
+    "reordered": 3839,
+    "degenerate": 0,
+    "bufferSha": "9552a2abaf41f2988d6151d247090e8f832dafa7cbe5af3fcef2a2b680f8793f",
+    "bounds": [
+      [
+        -0.95,
+        0.8991
+      ],
+      [
+        -0.95,
+        0.93
+      ],
+      [
+        -0.6139,
+        0.8
+      ]
+    ]
+  },
+  {
+    "name": "SM_Orb",
+    "file": "SM_Orb/SM_Orb.gltf",
+    "vertices": 2212,
+    "triangles": 1296,
+    "sourceSha": "fb399b62fafab0d4139e827a2f0a848227dc33dbc808f25d39a838634be5a6bd",
+    "reordered": 1296,
+    "degenerate": 0,
+    "bufferSha": "700c3ee720b2d6d979be95f03cce45be67e3bb8b828522dcd0f046cdb86f04d0",
+    "bounds": [
+      [
+        -0.99,
+        0.99
+      ],
+      [
+        -0.7826,
+        0.7826
+      ],
+      [
+        -0.99,
+        0.99
+      ]
+    ]
+  }
+]
