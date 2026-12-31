@@ -18,7 +18,7 @@ namespace EmberArena
         readonly string[] perks={"WĘDROWIEC","REZONANS","SKUPIENIE","SZYBKOSTRZAŁ","KONDENSATOR","TARCZA OTCHŁANI","DANINA","POGŁOS","ODWET","FALOCHRON","SÓL GŁĘBIN","KRWAWE ŻNIWO","CHÓR OSTRZY","KOTWICA","PRYZMAT"};
         readonly string[] effectsText={"+10% szybkości","+2 m zasięgu magnesu","−12% rozrzutu","+15% tempa ataku","Zabójstwo z namierzaniem\nzwraca ładunek","Zatrzymaj jeden cios\naż do końca próby","Co 3. zabójstwo w serii\n+6 PŻ za rangę","Co 3. salwa lub czar\n+6 ostrzy","Idealny unik kasuje kule\nw promieniu 10 m","Unik w barierę kasuje\npociski w zasięgu 10 m","Trafienie w słaby punkt\nspowalnia zwykłe cele","+3 PŻ co 3 zabójstwa\nDanina: dodatkowe +3","+10% tempo ataku\nPogłos: +3 dodatkowe ostrza","+1,5 m magnes\nRezonans: dodatkowe +2,5 m","+8% mocy magii\nSkupienie: dodatkowe +12%"};
         Text account,skillLink,bankLabel,records,runXp,stepState,dashButton,phaseLabel;
-        Image expFill,dashFill,comboBar,arrow,crest,healthFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1;
+        Image expFill,dashFill,comboBar,arrow,crest,healthFill,rallyFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1,lastCapacity=-1,lastRecoverable=-1;
         GameObject trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard;Text heroName,heroDetail,heroStatus,heroAction,heroMastery;int heroPage;Text codexSummary,codexPageText,codexTitleButton;int codexTab,codexPage;readonly Text[] codexName=new Text[5],codexDetail=new Text[5],codexStatus=new Text[5];readonly GameObject[] codexRows=new GameObject[5];Text modeSelect,difficultySelect,rankingBody,rankingHint,statsDary,statsRun,fpsLabel,fpsText;
         Text ultimateStatus,ultimateCaption,heroPowerDetail;Image ultimateButton;int lastPowerKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil,checkpointUntil,loreUntil;int lastLore=-1;
         Text[][] settingsPages;
@@ -149,6 +149,7 @@ namespace EmberArena
             hpPanel.raycastTarget=false;hpPanel.sprite=plate;
             healthText=Label(hpPanel.transform,"PŻ 100 / 100",14,ivory,new Vector2(0,6),new Vector2(184,20));healthText.raycastTarget=false;
             var hpRail=Panel(hpPanel.transform,"Vitality track",Mid,Mid,new Vector2(0,-11),new Vector2(174,6),new Color(.17f,.08f,.1f));hpRail.raycastTarget=false;
+            rallyFill=Panel(hpRail.transform,"Recoverable vitality",Vector2.zero,new Vector2(0,1),Vector2.zero,Vector2.zero,ivory);rallyFill.rectTransform.pivot=new Vector2(0,.5f);rallyFill.raycastTarget=false;
             healthFill=Panel(hpRail.transform,"Vitality fill",Vector2.zero,new Vector2(0,1),Vector2.zero,Vector2.zero,Gold);
             healthFill.rectTransform.pivot=new Vector2(0,.5f);healthFill.raycastTarget=false;
             sanityPanel=Panel(safeRoot,"Sanity",new Vector2(1,1),new Vector2(1,1),new Vector2(-113,-SanityHudLayout.SanityY(false)),new Vector2(195,SanityHudLayout.SanityHeight),new Color(.045f,.025f,.075f,.9f));
@@ -1561,6 +1562,7 @@ namespace EmberArena
                 if(button.gameObject.activeSelf&&(sanity.Overlaps(HudRect(button))||xp.Overlaps(HudRect(button)))){if(game.SmokeMode)Debug.Log("EMBER HUD overlap "+button.name+" "+HudRect(button)+" xp="+xp+" sanity="+sanity);return false;}
             return true;
         }
+        public bool VerifySmokeRally(int amount)=>game.SmokeMode&&lastRecoverable==amount&&rallyFill.gameObject.activeSelf==(amount>0)&&Mathf.Abs(rallyFill.rectTransform.sizeDelta.x-healthFill.rectTransform.sizeDelta.x-174*amount/(float)game.Vitality.Capacity)<.01f&&healthText.text.Contains(game.Vitality.Hp+" / "+game.Vitality.Capacity)&&(amount==0||healthText.text.Contains("+"+amount));
         public bool VerifySmokeResourceColors()=>game.SmokeMode&&healthFill.color.r>healthFill.color.g&&healthFill.color.r>healthFill.color.b&&sanityFill.color.b>=sanityFill.color.r&&sanityFill.color.b>sanityFill.color.g&&(!game.Rules.HomingReady||homingButton.color.b>homingButton.color.r);
         public bool VerifySmokeCounterHeal(int amount)=>game.SmokeMode&&counterHeal==amount&&stepState.text.Contains("+"+amount+" PŻ");
         public bool VerifySmokeSanity(){
@@ -1572,12 +1574,13 @@ namespace EmberArena
         public void Tick(float time,float record){UpdateSanityHud();
             UpdateUltimate();UpdateArenaEvent();UpdateStage(time);if(assistLabel.gameObject.activeSelf!=game.Player.AssistLocked)assistLabel.gameObject.SetActive(game.Player.AssistLocked);
             var vitality=game.Vitality;
-            if(lastHp!=vitality.Hp){
-                lastHp=vitality.Hp;
-                healthText.text=(lastHp<=vitality.Capacity*.35f?"NISKIE ":"")+"PŻ "+lastHp+" / "+vitality.Capacity;
+            if(lastHp!=vitality.Hp||lastCapacity!=vitality.Capacity||lastRecoverable!=vitality.RecoverableHp){
+                lastHp=vitality.Hp;lastCapacity=vitality.Capacity;lastRecoverable=vitality.RecoverableHp;
+                healthText.text=(lastHp<=vitality.Capacity*.35f&&lastRecoverable==0?"NISKIE ":"")+"PŻ "+lastHp+" / "+vitality.Capacity+(lastRecoverable>0?"  +"+lastRecoverable:"");
                 healthText.color=lastHp<=35?new Color(1,.48f,.37f):ivory;
                 healthFill.color=lastHp<=35?new Color(1,.19f,.17f):lastHp<=65?new Color(.92f,.27f,.24f):new Color(.80f,.24f,.27f);
                 healthFill.rectTransform.sizeDelta=new Vector2(174*lastHp/(float)vitality.Capacity,0);
+                rallyFill.rectTransform.sizeDelta=new Vector2(174*(lastHp+lastRecoverable)/(float)lastCapacity,0);rallyFill.gameObject.SetActive(lastRecoverable>0);
             }
             float danger=Mathf.Clamp01((35-vitality.Hp)/35f)*.24f;
             float pulse=game.Player.ReduceMotion?0:vitality.Flash*.45f;

@@ -945,18 +945,47 @@ namespace EmberArena
 
     public sealed class RunVitality
     {
-        public const int MaxHp=100;
+        public const int MaxHp=100,MaxRallyHp=20;
+        public const float RallyWindow=2.5f,RallyCooldown=.16f;
         public int Hp{get;private set;}=MaxHp; public int Capacity{get;private set;}=MaxHp;
         public float Grace{get;private set;}
         public float Flash{get;private set;}
+        public int RecoverableHp{get;private set;}
+        public float RallyRemaining{get;private set;}
+        float rallyCredit,rallyCooldown;
+        void ClearRally(){RecoverableHp=0;RallyRemaining=rallyCredit=rallyCooldown=0;}
         public bool TakeHit(int damage){
             if(Hp<=0||damage<=0||Grace>0)return false;
-            Hp=Math.Max(0,Hp-damage);Grace=1.05f;Flash=1;return true;
+            int before=Hp;Hp=Math.Max(0,Hp-damage);Grace=1.05f;Flash=1;
+            // A new hit replaces the previous wound; it cannot renew old missing HP.
+            ClearRally();if(Hp>0){RecoverableHp=Math.Min(MaxRallyHp,before-Hp);RallyRemaining=RallyWindow;}
+            return true;
         }
-        public void Heal(int amount){if(Hp>0&&amount>0)Hp=(int)Math.Min(Capacity,(long)Hp+amount);}
-        public void Tick(float dt){if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;Grace=Math.Max(0,Grace-dt);Flash=Math.Max(0,Flash-dt*2.8f);}
-        public void Reset(int capacity=MaxHp){Capacity=Math.Max(MaxHp,Math.Min(180,capacity));Hp=Capacity;Grace=Flash=0;}
-        public void End(){Hp=0;Grace=Flash=0;}
+        public void Heal(int amount){
+            if(Hp<=0||amount<=0)return;
+            int before=Hp;Hp=(int)Math.Min(Capacity,(long)Hp+amount);
+            RecoverableHp=Math.Max(0,RecoverableHp-(Hp-before));
+            if(RecoverableHp==0)ClearRally();
+        }
+        // Credit is based on actually removed enemy HP, not nominal or blocked damage.
+        public int RallyFromHit(float actualDamage){
+            if(Hp<=0||RecoverableHp<=0||RallyRemaining<=0||float.IsNaN(actualDamage)||float.IsInfinity(actualDamage)||actualDamage<=0)return 0;
+            rallyCredit=Math.Min(4f,rallyCredit+actualDamage*6f);
+            if(rallyCooldown>0)return 0;
+            int amount=Math.Min(RecoverableHp,(int)rallyCredit);
+            if(amount<=0)return 0;
+            int before=Hp;rallyCredit-=amount;Heal(amount);
+            if(RecoverableHp>0)rallyCooldown=RallyCooldown;
+            return Hp-before;
+        }
+        public void Tick(float dt){
+            if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;
+            Grace=Math.Max(0,Grace-dt);Flash=Math.Max(0,Flash-dt*2.8f);
+            RallyRemaining=Math.Max(0,RallyRemaining-dt);rallyCooldown=Math.Max(0,rallyCooldown-dt);
+            if(RallyRemaining<=0)ClearRally();
+        }
+        public void Reset(int capacity=MaxHp){Capacity=Math.Max(MaxHp,Math.Min(180,capacity));Hp=Capacity;Grace=Flash=0;ClearRally();}
+        public void End(){Hp=0;Grace=Flash=0;ClearRally();}
     }
     public sealed class RiftStep
     {

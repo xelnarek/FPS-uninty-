@@ -1,5 +1,10 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.39.0 - Witalność: odzyskiwanie PŻ w walce
+
+- Po otrzymaniu obrażeń ostatnia rana (do 20 PŻ) pozostaje do odzyskania przez 2,5 s aktywnej rozgrywki. Trafienie realnego przeciwnika przywraca część rany, maksymalnie 4 PŻ co 0,16 s; słabe trafienia sumują ułamki. Nie leczy pustych ani zablokowanych trafień.
+- Czerwony pasek pokazuje rzeczywiste PŻ, jasny fragment i liczba +PŻ pokazują odzyskiwalną część. Leczenie z innych źródeł zmniejsza pulę; następna rana nie odnawia starszej, przerwa w grze jej nie zużywa, śmierć i restart ją kasują.
+
 ## 1.38.0 - Nowe synergie i semantyka HUD
 
 - Mroźna Kotwica (Sól Głębin + Kotwica): spowolnienie zwykłego przeciwnika trwa 1,65 s zamiast 0,85 s.

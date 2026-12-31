@@ -866,6 +866,20 @@ namespace EmberArena
             if(Vitality.Hp!=counterHp+12||!hud.VerifySmokeCounterHeal(6)||!hud.VerifySmokeResourceColors()){Debug.LogError("EMBER SMOKE FAIL: counter HUD or resources");Application.Quit(41);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"87-blood-counter-hud.png"));
             Debug.Log("EMBER NEW SYNERGIES PASS: real frost duration, one heal per dodge, consecutive dodge, cue and resource colours");
+            // Live attack path: actual wound, blocked attack, then armed target with real damage.
+            Restart();Pool.ResetAll();int rallyCapacity=Vitality.Capacity;
+            Vitality.TakeHit(34);int rallyBefore=Vitality.Hp;
+            Pool.SpawnEnemy(EnemyKind.SkullI,new Vector3(0,1.1f,4f));var rallyTarget=FindAnyObjectByType<EnemyBase>();
+            if(!rallyTarget||rallyTarget.Armed||rallyTarget.WeaponHit(FocusMode.Daggers,.25f,null,rallyTarget.Aim)||Vitality.Hp!=rallyBefore){Debug.LogError("EMBER SMOKE FAIL: rally blocked attack");Application.Quit(42);yield break;}
+            hud.SetTouch(true);hud.Tick(GameTime,CurrentRecord);if(!hud.VerifySmokeRally(20)){Debug.LogError("EMBER SMOKE FAIL: rally wound rail");Application.Quit(42);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"88-rally-wound.png"));
+            for(int i=0;i<32&&rallyTarget&&!rallyTarget.Armed;i++)rallyTarget.Tick(.05f);
+            if(!rallyTarget||!rallyTarget.Armed||!rallyTarget.WeaponHit(FocusMode.Daggers,.25f,null,rallyTarget.Aim)||Vitality.Hp<=rallyBefore||Vitality.Hp>rallyBefore+4){Debug.LogError("EMBER SMOKE FAIL: rally actual damage");Application.Quit(42);yield break;}
+            int recovered=Vitality.Hp-rallyBefore;hud.Tick(GameTime,CurrentRecord);if(!hud.VerifySmokeRally(20-recovered)){Debug.LogError("EMBER SMOKE FAIL: rally recovered rail");Application.Quit(42);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"89-rally-heal.png"));
+            Vitality.Tick(2.6f);hud.Tick(GameTime,CurrentRecord);if(!hud.VerifySmokeRally(0)||Vitality.Hp!=rallyBefore+recovered){Debug.LogError("EMBER SMOKE FAIL: rally expiry");Application.Quit(42);yield break;}
+            Restart();hud.Tick(GameTime,CurrentRecord);if(Vitality.Hp!=rallyCapacity||!hud.VerifySmokeRally(0)){Debug.LogError("EMBER SMOKE FAIL: rally fresh run");Application.Quit(42);yield break;}
+            Debug.Log("EMBER RALLY PASS: live blocked and effective hits, capped healing, recoverable HUD, expiry and restart");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
@@ -1114,7 +1128,7 @@ namespace EmberArena
             if(Score.Combo==RunScore.OverdriveThreshold)
                 Audio.Play(Sfx.LevelUpChord,Player.transform.position,.48f,1.3f,true);
         }
-        public bool HitFeedback(bool weak=false)=>hud.MarkHit(weak);public void ShowEnemyDamage(int owner,Vector3 position,float amount,bool critical){if(hud)hud.ShowDamage(owner,position,amount,critical);}
+        public bool HitFeedback(bool weak=false)=>hud.MarkHit(weak);public void ShowEnemyDamage(int owner,Vector3 position,float amount,bool critical){if(Playing)Vitality.RallyFromHit(amount);if(hud)hud.ShowDamage(owner,position,amount,critical);}
         public void EnemyContact(Vector3 position,int damage=34)
         {
             if(!Playing)return;
