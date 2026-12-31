@@ -28,6 +28,33 @@ int main(){
         EmberRun::Trial trial;trial.Role=role;trial.Ranks[int(EmberRun::Gift::Haste)]=10000;
         check(Interval(trial,slot,Attack::Primary,0)==EmberCalling::CastInterval(trial,form));
     }
+    // Area impulse uses the frozen cast recipe, not the current weapon or a
+    // generic constant. Keep the legacy Orb primary push exactly unchanged.
+    for(int r=0;r<4;++r){
+        const auto orb=Recipe(Calling(r),Slot::Orb,Attack::Primary,0);
+        for(float distance:{0.f,50.f,219.f,220.f,279.f,280.f}){
+            const float weight=Splash(orb,distance,false);
+            check(SplashPush(orb,weight)==weight*48.f);
+        }
+    }
+    constexpr auto legacy=Recipe(Calling::Warden,Slot::Orb,Attack::Primary,0);
+    constexpr auto heavy=Recipe(Calling::Warden,Slot::Orb,Attack::Special,2);
+    constexpr auto censer=Recipe(Calling::Warden,Slot::Censer,Attack::Primary,0);
+    check(SplashPush(heavy,.4f)>SplashPush(legacy,.4f));
+    check(SplashPush(censer,.4f)<SplashPush(legacy,.4f));
+    check(SplashPush(censer,-.1f)==0.f&&SplashPush(censer,0.f)==0.f);
+    check(SplashPush(censer,2.f)==SplashPush(censer,censer.SplashPower));
+    for(int role=0;role<4;++role)for(int slot=0;slot<5;++slot)for(int mode=0;mode<3;++mode)for(int rank=0;rank<=2;++rank){
+        const auto spec=Recipe(Calling(role),Slot(slot),Attack(mode),rank);
+        check(SplashPush(spec,Splash(spec,0.f,true))==0.f);
+        check(SplashPush(spec,Splash(spec,spec.SplashRadius,false))==0.f);
+        const float center=SplashPush(spec,Splash(spec,0.f,false));
+        const float middle=SplashPush(spec,Splash(spec,spec.SplashRadius*.5f,false));
+        check(center>=0.f&&center<=95.f&&std::isfinite(center));
+        check(middle>=0.f&&middle<=center);
+        if(spec.SplashRadius>0.f){check(center>0.f&&std::abs(middle-center*.5f)<.001f);}
+        else check(center==0.f&&SplashPush(spec,1.f)==0.f);
+    }
     const auto grim=Recipe(Calling::Warden,Slot::Grimoire,Attack::Primary,0);
     check(grim.Spell.Count==1&&grim.ExtraPierces==2&&grim.Range==4600&&grim.Falloff==.8f);
     check(CanPierce(grim,0)&&CanPierce(grim,1)&&!CanPierce(grim,2));

@@ -81,6 +81,12 @@ constexpr float Spread(const ShotSpec& S,int I){return (I-.5f*(S.Spell.Count-1))
 constexpr float Splash(const ShotSpec& S,float Distance,bool Direct){
     return Direct||Distance<0||S.SplashRadius<=0||Distance>=S.SplashRadius?0.f:S.SplashPower*(1.f-Distance/S.SplashRadius);
 }
+// Shape area force with the same per-cast Push as the direct hit. The legacy
+// primary Orb (Push 35) retains its proven 48-unit splash scale exactly.
+constexpr float SplashPush(const ShotSpec& S,float Weight){
+    if(!(Weight>0.f)||!(S.Push>0.f)||!(S.SplashRadius>0.f)||!(S.SplashPower>0.f))return 0.f;
+    return (Weight>S.SplashPower?S.SplashPower:Weight)*(48.f*(S.Push/35.f));
+}
 constexpr bool CanPierce(const ShotSpec& S,int Used){return Used>=0&&Used<2&&Used<S.ExtraPierces;}
 constexpr float HitScale(const ShotSpec& S,int Used){return Used<=0?1.f:Used==1?S.Falloff:S.Falloff*S.Falloff;}
 inline bool CanCast(float Age,float NextPrimary,float NextSpecial,bool Live,Attack Mode,int AvailableSlots,const ShotSpec& S){

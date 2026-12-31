@@ -398,7 +398,7 @@ void AEmberRunner::TickBolts(float Dt)
                     const float Splash=EmberArmory::Splash(Recipe,Delta.Size(),*It==Enemy);
                     if(Splash>0){
                         const bool WasAlive=It->Alive();
-                        It->ReceivePulse(this,Bolt.Power*Splash,Delta.GetSafeNormal2D()*Splash*48.f);
+                        It->ReceivePulse(this,Bolt.Power*Splash,Delta.GetSafeNormal2D()*EmberArmory::SplashPush(Recipe,Splash));
                         if(WasAlive&&!It->Alive()){
                             ShowImpact(It->GetActorLocation(),FVector::UpVector,Bolt.Form,true,true);
                             Burst(It->GetActorLocation(),FVector::UpVector,12,510.f,true,Bolt.Form);

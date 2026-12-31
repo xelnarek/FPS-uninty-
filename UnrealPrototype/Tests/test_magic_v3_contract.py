@@ -44,6 +44,8 @@ class MagicV3Integration(unittest.TestCase):
         self.assertIn('Spec.Speed*Dt',tick)
         self.assertIn('EmberArmory::HitScale(Recipe,Bolt.PierceCount)',tick)
         self.assertIn('EmberArmory::Splash(Recipe,Delta.Size(),*It==Enemy)',tick)
+        self.assertIn('Delta.GetSafeNormal2D()*EmberArmory::SplashPush(Recipe,Splash)',tick)
+        self.assertNotIn('Delta.GetSafeNormal2D()*Splash*48.f',tick)
         self.assertNotIn('Trial.BoltSpeed()',tick)
         self.assertNotIn('EmberArmory::Recipe(',tick)
         self.assertIn('const float Distance=Bolt.VisualInitialRange-Bolt.Range+Travel;',tick)
