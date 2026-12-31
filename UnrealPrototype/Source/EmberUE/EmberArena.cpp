@@ -885,9 +885,9 @@ void AEmberArenaMode::BuildArena()
         if(Look==EmberModularFloor::Request::Modular){
             Modular=LoadObject<UStaticMesh>(nullptr,ModularFloorPath);
             bModularActive=TryModularFloor(Surface,Floor,Modular);
-            if(bModularActive) UE_LOG(LogTemp,Display,TEXT("EMBER MODULAR FLOOR LOOKDEV ACTIVE: verified visual only, physical collider unchanged"));
-            else if(DryRetained()) UE_LOG(LogTemp,Warning,TEXT("EMBER MODULAR FLOOR LOOKDEV INACTIVE: missing/incompatible asset or bounds; verified dry floor retained"));
-            else UE_LOG(LogTemp,Error,TEXT("EMBER MODULAR FLOOR LOOKDEV INACTIVE: visual assignment failed and dry fallback is NOT verified"));
+            if(bModularActive){ UE_LOG(LogTemp,Display,TEXT("EMBER MODULAR FLOOR LOOKDEV ACTIVE: verified visual only, physical collider unchanged")); }
+            else if(DryRetained()){ UE_LOG(LogTemp,Warning,TEXT("EMBER MODULAR FLOOR LOOKDEV INACTIVE: missing/incompatible asset or bounds; verified dry floor retained")); }
+            else{ UE_LOG(LogTemp,Error,TEXT("EMBER MODULAR FLOOR LOOKDEV INACTIVE: visual assignment failed and dry fallback is NOT verified")); }
         }
         if(FloorActor&&Look==EmberModularFloor::Request::Wet){
             auto* Wet=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/LookDev/WetFloor/M_AbyssWetStone.M_AbyssWetStone"));
