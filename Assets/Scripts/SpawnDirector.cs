@@ -150,7 +150,7 @@ namespace EmberArena
                 var player=game.Player.transform.position;
                 if(CampaignWideRules.TrySpawn(Mathf.RoundToInt(angle/7.5f),player.x,player.z,(x,z)=>{
                     for(int i=0;i<game.Pool.ActiveEnemies;i++){var enemy=game.Pool.EnemyForTacticalMap(i);if(enemy){var ep=enemy.transform.position;float dx=ep.x-x,dz=ep.z-z;if(dx*dx+dz*dz<4)return false;}}return true;},out float sx,out float sz)){
-                    position=new Vector3(sx,y,sz);return true;
+                    position=new Vector3(sx,game.ArenaGround(sx,sz)+y,sz);return true;
                 }
                 position=Vector3.zero;return false;
             }

@@ -38,16 +38,29 @@ namespace EmberArena
             if(!Finite(x)||!Finite(z)||!Finite(y)||y<-.7f){x=z=0;y=.12f;return true;}
             return Clamp(ref x,ref z);
         }
-        // Three different outer shelves with smooth low relief, central objectives
-        // stay on the original flat floor. Rim is flat, no vertical trap or wall.
+        // C36 is a continuous campaign floor with three broad terraces and
+        // smooth ramps between levels. The hub and outer spawn margin stay flat.
+        // No vertical steps or hidden walls: CharacterController can traverse
+        // every transition and enemy grounding can sample the same collider.
+        static double Smooth01(double value){
+            value=Math.Max(0,Math.Min(1,value));
+            return value*value*(3-2*value);
+        }
+        static double Terrace(double distance,double start,double rampEnd,double plateauEnd,double fallEnd){
+            return Smooth01((distance-start)/(rampEnd-start))*
+                (1-Smooth01((distance-plateauEnd)/(fallEnd-plateauEnd)));
+        }
         public static float Height(float x,float z,int scene){
             if(!Finite(x)||!Finite(z))return 0;
             double d=Math.Sqrt((double)x*x+(double)z*z);
-            if(d<=24||d>=35)return 0;
-            double envelope=Math.Sin((d-24)*Math.PI/11);
-            double a=Math.Atan2(z,x);
-            double variation=.55+.45*Math.Cos(a*(scene==0?4:scene==2?3:6)+scene*1.1+(d-24)*.22);
-            return (float)(.24*envelope*envelope*variation);
+            if(d<=11||d>=35)return 0;
+            double inner=.32*Terrace(d,11,15,18,22);
+            double middle=.72*Terrace(d,19,23,26,30);
+            double outer=.44*Terrace(d,27,30,32,35);
+            double angle=Math.Atan2(z,x);
+            int style=((scene%4)+4)%4;
+            double sector=.90+.10*Math.Cos(angle*4+style*.61);
+            return (float)((inner+middle+outer)*sector);
         }
         public static bool TrySpawn(int start,float px,float pz,Func<float,float,bool> clear,out float x,out float z){
             x=z=0;if(!Finite(px)||!Finite(pz))return false;

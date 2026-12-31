@@ -1179,15 +1179,17 @@ namespace EmberArena
         MeshCollider arenaFloorCollider;
         Transform arenaCliff;
         public float ArenaGround(float x,float z){
-            if(!WideCampaignArena||x*x+z*z<=24*24)return 0;
-            return arenaFloorCollider.Raycast(new Ray(new Vector3(x,2,z),Vector3.down),out var hit,3)?hit.point.y:0;
+            if(!WideCampaignArena||!CampaignWideRules.AtFloor(x,z))return 0;
+            return arenaFloorCollider.Raycast(new Ray(new Vector3(x,4,z),Vector3.down),out var hit,6)?hit.point.y:0;
         }
         public bool WideTerrainStops(Vector3 from,Vector3 delta,out float fraction){
             fraction=1;float length=delta.magnitude;if(!WideCampaignArena||length<.0001f)return false;
             if(!arenaFloorCollider.Raycast(new Ray(from,delta/length),out var hit,length))return false;fraction=hit.distance/length;return true;
         }
         Mesh BuildWideFloor(int scene){
-            const int rings=36,segments=96;
+            // Half-metre radial spacing and denser angular sampling keep the
+            // broad terrace transitions smooth without exceeding 16-bit indices.
+            const int rings=72,segments=192;
             var mesh=Assets.Own(new Mesh{name="C36 continuous outer strata "+scene});
             var v=new Vector3[1+rings*segments];var uv=new Vector2[v.Length];var idx=new int[segments*3+(rings-1)*segments*6];
             uv[0]=new Vector2(12,12);int k=0;
@@ -1367,17 +1369,34 @@ namespace EmberArena
         bool VerifyWideMapSmoke(){
             if(!SmokeMode||!WideCampaignArena||arenaFloorCollider.sharedMesh==Assets.Platform)return false;
             Pool.ResetAll();
-            // The actual collider spans the extra 12 metres and has physical relief.
-            float high=0;for(int a=0;a<8;a++){float angle=a*Mathf.PI/4f,x=30*Mathf.Cos(angle),z=30*Mathf.Sin(angle);if(!arenaFloorCollider.Raycast(new Ray(new Vector3(x,3,z),Vector3.down),out var hit,4))return false;high=Mathf.Max(high,hit.point.y);}
-            if(high<.12f||high>.25f||arenaFloorCollider.Raycast(new Ray(new Vector3(37,3,0),Vector3.down),out _,4))return false;
-            Player.Body.enabled=false;Player.transform.position=new Vector3(26,.38f,0);Player.Body.enabled=true;
+            // Validate three actual elevation bands against the shared physics mesh.
+            float inner=CampaignWideRules.Height(17.5f,0,0),middle=CampaignWideRules.Height(25,0,0),outer=CampaignWideRules.Height(31.5f,0,0);
+            if(inner<.27f||inner>.34f||middle<.62f||middle>.74f||outer<.38f||outer>.46f)return false;
+            float high=0;for(int a=0;a<8;a++){float angle=a*Mathf.PI/4f,x=30*Mathf.Cos(angle),z=30*Mathf.Sin(angle);if(!arenaFloorCollider.Raycast(new Ray(new Vector3(x,4,z),Vector3.down),out var hit,6))return false;high=Mathf.Max(high,hit.point.y);}
+            if(high<.36f||high>.47f||arenaFloorCollider.Raycast(new Ray(new Vector3(37,4,0),Vector3.down),out _,6))return false;
+            Player.Body.enabled=false;Player.transform.position=new Vector3(26,ArenaGround(26,0)+.38f,0);Player.Body.enabled=true;
             Physics.SyncTransforms();float start=Player.transform.position.x;
             for(int i=0;i<60;i++)Player.Body.Move(new Vector3(.1f,-.08f,0));
             if(Player.transform.position.x<start+5||Player.transform.position.y<-.01f)return false;
             for(int i=0;i<8;i++){float angle=i*Mathf.PI/4;Player.Body.enabled=false;Player.transform.position=new Vector3(37*Mathf.Cos(angle),.2f,37*Mathf.Sin(angle));Player.Body.enabled=true;
                 if(!Player.EnsureArenaPosition()||new Vector2(Player.transform.position.x,Player.transform.position.z).magnitude>ActiveSafeRadius+.01f)return false;}
             Player.ResetPlayer();Physics.SyncTransforms();
-            Debug.Log("EMBER C36 MAP PASS: live mesh collider, eight ridge raycasts, true outer shelf traversal and eight guarded bearings");
+            // The same ground query must keep the actual pooled ground enemies on
+            // the raised surface after their normal telegraph and movement ticks.
+            Pool.ResetAll();
+            float spiderX=24.8f,spiderZ=0,spiderGround=ArenaGround(spiderX,spiderZ);
+            if(!Pool.SpawnEnemy(EnemyKind.Spider,new Vector3(spiderX,spiderGround+.49f,spiderZ)))return false;
+            var spider=Pool.EnemyForTacticalMap(0);
+            for(int i=0;i<36&&spider&&spider.Active;i++)spider.Tick(.05f);
+            if(!spider||spider.transform.position.y-ArenaGround(spider.transform.position.x,spider.transform.position.z)<.20f)return false;
+            Pool.ResetAll();
+            float mawX=24.8f,mawGround=ArenaGround(mawX,0);
+            if(!Pool.SpawnEnemy(EnemyKind.Maw,new Vector3(mawX,mawGround+.77f,0)))return false;
+            var maw=Pool.EnemyForTacticalMap(0);
+            for(int i=0;i<36&&maw&&maw.Active;i++)maw.Tick(.05f);
+            if(!maw||maw.transform.position.y-ArenaGround(maw.transform.position.x,maw.transform.position.z)<.70f)return false;
+            Pool.ResetAll();Player.ResetPlayer();Physics.SyncTransforms();
+            Debug.Log("EMBER C36 MAP PASS: three terrace heights, player traversal, grounded spider/maw, outer guard and shared floor raycasts");
             return true;
         }
         bool VerifySmokeCampaign(){
