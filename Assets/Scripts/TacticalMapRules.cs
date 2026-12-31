@@ -21,7 +21,7 @@ namespace EmberArena
         // Captions and fixed touch controls have priority. Search only at layout
         // changes, prefer the outer flanks; never force an overlay into cramped space.
         public static bool Clear(CaptionBox box,float w,float h,IList<CaptionBox> blocked){
-            if(!box.Inside(w,h)||box.W<88||box.H!=box.W)return false;
+            if(!box.Inside(w,h)||box.W<87.99f||Math.Abs(box.H-box.W)>.01f)return false;
             for(int i=0;i<blocked.Count;i++)if(box.Overlaps(blocked[i],6))return false;
             return true;
         }
