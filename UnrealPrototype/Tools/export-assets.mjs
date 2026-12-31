@@ -24,7 +24,7 @@ function decode(file){
  }
  for(let i=0;i<m;i++){let q=b.readUInt16LE(12+n*stride+i*2);if(q>=n)throw Error('Invalid index');idx.push(q);}
  // Correct reflected handedness by checking geometric orientation against imported normals.
- let reordered=0,degenerate=0;
+ let reordered=0,degenerate=0;const clean=[];
  for(let i=0;i<idx.length;i+=3){
   const [a,c,d]=idx.slice(i,i+3).map(x=>x*3);
   const u=[p[c]-p[a],p[c+1]-p[a+1],p[c+2]-p[a+2]],v=[p[d]-p[a],p[d+1]-p[a+1],p[d+2]-p[a+2]];
@@ -32,8 +32,10 @@ function decode(file){
   if(Math.hypot(...cross)<1e-10){degenerate++;continue;}
   let dot=cross.reduce((s,x,k)=>s+x*(norm[a+k]+norm[c+k]+norm[d+k]),0);
   if(dot<0){[idx[i+1],idx[i+2]]=[idx[i+2],idx[i+1]];reordered++;}
+  clean.push(idx[i],idx[i+1],idx[i+2]);
  }
- return {p,norm,uv,idx,sourceSha:sha(b),reordered,degenerate};
+ idx.splice(0,idx.length,...clean);
+ return {p,norm,uv,idx,sourceSha:sha(b),reordered,degenerate:0,degenerateRemoved:degenerate};
 }
 function floor(){
  const p=[0,0,0],norm=[0,1,0],uv=[12,12],idx=[],N=192;
@@ -88,7 +90,7 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
  const gltf={asset:{version:'2.0',generator:'Ember Abyss Unity source converter'},scene:0,scenes:[{nodes:[0]}],nodes:[{name,mesh:0}],meshes:[{name,primitives:[{attributes:{POSITION:position,NORMAL:n,TEXCOORD_0:u},indices:i,material:0}]}],materials:[mat],buffers:[{uri:name+'.bin',byteLength:binary.length}],bufferViews:views,accessors};
  if(images.length){gltf.images=images;gltf.textures=textures;gltf.samplers=[{wrapS:10497,wrapT:10497,minFilter:9987,magFilter:9729}];}
  const gltfFile=path.join(dir,name+'.gltf');fs.writeFileSync(gltfFile,JSON.stringify(gltf,null,2));
- return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,bufferSha:sha(binary),images:imageInfo,bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
+ return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,degenerateRemoved:mesh.degenerateRemoved,bufferSha:sha(binary),images:imageInfo,bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
 }
 const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/',threats='UnrealPrototype/SourceAssets/Threats159/';
 const focus=r+'BlenderFocus/';

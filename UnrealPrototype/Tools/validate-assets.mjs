@@ -11,9 +11,10 @@ const unityRoot=path.resolve(process.argv[2]&&!staged?process.argv[2]:path.join(
 const trusted=staged?new Map(JSON.parse(fs.readFileSync(path.join(project,'Docs/verified-export-manifest.json'))).map(x=>[x.name,x])):null;
 const originalSource=(p)=>p.startsWith("UnrealPrototype/SourceAssets/")?path.join(project,p.slice("UnrealPrototype/".length)):path.join(unityRoot,p);
 const report=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
-const expansionNames=new Set(['SM_CinderGolem','SM_AshWisp','SM_DarkCrossbowForge','SM_OrbFocusMk2','SM_LanceFocusMk2','SM_StarFocusMk2','SM_AbyssGate','SM_AbyssObelisk','SM_AbyssBrazier','SM_AbyssReliquary','SM_AbyssRubble']);
+const expansionNames=new Set(['SM_CinderGolem','SM_AshWisp','SM_DarkCrossbowForge','SM_OrbFocusMk2','SM_LanceFocusMk2','SM_StarFocusMk2','SM_AbyssGate','SM_AbyssObelisk','SM_AbyssBrazier','SM_AbyssReliquary','SM_AbyssRubble','SM_AbyssTerrace']);
 const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[4848,1616],SM_AbyssFloor:[193,192],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296],SM_Lance:[2002,1096],SM_Star:[2296,1244]};
 assert.equal(report.length,Object.keys(expected).length+expansionNames.size);
+assert.ok(report.every(item=>(item.degenerateRemoved??0)>=0));
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0,derivedFloorPixels=0; const seenNames=new Set();
 for(const item of report){
  assert.ok(expected[item.name]||expansionNames.has(item.name));
