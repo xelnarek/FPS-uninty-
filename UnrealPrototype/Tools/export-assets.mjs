@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {unityPackedToOrm,readPng} from './png-orm.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -39,7 +40,7 @@ function floor(){
  for(let i=0;i<N;i++)idx.push(0,1+(i+1)%N,1+i);
  return {p,norm,uv,idx,sourceSha:'procedural matching 36m radius',reordered:0,degenerate:0};
 }
-function write(name,mesh,albedo,normal,metal,rough){
+function write(name,mesh,albedo,normal,metal,rough,packed=null){
  const dir=path.join(out,name);fs.mkdirSync(dir,{recursive:true});
  const parts=[],views=[],accessors=[];let offset=0;
  const add=(arr,type,target,component,components)=>{
@@ -53,24 +54,36 @@ function write(name,mesh,albedo,normal,metal,rough){
   return accessors.push(ac)-1;
  };
  const position=add(mesh.p,'VEC3',34962,5126,3),n=add(mesh.norm,'VEC3',34962,5126,3),u=add(mesh.uv,'VEC2',34962,5126,2),i=add(mesh.idx,'SCALAR',34963,5123,1);
- const images=[],textures=[];
+ const images=[],textures=[],imageInfo=[];
  const mat={name:'M_'+name.substring(3),pbrMetallicRoughness:{metallicFactor:metal,roughnessFactor:rough,baseColorFactor:[1,1,1,1]},doubleSided:false};
  for(const [rel,role] of [[albedo,'base'],[normal,'normal']]){
   if(!rel)continue;const original=source(rel);if(!fs.existsSync(original))throw Error('Missing texture '+rel);
   const target=role+path.extname(original); fs.copyFileSync(original,path.join(dir,target));
+  const bytes=fs.readFileSync(original);imageInfo.push({role,filename:target,source:rel,sourceSha:sha(bytes),sha:sha(bytes)});
   const image=images.push({uri:target})-1,tex=textures.push({sampler:0,source:image})-1;
   if(role==='base')mat.pbrMetallicRoughness.baseColorTexture={index:tex};else mat.normalTexture={index:tex};
+ }
+ if(packed){
+  const packedBytes=fs.readFileSync(source(packed)),orm=unityPackedToOrm(packedBytes),meta=readPng(orm);
+  fs.writeFileSync(path.join(dir,'orm.png'),orm);
+  const image=images.push({uri:'orm.png',mimeType:'image/png'})-1,tex=textures.push({sampler:0,source:image})-1;
+  mat.pbrMetallicRoughness.metallicFactor=1;
+  mat.pbrMetallicRoughness.roughnessFactor=1;
+  mat.pbrMetallicRoughness.metallicRoughnessTexture={index:tex,texCoord:0};
+  mat.occlusionTexture={index:tex,texCoord:0,strength:.7};
+  mat.normalTexture.scale=.65;
+  imageInfo.push({role:'orm',filename:'orm.png',source:packed,sourceSha:sha(packedBytes),sha:sha(orm),width:meta.width,height:meta.height,channels:'R=AO,G=255-smoothness,B=metal'});
  }
  if(!images.length)mat.pbrMetallicRoughness.baseColorFactor=[.34,.14,.05,1];
  const binary=Buffer.concat(parts);fs.writeFileSync(path.join(dir,name+'.bin'),binary);
  const gltf={asset:{version:'2.0',generator:'Ember Abyss Unity source converter'},scene:0,scenes:[{nodes:[0]}],nodes:[{name,mesh:0}],meshes:[{name,primitives:[{attributes:{POSITION:position,NORMAL:n,TEXCOORD_0:u},indices:i,material:0}]}],materials:[mat],buffers:[{uri:name+'.bin',byteLength:binary.length}],bufferViews:views,accessors};
  if(images.length){gltf.images=images;gltf.textures=textures;gltf.samplers=[{wrapS:10497,wrapT:10497,minFilter:9987,magFilter:9729}];}
  const gltfFile=path.join(dir,name+'.gltf');fs.writeFileSync(gltfFile,JSON.stringify(gltf,null,2));
- return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,bufferSha:sha(binary),bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
+ return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,bufferSha:sha(binary),images:imageInfo,bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
 }
 const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/';
 const specs=[
- ['SM_AbyssFloor',floor(),pbr+'WetBasalt_Albedo.png',pbr+'WetBasalt_Normal.png',.04,.78],
+ ['SM_AbyssFloor',floor(),pbr+'WetBasalt_Albedo.png',pbr+'WetBasalt_Normal.png',.04,.78,pbr+'WetBasalt_MetalAO_Smooth.png'],
  ['SM_RivenColumn',decode(source(world+'RivenColumn.bytes')),world+'RivenColumnAlbedo.jpg',world+'RivenColumnNormal.png',.08,.79],
  ...['Knight','Maw','Oracle'].map(name=>['SM_'+name,decode(source(enemies+name+'.bytes')),enemies+name+'Plating.jpg',enemies+name+'Normal.png',.18,.74]),
  ['SM_Orb',decode(source(r+'BlenderFocus/OrbHigh.bytes')),null,null,.55,.3]

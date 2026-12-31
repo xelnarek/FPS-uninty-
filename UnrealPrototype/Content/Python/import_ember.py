@@ -1,5 +1,6 @@
 # Run from the Unreal Editor Python console after Tools/export-assets.mjs.
 # Unreal imports glTF into separate per-object folders; mesh assets receive stable paths.
+import hashlib
 import json
 import os
 import unreal
@@ -17,14 +18,25 @@ for entry in entries:
     asset_name = entry["name"]
     dest = "/Game/Ember/Import/" + asset_name
     final = "/Game/Ember/Meshes/" + asset_name
-    # Idempotent: do not rename a second copy over a built asset.
+    # Detect stale imports rather than silently accepting old constant PBR.
+    # No generated Unreal asset is deleted or overwritten by this script.
+    material_digest = hashlib.sha256(json.dumps(entry.get("images", []), sort_keys=True).encode("utf-8")).hexdigest()
+    for image in entry.get("images", []):
+        image_path = os.path.join(generated, os.path.dirname(entry["file"]), image["filename"])
+        with open(image_path, "rb") as handle:
+            if hashlib.sha256(handle.read()).hexdigest() != image["sha"]:
+                raise RuntimeError("Generated image SHA mismatch: " + image_path)
     if library.does_asset_exist(final):
-        unreal.log("Using existing " + final)
+        existing = library.load_asset(final)
+        if library.get_metadata_tag(existing, "EmberMaterialDigest") != material_digest:
+            raise RuntimeError("Stale generated import: " + final + ". Reimport in a clean generated-content copy; no asset replaced.")
+        unreal.log("Using existing verified source digest " + final)
         continue
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", os.path.join(generated, entry["file"]))
     task.set_editor_property("destination_path", dest)
     task.set_editor_property("automated", True)
+    task.set_editor_property("async_", False)
     task.set_editor_property("replace_existing", False)
     task.set_editor_property("save", True)
     assets.import_asset_tasks([task])
@@ -41,6 +53,7 @@ for entry in entries:
         settings = subsystem.get_nanite_settings(mesh)
         settings.set_editor_property("enabled", True)
         subsystem.set_nanite_settings(mesh, settings, True)
+    library.set_metadata_tag(mesh, "EmberMaterialDigest", material_digest)
     library.save_loaded_asset(mesh)
     unreal.log(f"EMBER UE IMPORT {asset_name}: {entry['vertices']} verts, {entry['triangles']} triangles")
 map_path = "/Game/Ember/Maps/AbyssPrototype"
