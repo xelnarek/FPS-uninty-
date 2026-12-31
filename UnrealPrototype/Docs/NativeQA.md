@@ -94,3 +94,81 @@ Resolution hotfix: run Smoke with -VideoSmoke -ResX 1280 -ResY 720 (dedicated te
 The shared export/preflight remains **18 meshes / 52 texture bindings** (including Gothic decor). The Observer Eye imports independently from three original glTF meshes with six texture bindings. Do not inflate the main manifest count. The import must emit EMBER OBSERVER IMPORT READY; real game smoke and packaged verification must emit EMBER OBSERVER READY and EMBER OBSERVER GAZE ACTIVE as well as EMBER GOTHIC DECOR READY censers=4 banners=5. See ObserverEyePass.md for visual coverage. None of these markers is asserted from portable tests alone.
 
 Optional repaired MagicBolts adds three registered source-only visual models (main 23 / 67 bindings, ObserverEye 3 / 6 remains independent). Native import must verify real assets/materials; no active Bolt replacement is asserted. Existing MagicV2 runtime stays unchanged until native A/B and frame-time verification.
+
+
+### Opt-in experimental fast preview (not a release)
+
+`-FastExperimental` is permitted only with `-DevelopmentPreview` at Package,
+VerifyPackage and Zip. It explicitly omits a **new benchmark** (evidence
+`benchmarkRerun=false`); previous release results are not attributed to this
+candidate. The current candidate must have exact source/asset/import-digest-bound
+strict native smoke with all Video, Ritual, ObjectiveEcho, BellEye, Mind and
+Book evidence. The Armory, Large Threats, Nightmare Visual/runtime, Pact Armory,
+Objective Echo and other existing required markers remain mandatory. No
+gameplay, render or asset changes can carry forward stale evidence.
+
+Before Package, the short current visual review must record
+`previewVisualReview`, `menuInput`, `previewCombatObserved` and `cleanExit` as
+true from actual actions; explain observations and limitations in
+`previewManualNotes`. All ten existing manual coverage booleans remain explicit.
+Combat readability may remain false if observed defects remain.
+
+Fast VerifyPackage requires explicit `-VideoSmoke -RitualSmoke -BellEyeSmoke
+-MindSmoke -BookSmoke` and actually runs the video smoke in the portable
+EXE. It retains all previous startup, class/weapon, material, combat,
+objective/progression, clean exit and digest checks. No ZIP until verified.
+
+After VerifyPackage, copy the complete verified runtime directory to a separate
+folder inside this QA run and run one short physical input review. Check that the
+copied package still matches the verified package digest before starting; use a disposable profile,
+not the user's saved data. Record actual startup, visible menu selection,
+combat and clean exit. Test LMB tap, RMB hold/release, wheel up and down with no
+firing, one MMB action, weapon switch then MMB before cooldown (must not bypass),
+pause/resume and first click (no stuck fire). Do not repeat all 15 direct native
+recipe fixtures manually. Use a separate JSON, supplied via
+`-PackagedInputQaPath` at FastExperimental Zip:
+
+```json
+{
+  "packageDigest": "COPY_ACTUAL_SHA256",
+  "extractedPackageDigest": "HASH_ACTUAL_REVIEW_COPY",
+  "reviewBundlePath": "D:\\path\\to\\QA-run\\InputReview",
+  "packagedRuntimeVerified": false,
+  "previewVisualReview": false,
+  "menuInput": false,
+  "previewCombatObserved": false,
+  "cleanExit": false,
+  "previewManualNotes": "Describe actual extracted-game observations.",
+  "physicalInputStatus": {
+    "classSelect": "not_run",
+    "lmbTap": "not_run",
+    "rmbHoldRelease": "not_run",
+    "wheelSwitchNoFire": "not_run",
+    "mmbSingle": "not_run",
+    "mmbCooldownAfterSwitch": "not_run",
+    "pauseResumeNoStuckFire": "not_run"
+  },
+  "physicalInputNotes": {
+    "classSelect": "Reason if unverified",
+    "lmbTap": "Reason if unverified",
+    "rmbHoldRelease": "Reason if unverified",
+    "wheelSwitchNoFire": "Reason if unverified",
+    "mmbSingle": "Reason if unverified",
+    "mmbCooldownAfterSwitch": "Reason if unverified",
+    "pauseResumeNoStuckFire": "Reason if unverified"
+  }
+}
+```
+
+Allowed input statuses are passed, failed, unavailable or not_run. Only an
+actual pass means true. Unavailable/not_run require specific reasons and produce
+false coverage and explicit limitations in zip.json, never an input-verified
+claim. An observed failed input check blocks even experimental ZIP. The script rehashes
+the separate review copy and rejects any mismatch or reparse point. Startup,
+menu, combat, clean exit and verified package digest remain mandatory.
+
+The folder and ZIP names end in `EXPERIMENTAL-NO-NEW-BENCHMARK`.
+All three package/verify/zip records carry the explicit experimental policy and
+lack of new performance measurement; only the final ZIP record can claim all
+physical checks verified. Existing installations and normal full
+benchmark/manual release paths remain separate and unchanged.
