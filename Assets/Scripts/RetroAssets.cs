@@ -6,7 +6,7 @@ namespace EmberArena
     public sealed class RetroAssets : MonoBehaviour
     {
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(32);
-        public Material ContactShadow;public Mesh ContactQuad;
+        public Material ContactShadow;public Mesh ContactQuad;public Material SkullEmberEye,SkullVoidEye;
         public Material Stone, Bone, RelicBone, RelicElite, Ember, Amber, Violet, Metal, Ash, Obsidian, Verdigris;
         public Material ProjectileEmber,ProjectileAmber,ProjectileViolet,ProjectileCyan,ProjectileGreen,ProjectileCore;
         public Mesh Diadem,ForkedCrown,Helix,ShardSpine;
@@ -77,6 +77,7 @@ namespace EmberArena
                         var imported=Resources.Load<Mesh>("RelicSkull");var skullColor=Resources.Load<Texture2D>("RelicSkullColor");var skullNormal=Resources.Load<Texture2D>("RelicSkullNormal");
             ImportedSkull=imported&&skullColor;SkullShell=ImportedSkull?imported:Own(EldritchModels.Skull());
             RelicBone=Surface(new Color(.96f,.86f,.72f),new Color(.045f,.027f,.014f));RelicElite=Surface(new Color(.60f,.68f,.78f),new Color(.07f,.035f,.09f));
+            SkullEmberEye=Surface(new Color(.34f,.055f,.012f),new Color(1.8f,.17f,.025f));SkullVoidEye=Surface(new Color(.12f,.045f,.22f),new Color(.42f,.11f,.95f));
             if(ImportedSkull){foreach(var mat in new[]{RelicBone,RelicElite}){mat.mainTexture=skullColor;ArenaMaterialPipeline.SetSmoothness(mat,.17f);if(skullNormal&&mat.HasProperty("_BumpMap")){mat.SetTexture("_BumpMap",skullNormal);mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.8f);}}}
             var squid=BlenderEnemyArt.Load("Squid",2500,new Vector3(.675f,.8f,.60f));
             var spider=BlenderEnemyArt.Load("Spider",2500,new Vector3(.54f,.35f,.455f));

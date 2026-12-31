@@ -142,6 +142,8 @@ namespace EmberArena
         protected virtual void OnSpawn(){}
         protected virtual void Step(float dt){}
         protected virtual float HitRadius=>.6f;
+        // Optional horizontal keep-out distance from the first-person camera.
+        public virtual float CameraClearanceDistance=>0f;
         // An armed body has its own solid radius, separate from attack range and weak points.
         public virtual int BodyVolumeCount=>1;
         public virtual bool TryBodySphere(int index,out Vector3 center,out float radius){

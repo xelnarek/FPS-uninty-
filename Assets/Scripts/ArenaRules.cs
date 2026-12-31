@@ -358,6 +358,43 @@ namespace EmberArena
         public static int ExtraDrops(EliteAffix affix)=>affix>=EliteAffix.Carapace&&affix<=EliteAffix.Blood?2:0;
         public static float Warning(EliteAffix affix)=>ExtraDrops(affix)>0?1.2f:.95f;
     }
+    // Camera and attack safety for the close-range skull variants.
+    public static class SkullSafetyRules
+    {
+        public const int MaxConcurrentAttacks=2;
+        public const float CameraClearanceDistance=1.45f;
+        public static float CameraPush(float horizontalDistance)
+        {
+            if(float.IsNaN(horizontalDistance)||float.IsInfinity(horizontalDistance)||horizontalDistance<0)return 0;
+            return Math.Max(0,CameraClearanceDistance-horizontalDistance);
+        }
+    }
+    // Fixed-capacity ownership: no per-frame collections or allocations.
+    public sealed class SkullAttackTokenManager
+    {
+        int first,second;
+        bool hasFirst,hasSecond;
+        public int ActiveCount=>(hasFirst?1:0)+(hasSecond?1:0);
+        public bool Holds(int owner)=>hasFirst&&first==owner||hasSecond&&second==owner;
+        public bool TryAcquire(int owner)
+        {
+            if(Holds(owner))return true;
+            if(!hasFirst){first=owner;hasFirst=true;return true;}
+            if(!hasSecond){second=owner;hasSecond=true;return true;}
+            return false;
+        }
+        public bool Release(int owner)
+        {
+            if(hasFirst&&first==owner){
+                if(hasSecond){first=second;hasFirst=true;hasSecond=false;}
+                else{first=0;hasFirst=false;}
+                return true;
+            }
+            if(hasSecond&&second==owner){second=0;hasSecond=false;return true;}
+            return false;
+        }
+        public void Reset(){first=second=0;hasFirst=hasSecond=false;}
+    }
     // Isolated seeded stream: rejected/capped spawns consume no random values.
     public sealed class EliteDeck
     {

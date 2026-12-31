@@ -6,6 +6,9 @@ namespace EmberArena
         Vector3 lunge;
         readonly Transform[] fins=new Transform[2];
         float strike,cooldown;
+        int attackTokenOwner;bool hasAttackToken;
+        public override float CameraClearanceDistance=>Armed?SkullSafetyRules.CameraClearanceDistance:0f;
+        void ReleaseAttackToken(){if(!hasAttackToken)return;Game.SkullAttackTokens.Release(attackTokenOwner);attackTokenOwner=0;hasAttackToken=false;}
         public override bool WindingUp=>Armed&&strike>.68f;
         Vector3 velocity,dodge;
         float nextDodge;
@@ -22,7 +25,7 @@ namespace EmberArena
                     int side=s==0?-1:1;
                     var fin=Assets.MeshObject(Visual,"Skrzydło łowcy",Assets.Tendril,Assets.Verdigris,new Vector3(.26f*side,.025f,-.11f)).transform;
                     fins[s]=fin;fin.localScale=new Vector3(.75f,.91f,.8f);
-                    var blade=Assets.MeshObject(fin,"Kolec łowcy",Assets.Dagger,Assets.ProjectileViolet,Vector3.down*.5f);
+                    var blade=Assets.MeshObject(fin,"Kolec łowcy",Assets.Dagger,Assets.Metal,Vector3.down*.5f);
                     blade.transform.localScale=new Vector3(.63f,1.1f,.5f);
                 }
             }
@@ -34,7 +37,7 @@ namespace EmberArena
                 // The imported cranium already has jaw, eyesockets, teeth and nasal cavity.
                 // Add only eldritch light and horns; no duplicate cartoon face geometry.
                 for(int sign=-1;sign<=1;sign+=2){
-                    var eye=Assets.Primitive(skullVisual,PrimitiveType.Sphere,"Ember in eye socket",elite?Assets.ProjectileViolet:Assets.ProjectileEmber,new Vector3(sign*.119f,.035f,.305f),new Vector3(.075f,.063f,.055f));
+                    var eye=Assets.Primitive(skullVisual,PrimitiveType.Sphere,"Ember in eye socket",elite?Assets.SkullVoidEye:Assets.SkullEmberEye,new Vector3(sign*.119f,.035f,.305f),new Vector3(.075f,.063f,.055f));
                     if(elite){var horn=Assets.MeshObject(skullVisual,"Curved ossuary horn",Assets.Tendril,Assets.Metal,new Vector3(sign*.24f,.36f,-.04f));horn.transform.localScale=new Vector3(.65f,.73f,.65f);horn.transform.localRotation=Quaternion.Euler(0,0,180+sign*24);}
                 }
                 AttachHit(Visual.gameObject,.45f);return;
@@ -53,7 +56,7 @@ namespace EmberArena
             AttachHit(Visual.gameObject,.45f);
         }
         protected override void OnSpawn(){
-            velocity=dodge=lunge=Vector3.zero;nextDodge=strike=0;cooldown=.45f;
+            ReleaseAttackToken();velocity=dodge=lunge=Vector3.zero;nextDodge=strike=0;cooldown=.45f;
             if(jaw)jaw.localRotation=Quaternion.identity;
             if(skullVisual)skullVisual.localRotation=Quaternion.identity;
             if(elite)PoseFins(0);
@@ -68,8 +71,8 @@ namespace EmberArena
             var target=Game.Player.transform.position+Vector3.up*1.25f;Vector3 dir=(target-transform.position).normalized;
             cooldown=Mathf.Max(0,cooldown-dt);
             float gap=(target-transform.position).sqrMagnitude;
-            if(elite&&cooldown<=0&&strike<=0&&gap>13&&gap<58){
-                lunge=dir;strike=1.28f;cooldown=3.35f;
+            if(elite&&cooldown<=0&&strike<=0&&gap>13&&gap<58&&Game.SkullAttackTokens.TryAcquire(SpawnGeneration)){
+                attackTokenOwner=SpawnGeneration;hasAttackToken=true;lunge=dir;strike=1.28f;cooldown=3.35f;
                 Game.Audio.Play(Sfx.SpiderHop,transform.position,.6f,.68f);
             }
             if(elite){
@@ -82,6 +85,7 @@ namespace EmberArena
                     var pos=transform.position+velocity*dt;pos.y=Mathf.Clamp(pos.y,.65f,5.4f);
                     transform.position=pos;Face(pos+lunge,dt,16f);
                     skullVisual.localRotation=Quaternion.Euler(strike>.68f?-18:10,0,Mathf.Sin(strike*6)*12);
+                    if(strike<=0)ReleaseAttackToken();
                     return;
                 }
             }
@@ -90,5 +94,6 @@ namespace EmberArena
             velocity=Vector3.MoveTowards(velocity,(dir+dodge*.75f).normalized*(elite?7.4f:4.7f),dt*18f);
             transform.position+=velocity*dt;Face(target,dt);if(jaw)jaw.localRotation=Quaternion.Euler(12+Mathf.Sin(Age*(elite?17:11))*11,0,0);if(skullVisual)skullVisual.localRotation=Quaternion.Euler(Mathf.Sin(Age*5)*4,0,Mathf.Sin(Age*3.1f)*6);
         }
+        public override void Despawn(){ReleaseAttackToken();strike=0;base.Despawn();}
     }
 }

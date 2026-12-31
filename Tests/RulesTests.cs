@@ -40,8 +40,21 @@ static class RulesTests
         }
         Console.WriteLine("Forge: purchases, 5 modes and 1120 weapon/class drafts passed.");
     }
+    static void CheckSkullSafety(){
+        var tokens=new SkullAttackTokenManager();
+        Check(tokens.ActiveCount==0&&tokens.TryAcquire(101)&&tokens.TryAcquire(202)&&
+            !tokens.TryAcquire(303)&&tokens.TryAcquire(101)&&tokens.ActiveCount==2,"skull attacks capped at two with idempotent acquire");
+        Check(!tokens.Release(404)&&tokens.Release(101)&&tokens.ActiveCount==1&&
+            tokens.TryAcquire(303)&&!tokens.TryAcquire(404)&&tokens.Holds(202),"skull attack tokens release and reuse");
+        tokens.Reset();Check(tokens.ActiveCount==0&&!tokens.Release(202)&&tokens.TryAcquire(int.MinValue),"skull attack token reset and full integer ID range");
+        Check(Math.Abs(SkullSafetyRules.CameraPush(1f)-.45f)<.001f&&SkullSafetyRules.CameraPush(1.45f)==0&&
+            SkullSafetyRules.CameraPush(2f)==0&&SkullSafetyRules.CameraPush(float.NaN)==0&&
+            SkullSafetyRules.CameraPush(float.PositiveInfinity)==0,"skull camera keep-out distance and invalid values");
+        Console.WriteLine("Skull safety: two attack tokens, release/reset and camera clearance PASS.");
+    }
     static void Main()
     {
+        CheckSkullSafety();
         CheckForge();
         Check(MobileAssistRules.AutoShot(true,false,false,1,7,9)&&!MobileAssistRules.AutoShot(false,false,false,1,7,9)&&
             !MobileAssistRules.AutoShot(true,false,true,1,7,9)&&!MobileAssistRules.AutoShot(true,true,false,1,7,9)&&
