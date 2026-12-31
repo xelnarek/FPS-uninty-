@@ -28,6 +28,7 @@ struct FEmberBloodParticle
 {
     FVector Position=FVector::ZeroVector,Velocity=FVector::ZeroVector;
     float Age=0,Duration=0,Size=0;
+    bool bLeavesStain=false;
 };
 struct FEmberBloodStain
 {
