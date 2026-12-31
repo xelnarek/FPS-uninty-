@@ -138,6 +138,8 @@ const expanded='UnrealPrototype/SourceAssets/ExpandedFocus/';
 for(const name of ['EmberCenser','VoidGrimoire'])specs.push(['SM_'+name,decode(source(expanded+name+'.bytes')),expanded+'FocusExpandedAlbedo.jpg',expanded+'FocusExpandedNormal.png',.7,.7,expanded+'FocusExpandedPacked.png',null,expanded+'FocusExpandedEmission.png']);
 const segmented='UnrealPrototype/SourceAssets/SegmentedNightmares/';
 for(const name of ['CentipedeHead','CentipedeSegment','NightmareColossus'])specs.push(['SM_'+name,decode(source(segmented+name+'.bytes')),segmented+'NightmareAlbedo.jpg',segmented+'NightmareNormal.png',.18,.7,segmented+'NightmarePacked.png']);
+const trinity='UnrealPrototype/SourceAssets/NightmareTrinity/';
+for(const name of ['BoneBreaker','WhisperMother','GraveReaper'])specs.push(['SM_'+name,decode(source(trinity+name+'.bytes')),trinity+'TrinityAlbedo.jpg',trinity+'TrinityNormal.png',.18,.7,trinity+'TrinityPacked.png']);
 const report=specs.map(s=>write(...s));
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report.map(({name,vertices,triangles,degenerate,bounds})=>({name,vertices,triangles,degenerate,bounds})),null,2));

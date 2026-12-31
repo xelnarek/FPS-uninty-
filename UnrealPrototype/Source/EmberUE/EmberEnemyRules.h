@@ -1,9 +1,9 @@
 #pragma once
 #include <cmath>
 namespace EmberEnemyRules {
-    enum class Kind { Knight=0,Maw=1,Oracle=2,BellPriest=3,Shatterling=4,CinderGolem=5,AshWisp=6,Centipede=7,NightmareColossus=8 };
+    enum class Kind { Knight=0,Maw=1,Oracle=2,BellPriest=3,Shatterling=4,CinderGolem=5,AshWisp=6,Centipede=7,NightmareColossus=8,BoneBreaker=9,WhisperMother=10,GraveReaper=11 };
     constexpr int VariantCount=7; // legacy roster and benchmark
-    constexpr int TotalVariantCount=9;
+    constexpr int TotalVariantCount=12;
     struct Spec {
         float Health,Speed,Trigger,StopRange,Windup,StrikeTime,Recovery,ImpactRadius,Vertical,Damage,RushSpeed;
         bool SelfDestruct;
@@ -18,6 +18,9 @@ namespace EmberEnemyRules {
         case 6:return {4,125,1320,890,1.28f,.16f,2.35f,240,180,13,0,false};
         case 7:return {11,245,325,145,.95f,.60f,1.65f,105,95,16,0,false};
         case 8:return {28,105,375,180,1.65f,.14f,2.4f,380,170,24,0,false};
+        case 9:return {16,120,245,150,1.05f,.14f,1.85f,270,125,19,0,false};
+        case 10:return {10,130,1100,780,1.15f,2.f,2.4f,235,155,0,0,false};
+        case 11:return {7,270,480,335,.78f,.48f,1.90f,135,115,17,0,false};
         default:return {3,185,165,84,.68f,.12f,1.15f,100,115,11,0,false};
         }
     }

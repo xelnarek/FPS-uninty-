@@ -4,7 +4,7 @@
 int main(){
  using namespace EmberSegmentPath;
  using namespace EmberEnemyRules;
- static_assert(VariantCount==7&&TotalVariantCount==9);
+ static_assert(VariantCount==7&&TotalVariantCount==12);
  static_assert(int(Kind::Centipede)==7&&int(Kind::NightmareColossus)==8);
  int Count=0;
  for(int Age=0;Age<500;++Age)for(int Ordinal=1;Ordinal<=100;++Ordinal)for(int Alive:{0,47,48}){

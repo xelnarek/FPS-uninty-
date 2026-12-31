@@ -378,7 +378,7 @@ void AEmberRunner::TickBolts(float Dt)
                 }
                 const bool WasAlive=Enemy->Alive();
                 Enemy->ReceivePulse(this,Damage,
-                    Bolt.Direction.GetSafeNormal2D()*Recipe.Push);
+                    Bolt.Direction.GetSafeNormal2D()*Recipe.Push,Weak);
                 if(WasAlive&&IsValid(Enemy)&&!Enemy->Alive()){
                     ShowImpact(Point,Hit.ImpactNormal,Bolt.Form,true,true);
                     Burst(Point,FVector::UpVector,16,610.f,true,Bolt.Form);

@@ -19,6 +19,7 @@
 #include "EmberRitualBook.h"
 #include "EmberArmory.h"
 #include "EmberSegmentPath.h"
+#include "EmberNightmareRules.h"
 #include "EmberArena.generated.h"
 
 class AEmberWraith;
@@ -168,7 +169,8 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     void Configure(UStaticMesh* Mesh,int32 Kind,bool bEffects=true);
     bool ConfigureSpecial(UStaticMesh* Head,UStaticMesh* Segment,int32 Kind);
-    void ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force);
+    bool ConfigureNightmare(UStaticMesh* Mesh,int32 Kind);
+    void ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force,bool bWeak=false);
     bool Alive()const{return !bDying;}
     bool ConsumeRitualDefeat(){if(!bDying||bRitualDefeatReported)return false;bRitualDefeatReported=true;return true;}
     void DesignateRitualGate(EmberEclipse::Gate Gate);
@@ -202,7 +204,14 @@ private:
     EmberSegmentPath::Track SegmentTrack;
     EmberSegmentPath::Lane SegmentLane;
     float LaneTravelled=0.f;
-    bool Special()const{return KindId==EmberSegmentPath::Centipede||KindId==EmberSegmentPath::Giant;}
+    bool Nightmare()const{return KindId>=EmberNightmare::Bone&&KindId<=EmberNightmare::Reaper;}
+    bool Special()const{return KindId==EmberSegmentPath::Centipede||KindId==EmberSegmentPath::Giant||Nightmare();}
+    EmberNightmare::Channel WhisperChannel;
+    EmberSegmentPath::Lane LeapLane;
+    float LeapTravelled=0.f,GroundZ=0.f,InterruptFlash=0.f;
+    void TickNightmare(AEmberArenaMode* G,AEmberRunner* Target,float Dt);
+    void UpdateNightmareEffects(float Dt);
+    float FilterNightmareDamage(float Power,const FVector& IncomingFrom,bool bWeak);
     void UpdateSegmentArt(float Death=0.f);
     void UpdateSpecialEffects(float Dt);
     void TickSpecial(AEmberArenaMode* G,AEmberRunner* Target,float Dt);
@@ -249,6 +258,7 @@ public:
     float RitualMagicMultiplier()const;
     float RitualCastMultiplier()const;
     float ObserverStress(const AEmberRunner* Runner)const;
+    void ApplyNightmareStress(AEmberRunner* Runner,float Loss);
     bool ObserverMotionAllowed()const{return !bRitual||BellRuntimeLive();}
     FString MindHudText()const;
     FString MindNotice()const;
@@ -315,6 +325,10 @@ private:
     bool LargeThreatAssets()const{return CentipedeHead&&CentipedeSegment&&ColossusMesh;}
     AEmberWraith* SpawnSpecial(int32 Kind,const FVector& Position,const FRotator& Facing);
     bool VerifyLargeThreatRuntime(AEmberRunner* Runner);
+    UPROPERTY() TObjectPtr<UStaticMesh> BoneMesh,MotherMesh,ReaperMesh;
+    bool NightmareAssets()const{return BoneMesh&&MotherMesh&&ReaperMesh;}
+    AEmberWraith* SpawnNightmare(int32 Kind,const FVector& Pos,const FRotator& Facing);
+    bool VerifyNightmareRuntime(AEmberRunner* Runner);
     void BuildArena();
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ash;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> AshInk;

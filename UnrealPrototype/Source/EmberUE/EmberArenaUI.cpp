@@ -63,7 +63,7 @@ VideoOptions FindVideoOptions(UGameUserSettings* Settings){
     Result.Window.Add(WindowLimit,WindowLimit);
     return Result;
 }
-const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek"),TEXT("Golem Żaru"),TEXT("Widmo Popiołu"),TEXT("Stonoga Otchłani"),TEXT("Koloss Koszmaru")};
+const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek"),TEXT("Golem Żaru"),TEXT("Widmo Popiołu"),TEXT("Stonoga Otchłani"),TEXT("Koloss Koszmaru"),TEXT("Łamacz Kości"),TEXT("Matka Szeptów"),TEXT("Żniwiarz Grobowy")};
 static_assert(sizeof(Threats)/sizeof(Threats[0])==EmberEnemyRules::TotalVariantCount,"Missing death threat label");
 const TCHAR* Callings[]={TEXT("STRAŻNIK DZWONU"),TEXT("WIDZĄCA"),TEXT("POWRACAJĄCY"),TEXT("JOANNA Z RODU DARK")};
 const TCHAR* Gifts[]={TEXT("DANINA KRWI"),TEXT("GORĄCZKA"),TEXT("SKÓRA KATEDRY"),
