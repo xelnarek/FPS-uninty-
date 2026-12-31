@@ -30,6 +30,7 @@ public:
     float Health=100.f;
     int32 Kills=0;
 private:
+    friend class AEmberArenaMode; // Development native smoke exercises real input methods.
     UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Relic;
     UPROPERTY() TObjectPtr<UPointLightComponent> PulseGlow;

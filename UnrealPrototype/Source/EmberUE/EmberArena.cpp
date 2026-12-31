@@ -390,11 +390,13 @@ void AEmberArenaMode::BuildArena()
     auto* Sun=W->SpawnActor<ADirectionalLight>(FVector(0),FRotator(-42,-45,0));
     if(Sun){auto* C=Sun->GetLightComponent();C->SetMobility(EComponentMobility::Movable);
         C->SetIntensity(4.2f);C->SetLightColor(FLinearColor(.59f,.72f,1.f));
-        C->SetVolumetricScatteringIntensity(.55f);C->SetCastShadows(true);}
+        C->SetVolumetricScatteringIntensity(.55f);C->SetCastShadows(true);
+        if(auto* D=Cast<UDirectionalLightComponent>(C))D->SetForwardShadingPriority(1);}
     auto* Fill=W->SpawnActor<ADirectionalLight>(FVector(0),FRotator(-16,130,0));
     if(Fill){auto* C=Fill->GetLightComponent();C->SetMobility(EComponentMobility::Movable);
         C->SetIntensity(.75f);C->SetLightColor(FLinearColor(.30f,.39f,.64f));
-        C->SetCastShadows(false);C->SetVolumetricScatteringIntensity(.08f);}
+        C->SetCastShadows(false);C->SetVolumetricScatteringIntensity(.08f);
+        if(auto* D=Cast<UDirectionalLightComponent>(C))D->SetForwardShadingPriority(0);}
     auto* Fog=W->SpawnActor<AExponentialHeightFog>(FVector(0,0,30),FRotator::ZeroRotator);
     if(Fog){auto* C=Fog->GetComponent();
         C->SetFogDensity(.034f);C->SetFogHeightFalloff(.82f);
@@ -469,8 +471,59 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     }
     if(SmokeStage==4&&Age>=1.5f){
         if(ActiveWraiths<1||SmokeEnemy.IsValid())return Fail(TEXT("retry respawn/old enemy cleanup"));
-        SmokeStage=99;UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE SMOKE PASS: menu freeze, start, actual spawn, pause, resume, damage/results, retry, respawn"));
-        FPlatformMisc::RequestExit(false);return true;
+        // Actual runtime components: verify the two authored directional lights
+        // select unique priorities instead of competing for the forward pass.
+        int32 LightCount=0;TSet<int32> Priorities;
+        for(TActorIterator<ADirectionalLight> It(GetWorld());It;++It){
+            if(auto* D=Cast<UDirectionalLightComponent>(It->GetLightComponent())){
+                ++LightCount;Priorities.Add(D->ForwardShadingPriority);
+            }
+        }
+        if(LightCount!=2||Priorities.Num()!=2||!Priorities.Contains(1)||!Priorities.Contains(0))return Fail(TEXT("directional light priority"));
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE LIGHT PRIORITY PASS: key=1 fill=0"));
+        // Place the real pawn just beyond the playable rim with outward momentum.
+        // Leave the normal Character Tick responsible for clamping and braking.
+        Runner->SetActorLocation(FVector(SafeRadius+120.f,0,110.f),false,nullptr,ETeleportType::TeleportPhysics);
+        Runner->GetCharacterMovement()->Velocity=FVector(400.f,0,0);
+        SmokeStage=5;SmokeWall=Now;return false;
+    }
+    if(SmokeStage==5&&Now-SmokeWall>=.15){
+        const FVector P=Runner->GetActorLocation();
+        const FVector Out=FVector(P.X,P.Y,0).GetSafeNormal();
+        if(P.Size2D()>SafeRadius+1.f||FVector::DotProduct(Runner->GetCharacterMovement()->Velocity,Out)>1.f)return Fail(TEXT("rim clamp / outward velocity"));
+        Runner->SetActorLocation(FVector(0,0,-250.f),false,nullptr,ETeleportType::TeleportPhysics);
+        Runner->GetCharacterMovement()->Velocity=FVector(100.f,50.f,-400.f);
+        SmokeStage=6;SmokeWall=Now;return false;
+    }
+    if(SmokeStage==6&&Now-SmokeWall>=.15){
+        const FVector P=Runner->GetActorLocation();
+        if(P.Z<=0.f||P.Size2D()>5.f)return Fail(TEXT("fall recovery"));
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE BOUNDARY PASS: rim clamp, outward brake, fall recovery"));
+        // Target a real spawned Wraith; use the actual LMB handler, camera aim,
+        // ECC_Visibility trace and enemy durability/death path, not injected damage.
+        for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){SmokeEnemy=*It;break;}
+        if(!SmokeEnemy.IsValid()||!Runner->GetController())return Fail(TEXT("combat target"));
+        const FVector Target=SmokeEnemy->GetActorLocation();
+        const FVector Inward=-FVector(Target.X,Target.Y,0).GetSafeNormal();
+        FVector Position=Target+Inward*750.f;Position.Z=110.f;
+        Runner->SetActorLocation(Position,false,nullptr,ETeleportType::TeleportPhysics);
+        Runner->GetCharacterMovement()->StopMovementImmediately();
+        Runner->GetController()->SetControlRotation((Target-Runner->Eyes->GetComponentLocation()).Rotation());
+        Runner->StartPulse();
+        SmokeStage=7;SmokeWall=Now;return false;
+    }
+    if(SmokeStage==7){
+        if(!Runner->GetController()||!CanPlay())return Fail(TEXT("combat state"));
+        if(SmokeEnemy.IsValid()){
+            const FVector Target=SmokeEnemy->GetActorLocation();
+            Runner->GetController()->SetControlRotation((Target-Runner->Eyes->GetComponentLocation()).Rotation());
+        }else{
+            Runner->StopPulse();
+            if(Runner->Kills<1)return Fail(TEXT("pulse kill not credited"));
+            UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE COMBAT PASS: aimed LMB trace, durability, kill credit, death removal"));
+            SmokeStage=99;UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE SMOKE PASS: menu freeze, start, actual spawn, pause, resume, damage/results, retry, respawn, boundary, combat, light priority"));
+            FPlatformMisc::RequestExit(false);return true;
+        }
     }
     return false;
 }

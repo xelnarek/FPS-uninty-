@@ -13,6 +13,7 @@ param(
     [ValidateRange(50,100)][int]$ScreenPercentage=75,
     [string]$ManualQaPath,
     [switch]$UseStagedAssets,
+    [switch]$DevelopmentPreview,
     [switch]$Execute
 )
 $ErrorActionPreference='Stop'
@@ -166,6 +167,7 @@ try{
             Run-Editor @($project,$map,'-game','-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=90','-nosplash','-NoSound') $log
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
             if($contents -notmatch 'EMBER ABYSS ART READY' -or $contents -notmatch 'EMBER ENEMY ASSETS READY'){throw 'Missing imported-art runtime markers'}
+            foreach($marker in @('EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS')){if($contents -notmatch $marker){throw "Missing native check: $marker"}}
             Save-Evidence 'smoke' @{pass=$true;log=$log;resolution="$ResX x $ResY"}
         }
         'Benchmark'{
@@ -192,13 +194,22 @@ try{
             if(!$ManualQaPath){throw 'Manual QA checklist is required; see Docs/NativeQA.md'}
             Assert-File $ManualQaPath;$manual=Get-Content -Raw -LiteralPath $ManualQaPath|ConvertFrom-Json
             if($manual.sourceDigest -ne $smokeRecord.sourceDigest -or $manual.assetDigest -ne $smokeRecord.assetDigest -or $manual.importDigest -ne $smokeRecord.importDigest){throw 'Manual QA source/assets/import digests mismatched.'}
-            foreach($key in @('menuInput','combatReadability','arenaBoundary','materials','settings','cleanExit')){if($manual.$key -isnot [bool] -or !$manual.$key){throw "Manual QA incomplete: $key"}}
+            foreach($key in @('menuInput','materials','settings','cleanExit')){if($manual.$key -isnot [bool] -or !$manual.$key){throw "Manual QA incomplete: $key"}}
+            if($DevelopmentPreview){
+                # Development preview may ship with explicitly unfinished visual/boundary checks
+                # only after the actual runtime smoke has exercised the corresponding mechanics.
+                foreach($key in @('combatReadability','arenaBoundary')){if($manual.$key -isnot [bool]){throw "Manual QA must record explicit true/false: $key"}}
+                $smokeLog=Get-Content -Raw -LiteralPath $smokeRecord.log
+                foreach($marker in @('EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE LIGHT PRIORITY PASS')){if($smokeLog -notmatch $marker){throw "Development preview native gate not met: $marker"}}
+            }else{
+                foreach($key in @('combatReadability','arenaBoundary')){if($manual.$key -isnot [bool] -or !$manual.$key){throw "Manual QA incomplete: $key"}}
+            }
             $archive=Join-Path $qa 'Package'
             if(Test-Path -LiteralPath $archive){throw 'Package output exists; use a new RunId, no overwrite.'}
             $log=New-Log 'package';Run-Console $uat @('BuildCookRun',"-project=$project",'-noP4','-platform=Win64','-clientconfig=Development',"-map=$map",'-build','-cook','-stage','-pak','-archive',"-archivedirectory=$archive",'-unattended','-utf8output') $log
             if(!(Get-ChildItem -LiteralPath $archive -Recurse -Filter 'EmberUE.exe' -File|Select-Object -First 1)){throw 'Packaged executable missing'}
             if(!(Get-ChildItem -LiteralPath $archive -Recurse -File|Where-Object Extension -in @('.pak','.utoc')|Select-Object -First 1)){throw 'Cooked package data missing'}
-            Save-Evidence 'package' @{pass=$true;log=$log;archive=$archive;packagedRuntimeVerified=$false}
+            Save-Evidence 'package' @{pass=$true;log=$log;archive=$archive;packagedRuntimeVerified=$false;developmentPreview=[bool]$DevelopmentPreview;manualCombatVerified=[bool]$manual.combatReadability;manualBoundaryVerified=[bool]$manual.arenaBoundary}
             Write-Host 'PACKAGE CREATED; still requires launching the packaged executable and replaying manual QA.'
         }
     }
