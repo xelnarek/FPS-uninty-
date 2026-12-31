@@ -100,8 +100,9 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null,emission=
  const gltfFile=path.join(dir,name+'.gltf');fs.writeFileSync(gltfFile,JSON.stringify(gltf,null,2));
  return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,...(mesh.degenerateRemoved===undefined?{}:{degenerateRemoved:mesh.degenerateRemoved}),bufferSha:sha(binary),images:imageInfo,bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
 }
-const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/',threats='UnrealPrototype/SourceAssets/Threats159/';
+const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/',threats='UnrealPrototype/SourceAssets/ThreatsDetail/';
 const focus=r+'BlenderFocus/';
+const forgedFocus='UnrealPrototype/SourceAssets/FocusRelics/';
 const organic='UnrealPrototype/SourceAssets/OrganicThreats/';
 const house='UnrealPrototype/SourceAssets/DarkHouse/';
 const decor='UnrealPrototype/SourceAssets/GothicDecor/';
@@ -119,9 +120,10 @@ const specs=[
  ['SM_RivenColumn',decode(source(world+'RivenColumn.bytes')),world+'RivenColumnAlbedo.jpg',world+'RivenColumnNormal.png',.08,.79],
  ['SM_Knight',decode(source('UnrealPrototype/SourceAssets/GothicKnight/Knight.bytes')),'UnrealPrototype/SourceAssets/GothicKnight/KnightAlbedo.jpg','UnrealPrototype/SourceAssets/GothicKnight/KnightNormal.png',.18,.74,'UnrealPrototype/SourceAssets/GothicKnight/KnightPacked.png'],
  ...['Maw','Oracle'].map(name=>['SM_'+name,decode(source(organic+name+'.bytes')),organic+name+'Albedo.jpg',organic+name+'Normal.png',.18,.65,organic+name+'Packed.png',null,organic+name+'Emission.png']),
- ...['BellPriest','Shatterling'].map(name=>['SM_'+name,decode(source(threats+name+'High.bytes')),threats+name+'Plating.jpg',threats+name+'Normal.png',.32,.56,threats+name+'Packed.png']),
- ...['Orb','Lance','Star'].map(name=>['SM_'+name,decode(source(focus+name+'High.bytes')),
-     focus+'FocusAlbedo.png',focus+'FocusNormal.png',.64,.64,null,focus+'FocusAO.png'])
+ ...['BellPriest','Shatterling'].map(name=>['SM_'+name,decode(source(threats+name+'.bytes')),threats+name+'Albedo.jpg',threats+name+'Normal.png',.32,.56,threats+name+'Packed.png']),
+ ...['Orb','Lance','Star'].map(name=>name==='Lance'?['SM_'+name,decode(source(focus+name+'High.bytes')),
+     focus+'FocusAlbedo.png',focus+'FocusNormal.png',.64,.64,null,focus+'FocusAO.png']:
+     ['SM_'+name,decode(source(forgedFocus+name+'.bytes')),forgedFocus+'RelicAlbedo.jpg',forgedFocus+'RelicNormal.png',.64,.64,forgedFocus+'RelicPacked.png'])
 ];
 verifyEnemySources(source);
 for(const item of expansionMeshes){

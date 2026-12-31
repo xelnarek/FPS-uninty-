@@ -626,35 +626,35 @@
   {
     "name": "SM_BellPriest",
     "file": "SM_BellPriest/SM_BellPriest.gltf",
-    "vertices": 1353,
-    "triangles": 2560,
-    "sourceSha": "29210c2448ab9edf32b9e0011b874e114150f520814dbe7efd842e720989b18f",
-    "reordered": 2560,
+    "vertices": 7580,
+    "triangles": 12884,
+    "sourceSha": "9f505f3dcf1ad764e846e6e4089871d14e6fada0ff851947ebe281ce1e7b98b2",
+    "reordered": 12884,
     "degenerate": 0,
-    "bufferSha": "49557ab4b91d2068e2f286ae95dab8434d3410876cc5884e8d21810a6ab9a4cb",
+    "bufferSha": "c3a7bae3e9d25daf5d7f8aa9c426e116ab9e3e858cda5df53937dcf441c63ff1",
     "images": [
       {
         "role": "base",
         "filename": "base.jpg",
-        "source": "UnrealPrototype/SourceAssets/Threats159/BellPriestPlating.jpg",
-        "sourceSha": "ac215f9aca724a00cb00b622f4863b91294518c647437262fae1c46198e2beaa",
-        "sha": "ac215f9aca724a00cb00b622f4863b91294518c647437262fae1c46198e2beaa"
+        "source": "UnrealPrototype/SourceAssets/ThreatsDetail/BellPriestAlbedo.jpg",
+        "sourceSha": "7ba9d60820b9f5286a9a8fb350031722049cb54f375085a00aa52d5da89ed289",
+        "sha": "7ba9d60820b9f5286a9a8fb350031722049cb54f375085a00aa52d5da89ed289"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "UnrealPrototype/SourceAssets/Threats159/BellPriestNormal.png",
-        "sourceSha": "d38037d46465fd7175d0b80aeb106ff06324be7ab84c8a2de1bf6f0ff67a9db3",
-        "sha": "d38037d46465fd7175d0b80aeb106ff06324be7ab84c8a2de1bf6f0ff67a9db3"
+        "source": "UnrealPrototype/SourceAssets/ThreatsDetail/BellPriestNormal.png",
+        "sourceSha": "7940d23729e0f08a1fae5da69bab36565d823a09a838687b2a186ed0b9f0facd",
+        "sha": "7940d23729e0f08a1fae5da69bab36565d823a09a838687b2a186ed0b9f0facd"
       },
       {
         "role": "orm",
         "filename": "orm.png",
-        "source": "UnrealPrototype/SourceAssets/Threats159/BellPriestPacked.png",
-        "sourceSha": "ad41dc37126d920d0a14de4933b603c5f6af6ef3227f4f62bb88bd9e49433644",
-        "sha": "1341b60e6b3f1ff04cdbd8f4ce6e6a32c8fb49c5ee21a9cd24f99f85642c270e",
-        "width": 256,
-        "height": 256,
+        "source": "UnrealPrototype/SourceAssets/ThreatsDetail/BellPriestPacked.png",
+        "sourceSha": "bb9555f9586d9e4cba60791f08264290d1427d89925a0653ccdcd4f49bd7f590",
+        "sha": "1ea0f83eb2621041746d88ec15aa10f708baf01502810a6c72bb90e884710087",
+        "width": 512,
+        "height": 512,
         "channels": "R=AO,G=255-smoothness,B=metal"
       }
     ],
@@ -676,35 +676,35 @@
   {
     "name": "SM_Shatterling",
     "file": "SM_Shatterling/SM_Shatterling.gltf",
-    "vertices": 1800,
-    "triangles": 936,
-    "sourceSha": "1f47d5f19b726fb0cb08581e70b4b4271731865b3e71c5c93234f632dc602f0f",
-    "reordered": 936,
+    "vertices": 4605,
+    "triangles": 7400,
+    "sourceSha": "8f883f3bb6d239bb78e84755c6d0f1116d5d23aaa2c40387654d5e3e2c3afacf",
+    "reordered": 7400,
     "degenerate": 0,
-    "bufferSha": "9557f0ff0fa4eb4a38f01d08c68d53c0bacb8e48b8a39cd651c1ea80ac5b342b",
+    "bufferSha": "6b82e3d19a6d1a5ca2f2e04083f9624717fd3c824ce798a582b6064b75feac0e",
     "images": [
       {
         "role": "base",
         "filename": "base.jpg",
-        "source": "UnrealPrototype/SourceAssets/Threats159/ShatterlingPlating.jpg",
-        "sourceSha": "b52771df8417d7f8e33ad280d3eca1367d45446e9a4a90f046b4e20c09882c26",
-        "sha": "b52771df8417d7f8e33ad280d3eca1367d45446e9a4a90f046b4e20c09882c26"
+        "source": "UnrealPrototype/SourceAssets/ThreatsDetail/ShatterlingAlbedo.jpg",
+        "sourceSha": "31cb55ab9136b08bdd773f31f2b63d59489f2bb2573f28e6aedcd26709ff49b2",
+        "sha": "31cb55ab9136b08bdd773f31f2b63d59489f2bb2573f28e6aedcd26709ff49b2"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "UnrealPrototype/SourceAssets/Threats159/ShatterlingNormal.png",
-        "sourceSha": "9928fd75fe13e10908af2664a651a146f7a6e620b521485ed8598d1a9ec8437c",
-        "sha": "9928fd75fe13e10908af2664a651a146f7a6e620b521485ed8598d1a9ec8437c"
+        "source": "UnrealPrototype/SourceAssets/ThreatsDetail/ShatterlingNormal.png",
+        "sourceSha": "7940d23729e0f08a1fae5da69bab36565d823a09a838687b2a186ed0b9f0facd",
+        "sha": "7940d23729e0f08a1fae5da69bab36565d823a09a838687b2a186ed0b9f0facd"
       },
       {
         "role": "orm",
         "filename": "orm.png",
-        "source": "UnrealPrototype/SourceAssets/Threats159/ShatterlingPacked.png",
-        "sourceSha": "b815a9523ff08f420aeed62bfaa0cea8f53e05cc2a9bebad3a9c667da8c59d32",
-        "sha": "65a479445b4897a5456eb5fb180fc10ed053a626ccb01ee9fbfd4c76888a2409",
-        "width": 256,
-        "height": 256,
+        "source": "UnrealPrototype/SourceAssets/ThreatsDetail/ShatterlingPacked.png",
+        "sourceSha": "09709ee57f962d16f005cb0085c5cbaf64e2207c0ea30facd20249009146adc4",
+        "sha": "56489c8741b0d08b495058e18c141f85b723e466936d79928bf21d3580213016",
+        "width": 512,
+        "height": 512,
         "channels": "R=AO,G=255-smoothness,B=metal"
       }
     ],
@@ -726,47 +726,50 @@
   {
     "name": "SM_Orb",
     "file": "SM_Orb/SM_Orb.gltf",
-    "vertices": 2212,
-    "triangles": 1296,
-    "sourceSha": "fb399b62fafab0d4139e827a2f0a848227dc33dbc808f25d39a838634be5a6bd",
-    "reordered": 1296,
+    "vertices": 9385,
+    "triangles": 15680,
+    "sourceSha": "7088e2d0a23a3d6d51f2724cdf1401f568f6398b04d2a20338a6388b4742119c",
+    "reordered": 15680,
     "degenerate": 0,
-    "bufferSha": "700c3ee720b2d6d979be95f03cce45be67e3bb8b828522dcd0f046cdb86f04d0",
+    "bufferSha": "d5e3afbaa50e26b419fcf653f9bf3c448b8c5d9a146bd07a0d3565a13ea5b343",
     "images": [
       {
         "role": "base",
-        "filename": "base.png",
-        "source": "Assets/Resources/BlenderFocus/FocusAlbedo.png",
-        "sourceSha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f",
-        "sha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f"
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/FocusRelics/RelicAlbedo.jpg",
+        "sourceSha": "a149dd8097f13f691a89ab41b8c3a46ade2b1d255075da3f4c2ae5f1b9c8e2ca",
+        "sha": "a149dd8097f13f691a89ab41b8c3a46ade2b1d255075da3f4c2ae5f1b9c8e2ca"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "Assets/Resources/BlenderFocus/FocusNormal.png",
-        "sourceSha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f",
-        "sha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f"
+        "source": "UnrealPrototype/SourceAssets/FocusRelics/RelicNormal.png",
+        "sourceSha": "92877e0725401d043bb63e3af3e07948a5e0c67fc4653d8a83fb5ba1a07c5140",
+        "sha": "92877e0725401d043bb63e3af3e07948a5e0c67fc4653d8a83fb5ba1a07c5140"
       },
       {
-        "role": "ao",
-        "filename": "ao.png",
-        "source": "Assets/Resources/BlenderFocus/FocusAO.png",
-        "sourceSha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264",
-        "sha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264"
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/FocusRelics/RelicPacked.png",
+        "sourceSha": "d5f0294b667fa1f11e7ca58e698d8ebe7d1c955819b41cfbefbb523a3dc2dc46",
+        "sha": "fea6841638dbc02588fbf53ce9785e065dd7ead27d911384b60f37fd807edaef",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
       }
     ],
     "bounds": [
       [
-        -0.99,
-        0.99
+        -0.9900000095367432,
+        0.9900000095367432
       ],
       [
-        -0.7826,
-        0.7826
+        -0.7825999855995178,
+        0.7825999855995178
       ],
       [
-        -0.99,
-        0.99
+        -0.9900000095367432,
+        0.9900000095367432
       ]
     ]
   },
@@ -820,47 +823,50 @@
   {
     "name": "SM_Star",
     "file": "SM_Star/SM_Star.gltf",
-    "vertices": 2296,
-    "triangles": 1244,
-    "sourceSha": "4cbc33350f12502a6b5db26aeaad922b68214398c3453913c53710ec3f0627c8",
-    "reordered": 1244,
+    "vertices": 8991,
+    "triangles": 15000,
+    "sourceSha": "48bf6345bcbd04a760af33b40d9d5713b4ae244455d5aee3b9ca55c58ebc3944",
+    "reordered": 15000,
     "degenerate": 0,
-    "bufferSha": "95a0ed888aadc10b193ac437d1a378a619c967e94270ac9a2a4a2347997dac55",
+    "bufferSha": "7c68481064d060de80006d717be710bcb12947da6651b3b05640e7d4ca0d9bb1",
     "images": [
       {
         "role": "base",
-        "filename": "base.png",
-        "source": "Assets/Resources/BlenderFocus/FocusAlbedo.png",
-        "sourceSha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f",
-        "sha": "e11ca2019ed572150704fc3536fff8ff1f083ee2640c06922f429dd66ed91d3f"
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/FocusRelics/RelicAlbedo.jpg",
+        "sourceSha": "a149dd8097f13f691a89ab41b8c3a46ade2b1d255075da3f4c2ae5f1b9c8e2ca",
+        "sha": "a149dd8097f13f691a89ab41b8c3a46ade2b1d255075da3f4c2ae5f1b9c8e2ca"
       },
       {
         "role": "normal",
         "filename": "normal.png",
-        "source": "Assets/Resources/BlenderFocus/FocusNormal.png",
-        "sourceSha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f",
-        "sha": "492397c1f4a8400c64a811f12fbaacb2fdb2094d32810abd7ac555383116428f"
+        "source": "UnrealPrototype/SourceAssets/FocusRelics/RelicNormal.png",
+        "sourceSha": "92877e0725401d043bb63e3af3e07948a5e0c67fc4653d8a83fb5ba1a07c5140",
+        "sha": "92877e0725401d043bb63e3af3e07948a5e0c67fc4653d8a83fb5ba1a07c5140"
       },
       {
-        "role": "ao",
-        "filename": "ao.png",
-        "source": "Assets/Resources/BlenderFocus/FocusAO.png",
-        "sourceSha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264",
-        "sha": "c5851084260246e427351658e81f6fefee11f221efe2b03a78647f4eed52b264"
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/FocusRelics/RelicPacked.png",
+        "sourceSha": "d5f0294b667fa1f11e7ca58e698d8ebe7d1c955819b41cfbefbb523a3dc2dc46",
+        "sha": "fea6841638dbc02588fbf53ce9785e065dd7ead27d911384b60f37fd807edaef",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
       }
     ],
     "bounds": [
       [
-        -1.04,
-        1.04
+        -1.0399999618530273,
+        1.0399999618530273
       ],
       [
-        -0.09,
-        0.228
+        -0.09000000357627869,
+        0.2280000001192093
       ],
       [
-        -0.9007,
-        0.9007
+        -0.9006999731063843,
+        0.9006999731063843
       ]
     ]
   },

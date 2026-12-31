@@ -1,0 +1,46 @@
+{
+  "BellPriest": {
+    "vertices": 7580,
+    "triangles": 12884,
+    "closed_edges": 19326,
+    "components": 27,
+    "volume": 0.244596,
+    "unityBounds": [
+      [
+        -0.625,
+        0.625
+      ],
+      [
+        -0.655,
+        0.755
+      ],
+      [
+        -0.5687,
+        0.5687
+      ]
+    ],
+    "sha256": "9f505f3dcf1ad764e846e6e4089871d14e6fada0ff851947ebe281ce1e7b98b2"
+  },
+  "Shatterling": {
+    "vertices": 4605,
+    "triangles": 7400,
+    "closed_edges": 11100,
+    "components": 23,
+    "volume": 0.06145,
+    "unityBounds": [
+      [
+        -0.5264,
+        0.5264
+      ],
+      [
+        -0.3437,
+        0.3439
+      ],
+      [
+        -0.416,
+        0.3968
+      ]
+    ],
+    "sha256": "8f883f3bb6d239bb78e84755c6d0f1116d5d23aaa2c40387654d5e3e2c3afacf"
+  }
+}

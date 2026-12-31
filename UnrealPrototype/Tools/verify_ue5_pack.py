@@ -231,6 +231,47 @@ def verify_pack(generated, trusted_manifest, source_project=None):
         for r in proof["meshes"]:
             mesh=actual[r["name"]]
             require(mesh["sourceSha"]==r["derived"]["sha256"],"Magic bolt geometry source hash changed")
+    # Check source geometry and texture bytes directly even during staged validation.
+    detail = Path(source_project).resolve()/"SourceAssets/ThreatsDetail"
+    for name, count, tris, bounds in (
+            ("BellPriest",7580,12884,[[-.625,.625],[-.655,.755],[-.5687,.5687]]),
+            ("Shatterling",4605,7400,[[-.5264,.5264],[-.3437,.3439],[-.3968,.416]])):
+        row=actual["SM_"+name]
+        require((row["vertices"],row["triangles"],row["bounds"])==(count,tris,bounds),
+                name+": detailed threat dimensions/cardinality changed")
+        geometry=confined(detail,name+".bytes")
+        require(sha(geometry)==row["sourceSha"],name+": detailed threat source geometry changed")
+        with geometry.open("rb") as stream:
+            header=stream.read(12)
+        require(header[:4]==b"UEM1" and int.from_bytes(header[4:8],"little")==count and
+                int.from_bytes(header[8:12],"little")==tris*3 and geometry.stat().st_size==12+16*count+6*tris,
+                name+": detailed threat source geometry header changed")
+        for image, suffix in zip(row["images"],("Albedo.jpg","Normal.png","Packed.png")):
+            source=confined(detail,name+suffix)
+            require(image["source"]=="UnrealPrototype/SourceAssets/ThreatsDetail/"+source.name and
+                    sha(source)==image["sourceSha"],name+": detailed threat source texture changed")
+    # New authored FPP assets preserve the exact previous bounding envelopes;
+    # all material source maps and the RCW1 geometry are independently checked.
+    focus=Path(source_project).resolve()/"SourceAssets/FocusRelics"
+    for name,count,tris,bounds in (
+            ("Orb",9385,15680,[[-.99,.99],[-.7826,.7826],[-.99,.99]]),
+            ("Star",8991,15000,[[-1.04,1.04],[-.09,.228],[-.9007,.9007]])):
+        row=actual["SM_"+name]
+        require((row["vertices"],row["triangles"])==(count,tris) and
+                all(close(row["bounds"][i][j],bounds[i][j],1e-6) for i in range(3) for j in range(2)),
+                name+": forged focus size/cardinality changed")
+        geometry=confined(focus,name+".bytes")
+        require(sha(geometry)==row["sourceSha"],name+": forged focus source geometry changed")
+        with geometry.open("rb") as stream:
+            header=stream.read(12)
+        require(header[:4]==b"RCW1" and int.from_bytes(header[4:8],"little")==count and
+                int.from_bytes(header[8:12],"little")==tris*3 and geometry.stat().st_size==12+32*count+6*tris,
+                name+": forged focus source geometry header changed")
+        require([i["role"] for i in row["images"]]==["base","normal","orm"],name+": forged focus material roles changed")
+        for entry,file in zip(row["images"],("RelicAlbedo.jpg","RelicNormal.png","RelicPacked.png")):
+            source=confined(focus,file)
+            require(entry["source"]=="UnrealPrototype/SourceAssets/FocusRelics/"+file and
+                    sha(source)==entry["sourceSha"],name+": forged focus source texture changed")
     return result
 
 def check_ue_cm_bounds(entry, center, extents):
