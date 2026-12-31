@@ -14,7 +14,7 @@ const sha=(b)=>crypto.createHash('sha256').update(b).digest('hex');
 function decode(file){
  const b=fs.readFileSync(file), magic=b.subarray(0,4).toString('ascii'), n=b.readUInt32LE(4), m=b.readUInt32LE(8), stride=magic==='UEM1'?16:magic==='RCW1'?32:0;
  if(!stride||n<3||n>65535||m<3||m%3||m>n*12||b.length!==12+n*stride+m*2)throw Error('Bad mesh: '+file);
- const p=[],norm=[],uv=[],idx=[];
+ const p=[],norm=[],uv=[],idx=[],sourceTriangles=m/3;
  for(let i=0;i<n;i++){
   const a=12+i*stride;let v,e,t;
   if(stride===16){v=[0,2,4].map(o=>b.readInt16LE(a+o)/10000);e=[6,8,10].map(o=>b.readInt16LE(a+o)/32767);t=[12,14].map(o=>b.readUInt16LE(a+o)/65535);}
@@ -35,7 +35,7 @@ function decode(file){
   clean.push(idx[i],idx[i+1],idx[i+2]);
  }
  idx.splice(0,idx.length,...clean);
- return {p,norm,uv,idx,sourceSha:sha(b),reordered,degenerate:0,degenerateRemoved:degenerate};
+ return {p,norm,uv,idx,sourceSha:sha(b),sourceTriangles,reordered,degenerate:0,degenerateRemoved:degenerate};
 }
 function floor(){
  const p=[0,0,0],norm=[0,1,0],uv=[12,12],idx=[],N=192;
@@ -134,7 +134,7 @@ for(const [name,parts] of Object.entries(expansionMap)){
  const item=generatedExpansion.get(name);
  if(!item||item.file!==binary||item.format!=='RCW1')throw Error('Invalid Blender manifest entry: '+name);
  const binaryPath=source(expansionRoot+binary),mesh=decode(binaryPath);
- if(mesh.sourceSha!==item.sha256||mesh.p.length/3!==item.vertices||mesh.idx.length/3!==item.triangles)throw Error('Blender source digest/geometry mismatch: '+name);
+ if(mesh.sourceSha!==item.sha256||mesh.p.length/3!==item.vertices||mesh.sourceTriangles!==item.triangles)throw Error('Blender source digest/geometry mismatch: '+name);
  expansionSpecs.push([name,mesh,expansionRoot+albedo,expansionRoot+normal,metal,rough,expansionRoot+packed]);
 }
 const report=[...specs,...expansionSpecs].map(s=>write(...s));
