@@ -72,7 +72,7 @@ static class RulesTests
         Check(HdrQualityRules.NextCap(30)==60&&HdrQualityRules.NextCap(60)==90&&HdrQualityRules.NextCap(90)==120&&HdrQualityRules.NextCap(120)==0&&HdrQualityRules.NextCap(0)==30,"FPS limits all reachable");
         Check(HdrQualityRules.Shoulder(.1f)==.1f&&HdrQualityRules.Shoulder(2)>HdrQualityRules.Shoulder(1)&&HdrQualityRules.Shoulder(8)<1,"HDR highlights compress while dim silhouettes retain contrast");
         Check(HdrQualityRules.Samples(2,false,3840,2160)==1&&HdrQualityRules.Samples(2,false,1920,1080)==4&&HdrQualityRules.Samples(2,true,1920,1080)==1,"native pixel budget avoids multiplying framebuffer memory");
-        Check(OpenArenaRules.Mode(-1)==0&&OpenArenaRules.Mode(2)==2&&OpenArenaRules.Mode(3)==2&&OpenArenaRules.Next(0)==1&&OpenArenaRules.Next(1)==2&&OpenArenaRules.Next(2)==0&&OpenArenaRules.OpenDuringRun(2,false,false)&&!OpenArenaRules.OpenDuringRun(2,true,false)&&OpenArenaRules.OpenDuringRun(1,false,false)&&!OpenArenaRules.OpenDuringRun(1,true,false)&&!OpenArenaRules.OpenDuringRun(1,false,true)&&!OpenArenaRules.OpenDuringRun(0,false,false),"open arena style never replaces the cathedral menu or prologue");
+        Check(OpenArenaRules.Mode(-1)==0&&OpenArenaRules.Mode(2)==2&&OpenArenaRules.Mode(3)==3&&OpenArenaRules.Mode(99)==3&&OpenArenaRules.Next(0)==1&&OpenArenaRules.Next(1)==2&&OpenArenaRules.Next(2)==3&&OpenArenaRules.Next(3)==0&&OpenArenaRules.OpenDuringRun(2,false,false)&&!OpenArenaRules.OpenDuringRun(2,true,false)&&OpenArenaRules.OpenDuringRun(1,false,false)&&!OpenArenaRules.OpenDuringRun(1,true,false)&&!OpenArenaRules.OpenDuringRun(1,false,true)&&!OpenArenaRules.OpenDuringRun(0,false,false),"open arena style never replaces the cathedral menu or prologue");
         // The physical arena is unchanged: only squared exponential opacity,
         // and lighting/grade budgets change with the open arena presets.
         foreach(float pressure in new[]{0f,.5f,1f}){
@@ -396,6 +396,18 @@ static class RulesTests
         Check(!expedition.TryChoose(ExpeditionRoute.Peril,out _,out _)&&expedition.TryChoose(ExpeditionRoute.Extract,out heal,out xp)&&xp==60&&expedition.Phase==ExpeditionPhase.Complete,"single final extraction and reward");
         var expeditionProfile=new EmberProfile();var expeditionRewards=new RunRewards();expeditionRewards.Begin();expeditionRewards.Checkpoint(60);Check(expeditionRewards.Bank(expeditionProfile,82,1,false)&&expeditionProfile.deaths==0&&expeditionProfile.credits>0&&!expeditionRewards.Bank(expeditionProfile,82,1,false),"successful extraction banks once without death");
         expeditionProfile.AddRecord(new ArenaRunRecord{seconds=82,score=100,mode=RunOptions.Expedition,difficulty=0,hero=0,stage=4});Check(expeditionProfile.Records(RunOptions.Expedition,0).Length==1&&expeditionProfile.Records(0,0).Length==0,"expedition ranking separated");
+        Check(LibraryGeometryRules.ValidVertex(4.53f,11.02f,-1.085f)&&!LibraryGeometryRules.ValidVertex(5.1f,9,0)&&!LibraryGeometryRules.ValidVertex(float.NaN,1,1)&&LibraryGeometryRules.SafeWorld(30.02f,0)&&!LibraryGeometryRules.SafeWorld(24,0),"library module bounds and safe perimeter");
+        Check(DesktopRenderRules.RichSurface(true,false,true)&&!DesktopRenderRules.RichSurface(true,true,true)&&!DesktopRenderRules.RichSurface(false,false,true)&&!DesktopRenderRules.RichSurface(true,false,false),"SSAO and relief only on supported desktop Ultra");
+        var archiveCycle=new LibraryClock();archiveCycle.Reset(123,10);
+        Check(archiveCycle.Phase==ArenaEventPhase.Idle&&archiveCycle.Advance(27)==ArenaEventTransition.None,"library waits after entering map");
+        Check(archiveCycle.Advance(28)==ArenaEventTransition.Warning&&archiveCycle.Sector>=0&&archiveCycle.Sector<8&&!archiveCycle.Hold(true,.1f),"telegraph before archive seal activates");
+        int oldArchiveSector=archiveCycle.Sector;Check(archiveCycle.Advance(31)==ArenaEventTransition.Started&&archiveCycle.Contains(archiveCycle.X,archiveCycle.Z)&&!archiveCycle.Contains(0,0),"physical safe rune area");
+        for(int i=0;i<8;i++)Check(!archiveCycle.Hold(true,.05f),"archive requires continuous hold");
+        Check(!archiveCycle.Hold(false,.05f)&&archiveCycle.Dwell==0,"leave circle resets dwell");
+        bool archiveReward=false;for(int i=0;i<30;i++)archiveReward|=archiveCycle.Hold(true,.05f);
+        Check(archiveReward&&archiveCycle.Rewarded&&!archiveCycle.Hold(true,1),"one reward per active seal");
+        Check(archiveCycle.Advance(40)==ArenaEventTransition.Ended&&!archiveCycle.Hold(true,.1f),"archive expires");
+        Check(archiveCycle.Advance(100)==ArenaEventTransition.Warning&&archiveCycle.Sector!=oldArchiveSector,"new rune sector never repeats immediately");
         var rngA=new ArenaRandom(123456);
         var rngB=new ArenaRandom(123456);
         bool same=true;for(int i=0;i<64;i++){same&=rngA.Range(0,100000)==rngB.Range(0,100000);}

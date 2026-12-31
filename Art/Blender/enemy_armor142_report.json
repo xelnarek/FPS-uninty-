@@ -1,0 +1,59 @@
+{
+  "Maw": {
+    "vertices": 1562,
+    "triangles": 3000,
+    "min": [
+      -0.54,
+      -0.34,
+      -0.455
+    ],
+    "max": [
+      0.54,
+      0.35,
+      0.3671
+    ],
+    "components": 16,
+    "budget": 2000,
+    "atlas": 512,
+    "normal": 256,
+    "sha256": "525a5b182dc6d6d66f1f1a12a481f83d23652797ca7158bf3dc9fca1c8e82ff0"
+  },
+  "Knight": {
+    "vertices": 1496,
+    "triangles": 2880,
+    "min": [
+      -1.22,
+      -1.13,
+      -0.6304
+    ],
+    "max": [
+      1.22,
+      0.81,
+      0.7002
+    ],
+    "components": 13,
+    "budget": 2100,
+    "atlas": 512,
+    "normal": 256,
+    "sha256": "b5e5b611c2193d80efea3b2fb172dbf7732cab758562c254a690b08e8b3d6b83"
+  },
+  "KnightGuard": {
+    "vertices": 778,
+    "triangles": 1536,
+    "min": [
+      -0.56,
+      -0.3868,
+      -0.1742
+    ],
+    "max": [
+      0.56,
+      0.3418,
+      0.1209
+    ],
+    "components": 5,
+    "budget": 1100,
+    "atlas": 512,
+    "normal": 256,
+    "sha256": "4846924c1a7a6f7901ea7e3c2f8913faa90331f28c69a31ab8b5331d166ae203"
+  }
+}

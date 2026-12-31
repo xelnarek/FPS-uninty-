@@ -1,0 +1,21 @@
+{
+  "material": "WetBasalt",
+  "size": 1024,
+  "gain": 0.013,
+  "min_height": 0.27465421438217164,
+  "max_height": 0.6255850710682278,
+  "encoded_min": 70,
+  "encoded_max": 160,
+  "seam": {
+    "edge_mean_delta": 1.6602,
+    "interior_mean_delta": 1.4789,
+    "p99_line_delta": 3.7433,
+    "ratio": 1.1226,
+    "p99_ratio": 0.4435
+  },
+  "normal_git_blob_sha1": "7537f1c959e930d29d4a400ac9c3565b4e60490d",
+  "normal_exact_match": true,
+  "albedo_git_blob_sha1": "e92e4115fa8cccfdfd83c588e9cf9d9c5a163291",
+  "albedo_exact_match": true,
+  "height_map_git_blob_sha1": "abd5c2db786655e240030dd4c1195babe49ef149"
+}

@@ -3,6 +3,7 @@ Shader "Ember/AbyssHorizon" {
  _Abyss ("Darkness", Range(0,1)) = 0
  _OpenArena ("Open arena", Range(0,1)) = 0
  _SunkenCity ("Sunken city", Range(0,1)) = 0
+ _Library ("Library archive", Range(0,1)) = 0
  _SkyMotion ("Sky motion", Range(0,1)) = 1
  _SkyDetail ("Sky detail", Range(0,1)) = 1 }
  // URP pass port; retain the original Built-in subshader exactly for rollback.
@@ -16,7 +17,7 @@ Shader "Ember/AbyssHorizon" {
  #pragma target 3.0
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
  CBUFFER_START(UnityPerMaterial)
-  float _Eclipse; float _Abyss; float _OpenArena; float _SunkenCity; float _SkyMotion; float _SkyDetail;
+  float _Eclipse; float _Abyss; float _OpenArena; float _SunkenCity; float _Library; float _SkyMotion; float _SkyDetail;
   CBUFFER_END
  struct appdata { float4 vertex:POSITION; };
  struct v2f { float4 pos:SV_POSITION; float3 ray:TEXCOORD0; };
@@ -40,7 +41,7 @@ Shader "Ember/AbyssHorizon" {
     float3 col=unity_FogColor.rgb*(1-.18*saturate(abs(d.y)*1.25));
     float time=_Time.y*saturate(_SkyMotion);
     float cloud=sin(d.x*7+d.z*4+time*.035)*cos(d.y*9-d.x*5-time*.025);
-    col+=lerp(float3(.025,.008,.024),float3(.008,.045,.045),_SunkenCity)*(0.5+0.5*cloud)*horizon;
+    col+=lerp(lerp(float3(.025,.008,.024),float3(.008,.045,.045),_SunkenCity),float3(.043,.014,.057),_Library)*(0.5+0.5*cloud)*horizon;
     float3 direction=normalize(float3(.16,.27,.95));
     float distance=length(d-direction),edge=abs(distance-.17);
     float disk=(1-smoothstep(.163,.171,distance))*horizon;
@@ -48,7 +49,7 @@ Shader "Ember/AbyssHorizon" {
     float halo=exp2(-edge*24),ring=exp2(-edge*150);
     float pulse=1+sin(time*.55)*.035*saturate(_SkyMotion);
     float3 gold=lerp(float3(1,.48,.12),float3(1,.19,.075),saturate(_Eclipse));
-    gold=lerp(gold,float3(.26,.88,.79),_SunkenCity);col+=(gold*ring*.95+lerp(float3(.32,.055,.025),float3(.03,.24,.21),_SunkenCity)*halo*.38)*horizon*pulse;
+    gold=lerp(lerp(gold,float3(.26,.88,.79),_SunkenCity),float3(.92,.56,.98),_Library);col+=(gold*ring*.95+lerp(float3(.32,.055,.025),float3(.03,.24,.21),_SunkenCity)*halo*.38)*horizon*pulse;
     if(_SkyDetail>.5){
         float2 grid=floor(d.xz*210+d.y*97);
         float star=step(.998,hash(grid))*smoothstep(.15,.55,d.y)*(1-disk);
@@ -108,7 +109,7 @@ Shader "Ember/AbyssHorizon" {
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
- float _Eclipse; float _Abyss; float _OpenArena; float _SunkenCity; float _SkyMotion; float _SkyDetail;
+ float _Eclipse; float _Abyss; float _OpenArena; float _SunkenCity; float _Library; float _SkyMotion; float _SkyDetail;
  struct appdata { float4 vertex:POSITION; };
  struct v2f { float4 pos:SV_POSITION; float3 ray:TEXCOORD0; };
  v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex); o.ray=v.vertex.xyz; return o; }
@@ -131,7 +132,7 @@ Shader "Ember/AbyssHorizon" {
     float3 col=unity_FogColor.rgb*(1-.18*saturate(abs(d.y)*1.25));
     float time=_Time.y*saturate(_SkyMotion);
     float cloud=sin(d.x*7+d.z*4+time*.035)*cos(d.y*9-d.x*5-time*.025);
-    col+=lerp(float3(.025,.008,.024),float3(.008,.045,.045),_SunkenCity)*(0.5+0.5*cloud)*horizon;
+    col+=lerp(lerp(float3(.025,.008,.024),float3(.008,.045,.045),_SunkenCity),float3(.043,.014,.057),_Library)*(0.5+0.5*cloud)*horizon;
     float3 direction=normalize(float3(.16,.27,.95));
     float distance=length(d-direction),edge=abs(distance-.17);
     float disk=(1-smoothstep(.163,.171,distance))*horizon;
@@ -139,7 +140,7 @@ Shader "Ember/AbyssHorizon" {
     float halo=exp2(-edge*24),ring=exp2(-edge*150);
     float pulse=1+sin(time*.55)*.035*saturate(_SkyMotion);
     float3 gold=lerp(float3(1,.48,.12),float3(1,.19,.075),saturate(_Eclipse));
-    gold=lerp(gold,float3(.26,.88,.79),_SunkenCity);col+=(gold*ring*.95+lerp(float3(.32,.055,.025),float3(.03,.24,.21),_SunkenCity)*halo*.38)*horizon*pulse;
+    gold=lerp(lerp(gold,float3(.26,.88,.79),_SunkenCity),float3(.92,.56,.98),_Library);col+=(gold*ring*.95+lerp(float3(.32,.055,.025),float3(.03,.24,.21),_SunkenCity)*halo*.38)*horizon*pulse;
     if(_SkyDetail>.5){
         float2 grid=floor(d.xz*210+d.y*97);
         float star=step(.998,hash(grid))*smoothstep(.15,.55,d.y)*(1-disk);

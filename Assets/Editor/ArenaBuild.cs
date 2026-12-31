@@ -55,7 +55,7 @@ namespace EmberArena.Editor
             if(!File.Exists(ScenePath)) { Directory.CreateDirectory("Assets/Scenes");var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);EditorSceneManager.SaveScene(scene,ScenePath); }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.productName="Ember Abyss";PlayerSettings.companyName="Xelnarek";
-            PlayerSettings.bundleVersion="1.41.0";
+            PlayerSettings.bundleVersion="1.42.0";
             PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
@@ -114,6 +114,9 @@ namespace EmberArena.Editor
             if(!albedo||!normal||!packed)throw new BuildFailedException("Basalt PBR source maps are missing.");
             basalt.mainTexture=albedo;basalt.SetTexture("_BumpMap",normal);basalt.SetFloat("_BumpScale",.65f);basalt.EnableKeyword("_NORMALMAP");
             ArenaMaterialPipeline.ApplyPackedSurface(basalt,packed,.42f,.7f);
+            var height=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/MaterialLibrary/WetBasalt_Height.png");
+            if(!height||height.width<256||!basalt.HasProperty("_ParallaxMap"))throw new BuildFailedException("Matched basalt height map or URP parallax property missing.");
+            basalt.SetTexture("_ParallaxMap",height);basalt.SetFloat("_Parallax",.026f);basalt.EnableKeyword("_PARALLAXMAP");
             EditorUtility.SetDirty(basalt);
             // Keep the post-processing variants in player builds even though the
             // active volume is configured at runtime for each quality preset.
@@ -148,7 +151,7 @@ namespace EmberArena.Editor
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
-            PlayerSettings.Android.bundleVersionCode=59;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
+            PlayerSettings.Android.bundleVersionCode=60;PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.forceInternetPermission=false;
             EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,"Builds/Android/EmberAbyss.apk");
         }

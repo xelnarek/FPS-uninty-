@@ -12,7 +12,7 @@ namespace EmberArena
     {
         readonly MobileRenderGovernor governor=new MobileRenderGovernor();GameLoopManager game;RenderTexture target;Material sky;Camera world;GameObject canvasObject;RawImage output;AspectRatioFitter fit;int screenW,screenH;bool adaptive;
         UniversalRenderPipelineAsset runtimeUrp; RenderPipelineAsset previousQualityPipeline; UniversalAdditionalCameraData urpCamera; bool previousUrpShadows,previousPostProcessing; AntialiasingMode previousAntialiasing;LayerMask previousVolumeMask;
-        Volume postVolume;VolumeProfile postProfile;Bloom postBloom;Tonemapping postTone;FilmGrain postGrain;
+        ScreenSpaceAmbientOcclusion cinematicAo;bool previousAo;Volume postVolume;VolumeProfile postProfile;Bloom postBloom;Tonemapping postTone;FilmGrain postGrain;
         ShadowQuality previousShadows;ShadowResolution previousShadowResolution;AnisotropicFiltering previousAnisotropic;
         AmbientMode previousAmbientMode;FogMode previousFogMode;Material previousSkybox;
         Color previousAmbientSky,previousAmbientEquator,previousAmbientGround,previousFogColor;
@@ -56,7 +56,7 @@ namespace EmberArena
         static readonly int OpenArenaId=Shader.PropertyToID("_OpenArena"), OpenShadowGradeId=Shader.PropertyToID("_OpenShadowGrade");
         static readonly int SkyMotionId=Shader.PropertyToID("_SkyMotion"),SkyDetailId=Shader.PropertyToID("_SkyDetail");
         int lastSkyMotion=-1;
-        bool IsOpen=>game&&game.Presentation&&game.Presentation.OpenActive;bool IsSunken=>game&&game.Presentation&&game.Presentation.SunkenActive;
+        bool IsOpen=>game&&game.Presentation&&game.Presentation.OpenActive;bool IsSunken=>game&&game.Presentation&&game.Presentation.SunkenActive;bool IsLibrary=>game&&game.Presentation&&game.Presentation.LibraryActive;
         Material gradeMaterial;
         float heat,ambientBase=1f,fogBase=.022f;Color moodFog=new Color(.014f,.010f,.025f); Light[] arenaLights;float[] arenaIntensities; bool nightContext; public int Darkness{get;private set;}=1;public int ActiveDarkness=>nightContext?Darkness:0; static readonly int AbyssId=Shader.PropertyToID("_Abyss");
         public bool SanityEffects{get;private set;}=true;
@@ -178,29 +178,29 @@ namespace EmberArena
         public void SetNightContext(bool active){if(nightContext==active)return;nightContext=active;ApplyAtmosphere();}
         public void RefreshPresentation(){ApplyAtmosphere();}
         void ApplyAtmosphere(bool staticLights=true){
-            int mode=ActiveDarkness;bool open=IsOpen,sunken=IsSunken;
-            float ambient=sunken?(mode==0?.90f:mode==1?.62f:.30f):open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
+            int mode=ActiveDarkness;bool open=IsOpen,sunken=IsSunken,library=IsLibrary;
+            float ambient=library?(mode==0?.86f:mode==1?.56f:.29f):sunken?(mode==0?.90f:mode==1?.62f:.30f):open?OpenAtmosphereRules.Ambient(mode):AbyssLightRules.Ambient(mode);
             if(staticLights){
                 // Open arena is neutral charcoal, not a blue exterior daytime fill.
-                RenderSettings.ambientSkyColor=(sunken?new Color(.28f,.52f,.54f):open?new Color(.43f,.40f,.38f):new Color(.49f,.52f,.63f))*ambient;
-                RenderSettings.ambientEquatorColor=(sunken?new Color(.18f,.33f,.34f):open?new Color(.27f,.25f,.24f):new Color(.30f,.32f,.40f))*ambient;
+                RenderSettings.ambientSkyColor=(library?new Color(.48f,.33f,.54f):sunken?new Color(.28f,.52f,.54f):open?new Color(.43f,.40f,.38f):new Color(.49f,.52f,.63f))*ambient;
+                RenderSettings.ambientEquatorColor=(library?new Color(.33f,.21f,.36f):sunken?new Color(.18f,.33f,.34f):open?new Color(.27f,.25f,.24f):new Color(.30f,.32f,.40f))*ambient;
                 RenderSettings.ambientGroundColor=new Color(.16f,.095f,.075f)*ambient;
             }
             RenderSettings.ambientIntensity=ambientBase*(1f-heat*.18f);
             // Same fog color reaches the sky shader, so no artificial skyline.
             if(open&&curtain&&curtain.gameObject.activeSelf)curtain.gameObject.SetActive(false);
             RenderSettings.fogMode=open?FogMode.ExponentialSquared:FogMode.Exponential;
-            RenderSettings.fogColor=sunken?(mode==0?new Color(.012f,.043f,.047f):mode==1?new Color(.006f,.020f,.024f):new Color(.003f,.010f,.013f)):open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.007f,.006f,.009f):new Color(.0035f,.003f,.005f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
-            RenderSettings.fogDensity=sunken?(mode==0?.030f:mode==1?.050f+heat*.006f:.082f+heat*.010f):open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
+            RenderSettings.fogColor=library?(mode==0?new Color(.037f,.021f,.055f):mode==1?new Color(.016f,.007f,.028f):new Color(.007f,.003f,.012f)):sunken?(mode==0?new Color(.012f,.043f,.047f):mode==1?new Color(.006f,.020f,.024f):new Color(.003f,.010f,.013f)):open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.007f,.006f,.009f):new Color(.0035f,.003f,.005f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
+            RenderSettings.fogDensity=library?(mode==0?.028f:mode==1?.049f+heat*.006f:.080f+heat*.010f):sunken?(mode==0?.030f:mode==1?.050f+heat*.006f:.082f+heat*.010f):open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
             if(world&&world.clearFlags==CameraClearFlags.SolidColor)world.backgroundColor=RenderSettings.fogColor;
             if(sky){
-                sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat(OpenArenaId,open?1f:0f);sky.SetFloat("_SunkenCity",sunken?1f:0f);
+                sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat(OpenArenaId,open?1f:0f);sky.SetFloat("_SunkenCity",sunken?1f:0f);sky.SetFloat("_Library",library?1f:0f);
                 sky.SetFloat(SkyDetailId,Quality==0?0:adaptive?(Quality==1?.38f:.7f):Quality==1?.6f:1f);
                 SetSkyMotion(game&&game.Player&&game.Player.ReduceMotion);
             }
             if(gradeMaterial){gradeMaterial.SetFloat(AbyssToneId,mode*.5f);gradeMaterial.SetFloat(EmberHeatId,heat);gradeMaterial.SetFloat(OpenArenaId,open?1f:0f);gradeMaterial.SetFloat(OpenShadowGradeId,open?OpenAtmosphereRules.ShadowGrade(mode):1f);}
             if(staticLights&&arenaLights!=null)for(int i=0;i<arenaLights.Length;i++)if(arenaLights[i]){
-                var l=arenaLights[i];float scale=l.type==LightType.Directional?(sunken?(l.name=="Cold rim light"?(mode==0?.92f:mode==1?.66f:.38f):(mode==0?.86f:mode==1?.48f:.24f)):l.name=="Cold rim light"?(open?OpenAtmosphereRules.Rim(mode):VisualDepthRules.Rim(mode)):(open?OpenAtmosphereRules.Key(mode):VisualDepthRules.Key(mode))):VisualDepthRules.Beacon(mode);
+                var l=arenaLights[i];float scale=l.type==LightType.Directional?(library?(l.name=="Cold rim light"?(mode==0?.94f:mode==1?.65f:.34f):(mode==0?.80f:mode==1?.44f:.20f)):sunken?(l.name=="Cold rim light"?(mode==0?.92f:mode==1?.66f:.38f):(mode==0?.86f:mode==1?.48f:.24f)):l.name=="Cold rim light"?(open?OpenAtmosphereRules.Rim(mode):VisualDepthRules.Rim(mode)):(open?OpenAtmosphereRules.Key(mode):VisualDepthRules.Key(mode))):VisualDepthRules.Beacon(mode);
                 l.intensity=arenaIntensities[i]*scale;
             }
         }
@@ -308,6 +308,7 @@ namespace EmberArena
                 runtimeUrp=Instantiate(source);runtimeUrp.name="Ember runtime graphics budget";runtimeUrp.hideFlags=HideFlags.DontSave;
                 urpCamera=world.GetUniversalAdditionalCameraData();previousUrpShadows=urpCamera.renderShadows;
                 previousPostProcessing=urpCamera.renderPostProcessing;previousAntialiasing=urpCamera.antialiasing;previousVolumeMask=urpCamera.volumeLayerMask;
+                foreach(var rendererData in runtimeUrp.rendererDataList)if(rendererData)foreach(var feature in rendererData.rendererFeatures)if(feature is ScreenSpaceAmbientOcclusion ao){cinematicAo=ao;previousAo=ao.isActive;break;}
                 QualitySettings.renderPipeline=runtimeUrp;
                 var volumeObject=new GameObject("Ember cinematic volume");volumeObject.transform.SetParent(transform,false);volumeObject.layer=0;
                 postVolume=volumeObject.AddComponent<Volume>();postVolume.isGlobal=true;postVolume.priority=50f;
@@ -319,12 +320,13 @@ namespace EmberArena
             runtimeUrp.maxAdditionalLightsCount=DesktopUltra?DesktopRenderRules.LightBudget(true):VisualDepthRules.UrpLightBudget(Quality,adaptive);
             runtimeUrp.mainLightShadowmapResolution=DesktopUltra?DesktopRenderRules.ShadowMap(true):Quality>=2&&!adaptive?2048:1024;runtimeUrp.shadowCascadeCount=DesktopUltra?4:Quality>=2&&!adaptive?2:1;
             urpCamera.renderShadows=runtimeUrp.shadowDistance>0;
-            foreach(var light in arenaLights)if(light&&light.shadows!=LightShadows.None)light.shadows=Quality>=2&&!adaptive?LightShadows.Soft:LightShadows.Hard;
+            foreach(var light in arenaLights)if(light&&light.shadows!=LightShadows.None){light.shadows=Quality>=2&&!adaptive?LightShadows.Soft:LightShadows.Hard;if(light.type==LightType.Directional)light.GetUniversalAdditionalLightData().softShadowQuality=DesktopUltra&&!adaptive?SoftShadowQuality.High:SoftShadowQuality.Medium;}
             ApplyPostEffects(adaptive);
         }
         void ApplyPostEffects(bool forMobile){
             if(!urpCamera||!postBloom||!postTone||!postGrain)return;
             bool enabled=Quality>0;
+            bool aoEnabled=DesktopRenderRules.RichSurface(DesktopUltra,forMobile,cinematicAo&&SystemInfo.graphicsShaderLevel>=35);if(cinematicAo&&cinematicAo.isActive!=aoEnabled)cinematicAo.SetActive(aoEnabled);
             urpCamera.renderPostProcessing=enabled;
                         // High quality uses SMAA on a bounded framebuffer; FXAA is the cheaper
             // fallback at larger native resolutions. Neither AA mode touches overlay text.
@@ -341,6 +343,12 @@ namespace EmberArena
             bool reduced=game&&game.Player&&game.Player.ReduceMotion;
             postGrain.type.Override(FilmGrainLookup.Thin1);
             postGrain.intensity.Override(!enabled||reduced?0f:forMobile?0f:Quality==2?.09f:.035f);
+        }
+        public bool VerifySmokeRichSurface(){
+            if(!game.SmokeMode||!cinematicAo||!DesktopUltra)return false;
+            ApplyPostEffects(false);game.Presentation.SetSurfaceQuality(2,false);bool desktop=cinematicAo.isActive&&game.Presentation.VerifySmokeSurfaceRelief(true);
+            ApplyPostEffects(true);game.Presentation.SetSurfaceQuality(2,true);bool mobile=!cinematicAo.isActive&&game.Presentation.VerifySmokeSurfaceRelief(false);
+            ApplyPostEffects(adaptive);game.Presentation.SetSurfaceQuality(Quality,adaptive);return desktop&&mobile;
         }
         bool VerifyUniversalBudget(){
             if(!ArenaMaterialPipeline.IsUniversal)return runtimeUrp==null;
@@ -502,6 +510,7 @@ namespace EmberArena
             if(world)world.targetTexture=null;
             if(target){target.Release();Destroy(target);}
             if(canvasObject)Destroy(canvasObject);
+            if(cinematicAo)cinematicAo.SetActive(previousAo);
             if(runtimeUrp){
                 if(urpCamera){urpCamera.renderShadows=previousUrpShadows;urpCamera.renderPostProcessing=previousPostProcessing;urpCamera.antialiasing=previousAntialiasing;urpCamera.volumeLayerMask=previousVolumeMask;}
                 if(QualitySettings.renderPipeline==runtimeUrp)QualitySettings.renderPipeline=previousQualityPipeline;

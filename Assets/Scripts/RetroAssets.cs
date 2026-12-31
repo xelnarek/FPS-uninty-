@@ -12,6 +12,9 @@ namespace EmberArena
         public Mesh Diadem,ForkedCrown,Helix,ShardSpine;
         public Mesh EliteArmorGlyph,EliteFrenzyGlyph,EliteBloodGlyph;
         public Material SquidPlating,SpiderPlating,OraclePlating,VeilPlating,TidePlating,CentipedePlating;
+        public Material MawPlating,KnightPlating,KnightGuardPlating;
+        public Mesh MawShell,KnightShell,KnightGuardShell;
+        public bool ImportedCombatArmor{get;private set;}
         public bool ImportedBlenderShells{get;private set;}
         public Mesh Crescent,ImpactStar;
         public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, TideShell, Tendril, StoneRim;
@@ -90,6 +93,17 @@ namespace EmberArena
             VeilPlating=veil&&veilColor?Plating("Veil",veilColor,new Color(.046f,.024f,.062f),.54f,.43f):Obsidian;
             TidePlating=tide&&tideColor?Plating("Tide",tideColor,new Color(.020f,.065f,.066f),.34f,.42f):Verdigris;
             CentipedePlating=centipede&&centipedeColor?Plating("Centipede",centipedeColor,new Color(.044f,.030f,.018f),.31f,.39f):Metal;
+            // Original 1.42 armor retains the prior gameplay envelopes and all hitboxes.
+            var maw=BlenderEnemyArt.Load("Maw",2000,new Vector3(.54f,.35f,.455f));
+            var knight=BlenderEnemyArt.Load("Knight",2100,new Vector3(1.22f,1.22f,.89f));
+            var knightGuard=BlenderEnemyArt.Load("KnightGuard",1100,new Vector3(.57f,.43f,.20f));
+            var mawColor=BlenderEnemyArt.Plating("Maw");var knightColor=BlenderEnemyArt.Plating("Knight");var knightGuardColor=BlenderEnemyArt.Plating("KnightGuard");
+            ImportedCombatArmor=maw&&knight&&knightGuard&&mawColor&&knightColor&&knightGuardColor;
+            MawShell=maw?Own(maw):SpiderShell;KnightShell=knight?Own(knight):VeilShell;
+            KnightGuardShell=knightGuard?Own(knightGuard):null;
+            MawPlating=maw&&mawColor?Plating("Maw",mawColor,new Color(.052f,.023f,.015f),.23f,.42f):Ash;
+            KnightPlating=knight&&knightColor?Plating("Knight",knightColor,new Color(.027f,.042f,.052f),.50f,.47f):Obsidian;
+            KnightGuardPlating=knightGuard&&knightGuardColor?Plating("KnightGuard",knightGuardColor,new Color(.022f,.049f,.044f),.61f,.48f):Metal;
             var armor=BlenderEnemyArt.Load("EliteArmor",700,new Vector3(.33f,.34f,.12f));
             var frenzy=BlenderEnemyArt.Load("EliteFrenzy",700,new Vector3(.33f,.34f,.12f));
             var blood=BlenderEnemyArt.Load("EliteBlood",700,new Vector3(.33f,.34f,.12f));
@@ -109,7 +123,9 @@ namespace EmberArena
         }
         public bool VerifyBlenderArt(){
             int bossAtlas=Application.isMobilePlatform?512:1024;
-            return ImportedBlenderShells&&SquidShell.vertexCount==1662&&SpiderShell.vertexCount==1452&&OracleShell.vertexCount==1980&&
+            return ImportedBlenderShells&&ImportedCombatArmor&&MawShell!=SpiderShell&&KnightShell!=VeilShell&&KnightGuardShell&&
+                MawShell.vertexCount==1562&&KnightShell.vertexCount==1496&&KnightGuardShell.vertexCount==778&&
+                VerifyArmorTexture(MawPlating,512)&&VerifyArmorTexture(KnightPlating,512)&&VerifyArmorTexture(KnightGuardPlating,512)&&SquidShell.vertexCount==1662&&SpiderShell.vertexCount==1452&&OracleShell.vertexCount==1980&&
                 VeilShell.vertexCount==2133&&TideShell.vertexCount==1806&&CentipedeShell.vertexCount==805&&TideShell!=SquidShell&&
                 VerifyArmorTexture(SquidPlating,512)&&VerifyArmorTexture(SpiderPlating,512)&&VerifyArmorTexture(CentipedePlating,512)&&VerifyArmorTexture(OraclePlating,bossAtlas)&&VerifyArmorTexture(VeilPlating,bossAtlas)&&VerifyArmorTexture(TidePlating,bossAtlas)&&
                 EliteArmorGlyph!=Gem&&EliteFrenzyGlyph!=Dagger&&EliteBloodGlyph!=ImpactStar;
