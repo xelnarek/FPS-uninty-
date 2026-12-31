@@ -1,0 +1,38 @@
+#include "../Source/EmberUE/EmberEnemyRules.h"
+#include "../Source/EmberUE/EmberPressure.h"
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+int main(){
+ using namespace EmberEnemyRules;
+ static_assert(VariantCount==5 && int(Kind::Knight)==0 && int(Kind::Maw)==1 && int(Kind::Oracle)==2 && int(Kind::BellPriest)==3 && int(Kind::Shatterling)==4);
+ const auto knight=Get(0),maw=Get(1),oracle=Get(2),priest=Get(3),shatter=Get(4);
+ assert(knight.Windup>maw.Windup && maw.RushSpeed>0 && knight.RushSpeed==0);
+ assert(oracle.Trigger>priest.Trigger && oracle.ImpactRadius<priest.ImpactRadius && shatter.SelfDestruct && !priest.SelfDestruct);
+ assert(Within(100.f*100.f,115.f,100.f,115.f));
+ assert(!Within(10001.f,0.f,100.f,115.f));
+ assert(!Within(1.f,115.001f,100.f,115.f));
+ assert(!Within(NAN,0.f,100.f,115.f) && !Within(-1.f,0.f,100.f,115.f));
+ AttackClock clock; assert(clock.State==Phase::Pursuit && clock.Begin(maw));
+ assert(!clock.Begin(maw)&&clock.Advance(NAN,maw)==Transition::None&&clock.Advance(-1.f,maw)==Transition::None);
+ assert(clock.Advance(10.f,maw)==Transition::None); // a hitch cannot bypass the warning
+ for(int i=0;i<20&&clock.State==Phase::Tell;i++)clock.Advance(.05f,maw);
+ assert(clock.State==Phase::Strike&&clock.ConsumeImpact()&&!clock.ConsumeImpact());
+ for(int i=0;i<50&&clock.State!=Phase::Pursuit;i++)clock.Advance(.10f,maw);
+ assert(clock.State==Phase::Pursuit&&clock.Begin(maw));
+ clock.Reset();assert(clock.State==Phase::Pursuit&&!clock.ConsumeImpact());
+ for(int kind=0;kind<VariantCount;kind++){
+   auto spec=Get(kind); assert(spec.Health>0&&spec.Speed>0&&spec.Windup>=.40f&&spec.Recovery>=.80f);
+   AttackClock c;assert(c.Begin(spec));int events=0,hits=0;
+   for(int i=0;i<300&&c.State!=Phase::Pursuit;i++){if(c.Advance(.05f,spec)==Transition::Released)events++;if(c.ConsumeImpact())hits++;}
+   assert(c.State==Phase::Pursuit&&events==1&&hits==1);
+ }
+ int seen[VariantCount]={}; for(int i=0;i<700;i++){
+   assert(EmberPressure::EnemyKind(i,5)==0);assert(EmberPressure::EnemyKind(i,89)<3);
+   assert(EmberPressure::EnemyKind(i,149)!=4);
+   auto k=EmberPressure::EnemyKind(i,200);assert(k>=0&&k<VariantCount);seen[k]++;
+ }
+ for(auto n:seen)assert(n>55&&n<350);
+ assert(EmberPressure::HordeCap(10000)==48&&EmberPressure::BenchmarkCount(22)==22&&EmberPressure::BenchmarkCount(48)==48&&EmberPressure::BenchmarkCount(47)==0);
+ puts("EMBER ENEMY RULES PASS: five IDs, distinct rhythms, radius/vertical boundary, long frames, one impact, reset, deterministic late selection and 48 cap");
+}

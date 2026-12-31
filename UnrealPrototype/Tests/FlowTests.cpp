@@ -1,0 +1,81 @@
+#include "../Source/EmberUE/EmberFlow.h"
+using namespace EmberFlow;
+constexpr bool Flow(){
+    State S;
+    if(S.Page!=Screen::Main||S.CanSimulate()||MenuCount(S.Page)!=3)return false;
+    if(S.Apply(Command::Resume)!=Effect::None||S.Page!=Screen::Main)return false;
+    if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Main)return false;
+    if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=6)return false;
+    if(S.Apply(Command::Quality)!=Effect::Quality||S.Apply(Command::Sensitivity)!=Effect::Sensitivity)return false;
+    if(S.Apply(Command::Start)!=Effect::None||S.Page!=Screen::Settings)return false;
+    if(S.Apply(Command::Back)!=Effect::None||S.Page!=Screen::Main)return false;
+    if(S.Apply(Command::Start)!=Effect::ResetRun||!S.CanSimulate())return false;
+    if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Paused||S.CanSimulate())return false;
+    if(S.Apply(Command::Settings)!=Effect::None||S.CanSimulate()||S.Page!=Screen::Settings)return false;
+    if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Paused)return false;
+    if(S.Apply(Command::Resume)!=Effect::None||!S.CanSimulate())return false;
+    if(S.Apply(Command::Finish)!=Effect::RecordResult||S.Page!=Screen::Results||S.CanSimulate())return false;
+    if(S.Apply(Command::Finish)!=Effect::None)return false;
+    if(S.Apply(Command::Retry)!=Effect::ResetRun||!S.CanSimulate())return false;
+    if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Paused)return false;
+    if(S.Apply(Command::MainMenu)!=Effect::ResetMenu||S.Page!=Screen::Main)return false;
+    if(S.Apply(Command::Quit)!=Effect::Quit)return false;
+    return true;
+}
+constexpr bool Benchmark(){
+    State S;S.Initialize(true);
+    constexpr Command Commands[]={Command::Start,Command::Escape,Command::Retry,Command::Settings,Command::Quit,Command::Finish};
+    for(auto Cmd:Commands){
+        if(S.Apply(Cmd)!=Effect::None||S.Page!=Screen::Benchmark||S.CanSimulate())return false;
+    }
+    return MenuCount(S.Page)==0;
+}
+constexpr bool Navigation(){
+    State S;
+    S.Move(-1);if(S.Selected!=MenuCount(Screen::Main)-1||S.Current()!=Command::Quit)return false;
+    S.Move(1);if(S.Selected!=0||S.Current()!=Command::Start)return false;
+    S.Apply(Command::Settings);S.Move(5);if(S.Current()!=Command::Back)return false;
+    S.Apply(S.Current());return S.Page==Screen::Main;
+}
+constexpr bool Layout(){
+    constexpr Screen Pages[]={Screen::Main,Screen::Paused,Screen::Results,Screen::Settings};
+    for(auto P:Pages){
+        int Count=MenuCount(P);
+        for(int I=0;I<Count;++I){
+            auto R=MenuRect(P,I);if(!R.Inside(960,540))return false;
+            for(int J=0;J<I;++J)if(R.Overlap(MenuRect(P,J)))return false;
+            constexpr Viewport Areas[]={Viewport(1920,1080),Viewport(1280,720),Viewport(2560,1080),Viewport(800,600),Viewport(960,540)};
+            for(auto V:Areas){
+                if(Hit(P,V,V.X(R.X+R.W/2),V.Y(R.Y+R.H/2))!=I)return false;
+            }
+        }
+    }
+    return Hit(Screen::Main,Viewport(2560,1080),0,100)==-1 && Hit(Screen::Main,Viewport(0,0),100,100)==-1;
+}
+constexpr bool Records(){
+    SessionBest B;B.Record(15,4);B.Record(12,7);B.Record(30,2);
+    return B.Seconds==30&&B.Kills==7&&NextIndex(0,4,-1)==3&&NextIndex(3,4,1)==0;
+}
+static_assert(Flow());static_assert(Benchmark());static_assert(Navigation());static_assert(Layout());static_assert(Records());
+
+constexpr bool GameplayGate(){
+    State S;float Age=0;int Spawns=0,Chase=0;
+    for(int I=0;I<12;++I){
+        if(S.CanSimulate()){Age+=1.f;++Spawns;++Chase;}
+    }
+    if(Age!=0||Spawns||Chase)return false;
+    S.Apply(Command::Start);
+    for(int I=0;I<10;++I)if(S.CanSimulate()){Age+=1.f;++Spawns;++Chase;}
+    S.Apply(Command::Escape);
+    for(int I=0;I<20;++I)if(S.CanSimulate()){Age+=1.f;++Spawns;++Chase;}
+    if(Age!=10||Spawns!=10||Chase!=10)return false;
+    S.Apply(Command::Resume);if(!S.CanSimulate())return false;
+    S.Apply(Command::Finish);
+    if(S.CanSimulate())return false;
+    S.Initialize(true);return !S.CanSimulate();
+}
+static_assert(GameplayGate());
+static_assert(NextQuality(2)==3&&NextQuality(3)==0&&NextQuality(-1)==2&&NextQuality(4)==2);
+static_assert(CycleValue(95.f,Fovs,1)==105.f&&CycleValue(115.f,Fovs,1)==85.f);
+static_assert(CycleValue(1.f,Sensitivities,1)==1.4f&&CycleValue(1.8f,Sensitivities,1)==.6f);
+static_assert(CycleValue(144.f,FrameCaps,1)==0.f&&CycleValue(0.f,FrameCaps,1)==60.f&&CycleValue(77.f,FrameCaps,1)==60.f);

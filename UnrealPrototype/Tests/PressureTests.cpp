@@ -7,7 +7,7 @@ constexpr bool Check(int Start, int End){
         float T=Tick*.1f;
         if(HordeCap(T)<HordeCap(T-.1f)||SpawnInterval(T)>SpawnInterval(T-.1f)||SpawnInterval(T)<.46f||HordeCap(T)>48)return false;
         for(int I=1;I<=60;++I){
-            int Kind=EnemyKind(I,T);if(Kind<0||Kind>2||(T<15&&Kind!=0)||(T<45&&Kind>=2))return false;
+            int Kind=EnemyKind(I,T);if(Kind<0||Kind>4||(T<15&&Kind!=0)||(T<45&&Kind>=2)||(T<90&&Kind>=3)||(T<150&&Kind>=4))return false;
         }
     }
     return true;

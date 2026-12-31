@@ -8,6 +8,32 @@
     "reordered": 0,
     "degenerate": 0,
     "bufferSha": "13d32fe9c0d86497406e5f3be646539c108f87bdefeceabb332853b04c1f18f3",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Art/MaterialLibrary/WetBasalt_Albedo.png",
+        "sourceSha": "4258a4c21d388e0dcda1a24a0252c39064152ac57717704bfbde054a5c7b2f3b",
+        "sha": "4258a4c21d388e0dcda1a24a0252c39064152ac57717704bfbde054a5c7b2f3b"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Art/MaterialLibrary/WetBasalt_Normal.png",
+        "sourceSha": "2f52ddc7f39e79cc2cca9d95d38fa7eaf7c898fcb1c719fb32d4699b9b290106",
+        "sha": "2f52ddc7f39e79cc2cca9d95d38fa7eaf7c898fcb1c719fb32d4699b9b290106"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "Assets/Art/MaterialLibrary/WetBasalt_MetalAO_Smooth.png",
+        "sourceSha": "2f8add2a805b1c9b4090801f30c976262e39abe724457ad5eb4935df000c4728",
+        "sha": "8e48b4bf88580591b2dcddaeda6aee9fa09d9c133f5978ba1679c4ee0fb18e21",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
     "bounds": [
       [
         -36,
@@ -24,6 +50,156 @@
     ]
   },
   {
+    "name": "SM_AbyssFoundation",
+    "file": "SM_AbyssFoundation/SM_AbyssFoundation.gltf",
+    "vertices": 9216,
+    "triangles": 3072,
+    "sourceSha": "7862793df7b54e6c932b751495bc0eb2603bd0e96c03393ee223e0afca59df0e",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "be27839ddae3010ac6bd5d803bd87c513357cb2607343be1baed5e3c9c20c7aa",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Art/MaterialLibrary/OssifiedStone_Albedo.png",
+        "sourceSha": "08afd14f3634468b1cc1aed36466f5382f2859b746681678d2bf2a590209b723",
+        "sha": "08afd14f3634468b1cc1aed36466f5382f2859b746681678d2bf2a590209b723"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Art/MaterialLibrary/OssifiedStone_Normal.png",
+        "sourceSha": "77f59b7746dc1a959c86e31f017a57e236700046e9c1dcf6dc1a2ec8f2f1e9f7",
+        "sha": "77f59b7746dc1a959c86e31f017a57e236700046e9c1dcf6dc1a2ec8f2f1e9f7"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "Assets/Art/MaterialLibrary/OssifiedStone_MetalAO_Smooth.png",
+        "sourceSha": "b5de8de31fd2f3e835594a745da4df771e86c141f1c0d42201302d094ad9296f",
+        "sha": "d2c9bb45990c1267fd2254e551ea43e483e1a05bc6ae9e608e26633d85cbf719",
+        "width": 2048,
+        "height": 2048,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -41.65,
+        41.65
+      ],
+      [
+        -6.8,
+        -0.13
+      ],
+      [
+        -41.65,
+        41.65
+      ]
+    ]
+  },
+  {
+    "name": "SM_AbyssRimInlay",
+    "file": "SM_AbyssRimInlay/SM_AbyssRimInlay.gltf",
+    "vertices": 13824,
+    "triangles": 4608,
+    "sourceSha": "6548904e0a4367413f59ee92c66763bf0905bced44efac8d89d4000a624e5b9f",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "8c2c1791a47308c8edfad83f511a3f63a8ac610c78ba22b42c8f0f0beda65926",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Art/MaterialLibrary/PatinatedBronze_Albedo.png",
+        "sourceSha": "5c33970902e937b679de626b375dc8ac1575e7f1c939eaf7e10430eb589bafb9",
+        "sha": "5c33970902e937b679de626b375dc8ac1575e7f1c939eaf7e10430eb589bafb9"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Art/MaterialLibrary/PatinatedBronze_Normal.png",
+        "sourceSha": "a5ee06241ada5b211afcb5f175775516ae26a704ed489d0b83b35d4fa03ac7df",
+        "sha": "a5ee06241ada5b211afcb5f175775516ae26a704ed489d0b83b35d4fa03ac7df"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "Assets/Art/MaterialLibrary/PatinatedBronze_MetalAO_Smooth.png",
+        "sourceSha": "d7c0b1664acd11b9766a6fb5dd03f547472165cf73e6bdda4bd40d5d2ee89616",
+        "sha": "11a8d2aab598e7175de9fd267684a71bf3b0369c696bbe87d480863681efd618",
+        "width": 1024,
+        "height": 1024,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -35.91,
+        35.91
+      ],
+      [
+        0.009,
+        0.034
+      ],
+      [
+        -35.91,
+        35.91
+      ]
+    ]
+  },
+  {
+    "name": "SM_AbyssArches",
+    "file": "SM_AbyssArches/SM_AbyssArches.gltf",
+    "vertices": 37728,
+    "triangles": 12576,
+    "sourceSha": "57846ed7b3a1930caf84e38875691674070b0d219681af5c1785741f93366e4f",
+    "reordered": 0,
+    "degenerate": 0,
+    "bufferSha": "a6288f7448affaac39e512e71a66ed5f6e0bdf1ffd3c8f242578126247417d3e",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "Assets/Art/MaterialLibrary/OssifiedStone_Albedo.png",
+        "sourceSha": "08afd14f3634468b1cc1aed36466f5382f2859b746681678d2bf2a590209b723",
+        "sha": "08afd14f3634468b1cc1aed36466f5382f2859b746681678d2bf2a590209b723"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Art/MaterialLibrary/OssifiedStone_Normal.png",
+        "sourceSha": "77f59b7746dc1a959c86e31f017a57e236700046e9c1dcf6dc1a2ec8f2f1e9f7",
+        "sha": "77f59b7746dc1a959c86e31f017a57e236700046e9c1dcf6dc1a2ec8f2f1e9f7"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "Assets/Art/MaterialLibrary/OssifiedStone_MetalAO_Smooth.png",
+        "sourceSha": "b5de8de31fd2f3e835594a745da4df771e86c141f1c0d42201302d094ad9296f",
+        "sha": "d2c9bb45990c1267fd2254e551ea43e483e1a05bc6ae9e608e26633d85cbf719",
+        "width": 2048,
+        "height": 2048,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -41.699136298669536,
+        41.699136298669536
+      ],
+      [
+        8.655752757550072,
+        18.669999999999998
+      ],
+      [
+        -41.699136298669536,
+        41.699136298669536
+      ]
+    ]
+  },
+  {
     "name": "SM_RivenColumn",
     "file": "SM_RivenColumn/SM_RivenColumn.gltf",
     "vertices": 2824,
@@ -32,6 +208,22 @@
     "reordered": 2576,
     "degenerate": 0,
     "bufferSha": "0245d671ef756b8c8d80875473a46043669c319cbe2ff074d86fc5636c23d53e",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "Assets/Resources/BlenderWorld/RivenColumnAlbedo.jpg",
+        "sourceSha": "1ff02349cc1d899a9f70def1b76cb5db7dcaf8137d043150eada66b1f5440df8",
+        "sha": "1ff02349cc1d899a9f70def1b76cb5db7dcaf8137d043150eada66b1f5440df8"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderWorld/RivenColumnNormal.png",
+        "sourceSha": "69d7bbcad8a9ed389eecc41be57aaf227b777e27abadcd321dbd8f317cf2bcc4",
+        "sha": "69d7bbcad8a9ed389eecc41be57aaf227b777e27abadcd321dbd8f317cf2bcc4"
+      }
+    ],
     "bounds": [
       [
         -1.5744589567184448,
@@ -56,6 +248,22 @@
     "reordered": 2880,
     "degenerate": 0,
     "bufferSha": "24307580c9828c003b06e0062b07c04bf51473fc6c2222378f24f476ff5b8fe9",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "Assets/Resources/BlenderEnemies/KnightPlating.jpg",
+        "sourceSha": "5e0efcd65cad2a30e375ac8e3b7d0af45a6019cc6633700f9bf3bd8f35684a9c",
+        "sha": "5e0efcd65cad2a30e375ac8e3b7d0af45a6019cc6633700f9bf3bd8f35684a9c"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderEnemies/KnightNormal.png",
+        "sourceSha": "83fcabe5eefc680ef4a661ce226ba65d87d496f99ad6c796f12580453d2c1556",
+        "sha": "83fcabe5eefc680ef4a661ce226ba65d87d496f99ad6c796f12580453d2c1556"
+      }
+    ],
     "bounds": [
       [
         -1.22,
@@ -80,6 +288,22 @@
     "reordered": 3000,
     "degenerate": 0,
     "bufferSha": "ef3e3bdb31b70c45e06b415d4d0c47724f405689b8a2b654f2870d13ff697a43",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "Assets/Resources/BlenderEnemies/MawPlating.jpg",
+        "sourceSha": "bcd4daa23ff2a4633cafe88c2548a96b9eca756b073d17dcf36f3fc1d464fbaf",
+        "sha": "bcd4daa23ff2a4633cafe88c2548a96b9eca756b073d17dcf36f3fc1d464fbaf"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderEnemies/MawNormal.png",
+        "sourceSha": "b43f44799b8759daaa39c3327b50da7a41177b118e8e78de822e9aa375e22a04",
+        "sha": "b43f44799b8759daaa39c3327b50da7a41177b118e8e78de822e9aa375e22a04"
+      }
+    ],
     "bounds": [
       [
         -0.54,
@@ -104,6 +328,22 @@
     "reordered": 3839,
     "degenerate": 0,
     "bufferSha": "9552a2abaf41f2988d6151d247090e8f832dafa7cbe5af3fcef2a2b680f8793f",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "Assets/Resources/BlenderEnemies/OraclePlating.jpg",
+        "sourceSha": "615641b82ad8f08abbb002c166c2c11a18418f87559146d7f36dcbd5cb6c998a",
+        "sha": "615641b82ad8f08abbb002c166c2c11a18418f87559146d7f36dcbd5cb6c998a"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "Assets/Resources/BlenderEnemies/OracleNormal.png",
+        "sourceSha": "a4ccc3c085cbe40be1a7a6e158f5bffe91c322d37941b1f8b19b51f43fe097c9",
+        "sha": "a4ccc3c085cbe40be1a7a6e158f5bffe91c322d37941b1f8b19b51f43fe097c9"
+      }
+    ],
     "bounds": [
       [
         -0.95,
@@ -120,6 +360,106 @@
     ]
   },
   {
+    "name": "SM_BellPriest",
+    "file": "SM_BellPriest/SM_BellPriest.gltf",
+    "vertices": 1353,
+    "triangles": 2560,
+    "sourceSha": "29210c2448ab9edf32b9e0011b874e114150f520814dbe7efd842e720989b18f",
+    "reordered": 2560,
+    "degenerate": 0,
+    "bufferSha": "49557ab4b91d2068e2f286ae95dab8434d3410876cc5884e8d21810a6ab9a4cb",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/Threats159/BellPriestPlating.jpg",
+        "sourceSha": "ac215f9aca724a00cb00b622f4863b91294518c647437262fae1c46198e2beaa",
+        "sha": "ac215f9aca724a00cb00b622f4863b91294518c647437262fae1c46198e2beaa"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/Threats159/BellPriestNormal.png",
+        "sourceSha": "d38037d46465fd7175d0b80aeb106ff06324be7ab84c8a2de1bf6f0ff67a9db3",
+        "sha": "d38037d46465fd7175d0b80aeb106ff06324be7ab84c8a2de1bf6f0ff67a9db3"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/Threats159/BellPriestPacked.png",
+        "sourceSha": "ad41dc37126d920d0a14de4933b603c5f6af6ef3227f4f62bb88bd9e49433644",
+        "sha": "1341b60e6b3f1ff04cdbd8f4ce6e6a32c8fb49c5ee21a9cd24f99f85642c270e",
+        "width": 256,
+        "height": 256,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.625,
+        0.625
+      ],
+      [
+        -0.655,
+        0.755
+      ],
+      [
+        -0.5687,
+        0.5687
+      ]
+    ]
+  },
+  {
+    "name": "SM_Shatterling",
+    "file": "SM_Shatterling/SM_Shatterling.gltf",
+    "vertices": 1800,
+    "triangles": 936,
+    "sourceSha": "1f47d5f19b726fb0cb08581e70b4b4271731865b3e71c5c93234f632dc602f0f",
+    "reordered": 936,
+    "degenerate": 0,
+    "bufferSha": "9557f0ff0fa4eb4a38f01d08c68d53c0bacb8e48b8a39cd651c1ea80ac5b342b",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/Threats159/ShatterlingPlating.jpg",
+        "sourceSha": "b52771df8417d7f8e33ad280d3eca1367d45446e9a4a90f046b4e20c09882c26",
+        "sha": "b52771df8417d7f8e33ad280d3eca1367d45446e9a4a90f046b4e20c09882c26"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/Threats159/ShatterlingNormal.png",
+        "sourceSha": "9928fd75fe13e10908af2664a651a146f7a6e620b521485ed8598d1a9ec8437c",
+        "sha": "9928fd75fe13e10908af2664a651a146f7a6e620b521485ed8598d1a9ec8437c"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/Threats159/ShatterlingPacked.png",
+        "sourceSha": "b815a9523ff08f420aeed62bfaa0cea8f53e05cc2a9bebad3a9c667da8c59d32",
+        "sha": "65a479445b4897a5456eb5fb180fc10ed053a626ccb01ee9fbfd4c76888a2409",
+        "width": 256,
+        "height": 256,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.5264,
+        0.5264
+      ],
+      [
+        -0.3437,
+        0.3439
+      ],
+      [
+        -0.3968,
+        0.416
+      ]
+    ]
+  },
+  {
     "name": "SM_Orb",
     "file": "SM_Orb/SM_Orb.gltf",
     "vertices": 2212,
@@ -128,6 +468,7 @@
     "reordered": 1296,
     "degenerate": 0,
     "bufferSha": "700c3ee720b2d6d979be95f03cce45be67e3bb8b828522dcd0f046cdb86f04d0",
+    "images": [],
     "bounds": [
       [
         -0.99,

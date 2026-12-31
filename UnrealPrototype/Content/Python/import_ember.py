@@ -18,6 +18,15 @@ for entry in entries:
     asset_name = entry["name"]
     dest = "/Game/Ember/Import/" + asset_name
     final = "/Game/Ember/Meshes/" + asset_name
+    # Validate geometry payload, not just textures. Do not silently use older arena meshes.
+    gltf_path = os.path.join(generated, entry["file"])
+    with open(gltf_path, encoding="utf-8") as handle:
+        gltf = json.load(handle)
+    with open(os.path.join(os.path.dirname(gltf_path), gltf["buffers"][0]["uri"]), "rb") as handle:
+        if hashlib.sha256(handle.read()).hexdigest() != entry["bufferSha"]:
+            raise RuntimeError("Generated mesh SHA mismatch: " + gltf_path)
+    geometry_digest = entry["bufferSha"]
+    verify_geometry = asset_name in ("SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_BellPriest", "SM_Shatterling")
     # Detect stale imports rather than silently accepting old constant PBR.
     # No generated Unreal asset is deleted or overwritten by this script.
     material_digest = hashlib.sha256(json.dumps(entry.get("images", []), sort_keys=True).encode("utf-8")).hexdigest()
@@ -30,6 +39,8 @@ for entry in entries:
         existing = library.load_asset(final)
         if library.get_metadata_tag(existing, "EmberMaterialDigest") != material_digest:
             raise RuntimeError("Stale generated import: " + final + ". Reimport in a clean generated-content copy; no asset replaced.")
+        if verify_geometry and library.get_metadata_tag(existing, "EmberGeometryDigest") != geometry_digest:
+            raise RuntimeError("Stale generated mesh: " + final + ". Reimport in a clean generated-content copy.")
         unreal.log("Using existing verified source digest " + final)
         continue
     task = unreal.AssetImportTask()
@@ -49,11 +60,12 @@ for entry in entries:
     if not library.rename_asset(mesh.get_path_name(), final):
         raise RuntimeError("Rename failed: " + final)
     mesh = library.load_asset(final)
-    if entry["name"] in ("SM_RivenColumn", "SM_AbyssFloor"):
+    if entry["name"] in ("SM_RivenColumn", "SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches"):
         settings = subsystem.get_nanite_settings(mesh)
         settings.set_editor_property("enabled", True)
         subsystem.set_nanite_settings(mesh, settings, True)
     library.set_metadata_tag(mesh, "EmberMaterialDigest", material_digest)
+    library.set_metadata_tag(mesh, "EmberGeometryDigest", geometry_digest)
     library.save_loaded_asset(mesh)
     unreal.log(f"EMBER UE IMPORT {asset_name}: {entry['vertices']} verts, {entry['triangles']} triangles")
 map_path = "/Game/Ember/Maps/AbyssPrototype"

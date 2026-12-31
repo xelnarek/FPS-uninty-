@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {foundations,inlays,arches} from './abyss-architecture.mjs';
 import {unityPackedToOrm,readPng} from './png-orm.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -8,7 +9,7 @@ const root=path.resolve(process.argv[2]||path.join(project,'..'));
 const out=path.join(project,'GeneratedImport');
 if(!fs.existsSync(path.join(root,'Assets','Resources','BlenderEnemies')))throw Error('Point to Ember Abyss Unity checkout');
 fs.mkdirSync(out,{recursive:true});
-const source=(p)=>path.join(root,p);
+const source=(p)=>p.startsWith("UnrealPrototype/SourceAssets/")?path.join(project,p.slice("UnrealPrototype/".length)):path.join(root,p);
 const sha=(b)=>crypto.createHash('sha256').update(b).digest('hex');
 function decode(file){
  const b=fs.readFileSync(file), magic=b.subarray(0,4).toString('ascii'), n=b.readUInt32LE(4), m=b.readUInt32LE(8), stride=magic==='UEM1'?16:magic==='RCW1'?32:0;
@@ -81,11 +82,15 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null){
  const gltfFile=path.join(dir,name+'.gltf');fs.writeFileSync(gltfFile,JSON.stringify(gltf,null,2));
  return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,bufferSha:sha(binary),images:imageInfo,bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
 }
-const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/';
+const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/',threats='UnrealPrototype/SourceAssets/Threats159/';
 const specs=[
  ['SM_AbyssFloor',floor(),pbr+'WetBasalt_Albedo.png',pbr+'WetBasalt_Normal.png',.04,.78,pbr+'WetBasalt_MetalAO_Smooth.png'],
+ ['SM_AbyssFoundation',foundations(),pbr+'OssifiedStone_Albedo.png',pbr+'OssifiedStone_Normal.png',.04,.78,pbr+'OssifiedStone_MetalAO_Smooth.png'],
+ ['SM_AbyssRimInlay',inlays(),pbr+'PatinatedBronze_Albedo.png',pbr+'PatinatedBronze_Normal.png',.55,.55,pbr+'PatinatedBronze_MetalAO_Smooth.png'],
+ ['SM_AbyssArches',arches(),pbr+'OssifiedStone_Albedo.png',pbr+'OssifiedStone_Normal.png',.04,.78,pbr+'OssifiedStone_MetalAO_Smooth.png'],
  ['SM_RivenColumn',decode(source(world+'RivenColumn.bytes')),world+'RivenColumnAlbedo.jpg',world+'RivenColumnNormal.png',.08,.79],
  ...['Knight','Maw','Oracle'].map(name=>['SM_'+name,decode(source(enemies+name+'.bytes')),enemies+name+'Plating.jpg',enemies+name+'Normal.png',.18,.74]),
+ ...['BellPriest','Shatterling'].map(name=>['SM_'+name,decode(source(threats+name+'High.bytes')),threats+name+'Plating.jpg',threats+name+'Normal.png',.32,.56,threats+name+'Packed.png']),
  ['SM_Orb',decode(source(r+'BlenderFocus/OrbHigh.bytes')),null,null,.55,.3]
 ];
 const report=specs.map(s=>write(...s));

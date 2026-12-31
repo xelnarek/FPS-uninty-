@@ -7,8 +7,9 @@ import {fileURLToPath} from 'node:url';
 const project=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const root=path.join(project,'GeneratedImport');
 const unityRoot=path.resolve(process.argv[2]||path.join(project,'..'));
+const originalSource=(p)=>p.startsWith("UnrealPrototype/SourceAssets/")?path.join(project,p.slice("UnrealPrototype/".length)):path.join(unityRoot,p);
 const report=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
-const expected={SM_AbyssFloor:[129,128],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_Orb:[2212,1296]};
+const expected={SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296]};
 assert.equal(report.length,Object.keys(expected).length);
 let vcount=0,tcount=0,texcount=0,ormpixels=0;
 for(const item of report){
@@ -27,7 +28,7 @@ for(const item of report){
  assert.equal(uv.length,item.vertices*2);assert.equal(indices.length,item.triangles*3);assert.ok([...points,...normals,...uv].every(Number.isFinite));
  assert.ok(indices.every(i=>i<item.vertices));assert.ok(g.images?.every(i=>fs.existsSync(path.join(dir,i.uri)))??true);
  for(const entry of item.images){
-  const payload=fs.readFileSync(path.join(dir,entry.filename)),original=fs.readFileSync(path.join(unityRoot,entry.source));
+  const payload=fs.readFileSync(path.join(dir,entry.filename)),original=fs.readFileSync(originalSource(entry.source));
   const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
   assert.equal(sha(payload),entry.sha);assert.equal(sha(original),entry.sourceSha);
   assert.ok(g.images.some(img=>img.uri===entry.filename));
@@ -61,12 +62,42 @@ for(const item of report){
   }
   texcount++;
  }
- if(item.name==='SM_AbyssFloor')assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
+ if(['SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_BellPriest','SM_Shatterling'].includes(item.name))assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
  for(let i=0;i<indices.length;i+=3){const [a,b,c]=indices.slice(i,i+3).map(x=>x*3);
  const u=[0,1,2].map(k=>points[b+k]-points[a+k]),v=[0,1,2].map(k=>points[c+k]-points[a+k]);
  const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
  assert.ok(Math.hypot(...cross)>1e-10);
  assert.ok(cross.reduce((t,x,k)=>t+x*(normals[a+k]+normals[b+k]+normals[c+k]),0)>=-1e-7,'Face normal winding');
+ }
+ if(['SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_BellPriest','SM_Shatterling'].includes(item.name)){
+   const edges=new Map();let signedVolume=0;
+   const p=i=>points.slice(i*3,i*3+3),weld=i=>p(i).map(x=>Math.round(x*1e5)).join(',');
+   for(let i=0;i<indices.length;i+=3){
+     const is=indices.slice(i,i+3),[a,b,c]=is.map(p);
+     const [aUV,bUV,cUV]=is.map(j=>uv.slice(j*2,j*2+2));
+     assert.ok(Math.abs((bUV[0]-aUV[0])*(cUV[1]-aUV[1])-(bUV[1]-aUV[1])*(cUV[0]-aUV[0]))>1e-8,'Nondegenerate UVs');
+     signedVolume+=(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6;
+     for(let j=0;j<3;j++){const x=weld(is[j]),y=weld(is[(j+1)%3]),key=[x,y].sort().join('|');const [n,d]=edges.get(key)??[0,0];edges.set(key,[n+1,d+(x<y?1:-1)]);}
+   }
+   assert.ok(signedVolume>0,'Outward normals');assert.ok([...edges.values()].every(([n,d])=>n===2&&d===0),'Closed watertight topology after seam welding');
+   const enemy=item.name==='SM_BellPriest'||item.name==='SM_Shatterling';
+   if(enemy){
+     const key=item.name.slice(3),source=fs.readFileSync(originalSource('UnrealPrototype/SourceAssets/Threats159/'+key+'High.bytes'));
+     const expectedHash={BellPriest:'29210c2448ab9edf32b9e0011b874e114150f520814dbe7efd842e720989b18f',Shatterling:'1f47d5f19b726fb0cb08581e70b4b4271731865b3e71c5c93234f632dc602f0f'};
+     assert.equal(crypto.createHash('sha256').update(source).digest('hex'),expectedHash[key]);assert.equal(item.sourceSha,expectedHash[key]);
+     const graph=new Map();for(const k of edges.keys()){const [a,b]=k.split('|');if(!graph.has(a))graph.set(a,new Set());if(!graph.has(b))graph.set(b,new Set());graph.get(a).add(b);graph.get(b).add(a);}
+     let components=0;const seen=new Set();for(const p of graph.keys())if(!seen.has(p)){components++;const todo=[p];seen.add(p);while(todo.length)for(const other of graph.get(todo.pop()))if(!seen.has(other)){seen.add(other);todo.push(other);}}
+     assert.equal(components,key==='BellPriest'?1:6);
+     assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
+     const sizes=item.images.filter(x=>x.role==='orm');assert.equal(sizes[0].width,256);assert.equal(sizes[0].height,256);
+   }
+   for(let i=0;i<points.length;i+=3){const r=Math.hypot(points[i],points[i+2]),y=points[i+1];
+     if(item.name==='SM_AbyssArches')assert.ok(r>38.5,'Architecture beyond safe radius');
+     if(item.name==='SM_AbyssFoundation')assert.ok(y<-.1,'Foundation below playable floor');
+     if(item.name==='SM_AbyssRimInlay')assert.ok(r>34.83&&r<35.93&&y<=.035,'Flush, visible edge inlay');
+     if(item.name==='SM_BellPriest')assert.ok(Math.abs(points[i])<=.65&&Math.abs(y)<=.8&&Math.abs(points[i+2])<=.60,'Original bell envelope');
+     if(item.name==='SM_Shatterling')assert.ok(Math.abs(points[i])<=.54&&Math.abs(y)<=.35&&Math.abs(points[i+2])<=.455,'Original shard envelope');
+   }
  }
  vcount+=item.vertices;tcount+=item.triangles;
 }
