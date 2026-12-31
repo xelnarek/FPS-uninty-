@@ -16,6 +16,12 @@ namespace EmberArena
         public bool TouchFire{get=>touchFire;set{if(fixedInputActive&&touchFire!=value)fixedInput.Push(SimulationAction.Fire,value);touchFire=value;}}
         public bool TouchHoming{get=>touchHoming;set{if(fixedInputActive&&touchHoming!=value)fixedInput.Push(SimulationAction.Alternate,value);touchHoming=value;}}
         public bool TouchMode { get; private set; } public int AssistLevel{get;private set;}
+        public bool AutoFire{get;private set;}
+        public void ToggleAutoFire(){
+            if(!Game.Playing)return;
+            AutoFire=!AutoFire;
+            if(!Game.SmokeMode){PlayerPrefs.SetInt("emberarena.autofire",AutoFire?1:0);PlayerPrefs.Save();}
+        }
         public bool AimAssist=>AssistLevel>0;
         float freeLook;bool struckEdge;
         public bool SafeArena=>true; public bool GuardVisible{get;private set;} public bool AssistLocked=>assistTarget&&assistTarget.Armed; EnemyBase assistTarget; bool aimPreferenceSet;
@@ -63,6 +69,7 @@ namespace EmberArena
             var dorsalMesh=assets.Own(GauntletScale());for(int j=0;j<5;j++){var plate=assets.MeshObject(Hand,"Overlapping dorsal scales",dorsalMesh,j==0?assets.Metal:assets.Verdigris,new Vector3(0,.061f,-.07f+j*.040f));plate.transform.localScale=new Vector3(.08f,.055f,.036f);plate.transform.localRotation=Quaternion.Euler(0,0,(j-2)*3);}
             var emblem=assets.MeshObject(Hand,"Gauntlet rune",assets.Gem,assets.Verdigris,new Vector3(0,.063f,-.16f));emblem.transform.localScale=new Vector3(.28f,.12f,.29f);
             Weapon=gameObject.AddComponent<DaggerWeapon>();Weapon.Setup(game,this,assets);
+            AutoFire=!Game.SmokeMode&&PlayerPrefs.GetInt("emberarena.autofire",0)==1;
             TouchMode=forceMobileControls||Application.isMobilePlatform||SystemInfo.deviceType==DeviceType.Handheld;aimPreferenceSet=!Game.SmokeMode&&PlayerPrefs.HasKey("emberarena.aimassist");AssistLevel=Game.SmokeMode?(TouchMode?2:0):
                 PlayerPrefs.GetInt("emberarena.aimassist",TouchMode?1:0)==0?0:Mathf.Clamp(PlayerPrefs.GetInt("emberarena.assistlevel",2),1,3);
             GuardVisible=Game.SmokeMode||PlayerPrefs.GetInt("emberarena.safearena",1)!=0;if(Game.GuardRing)Game.GuardRing.SetActive(GuardVisible);
@@ -285,7 +292,18 @@ namespace EmberArena
             }else assistTarget=null;
             float speedFov=ReduceMotion?0:Mathf.Clamp01(flatSpeed/12f)*5+(Game.Dash.Dodging?3:0);
             View.fieldOfView=Mathf.Lerp(View.fieldOfView,Mathf.Min(110,FieldOfView+speedFov),Mathf.Min(1,dt*7));
-            Weapon.Tick(dt,fire,homing);
+            bool automatic=false;
+            if(TouchMode&&AutoFire&&!fire&&!homing&&freeLook<=0&&Game.Playing){
+                // With assist off the player still aims by hand. AUTO never rotates the view.
+                EnemyBase candidate=assistTarget;
+                if(!AimAssist)Game.Pool.TryAimTarget(View.transform.position,View.transform.forward,null,out candidate,1);
+                if(candidate&&candidate.Armed){
+                    Vector3 delta=candidate.Aim-View.transform.position;
+                    float distance=delta.magnitude;
+                    automatic=MobileAssistRules.AutoShot(AutoFire,fire,homing,Vector3.Dot(View.transform.forward,delta.normalized),distance,Game.Renderer.Sight);
+                }
+            }
+            Weapon.Tick(dt,fire||automatic,homing,automatic);
         }
     }
 }

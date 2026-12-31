@@ -1,5 +1,9 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.53.0 – Sterowanie i punkty za styl
+
+AUTO włącza podstawowy ogień na dotyku po nakierowaniu celownika na aktywnego przeciwnika w zasięgu wzroku. Domyślnie wyłączone. Gra pamięta wybór lokalnie. Celowanie pozostaje niezależne, ręczny atak i ALT mają pierwszeństwo. Pierścienie wskazują stan odnowienia i naładowania. Pierwszy frag podczas kontry po idealnym uniku to +4 PD, każda nowa synergia +6 PD, każda ewolucja +10 PD raz na próbę. Premie trafiają do doświadczenia i salda przy rozliczeniu próby.
+
 ## 1.52.0 – Korona Otchłani
 
 W Otchłani widać większe zaćmienie i warstwę popiołu za ruinami. Na Ultra mocniej żarzą się wgłębienia w bazalcie. Strzał i trafienie modulują próg i intensywność Bloom w URP. Smugi przy broni i trafieniu przejmują barwę zaklęcia. Redukcja ruchu wyłącza impulsy, a niski preset pomija efekt.

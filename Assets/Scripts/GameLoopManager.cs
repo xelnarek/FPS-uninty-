@@ -1466,7 +1466,10 @@ namespace EmberArena
         }
         public void SelectPerk(PerkKind perk)
         {
-            int before=Relics.SynergyMask;if(state!=State.PerkChoice||!Relics.Choose(perk))return;FinishDraft(perk==PerkKind.Ward?25:10);if(Relics.SynergyMask!=before)Prologue.PlayCue(5);
+            int before=Relics.SynergyMask;if(state!=State.PerkChoice||!Relics.Choose(perk))return;
+            int bonus=Rewards.DiscoveryBonus(Relics.SynergyMask,Relics.EvolutionMask);
+            if(bonus>0)hud.MarkBonus(bonus);
+            FinishDraft(perk==PerkKind.Ward?25:10);if(Relics.SynergyMask!=before)Prologue.PlayCue(5);
         }
         public void SelectPact(PactKind kind)
         {
@@ -1477,6 +1480,7 @@ namespace EmberArena
         }
         public void RegisterKill(bool boss=false,EnemyKind? type=null)
         {
+            if(Playing&&Rewards.CounterBonus(Dash.PerfectEvades,Dash.Riposte)>0)hud.MarkBonus(4);
             if(Playing){Ultimate.Kill(boss);CombatBell.Kill(boss);Sanity.Kill(boss);if(boss)Prologue.PlayCue(2);}Score.Kill();Rewards.Kill(boss,Score.Combo,type);if(Playing&&Campaign!=null&&Campaign.Phase==CampaignPhase.BossReady&&boss&&type.HasValue&&Campaign.Mission.Boss==type)campaignBoss=type;if(boss&&Expedition.Enabled&&Expedition.Advance(GameTime,Score.Kills,Rewards.Bosses)&&Expedition.Phase==ExpeditionPhase.Portal)Pool.NeutralizeHostileBolts();Vitality.Heal(Relics.ChainHealing(Score.Combo));if(boss)Vitality.Heal(40);int kills=Score.Kills;Vitality.Heal(HeroRules.KillHeal(RunHero));if(HeroRules.RenewDash(RunHero,kills))Dash.Refresh();if(HeroRules.RenewWard(RunHero,kills))Relics.GrantStartWard();if(HeroRules.SoulPulse(RunHero,kills)){Pool.SoulPulse(Player.transform.position);Audio.Play(Sfx.EnemyDeflect,Player.transform.position,.7f,.82f,true);}
             if(Playing&&ArenaEvents.HuntKill(boss)){if(Rules.GrantEventCharges(1)==0)EventGem(Score.Kills);Audio.Play(Sfx.LevelUpChord,Player.transform.position,.4f,1.08f,true);}
             if(Playing)ObserveProgress();

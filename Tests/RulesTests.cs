@@ -43,6 +43,15 @@ static class RulesTests
     static void Main()
     {
         CheckForge();
+        Check(MobileAssistRules.AutoShot(true,false,false,1,7,9)&&!MobileAssistRules.AutoShot(false,false,false,1,7,9)&&
+            !MobileAssistRules.AutoShot(true,false,true,1,7,9)&&!MobileAssistRules.AutoShot(true,true,false,1,7,9)&&
+            !MobileAssistRules.AutoShot(true,false,false,.97f,8,9)&&!MobileAssistRules.AutoShot(true,false,false,1,10,9),"auto fire priority and visibility");
+        var style=new RunRewards();style.Begin();
+        Check(style.CounterBonus(0,1)==0&&style.CounterBonus(1,1)==4&&style.CounterBonus(1,1)==0&&style.CounterBonus(2,0)==0,"one earned counter per dodge");
+        Check(style.DiscoveryBonus(3,1)==22&&style.DiscoveryBonus(3,1)==0&&style.DiscoveryBonus(7,3)==16,"new recipes only");
+        var styleBank=new EmberProfile();
+        Check(style.Bank(styleBank,0,0)&&styleBank.experience==42&&styleBank.credits==42&&style.DiscoveryBonus(15,7)==0&&style.CounterBonus(3,1)==0,"bank once");
+        style.Begin();Check(style.Earned==0&&style.DiscoveryBonus(1,0)==6,"new run resets bonuses");
         Check(EmberOptics.Bloom(0,false,1,1,1)==0,"low quality optics");
         foreach(bool mobile in new[]{true,false}){
             float idle=EmberOptics.Bloom(2,mobile,0,0,0);

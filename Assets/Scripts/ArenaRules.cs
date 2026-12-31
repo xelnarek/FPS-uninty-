@@ -49,6 +49,10 @@ namespace EmberArena
     // Platform-neutral presentation/control rules adapted from the companion Android design.
     public static class MobileAssistRules
     {
+        public static bool AutoShot(bool enabled,bool manual,bool alternate,float alignment,float distance,float sight){
+            if(!enabled||manual||alternate||!(distance>.01f&&distance<=sight))return false;
+            return alignment>=(distance<3f?.985f:.9975f);
+        }
         public const float SafeRadius=22.9f;
         public static bool Clamp(ref float x,ref float z){
             float sq=x*x+z*z;
@@ -1035,7 +1039,20 @@ namespace EmberArena
         public int Earned{get;private set;}
         public int LevelsGained{get;private set;} public int CreditsEarned{get;private set;}
         public bool Banked{get;private set;}readonly int[] byKind=new int[ArenaCodex.EnemyCount];
-        public void Begin(){Kills=Bosses=Earned=LevelsGained=CreditsEarned=0;Banked=false;Array.Clear(byKind,0,byKind.Length);}
+        int counterPaid,paidPairs,paidForms;
+        public int CounterBonus(int dodge,float remaining){
+            if(Banked||dodge<=counterPaid||!(remaining>0))return 0;
+            counterPaid=dodge;Earned=Add(Earned,4);return 4;
+        }
+        public int DiscoveryBonus(int pairs,int forms){
+            if(Banked)return 0;
+            pairs&=(1<<RelicRules.SynergyCount)-1;forms&=(1<<EvolutionRules.Forms)-1;
+            int value=0;
+            for(int bits=pairs&~paidPairs;bits!=0;bits&=bits-1)value+=6;
+            for(int bits=forms&~paidForms;bits!=0;bits&=bits-1)value+=10;
+            paidPairs|=pairs;paidForms|=forms;Earned=Add(Earned,value);return value;
+        }
+        public void Begin(){counterPaid=paidPairs=paidForms=0;Kills=Bosses=Earned=LevelsGained=CreditsEarned=0;Banked=false;Array.Clear(byKind,0,byKind.Length);}
         public void Kill(bool boss,int combo,EnemyKind? type=null){
             if(Banked)return;
             Kills++;if(boss)Bosses++;if(type.HasValue&&(uint)type.Value<byKind.Length&&byKind[(int)type.Value]<int.MaxValue)byKind[(int)type.Value]++;

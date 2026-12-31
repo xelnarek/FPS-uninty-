@@ -10,7 +10,7 @@ static class TacticalMapTests
         Reserve(w*.5f,h-35,230,70);Reserve(w*.5f,h-91,330,52);Reserve(w*.5f,h-135,340,30);Reserve(w*.5f,h-180,300,45);
         Reserve(w*.5f,h*.5f,116,112);Reserve(w*.5f,14,248,19);
         foreach(var b in CaptionLayout.TouchArtwork(w,h,layout))list.Add(b);
-        for(int i=0;i<8;i++){var r=EditorialUi.TouchCell(i,layout,w,h);Reserve(r.X+w*.5f,r.Y+h*.5f,r.W,r.H);}
+        for(int i=0;i<EditorialUi.TouchCount;i++){var r=EditorialUi.TouchCell(i,layout,w,h);Reserve(r.X+w*.5f,r.Y+h*.5f,r.W,r.H);}
         return list;
     }
     static void Main(){
