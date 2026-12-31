@@ -1,4 +1,5 @@
 #include "../Source/EmberUE/EmberPressure.h"
+#include "../Source/EmberUE/EmberEnemyRules.h"
 using namespace EmberPressure;
 static_assert(HordeCap(0)==6 && HordeCap(15)==12 && HordeCap(45)==18 && HordeCap(90)==26 && HordeCap(150)==34 && HordeCap(240)==42 && HordeCap(420)==48);
 static_assert(BenchmarkCount(22)==22 && BenchmarkCount(48)==48 && BenchmarkCount(99)==0 && BenchmarkCount(0)==0);
@@ -7,7 +8,7 @@ constexpr bool Check(int Start, int End){
         float T=Tick*.1f;
         if(HordeCap(T)<HordeCap(T-.1f)||SpawnInterval(T)>SpawnInterval(T-.1f)||SpawnInterval(T)<.46f||HordeCap(T)>48)return false;
         for(int I=1;I<=60;++I){
-            int Kind=EnemyKind(I,T);if(Kind<0||Kind>=VariantCount||(T<15&&Kind!=0)||(T<45&&Kind>=2)||(T<90&&Kind>=3)||(T<150&&Kind>=4)||(T<210&&Kind>=5)||(T<300&&Kind>=6))return false;
+            int Kind=EnemyKind(I,T);if(Kind<0||Kind>=EmberEnemyRules::VariantCount||(T<15&&Kind!=0)||(T<45&&Kind>=2)||(T<90&&Kind>=3)||(T<150&&Kind>=4)||(T<210&&Kind>=5)||(T<300&&Kind>=6))return false;
         }
     }
     return true;
