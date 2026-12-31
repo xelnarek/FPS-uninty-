@@ -9,6 +9,14 @@ Leave the editor and workers running. From this revision, `node Tools/check-logs
 Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (74 bindings including all Blender expansion albedo, normal and ORM maps). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
 
 ## Commands (explicit execution required)
+### Bootstrap from the Windows start kit
+
+The outer `EmberAbyss-UE59-Win64-StartKit.zip` contains the pinned staging archive and `Start-EmberAbyssNativeBuild.ps1`. Extract it anywhere and run:
+
+    pwsh -NoProfile -ExecutionPolicy Bypass -File "C:\path\to\Start-EmberAbyssNativeBuild.ps1" -EngineRoot "D:\unreal eng\UE_5.9" -RunId first-win64
+
+The bootstrap clones or fast-forwards only `experiment/unreal-pc`, refuses a dirty checkout, checks the staging archive SHA-256 (`d5e7f6390c2ba5095c160fdd5046929e19df9b254df455e4955f30564dc994ec`), verifies 31 generated meshes and 86 texture bindings, and copies only files that are missing. Identical tracked source files are preserved; a differing file stops the operation instead of being overwritten. It then invokes the native QA runner below.
+
 ### One-command Windows orchestration
 
 For a portable source checkout plus the validated Blender/Unreal expansion ZIP, extract the ZIP at the repository root and run from the project checkout:
