@@ -69,6 +69,14 @@ test("enemy reactions include controlled knockback, hit flash and blood spray", 
   assert.match(arena, /-22\.f\*Hit/);
 });
 
+test("restarting a run clears active blood particles and persistent stains", () => {
+  assert.match(header, /void ResetBloodFX\\(\\);/);
+  assert.match(magic, /void AEmberRunner::ResetBloodFX\\(\\)[\\s\\S]*BloodIndex=0;[\\s\\S]*BloodMarkIndex=0;[\\s\\S]*BloodParticles\\[I\\]=FEmberBloodParticle\\{\\};[\\s\\S]*BloodMarks\\[I\\]=FEmberBloodStain\\{\\};[\\s\\S]*BloodDrops->UpdateInstanceTransform[\\s\\S]*BloodStains->UpdateInstanceTransform/);
+  assert.match(arena, /TickSparks\\(1\\.f\\);\\s*ResetBloodFX\\(\\);/);
+  assert.match(magic, /if\\(BloodDrops\\)BloodDrops->MarkRenderStateDirty\\(\\);/);
+  assert.match(magic, /if\\(BloodStains\\)BloodStains->MarkRenderStateDirty\\(\\);/);
+});
+
 test("Kluska rig is created, shown, followed and animated during the game", () => {
   assert.match(arena, /BuildKluskaRig\(\);/);
   assert.match(arena, /EMBER NATIVE FX PASS/);
