@@ -30,7 +30,7 @@ $uat=Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat'
 $map='/Game/Ember/Maps/AbyssPrototype'
 $qa=Join-Path $ProjectDir "Saved\EmberQA\$RunId"
 $cache=if($SharedDdcPath){[IO.Path]::GetFullPath($SharedDdcPath)}else{Join-Path $ProjectDir 'Saved\EmberLocalDDC'}
-$requiredMesh=@('SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_RivenColumn','SM_Knight','SM_Maw','SM_Oracle','SM_BellPriest','SM_Shatterling','SM_Orb','SM_Lance','SM_Star','SM_Joanna','SM_Kluska','SM_DarkCrossbow')
+$requiredMesh=@('SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_RivenColumn','SM_Knight','SM_Maw','SM_Oracle','SM_BellPriest','SM_Shatterling','SM_Orb','SM_Lance','SM_Star','SM_Joanna','SM_Kluska','SM_DarkCrossbow','SM_CinderGolem','SM_AshWisp','SM_DarkCrossbowForge','SM_OrbFocusMk2','SM_LanceFocusMk2','SM_StarFocusMk2','SM_AbyssGate','SM_AbyssObelisk','SM_AbyssBrazier','SM_AbyssReliquary','SM_AbyssRubble','SM_OrbBolt','SM_LanceBolt','SM_StarBolt')
 function Get-PackageFiles([string]$source){
     # The playable EXE creates local user settings/crash headers after launch.
     # Treat those as run data, not distributable binaries or package identity.
@@ -81,7 +81,7 @@ function Show-Plan {
     Write-Host "EMBER SOURCE QA PLAN (no actions): project=$project; engine=$EngineRoot; Unity source=$UnityRoot"
     Write-Host "1. Preflight: UE 5.9 and UBT Win64 SDK valid (10.0.26100.0 preferred). No SDK installation."
     Write-Host "2. Export: Node exporter, verifier, ORM fixtures. 3. Build: EmberUEEditor Win64 Development."
-    Write-Host "4. Import: UnrealEditor-Cmd -ExecutePythonScript=...\import_ember.py (full-editor import); validate all 16 assets + saved map."
+    Write-Host "4. Import: UnrealEditor-Cmd -ExecutePythonScript=...\import_ember.py (full-editor import); validate all 31 assets + saved map."
     Write-Host "5. Smoke: uncooked -game -EmberSmoke, actual simulation/menu checks. 6. Benchmark: -EmberBenchmark=22 and 48."
     Write-Host "7. Manual QA checklist + matching source digest, then UAT BuildCookRun Development Win64 package."
     Write-Host "8. VerifyPackage: run the actual portable EXE and require every art/audio/combat marker. 9. Zip: requires matching verified package digest."
@@ -255,7 +255,7 @@ try{
             # startup editor world; the script creates and saves the real map.
             Run-Editor @($project,"-ExecutePythonScript=$(Join-Path $ProjectDir 'Content\Python\import_ember.py')",'-unattended','-nosplash','-NoSound') $log
             $contents=Require-Log $log 'EMBER UE IMPORT READY'
-            if($contents -notmatch 'EMBER AUDIO IMPORT READY count=19\b'){throw 'Missing audio import marker'}
+            if($contents -notmatch 'EMBER AUDIO IMPORT READY count=21\b'){throw 'Missing audio import marker'}
             foreach($mesh in $requiredMesh){
                 if($contents -notmatch "EMBER MATERIAL READY $mesh "){throw "Missing material validation: $mesh"}
             }
@@ -272,7 +272,7 @@ try{
             Run-Editor @($project,$map,'-game','-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=120','-nosplash') $log
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
             if($contents -notmatch 'EMBER ABYSS ART READY' -or $contents -notmatch 'EMBER ENEMY ASSETS READY'){throw 'Missing imported-art runtime markers'}
-            foreach($marker in @('EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19')){
+            foreach($marker in @('EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=21')){
                 if(!$contents.Contains($marker)){throw "Missing smoke marker: $marker"}
             }
             foreach($marker in @('EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS')){if($contents -notmatch $marker){throw "Missing native check: $marker"}}
@@ -341,7 +341,7 @@ try{
                 # preview with observed visuals/UI and every genuine native gate.
                 if($manual.previewVisualReview -isnot [bool] -or !$manual.previewVisualReview -or [string]::IsNullOrWhiteSpace($manual.previewManualNotes)){throw 'Development preview requires actual visual review and specific notes.'}
                 $smokeLog=Get-Content -Raw -LiteralPath $smokeRecord.log
-                foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE SMOKE PASS: intro, class, draft, start, actual spawn, pause, resume, damage/results, retry, respawn, boundary, combat, light priority','LogExit: Exiting')){
+                foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=21','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE SMOKE PASS: intro, class, draft, start, actual spawn, pause, resume, damage/results, retry, respawn, boundary, combat, light priority','LogExit: Exiting')){
                     if(!$smokeLog.Contains($marker)){throw "Development preview native gate not met: $marker"}
                 }
             }else{
@@ -372,7 +372,7 @@ try{
             $proc=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $quoted -Wait -PassThru
             if($proc.ExitCode -ne 0){throw "Packaged game exited $($proc.ExitCode)"}
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
-            foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE BOUNDARY PASS','LogExit: Exiting')){if($contents -notmatch [regex]::Escape($marker)){throw "Packaged runtime marker missing: $marker"}}
+            foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=21','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE BOUNDARY PASS','LogExit: Exiting')){if($contents -notmatch [regex]::Escape($marker)){throw "Packaged runtime marker missing: $marker"}}
             if((Package-Digest $expected) -ne $digest){throw 'Runtime bundle changed during verification'}
             Save-Evidence 'verifypackage' @{pass=$true;packageDigest=$digest;log=$log;archive=$expected;packagedRuntimeVerified=$true;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward}
             Write-Host 'PACKAGED RUNTIME SMOKE PASS: actual portable EXE, imported arena and enemy meshes, gameplay and clean exit.'

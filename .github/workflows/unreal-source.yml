@@ -1,0 +1,46 @@
+name: Ember Unreal source checks
+
+on:
+  push:
+    branches: [experiment/unreal-pc]
+    paths:
+      - 'UnrealPrototype/**'
+      - '.github/workflows/unreal-source.yml'
+  pull_request:
+    paths:
+      - 'UnrealPrototype/**'
+      - '.github/workflows/unreal-source.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-source:
+    name: Portable source and gameplay-rule tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and run independent C++ gameplay tests
+        working-directory: UnrealPrototype
+        run: |
+          g++ -std=c++20 -Wall -Wextra -pedantic Tests/RunTests.cpp -o "$RUNNER_TEMP/ember-run-tests"
+          "$RUNNER_TEMP/ember-run-tests"
+          g++ -std=c++20 -Wall -Wextra -pedantic Tests/EmberEnemyRulesTests.cpp -o "$RUNNER_TEMP/ember-enemy-tests"
+          "$RUNNER_TEMP/ember-enemy-tests"
+          g++ -std=c++20 -Wall -Wextra -pedantic -fsyntax-only Tests/FlowTests.cpp Tests/PressureTests.cpp
+      - name: Validate synthesized audio assets
+        working-directory: UnrealPrototype
+        run: python -B Tests/test_sfx.py
+      - name: Validate portable ORM conversion
+        working-directory: UnrealPrototype
+        run: node Tools/test-orm.mjs
+      - name: Validate Unreal log diagnostics
+        working-directory: UnrealPrototype
+        run: node --test Tests/check-logs.test.mjs

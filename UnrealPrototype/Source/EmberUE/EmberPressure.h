@@ -33,6 +33,14 @@ namespace EmberPressure {
             Next=Age+TellGap(Age,Ranged);return true;
         }
     };
-    constexpr int EnemyKind(int Spawn,float S){return S<15?0:S<45?(Spawn%4==0?1:0):S<90?(Spawn%5==0?2:Spawn%3==0?1:0):S>=150&&Spawn%7==6?4:Spawn%7==3?3:Spawn%3;}
+    constexpr int EnemyKind(int Spawn,float S){
+        if(S<15)return 0;
+        if(S<45)return Spawn%4==0?1:0;
+        if(S<90)return Spawn%5==0?2:Spawn%3==0?1:0;
+        if(S>=300&&Spawn%13==12)return 6; // Ash Wisp: late ranged pressure
+        if(S>=210&&Spawn%11==10)return 5; // Cinder Golem: heavy close-range anchor
+        if(S>=150&&Spawn%7==6)return 4;
+        return Spawn%7==3?3:Spawn%3;
+    }
     constexpr int BenchmarkCount(int Requested){return Requested==22||Requested==48?Requested:0;}
 }

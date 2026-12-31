@@ -32,7 +32,7 @@ function ring(m,profile,N=192){
 }
 function arc(m,i,depth,thick,bevel,offsetY,offsetR){
  const A=i*TAU/12,B=A+TAU/12,mid=(A+B)/2,rad=[Math.cos(mid),0,Math.sin(mid)];
- const start=[41*Math.cos(A),0,41*Math.sin(A)],end=[41*Math.cos(B),0,41*Math.sin(B)];
+ const start=[59.2*Math.cos(A),0,59.2*Math.sin(A)],end=[59.2*Math.cos(B),0,59.2*Math.sin(B)];
  const path=[];
  for(let j=0;j<=32;j++){
    const t=j/32,s=2*t-1;
@@ -65,13 +65,13 @@ function finish(m,kind){
 export function foundations(){
  const m=mesh();
  // Profile is the solid outer foundation under the playable disk; no upper ledge outside.
- ring(m,[[32,-.13],[35.96,-.13],[36.46,-.9],[40.6,-2.4],[41.65,-3.3],[40.4,-5.7],[34.6,-6.8],[32,-2.1]]);
+ ring(m,[[47.5,-.13],[51.96,-.13],[52.46,-.9],[58.2,-2.4],[59.5,-3.3],[58.2,-5.7],[50.6,-6.8],[47.5,-2.1]]);
  return finish(m,'foundation');
 }
 export function inlays(){
  const m=mesh();
- ring(m,[[34.84,.016],[34.85,.024],[35.02,.024],[35.03,.016],[35.03,.009],[34.84,.009]]);
- ring(m,[[35.65,.016],[35.66,.034],[35.90,.034],[35.91,.016],[35.91,.009],[35.65,.009]]);
+ ring(m,[[50.38,.016],[50.40,.028],[50.56,.028],[50.58,.016],[50.58,.009],[50.38,.009]]);
+ ring(m,[[51.45,.016],[51.48,.034],[51.76,.034],[51.79,.016],[51.79,.009],[51.45,.009]]);
  return finish(m,'inlay');
 }
 export function arches(){

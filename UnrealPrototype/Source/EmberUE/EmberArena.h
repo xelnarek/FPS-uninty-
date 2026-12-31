@@ -31,7 +31,7 @@ class UAudioComponent;
 struct FEmberBolt
 {
     FVector Position=FVector::ZeroVector,Direction=FVector::ForwardVector;
-    float Range=0, Flash=0, Power=0;
+    float Range=0, Flash=0, Power=0, TrailClock=0;
     EmberRun::Focus Form=EmberRun::Focus::Orb;
     TWeakObjectPtr<AActor> Pierced;
 };
@@ -72,6 +72,7 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Core;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Flames;
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Weapons;
+    UPROPERTY() TArray<TObjectPtr<UStaticMesh>> ProjectileVisuals;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Witch;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Kluska;
     UPROPERTY() TObjectPtr<UStaticMesh> Crossbow;
@@ -131,7 +132,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MarkInk;
     EmberEnemyRules::AttackClock Attack;
     int32 KindId=0, LastMarkStyle=-1;
-    float Stride=0.f,Side=1.f,Detour=0.f;
+    float Stride=0.f,Side=1.f,Detour=0.f,MotionBlend=0.f;
     float Durability=3.f, HitFlash=0.f, DeathLeft=0.f;
     bool bDying=false;
     FVector RestLocation=FVector::ZeroVector, RestScale=FVector::OneVector;

@@ -1,0 +1,102 @@
+name: Ember Blender expansion assets
+
+on:
+  push:
+    branches: [feat/unreal-enemy-motion-polish]
+    paths:
+      - 'Art/Blender/build_unreal_expansion.py'
+      - 'Art/Blender/README.md'
+      - 'UnrealPrototype/Tools/export-assets.mjs'
+      - 'UnrealPrototype/Tools/validate-assets.mjs'
+      - 'UnrealPrototype/Tools/abyss-architecture.mjs'
+      - '.github/workflows/unreal-expansion.yml'
+  pull_request:
+    branches: [experiment/unreal-pc]
+    paths:
+      - 'Art/Blender/build_unreal_expansion.py'
+      - 'Art/Blender/README.md'
+      - 'UnrealPrototype/**'
+      - '.github/workflows/unreal-expansion.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  blender-export:
+    name: Blender 4.3.2 · model, texture and geometry QA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official Blender 4.3.2 (mirror-aware)
+        uses: bradyajohnston/setup-blender@v5
+        with:
+          version: "4.3.2"
+      - name: Author and save the 15 Blender models and PBR textures
+        run: |
+          blender --version
+          blender -b -t 4 --python-exit-code 1 \
+            --python Art/Blender/build_unreal_expansion.py -- --root "$GITHUB_WORKSPACE" --resolution 1024
+      - name: Export the 31-model Unreal glTF staging set
+        run: node UnrealPrototype/Tools/export-assets.mjs .
+      - name: Verify geometry, source hashes, UVs, winding and raw PBR channels
+        run: node UnrealPrototype/Tools/validate-assets.mjs .
+      - name: Run existing conversion and audio regressions
+        run: |
+          node UnrealPrototype/Tools/test-orm.mjs
+          python -B UnrealPrototype/Tests/test_sfx.py
+          node --test UnrealPrototype/Tests/check-logs.test.mjs
+      - name: Compile and run independent C++ gameplay-rule tests
+        working-directory: UnrealPrototype
+        run: |
+          g++ -std=c++20 -Wall -Wextra -pedantic Tests/RunTests.cpp -o "$RUNNER_TEMP/ember-run-tests"
+          "$RUNNER_TEMP/ember-run-tests"
+          g++ -std=c++20 -Wall -Wextra -pedantic Tests/EmberEnemyRulesTests.cpp -o "$RUNNER_TEMP/ember-enemy-tests"
+          "$RUNNER_TEMP/ember-enemy-tests"
+          g++ -std=c++20 -Wall -Wextra -pedantic -fsyntax-only Tests/FlowTests.cpp Tests/PressureTests.cpp
+      - name: Upload source, preview and GLTF validation staging
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ember-Unreal-Blender-Expansion
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            Art/Blender/UnrealExpansion.blend
+            Art/Blender/UnrealExpansionPreview.png
+            UnrealPrototype/SourceAssets/Expansion/**
+            UnrealPrototype/GeneratedImport/**
+
+  commit-generated-source:
+    name: Save reproducible Blender source assets
+    needs: blender-export
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ember-Unreal-Blender-Expansion
+          path: .
+      - name: Commit only authored source and the Blender proof render
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Art/Blender/UnrealExpansion.blend Art/Blender/UnrealExpansionPreview.png
+          git add UnrealPrototype/SourceAssets/Expansion
+          if git diff --cached --quiet; then
+            echo "Generated Blender assets already match this source revision."
+          else
+            git commit -m "Add verified Blender-authored Unreal expansion assets"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi

@@ -14,7 +14,7 @@ const sha=(b)=>crypto.createHash('sha256').update(b).digest('hex');
 function decode(file){
  const b=fs.readFileSync(file), magic=b.subarray(0,4).toString('ascii'), n=b.readUInt32LE(4), m=b.readUInt32LE(8), stride=magic==='UEM1'?16:magic==='RCW1'?32:0;
  if(!stride||n<3||n>65535||m<3||m%3||m>n*12||b.length!==12+n*stride+m*2)throw Error('Bad mesh: '+file);
- const p=[],norm=[],uv=[],idx=[];
+ const p=[],norm=[],uv=[],idx=[],sourceTriangles=m/3;
  for(let i=0;i<n;i++){
   const a=12+i*stride;let v,e,t;
   if(stride===16){v=[0,2,4].map(o=>b.readInt16LE(a+o)/10000);e=[6,8,10].map(o=>b.readInt16LE(a+o)/32767);t=[12,14].map(o=>b.readUInt16LE(a+o)/65535);}
@@ -24,7 +24,7 @@ function decode(file){
  }
  for(let i=0;i<m;i++){let q=b.readUInt16LE(12+n*stride+i*2);if(q>=n)throw Error('Invalid index');idx.push(q);}
  // Correct reflected handedness by checking geometric orientation against imported normals.
- let reordered=0,degenerate=0;
+ let reordered=0,degenerate=0;const clean=[];
  for(let i=0;i<idx.length;i+=3){
   const [a,c,d]=idx.slice(i,i+3).map(x=>x*3);
   const u=[p[c]-p[a],p[c+1]-p[a+1],p[c+2]-p[a+2]],v=[p[d]-p[a],p[d+1]-p[a+1],p[d+2]-p[a+2]];
@@ -32,14 +32,16 @@ function decode(file){
   if(Math.hypot(...cross)<1e-10){degenerate++;continue;}
   let dot=cross.reduce((s,x,k)=>s+x*(norm[a+k]+norm[c+k]+norm[d+k]),0);
   if(dot<0){[idx[i+1],idx[i+2]]=[idx[i+2],idx[i+1]];reordered++;}
+  clean.push(idx[i],idx[i+1],idx[i+2]);
  }
- return {p,norm,uv,idx,sourceSha:sha(b),reordered,degenerate};
+ idx.splice(0,idx.length,...clean);
+ return {p,norm,uv,idx,sourceSha:sha(b),sourceTriangles,reordered,degenerate:0,degenerateRemoved:degenerate};
 }
 function floor(){
- const p=[0,0,0],norm=[0,1,0],uv=[12,12],idx=[],N=128;
- for(let i=0;i<N;i++){const a=i*2*Math.PI/N,x=Math.cos(a)*36,z=Math.sin(a)*36;p.push(x,0,z);norm.push(0,1,0);uv.push(x*.27+12,-z*.27+12);}
+ const p=[0,0,0],norm=[0,1,0],uv=[12,12],idx=[],N=192;
+ for(let i=0;i<N;i++){const a=i*2*Math.PI/N,x=Math.cos(a)*52,z=Math.sin(a)*52;p.push(x,0,z);norm.push(0,1,0);uv.push(x*.27+12,-z*.27+12);}
  for(let i=0;i<N;i++)idx.push(0,1+(i+1)%N,1+i);
- return {p,norm,uv,idx,sourceSha:'procedural matching 36m radius',reordered:0,degenerate:0};
+ return {p,norm,uv,idx,sourceSha:'procedural matching 52m radius',reordered:0,degenerate:0};
 }
 function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
  const dir=path.join(out,name);fs.mkdirSync(dir,{recursive:true});
@@ -88,7 +90,7 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
  const gltf={asset:{version:'2.0',generator:'Ember Abyss Unity source converter'},scene:0,scenes:[{nodes:[0]}],nodes:[{name,mesh:0}],meshes:[{name,primitives:[{attributes:{POSITION:position,NORMAL:n,TEXCOORD_0:u},indices:i,material:0}]}],materials:[mat],buffers:[{uri:name+'.bin',byteLength:binary.length}],bufferViews:views,accessors};
  if(images.length){gltf.images=images;gltf.textures=textures;gltf.samplers=[{wrapS:10497,wrapT:10497,minFilter:9987,magFilter:9729}];}
  const gltfFile=path.join(dir,name+'.gltf');fs.writeFileSync(gltfFile,JSON.stringify(gltf,null,2));
- return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,bufferSha:sha(binary),images:imageInfo,bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
+ return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,degenerateRemoved:mesh.degenerateRemoved,bufferSha:sha(binary),images:imageInfo,bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
 }
 const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/',threats='UnrealPrototype/SourceAssets/Threats159/';
 const focus=r+'BlenderFocus/';
@@ -106,6 +108,38 @@ const specs=[
  ...['Orb','Lance','Star'].map(name=>['SM_'+name,decode(source(focus+name+'High.bytes')),
      focus+'FocusAlbedo.png',focus+'FocusNormal.png',.64,.64,null,focus+'FocusAO.png'])
 ];
-const report=specs.map(s=>write(...s));
+const expansionRoot='UnrealPrototype/SourceAssets/Expansion/';
+const expansionManifestPath=source(expansionRoot+'manifest.json');
+if(!fs.existsSync(expansionManifestPath))throw Error('Run Art/Blender/build_unreal_expansion.py first; expansion manifest is missing');
+const expansionManifest=JSON.parse(fs.readFileSync(expansionManifestPath,'utf8'));
+const expansionMap={
+ SM_CinderGolem:['CinderGolem.bytes','ExpansionEnemy_Albedo.png','ExpansionEnemy_Normal.png','ExpansionEnemy_Packed.png',.38,.55],
+ SM_AshWisp:['AshWisp.bytes','ExpansionEnemy_Albedo.png','ExpansionEnemy_Normal.png','ExpansionEnemy_Packed.png',.38,.55],
+ SM_DarkCrossbowForge:['DarkCrossbowForge.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38],
+ SM_OrbFocusMk2:['OrbFocusMk2.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38],
+ SM_LanceFocusMk2:['LanceFocusMk2.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38],
+ SM_StarFocusMk2:['StarFocusMk2.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38],
+ SM_AbyssGate:['AbyssGate.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.18,.68],
+ SM_AbyssObelisk:['AbyssObelisk.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.18,.68],
+ SM_AbyssBrazier:['AbyssBrazier.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.24,.58],
+ SM_AbyssReliquary:['AbyssReliquary.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.28,.52],
+ SM_AbyssRubble:['AbyssRubble.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.12,.78],
+ SM_AbyssTerrace:['AbyssTerrace.bytes','ExpansionStone_Albedo.png','ExpansionStone_Normal.png','ExpansionStone_Packed.png',.18,.68],
+ SM_OrbBolt:['OrbBolt.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38],
+ SM_LanceBolt:['LanceBolt.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38],
+ SM_StarBolt:['StarBolt.bytes','ExpansionRelic_Albedo.png','ExpansionRelic_Normal.png','ExpansionRelic_Packed.png',.72,.38]
+};
+const generatedExpansion=new Map((expansionManifest.assets||[]).map(x=>[x.name,x]));
+if(generatedExpansion.size!==Object.keys(expansionMap).length)throw Error('Blender manifest does not contain exactly 15 expansion models');
+const expansionSpecs=[];
+for(const [name,parts] of Object.entries(expansionMap)){
+ const [binary,albedo,normal,packed,metal,rough]=parts;
+ const item=generatedExpansion.get(name);
+ if(!item||item.file!==binary||item.format!=='RCW1')throw Error('Invalid Blender manifest entry: '+name);
+ const binaryPath=source(expansionRoot+binary),mesh=decode(binaryPath);
+ if(mesh.sourceSha!==item.sha256||mesh.p.length/3!==item.vertices||mesh.sourceTriangles!==item.triangles)throw Error('Blender source digest/geometry mismatch: '+name);
+ expansionSpecs.push([name,mesh,expansionRoot+albedo,expansionRoot+normal,metal,rough,expansionRoot+packed]);
+}
+const report=[...specs,...expansionSpecs].map(s=>write(...s));
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2));
 console.log(JSON.stringify(report.map(({name,vertices,triangles,degenerate,bounds})=>({name,vertices,triangles,degenerate,bounds})),null,2));

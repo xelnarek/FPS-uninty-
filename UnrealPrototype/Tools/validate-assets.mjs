@@ -11,14 +11,25 @@ const unityRoot=path.resolve(process.argv[2]&&!staged?process.argv[2]:path.join(
 const trusted=staged?new Map(JSON.parse(fs.readFileSync(path.join(project,'Docs/verified-export-manifest.json'))).map(x=>[x.name,x])):null;
 const originalSource=(p)=>p.startsWith("UnrealPrototype/SourceAssets/")?path.join(project,p.slice("UnrealPrototype/".length)):path.join(unityRoot,p);
 const report=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
-const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[4848,1616],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296],SM_Lance:[2002,1096],SM_Star:[2296,1244]};
-assert.equal(report.length,Object.keys(expected).length);
+const expansionNames=new Set(['SM_CinderGolem','SM_AshWisp','SM_DarkCrossbowForge','SM_OrbFocusMk2','SM_LanceFocusMk2','SM_StarFocusMk2','SM_AbyssGate','SM_AbyssObelisk','SM_AbyssBrazier','SM_AbyssReliquary','SM_AbyssRubble','SM_AbyssTerrace','SM_OrbBolt','SM_LanceBolt','SM_StarBolt']);
+const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[4848,1616],SM_AbyssFloor:[193,192],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_RivenColumn:[2824,2576],SM_Knight:[1496,2880],SM_Maw:[1562,3000],SM_Oracle:[1980,3840],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296],SM_Lance:[2002,1096],SM_Star:[2296,1244]};
+assert.equal(report.length,Object.keys(expected).length+expansionNames.size);
+assert.ok(report.every(item=>(item.degenerateRemoved??0)>=0));
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0,derivedFloorPixels=0; const seenNames=new Set();
 for(const item of report){
- assert.ok(expected[item.name]);assert.ok(!seenNames.has(item.name));seenNames.add(item.name);
+ assert.ok(expected[item.name]||expansionNames.has(item.name));
+ if(expansionNames.has(item.name)){assert.ok(item.vertices>=24&&item.triangles>=24);assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);if(item.name==='SM_AbyssTerrace')assert.ok(item.bounds[0][0]<-4.9&&item.bounds[0][1]>4.9&&item.bounds[2][0]<-9.0&&item.bounds[2][1]>3.9,'Six-step terrace dimensions');}assert.ok(!seenNames.has(item.name));seenNames.add(item.name);
  assert.equal(item.file,item.name+"/"+item.name+".gltf");
- if(staged){const known=trusted.get(item.name);assert.ok(known);assert.equal(item.bufferSha,known.bufferSha);assert.deepEqual(item.images,known.images);assert.deepEqual([item.vertices,item.triangles],[known.vertices,known.triangles]);}
- assert.deepEqual([item.vertices,item.triangles],expected[item.name]);
+ if(staged){
+   const known=trusted.get(item.name);
+   if(known){assert.equal(item.bufferSha,known.bufferSha);assert.deepEqual(item.images,known.images);assert.deepEqual([item.vertices,item.triangles],[known.vertices,known.triangles]);}
+   else{
+     assert.ok(expansionNames.has(item.name));
+     const bytes=fs.readFileSync(originalSource('UnrealPrototype/SourceAssets/Expansion/'+item.name.slice(3)+'.bytes'));
+     assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),item.sourceSha);
+   }
+ }
+ if(expected[item.name])assert.deepEqual([item.vertices,item.triangles],expected[item.name]);
  assert.equal(item.degenerate,0);
  if(['SM_Joanna','SM_Kluska','SM_DarkCrossbow'].includes(item.name)){
    const original=originalSource('UnrealPrototype/SourceAssets/DarkHouse/'+item.name.slice(3)+'.bytes');
@@ -35,7 +46,7 @@ for(const item of report){
   return Array.from({length:a.count*components},(_,i)=>a.componentType===5123?bin.readUInt16LE(offset+i*2):bin.readFloatLE(offset+i*4));
  };
  const points=read(prim.attributes.POSITION,3),normals=read(prim.attributes.NORMAL,3),indices=read(prim.indices,1),uv=read(prim.attributes.TEXCOORD_0,2);
- if(item.name==='SM_AbyssFloor'){const span=axis=>{const values=uv.filter((_,k)=>k%2===axis);return Math.max(...values)-Math.min(...values)};assert.ok(Math.abs(span(0)-19.44)<1e-4&&Math.abs(span(1)-19.44)<1e-4,'Floor tile density');}
+ if(item.name==='SM_AbyssFloor'){const span=axis=>{const values=uv.filter((_,k)=>k%2===axis);return Math.max(...values)-Math.min(...values)};assert.ok(Math.abs(span(0)-28.08)<1e-4&&Math.abs(span(1)-28.08)<1e-4,'Floor tile density');}
  assert.equal(uv.length,item.vertices*2);assert.equal(indices.length,item.triangles*3);assert.ok([...points,...normals,...uv].every(Number.isFinite));
  assert.ok(indices.every(i=>i<item.vertices));assert.ok(g.images?.every(i=>fs.existsSync(path.join(dir,i.uri)))??true);
  for(const entry of item.images){
@@ -85,7 +96,7 @@ for(const item of report){
   }
   texcount++;
  }
- if(['SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_BellPriest','SM_Shatterling'].includes(item.name))assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
+ if(['SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_AbyssTerrace','SM_BellPriest','SM_Shatterling'].includes(item.name))assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
  for(let i=0;i<indices.length;i+=3){const [a,b,c]=indices.slice(i,i+3).map(x=>x*3);
  const u=[0,1,2].map(k=>points[b+k]-points[a+k]),v=[0,1,2].map(k=>points[c+k]-points[a+k]);
  const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
@@ -115,16 +126,16 @@ for(const item of report){
      const sizes=item.images.filter(x=>x.role==='orm');assert.equal(sizes[0].width,256);assert.equal(sizes[0].height,256);
    }
    for(let i=0;i<points.length;i+=3){const r=Math.hypot(points[i],points[i+2]),y=points[i+1];
-     if(item.name==='SM_AbyssArches')assert.ok(r>38.5,'Architecture beyond safe radius');
+     if(item.name==='SM_AbyssArches')assert.ok(r>50.5,'Architecture beyond expanded playable radius');
      if(item.name==='SM_AbyssFoundation')assert.ok(y<-.1,'Foundation below playable floor');
-     if(item.name==='SM_AbyssRimInlay')assert.ok(r>34.83&&r<35.93&&y<=.035,'Flush, visible edge inlay');
+     if(item.name==='SM_AbyssRimInlay')assert.ok(r>50.37&&r<51.80&&y<=.035,'Flush, visible expanded edge inlay');
      if(item.name==='SM_BellPriest')assert.ok(Math.abs(points[i])<=.65&&Math.abs(y)<=.8&&Math.abs(points[i+2])<=.60,'Original bell envelope');
      if(item.name==='SM_Shatterling')assert.ok(Math.abs(points[i])<=.54&&Math.abs(y)<=.35&&Math.abs(points[i+2])<=.455,'Original shard envelope');
    }
  }
  vcount+=item.vertices;tcount+=item.triangles;
 }
-assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-36,36],[0,0],[-36,36]]);
+assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-52,52],[0,0],[-52,52]]);
 for(const name of ['SM_Orb','SM_Lance','SM_Star'])assert.deepEqual(report.find(r=>r.name===name).images.map(x=>x.role),['base','normal','ao']);
-assert.equal(texcount,41);
+assert.equal(texcount,86);
 console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' verified source channel comparisons ('+derivedFloorPixels+' derived floor roughness; '+(exactPixels*3-derivedFloorPixels)+' raw channel matches)'+(staged?' (remaining staged textures verified against committed hashes).':'.'));

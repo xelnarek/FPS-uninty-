@@ -30,7 +30,7 @@
 #include "HAL/PlatformMemory.h"
 
 namespace {
-constexpr float SafeRadius=3490.f;
+constexpr float SafeRadius=5050.f;
 UStaticMesh* LoadEmberMesh(const TCHAR* Name)
 {
     const FString Path=FString::Printf(TEXT("/Game/Ember/Meshes/%s.%s"),Name,Name);
@@ -41,10 +41,10 @@ UStaticMesh* EngineMesh(const TCHAR* Name)
     const FString Path=FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"),Name,Name);
     return LoadObject<UStaticMesh>(nullptr,*Path);
 }
-AStaticMeshActor* Place(UWorld* W,UStaticMesh* Shape,FVector Location,FVector Scale,bool Collision,bool Visible=true)
+AStaticMeshActor* Place(UWorld* W,UStaticMesh* Shape,FVector Location,FVector Scale,bool Collision,bool Visible=true,FRotator Rotation=FRotator::ZeroRotator)
 {
     if(!Shape) return nullptr;
-    AStaticMeshActor* A=W->SpawnActor<AStaticMeshActor>(Location,FRotator::ZeroRotator);
+    AStaticMeshActor* A=W->SpawnActor<AStaticMeshActor>(Location,Rotation);
     if(!A) return nullptr;
     auto* C=A->GetStaticMeshComponent();
     C->SetMobility(EComponentMobility::Movable);
@@ -84,10 +84,14 @@ AEmberRunner::AEmberRunner()
 }
 void AEmberRunner::BeginPlay(){
     Super::BeginPlay();
-    Weapons={LoadEmberMesh(TEXT("SM_Orb")),LoadEmberMesh(TEXT("SM_Lance")),LoadEmberMesh(TEXT("SM_Star"))};
+    Weapons={LoadEmberMesh(TEXT("SM_OrbFocusMk2")),LoadEmberMesh(TEXT("SM_LanceFocusMk2")),LoadEmberMesh(TEXT("SM_StarFocusMk2"))};
+    if(!Weapons[0])Weapons[0]=LoadEmberMesh(TEXT("SM_Orb"));
+    if(!Weapons[1])Weapons[1]=LoadEmberMesh(TEXT("SM_Lance"));
+    if(!Weapons[2])Weapons[2]=LoadEmberMesh(TEXT("SM_Star"));
     UE_LOG(LogTemp,Display,TEXT("EMBER RELIC %s"),Weapons[0]&&Weapons[1]&&Weapons[2]?TEXT("READY"):TEXT("IMPORT REQUIRED"));
     SetupMagic();
-    Crossbow=LoadEmberMesh(TEXT("SM_DarkCrossbow"));
+    Crossbow=LoadEmberMesh(TEXT("SM_DarkCrossbowForge"));
+    if(!Crossbow)Crossbow=LoadEmberMesh(TEXT("SM_DarkCrossbow"));
     auto MakeModel=[this](UStaticMesh* ModelMesh){
         auto* Part=NewObject<UStaticMeshComponent>(this);
         AddInstanceComponent(Part);
@@ -276,7 +280,8 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
     if(Imported){
         Shape->SetStaticMesh(Imported);
         const auto B=Imported->GetBounds();
-        const float Height[]={158,99,168,173,104};
+        const float Height[]={158,99,168,173,104,235,195};
+        static_assert(sizeof(Height)/sizeof(Height[0])==EmberEnemyRules::VariantCount,"Missing enemy Height");
         const float TargetHeight=bEffects?Height[KindId]:150.f;
         const float HalfHeight=bEffects?TargetHeight*.5f:70.f;
         const float Size=FMath::Clamp(TargetHeight/FMath::Max(1.f,float(B.BoxExtent.Z*2)),.4f,2.f);
@@ -291,7 +296,8 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
             Torso->SetRelativeLocation(B.Origin);
             Torso->SetBoxExtent(B.BoxExtent*FVector(.78,.78,.96));
             Torso->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-            const float Elevation[]={.42f,.08f,.14f,.38f,0.f};
+            const float Elevation[]={.42f,.08f,.14f,.38f,0.f,.22f,.30f};
+        static_assert(sizeof(Elevation)/sizeof(Elevation[0])==EmberEnemyRules::VariantCount,"Missing enemy Elevation");
             const float Radius=FMath::Min(18.f,TargetHeight*.135f)/Size;
             WeakPoint->SetRelativeLocation(B.Origin+FVector(B.BoxExtent.X,0,B.BoxExtent.Z*Elevation[KindId]));
             WeakPoint->SetSphereRadius(Radius);
@@ -308,7 +314,7 @@ void AEmberWraith::Configure(UStaticMesh* Imported,int32 Kind,bool bEffects)
         Shape->SetRelativeLocation(FVector::ZeroVector);
     }
     RestLocation=Shape->GetRelativeLocation();RestScale=Shape->GetRelativeScale3D();RestRotation=Shape->GetRelativeRotation();
-    Durability=EmberEnemyRules::Get(KindId).Health;Attack.Reset();HitFlash=DeathLeft=0.f;bDying=false;
+    Durability=EmberEnemyRules::Get(KindId).Health;Attack.Reset();HitFlash=DeathLeft=0.f;bDying=false;MotionBlend=0.f;
     // Rendering benchmark preserves its original three static meshes and allocates no combat effects.
     if(bEffects){
         if(auto* Mode=GetWorld()->GetAuthGameMode<AEmberArenaMode>())
@@ -356,11 +362,12 @@ void AEmberWraith::StartTell(AEmberRunner* Target)
     const FVector P=GetActorLocation();FVector Delta=Target->GetActorLocation()-P;Delta.Z=0;
     LockedDirection=Delta.GetSafeNormal();if(LockedDirection.IsNearlyZero())LockedDirection=GetActorForwardVector();
     SetActorRotation(LockedDirection.Rotation());
-    const TCHAR* Calls[]={TEXT("Knight"),TEXT("Maw"),TEXT("Oracle"),TEXT("Bell"),TEXT("Shard")};
+    const TCHAR* Calls[]={TEXT("Knight"),TEXT("Maw"),TEXT("Oracle"),TEXT("Bell"),TEXT("Shard"),TEXT("Cinder"),TEXT("Wisp")};
+        static_assert(sizeof(Calls)/sizeof(Calls[0])==EmberEnemyRules::VariantCount,"Missing enemy Calls");
     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(FName(Calls[KindId]),&P,KindId==3?.88f:.58f);
     WarningCenter=P;
     if(KindId==0)WarningCenter=P+LockedDirection*86.f;
-    if(KindId==2){WarningCenter=Target->GetActorLocation();WarningCenter.Z=P.Z;}
+    if(KindId==2||KindId==6){WarningCenter=Target->GetActorLocation();WarningCenter.Z=P.Z;}
     const float Radius=FVector2D(WarningCenter.X,WarningCenter.Y).Size();
     if(Radius>SafeRadius){WarningCenter.X*=SafeRadius/Radius;WarningCenter.Y*=SafeRadius/Radius;}
 }
@@ -387,22 +394,27 @@ void AEmberWraith::UpdateEffects(float Dt)
     const float Tell=Attack.State==Phase::Tell?1.f-FMath::Clamp(Attack.Left/Get(KindId).Windup,0.f,1.f):0.f;
     const float Death=bDying?1.f-FMath::Clamp(DeathLeft/.42f,0.f,1.f):0.f;
     if(Shape){
-        Stride+=Dt*(KindId==2?3.2f:Get(KindId).Speed*.048f);
-        const float Sway=Attack.State==Phase::Pursuit&&!bDying?FMath::Sin(Stride):0;
+        Stride+=Dt*(KindId==2?3.2f:Get(KindId).Speed*.048f)*FMath::Lerp(.15f,1.f,MotionBlend);
+        const float Sway=Attack.State==Phase::Pursuit&&!bDying?FMath::Sin(Stride)*MotionBlend:0;
         const float Lift=(KindId==2?11.f:4.f)*FMath::Abs(Sway);
+        const float Hover=KindId==6?14.f+5.f*FMath::Sin(Stride*1.35f):0.f;
         const float Lunge=Attack.State==Phase::Strike&&!bDying?16.f:0;
-        Shape->SetRelativeLocation(RestLocation+FVector(Lunge-12.f*Hit-7.f*Tell,0.f,Lift-30.f*Death));
+        Shape->SetRelativeLocation(RestLocation+FVector(Lunge-12.f*Hit-7.f*Tell,0.f,Lift+Hover-30.f*Death));
         Shape->SetRelativeScale3D(RestScale*(bDying?FMath::Max(.02f,1.f-Death):1.f+.06f*Hit+.08f*Tell));
         Shape->SetRelativeRotation(RestRotation+FRotator(8.f*Tell-9.f*Hit-18.f*Death-Lunge*.6f,0,11.f*Hit+4*Sway));
     }
     if(!Marks.Num())return;
     const bool bTell=Attack.State==Phase::Tell&&!bDying,bStrike=Attack.State==Phase::Strike&&!bDying;
     const bool bCrest=!bDying&&!bTell&&!bStrike&&Hit<=0&&Attack.State==Phase::Pursuit;
-    const int32 Style=bDying?7:bStrike?6:bTell?KindId:Hit>0?5:bCrest?8+KindId:-1;
+    const int32 Style=VisualStyle(KindId,bDying,bStrike,bTell,Hit>0,bCrest);
     if(Style<0){HideMarks();return;}
     if(Style!=LastMarkStyle){
-        const FLinearColor Tints[]={FLinearColor(.85f,.50f,.12f),FLinearColor(.95f,.16f,.08f),FLinearColor(.60f,.18f,.89f),FLinearColor(.14f,.72f,.91f),FLinearColor(.95f,.32f,.11f),FLinearColor(1.f,.72f,.36f),FLinearColor(1.f,.31f,.10f),FLinearColor(.55f,.13f,.08f)};
-        if(MarkInk)MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tints[bCrest?KindId:Style]*(bCrest?2.f:bStrike?9.f:4.f));
+        // Seven tell/crest tints, then hit, strike and death. Keep them disjoint.
+        const FLinearColor Tints[]={FLinearColor(.85f,.50f,.12f),FLinearColor(.95f,.16f,.08f),FLinearColor(.60f,.18f,.89f),FLinearColor(.14f,.72f,.91f),FLinearColor(.95f,.32f,.11f),
+            FLinearColor(.95f,.34f,.06f),FLinearColor(.42f,.76f,.91f),
+            FLinearColor(1.f,.72f,.36f),FLinearColor(1.f,.31f,.10f),FLinearColor(.55f,.13f,.08f)};
+        static_assert(sizeof(Tints)/sizeof(Tints[0])==FxCrest,"Missing enemy/effect tint");
+        if(MarkInk)MarkInk->SetVectorParameterValue(FName(TEXT("Color")),Tints[VisualTintIndex(Style)]*(bCrest?2.f:bStrike?9.f:4.f));
         for(UStaticMeshComponent* C:Marks)if(C)C->SetVisibility(true);LastMarkStyle=Style;
     }
     const FVector P=GetActorLocation();
@@ -414,7 +426,8 @@ void AEmberWraith::UpdateEffects(float Dt)
         // Reuse the four tell components as facial runes between attacks.
         if(bCrest){
             const float RuneSide=I%2?1.f:-1.f;
-            const float Front[]={48,54,60,54,51};
+            const float Front[]={48,54,60,54,51,58,50};
+        static_assert(sizeof(Front)/sizeof(Front[0])==EmberEnemyRules::VariantCount,"Missing enemy Front");
             FVector Offset(Front[KindId],RuneSide*16,Body->GetScaledCapsuleHalfHeight()*.26f);
             FVector Dimensions(.07f,.19f,.047f);
             FRotator Twist(0,0,RuneSide*16);
@@ -462,12 +475,13 @@ void AEmberWraith::Tick(float Dt)
         if(Attack.State==Phase::Pursuit||Attack.State==Phase::Recovery)MoveSwept(Delta);
         PushLeft-=Delta;
     }
+    const FVector FrameStart=GetActorLocation(); // after knockback: measure locomotion, not forced displacement
     FVector D=Target->GetActorLocation()-GetActorLocation();const float Z=D.Z;D.Z=0;
     const float Distance=D.Size();
     if(Attack.State==Phase::Pursuit){
         const FVector Dir=D.GetSafeNormal();
         const float Speed=S.Speed*EmberPressure::Pursuit(G->Age);
-        const bool Ranged=KindId==2||KindId==3;
+        const bool Ranged=KindId==2||KindId==3||KindId==6;
         const FVector Tangent(-Dir.Y,Dir.X,0);
         const float Lead=EmberPressure::Ramp(G->Age,12,65)*(KindId==1?.46f:.23f);
         const float Flank=EmberPressure::Ramp(Distance,S.Trigger,530.f)*
@@ -481,14 +495,25 @@ void AEmberWraith::Tick(float Dt)
         if(Distance>S.StopRange)MoveSwept(Approach*FMath::Min(Distance-S.StopRange,Speed*Dt));
         else if(KindId==2&&Distance<450.f)MoveSwept(-Dir*FMath::Min(450.f-Distance,Speed*Dt*.65f));
         else if(Ranged)MoveSwept(Tangent*(Side*Speed*Dt*.42f));
-        if(!Dir.IsNearlyZero())SetActorRotation(Dir.Rotation());
+        if(!Dir.IsNearlyZero()){
+            const float CurrentYaw=GetActorRotation().Yaw;
+            const float DeltaYaw=FMath::FindDeltaAngleDegrees(CurrentYaw,Dir.Rotation().Yaw);
+            const float Alpha=EmberEnemyRules::TurnAlpha(Dt,EmberEnemyRules::TurnRate(KindId));
+            SetActorRotation(FRotator(0.f,CurrentYaw+DeltaYaw*Alpha,0.f));
+        }
         if(Within((Target->GetActorLocation()-GetActorLocation()).SizeSquared2D(),Z,S.Trigger,S.Vertical)
             &&G->ReserveAttack(Ranged))StartTell(Target);
     }else{
+        // A rush moves only during its committed strike, including the final fractional tick.
+        const float RushDt=KindId==1?Attack.StrikeStep(Dt):0.f;
+        if(RushDt>0){MoveSwept(LockedDirection*S.RushSpeed*RushDt);ApplyImpact(Target,GetActorLocation());}
         const Transition Event=Attack.Advance(Dt,S);
         if(Event==Transition::Released&&KindId!=1){ApplyImpact(Target,WarningCenter);if(S.SelfDestruct){BeginDeath();UpdateEffects(Dt);return;}}
-        if(Attack.State==Phase::Strike&&KindId==1){MoveSwept(LockedDirection*S.RushSpeed*Dt);ApplyImpact(Target,GetActorLocation());}
     }
+    const FVector MotionDelta=GetActorLocation()-FrameStart;
+    const float DistanceMoved=FVector2D(MotionDelta.X,MotionDelta.Y).Size();
+    const float DesiredMotion=FMath::Clamp(DistanceMoved/FMath::Max(1.f,S.Speed*Dt),0.f,1.f);
+    MotionBlend=FMath::Lerp(MotionBlend,DesiredMotion,MotionAlpha(Dt));
     UpdateEffects(Dt);
 }
 bool AEmberWraith::IsWeakPoint(const FHitResult& Hit)const
@@ -526,10 +551,10 @@ void AEmberArenaMode::StartPlay()
 {
     BuildArena();
     BuildHorizon();
-    EnemyMeshes={LoadEmberMesh(TEXT("SM_Knight")),LoadEmberMesh(TEXT("SM_Maw")),LoadEmberMesh(TEXT("SM_Oracle")),LoadEmberMesh(TEXT("SM_BellPriest")),LoadEmberMesh(TEXT("SM_Shatterling"))};
+    EnemyMeshes={LoadEmberMesh(TEXT("SM_Knight")),LoadEmberMesh(TEXT("SM_Maw")),LoadEmberMesh(TEXT("SM_Oracle")),LoadEmberMesh(TEXT("SM_BellPriest")),LoadEmberMesh(TEXT("SM_Shatterling")),LoadEmberMesh(TEXT("SM_CinderGolem")),LoadEmberMesh(TEXT("SM_AshWisp"))};
     Super::StartPlay();
     if(!BenchmarkCount){LoadControls();SetupAudio();StartIntro();}
-    bool bEnemyAssets=EnemyMeshes.Num()==5;for(const auto& M:EnemyMeshes)bEnemyAssets&=M!=nullptr;
+    bool bEnemyAssets=EnemyMeshes.Num()==7;for(const auto& M:EnemyMeshes)bEnemyAssets&=M!=nullptr;
     UE_LOG(LogTemp,Display,TEXT("EMBER ENEMY ASSETS %s"),bEnemyAssets?TEXT("READY"):TEXT("IMPORT REQUIRED"));
 }
 void AEmberArenaMode::BuildArena()
@@ -537,8 +562,8 @@ void AEmberArenaMode::BuildArena()
     UWorld* W=GetWorld();
     UStaticMesh* Cylinder=EngineMesh(TEXT("Cylinder"));
     UStaticMesh* Floor=LoadEmberMesh(TEXT("SM_AbyssFloor"));
-    // The existing collision disc and 34.9m safety radius are immutable.
-    Place(W,Cylinder,FVector(0,0,-26),FVector(72.f,72.f,.5f),true,!Floor);
+    // A 52m radius floor and 50.5m player limit preserve a clear playable rim.
+    Place(W,Cylinder,FVector(0,0,-26),FVector(104.f,104.f,.5f),true,!Floor);
     if(Floor)Place(W,Floor,FVector(0,0,1),FVector(1),false);
     auto* Foundation=LoadEmberMesh(TEXT("SM_AbyssFoundation"));
     auto* Inlay=LoadEmberMesh(TEXT("SM_AbyssRimInlay"));
@@ -546,6 +571,55 @@ void AEmberArenaMode::BuildArena()
     Place(W,Foundation,FVector(0),FVector(1),false);
     Place(W,Inlay,FVector(0,0,1),FVector(1),false);
     Place(W,Arches,FVector(0),FVector(1),false);
+    // Four cardinal gates, eight obelisks and braziers, four reliquaries and
+    // a low-density rubble ring create readable routes without closing paths.
+    auto* Gate=LoadEmberMesh(TEXT("SM_AbyssGate"));
+    auto* Obelisk=LoadEmberMesh(TEXT("SM_AbyssObelisk"));
+    auto* Brazier=LoadEmberMesh(TEXT("SM_AbyssBrazier"));
+    auto* Reliquary=LoadEmberMesh(TEXT("SM_AbyssReliquary"));
+    auto* Rubble=LoadEmberMesh(TEXT("SM_AbyssRubble"));
+    auto* Terrace=LoadEmberMesh(TEXT("SM_AbyssTerrace"));
+    auto* Block=EngineMesh(TEXT("Cube"));
+    for(int32 I=0;I<4;++I){
+        const float Angle=I*PI*.5f;
+        const FVector Radial(FMath::Cos(Angle),FMath::Sin(Angle),0);
+        const float Yaw=FMath::RadiansToDegrees(Angle)+90.f;
+        Place(W,Gate,Radial*3550.f,FVector(1),false,true,FRotator(0,Yaw,0));
+        Place(W,Reliquary,Radial*3050.f,FVector(.92f),false,true,FRotator(0,Yaw,0));
+        const float SideAngle=Angle+PI*.125f;
+        const FVector Side(FMath::Cos(SideAngle),FMath::Sin(SideAngle),0);
+        Place(W,Obelisk,Side*2550.f,FVector(1),false,true,FRotator(0,Yaw-45.f,0));
+    }
+    for(int32 I=0;I<8;++I){
+        const float Angle=I*PI/4.f;
+        const FVector Radial(FMath::Cos(Angle),FMath::Sin(Angle),0);
+        Place(W,Brazier,Radial*1850.f,FVector(.92f),false,true,FRotator(0,I*45.f,0));
+    }
+    // Four climbable gothic overlooks. Art meshes stay non-colliding; simple
+    // invisible boxes provide predictable deck and stair collision at low cost.
+    for(int32 I=0;I<4;++I){
+        const float Angle=PI*.25f+I*PI*.5f;
+        const FVector Radial(FMath::Cos(Angle),FMath::Sin(Angle),0);
+        const FVector Center=Radial*2500.f;
+        const float Yaw=FMath::RadiansToDegrees(Angle)+90.f; // visual stair treads align with outward collision steps
+        Place(W,Terrace,Center,FVector(1),false,true,FRotator(0,Yaw,0));
+        if(Block&&Terrace){
+            Place(W,Block,Center+FVector(0,0,172),FVector(10.f,8.f,.56f),true,false,FRotator(0,Yaw,0));
+            for(int32 Step=0;Step<6;++Step){
+                const float Distance=455.f+Step*92.f;
+                const float Top=(Step+1)*30.f;
+                const FVector StepCenter=Center+Radial*Distance+FVector(0,0,Top-15.f);
+                Place(W,Block,StepCenter,FVector(5.f,1.02f,.30f),true,false,FRotator(0,Yaw,0));
+            }
+        }
+    }
+    for(int32 I=0;I<24;++I){
+        const float Angle=I*2.f*PI/24.f;
+        const float Radius=FMath::Lerp(4650.f,4930.f,float((I*7)%11)/10.f);
+        const FVector Radial(FMath::Cos(Angle),FMath::Sin(Angle),0);
+        const float Scale=.55f+float(I%4)*.11f;
+        Place(W,Rubble,Radial*Radius,FVector(Scale),false,true,FRotator(float(I%5)*7.f,float(I*37),float(I%3)*8.f));
+    }
     auto* Column=LoadEmberMesh(TEXT("SM_RivenColumn"));
     // A black sun beyond the arches. Keep sky geometry out of collision and VSM.
     auto* Eclipse=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_Eclipse.M_Eclipse"));
@@ -561,15 +635,15 @@ void AEmberArenaMode::BuildArena()
     {
         const float Angle=I*2.f*PI/12.f;
         const FVector Radial(FMath::Cos(Angle),FMath::Sin(Angle),0);
-        const FVector Location=Radial*4100.f;
+        const FVector Location=Radial*5850.f;
         Place(W,Column?Column:Cylinder,Location,Column?FVector(1):FVector(1.7f,1.7f,12.f),false);
         if(I%2==0){
-            auto* Light=W->SpawnActor<APointLight>(Radial*3370.f+FVector(0,0,280),FRotator::ZeroRotator);
+            auto* Light=W->SpawnActor<APointLight>(Radial*4450.f+FVector(0,0,320),FRotator::ZeroRotator);
             if(Light){auto* C=Cast<UPointLightComponent>(Light->GetLightComponent());if(C){
                 C->SetMobility(EComponentMobility::Movable);
                 C->SetLightColor(I%4==0?FLinearColor(1.f,.32f,.11f):FLinearColor(.23f,.58f,1.f));
                 C->SetIntensityUnits(ELightUnits::Lumens);
-                C->SetIntensity(7400.f);C->SetAttenuationRadius(1450.f);
+                C->SetIntensity(7600.f);C->SetAttenuationRadius(2050.f);
                 C->SetSourceRadius(42.f);C->SetSoftSourceRadius(90.f);
                 C->SetCastShadows(false);C->SetVolumetricScatteringIntensity(.42f);
             }}
@@ -597,8 +671,8 @@ void AEmberArenaMode::BuildArena()
         C->SetVolumetricFogAlbedo(FColor(125,154,184));C->SetVolumetricFogScatteringDistribution(.25f);
         C->SetVolumetricFogExtinctionScale(1.05f);
     }
-    UE_LOG(LogTemp,Display,TEXT("EMBER ABYSS ART %s: open 36m floor, exterior arches, static Nanite assets, six shadowless practical lights"),
-        Floor&&Foundation&&Inlay&&Arches&&Column&&Eclipse?TEXT("READY"):TEXT("IMPORT REQUIRED"));
+    UE_LOG(LogTemp,Display,TEXT("EMBER ABYSS ART %s: open 52m-radius floor, exterior arches, static Nanite assets, six shadowless practical lights"),
+        Floor&&Foundation&&Inlay&&Arches&&Column&&Eclipse&&Gate&&Obelisk&&Brazier&&Reliquary&&Rubble&&Terrace?TEXT("READY"):TEXT("IMPORT REQUIRED"));
 }
 void AEmberArenaMode::Tick(float Dt)
 {
@@ -850,7 +924,8 @@ void AEmberArenaMode::SpawnWraith()
     for(int32 Try=0;Try<12;++Try)
     {
         float A=FMath::DegreesToRadians(float((SpawnNumber++*137)%360));
-        FVector L(FMath::Cos(A)*2900.f,FMath::Sin(A)*2900.f,75.f);
+        const float SpawnRadius=FMath::Lerp(3800.f,4550.f,FMath::Clamp(Age/210.f,0.f,1.f));
+        FVector L(FMath::Cos(A)*SpawnRadius,FMath::Sin(A)*SpawnRadius,75.f);
         if(FVector::Dist2D(L,P->GetActorLocation())<1200.f)continue;
         FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
         const int32 Type=EmberPressure::EnemyKind(SpawnNumber,Age);

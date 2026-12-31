@@ -12,7 +12,8 @@
 
 namespace
 {
-const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek")};
+const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek"),TEXT("Golem Żaru"),TEXT("Widmo Popiołu")};
+static_assert(sizeof(Threats)/sizeof(Threats[0])==EmberEnemyRules::VariantCount,"Missing death threat label");
 const TCHAR* Callings[]={TEXT("STRAŻNIK DZWONU"),TEXT("WIDZĄCA"),TEXT("POWRACAJĄCY"),TEXT("JOANNA Z RODU DARK")};
 const TCHAR* Gifts[]={TEXT("DANINA KRWI"),TEXT("GORĄCZKA"),TEXT("SKÓRA KATEDRY"),
     TEXT("ZĄB GŁĘBIN"),TEXT("KROK W CIENIU"),TEXT("CISZA")};
@@ -395,27 +396,91 @@ void AEmberArenaHud::DrawHUD()
         Plate(X-2,Y-2,4,4,Color);
     };
     if(Flow.Page==EmberFlow::Screen::Main){
+        const float Clock=float(FPlatformTime::Seconds());
+        const float Breath=.5f+.5f*FMath::Sin(Clock*.82f);
+        // Keep the 3D arena visible, but give the menu a controlled dark reading area.
         for(int32 I=0;I<80;++I){
             const float Alpha=.94f*(1.f-FMath::SmoothStep(26.f,78.f,float(I)));
             Plate(I*9.f,0,9.3f,540,FLinearColor(.009f,.006f,.013f,Alpha));
         }
+        Plate(42,36,397,462,FLinearColor(.006f,.004f,.009f,.58f));
+        Plate(55,58,2,414,FLinearColor(.56f,.31f,.16f,.48f));
+        Plate(423,58,2,414,FLinearColor(.22f,.15f,.12f,.42f));
+        Rule(56,58,368,FLinearColor(.62f,.35f,.17f,.72f));
+        Rule(56,472,368,Slate);
+
+        // A slow eclipse seal fills the otherwise empty half of the title screen.
+        // It is intentionally a HUD-only ornament and never adds gameplay actors.
+        const float Cx=706.f,Cy=236.f;
+        for(int32 I=0;I<128;++I){
+            const float A0=2.f*PI*I/128.f+Clock*.018f;
+            const float A1=2.f*PI*(I+1)/128.f+Clock*.018f;
+            const float Radius=136.f+3.f*FMath::Sin(Clock*.55f+I*.11f);
+            const FLinearColor Ring(.68f,.34f,.16f,.16f+.08f*Breath);
+            DrawLine(V.X(Cx+Radius*FMath::Cos(A0)),V.Y(Cy+Radius*FMath::Sin(A0)),
+                V.X(Cx+Radius*FMath::Cos(A1)),V.Y(Cy+Radius*FMath::Sin(A1)),Ring,1.25f*V.Scale);
+            if(I%4==0){
+                const float Inner=I%16==0?Radius-15.f:Radius-7.f;
+                DrawLine(V.X(Cx+Inner*FMath::Cos(A0)),V.Y(Cy+Inner*FMath::Sin(A0)),
+                    V.X(Cx+(Radius+2.f)*FMath::Cos(A0)),V.Y(Cy+(Radius+2.f)*FMath::Sin(A0)),
+                    FLinearColor(.86f,.47f,.22f,I%16==0?.62f:.30f),I%16==0?2.f*V.Scale:1.f*V.Scale);
+            }
+        }
+        for(int32 Ring=0;Ring<2;++Ring){
+            const float Radius=101.f-Ring*22.f;
+            const float Rotation=Clock*(Ring==0?.035f:-.052f);
+            for(int32 I=0;I<72;++I){
+                const float A0=2.f*PI*I/72.f+Rotation;
+                const float A1=2.f*PI*(I+1)/72.f+Rotation;
+                DrawLine(V.X(Cx+Radius*FMath::Cos(A0)),V.Y(Cy+Radius*FMath::Sin(A0)),
+                    V.X(Cx+Radius*FMath::Cos(A1)),V.Y(Cy+Radius*FMath::Sin(A1)),
+                    FLinearColor(.42f,.66f,.66f,Ring==0?.18f:.12f),1.f*V.Scale);
+            }
+        }
+        Seal(Cx,Cy,53,3,FLinearColor(.78f,.43f,.20f,.52f));
+        for(int32 I=0;I<5;++I){
+            const float A=Clock*(.16f+.025f*I)+I*2.f*PI/5.f;
+            const float Radius=116.f+6.f*FMath::Sin(Clock*.8f+I);
+            const float X=Cx+Radius*FMath::Cos(A),Y=Cy+Radius*FMath::Sin(A);
+            Plate(X-1.6f,Y-1.6f,3.2f,3.2f,FLinearColor(.92f,.56f,.26f,.35f+.35f*Breath));
+        }
+        Text(TEXT("PIERWSZA NOC"),578,70,.76f,Muted,256);
+        Center(TEXT("DZWON  /  OTCHŁAŃ  /  ECHA"),{535,389,342,25},.78f,Muted);
+
         Seal(93,87,23,3,Gold);
         Text(TEXT("KATEDRA POD MORZEM"),134,79,.87f,Muted,264);
         Text(TEXT("EMBER ABYSS"),66,123,2.4f,Ivory,390,Large);
-        Rule(69,193,307,Gold);
+        Text(TEXT("PRÓBA PRZETRWANIA  /  JEDEN Z DZWONÓW JUŻ PĘKŁ"),69,174,.67f,Muted,352);
+        Rule(69,193,307,FLinearColor(.72f,.42f,.21f,.82f));
+
         for(int32 I=0;I<3;++I){
             const auto Box=EmberFlow::MenuRect(Flow.Page,I);
             const bool Active=Flow.Selected==I;
+            const FLinearColor Fill=Active
+                ?FLinearColor(.20f,.067f,.028f,.88f+.05f*Breath)
+                :FLinearColor(.018f,.012f,.018f,.72f);
+            Plate(Box.X,Box.Y,Box.W,Box.H,Fill);
+            Rule(Box.X,Box.Y,Box.W,Active?FLinearColor(.90f,.54f,.25f,.76f):FLinearColor(.24f,.17f,.14f,.38f));
+            Rule(Box.X,Box.Y+Box.H-1.f,Box.W,Active?Gold:Slate);
+            Plate(Box.X,Box.Y,Active?3.f:1.f,Box.H,Active?Gold:FLinearColor(.30f,.20f,.16f,.55f));
             if(Active){
-                Plate(Box.X,Box.Y,Box.W,Box.H,FLinearColor(.22f,.065f,.02f,.75f));
-                Plate(Box.X,Box.Y,2,Box.H,Gold);
                 Seal(Box.X+24,Box.Y+22,8,4,Gold);
+                Plate(Box.X+Box.W-5,Box.Y+8,2,Box.H-16,FLinearColor(.75f,.39f,.17f,.55f));
+            }else{
+                Plate(Box.X+20,Box.Y+20,4,4,FLinearColor(.42f,.35f,.30f,.65f));
             }
-            Text(G->MenuLabel(EmberFlow::Item(Flow.Page,I),I),Box.X+46,Box.Y+11,1.06f,Active?Gold:Ivory,Box.W-54);
+            Text(G->MenuLabel(EmberFlow::Item(Flow.Page,I),I),Box.X+46,Box.Y+11,1.06f,Active?Gold:Ivory,Box.W-76);
+            Text(FString::Printf(TEXT("0%d"),I+1),Box.X+Box.W-28,Box.Y+13,.72f,Active?Gold:Muted,20);
         }
         Rule(69,438,307,Slate);
         Text(FString::Printf(TEXT("REKORD SESJI    %.1f s   /   %d POKONANYCH"),G->GetBest().Seconds,G->GetBest().Kills),69,454,.86f,Ice,336);
         Text(TEXT("STRZAŁKI   /   ENTER   /   MYSZ"),69,489,.73f,Muted,310);
+
+        Plate(518,424,410,64,FLinearColor(.006f,.004f,.009f,.66f));
+        Rule(538,444,370,FLinearColor(.58f,.32f,.16f,.58f));
+        Text(TEXT("ARENA OTCHŁANI  /  PC"),538,430,.73f,Gold,370);
+        Text(TEXT("PROMIEŃ 52 m   /   7 RODZAJÓW ZAGROŻEŃ"),538,451,.84f,Ivory,370);
+        Text(TEXT("LUMEN   /   VIRTUAL SHADOW MAPS   /   TSR"),538,472,.69f,Muted,370);
         return;
     }
     DrawRect(FLinearColor(.012f,.01f,.018f,.62f),0,0,float(Canvas->SizeX),float(Canvas->SizeY));
