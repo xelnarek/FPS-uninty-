@@ -476,7 +476,7 @@ void AEmberRunner::TickBolts(float Dt)
                     Marked=Enemy;
                 }
                 Enemy->ReceivePulse(this,Damage,
-                    Bolt.Direction.GetSafeNormal2D()*EmberRun::Push(Bolt.Form),Bolt.Form,Point);
+                    Bolt.Direction.GetSafeNormal2D()*EmberRun::CombatFeedback(Bolt.Form).Knockback,Bolt.Form,Point);
                 if(EmberRun::CanPierce(Bolt.Form,!Bolt.Pierced.IsExplicitlyNull())&&CanRun()){
                     Bolt.Pierced=Enemy;
                     Params.AddIgnoredActor(Enemy);
@@ -491,7 +491,8 @@ void AEmberRunner::TickBolts(float Dt)
                 for(TActorIterator<AEmberWraith> It(GetWorld());It&&CanRun();++It){
                     const FVector Delta=It->GetActorLocation()-Point;
                     const float Splash=EmberRun::Splash(Delta.Size(),*It==Enemy);
-                    if(Splash>0)It->ReceivePulse(this,Bolt.Power*Splash,Delta.GetSafeNormal2D()*Splash*58.f,
+                    if(Splash>0)It->ReceivePulse(this,Bolt.Power*Splash,
+                        Delta.GetSafeNormal2D()*Splash*EmberRun::CombatFeedback(Bolt.Form).Knockback,
                         Bolt.Form,It->GetActorLocation()+FVector(0,0,32.f));
                 }
             }
