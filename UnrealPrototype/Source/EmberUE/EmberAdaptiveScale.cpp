@@ -7,19 +7,39 @@
 #include "HAL/PlatformTime.h"
 #include "UnrealClient.h"
 
+bool AEmberArenaMode::NativeDynamicScale()const
+{
+    const auto* Settings=UGameUserSettings::GetGameUserSettings();
+    const auto* Dynamic=IConsoleManager::Get().FindConsoleVariable(TEXT("r.DynamicRes.OperationMode"));
+    return EmberAdaptive::NativeDynamic(Settings&&Settings->IsDynamicResolutionEnabled(),Dynamic?Dynamic->GetInt():0);
+}
+bool AEmberArenaMode::ScreenPercentageWritable()const
+{
+    const auto* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+    const uint32 Flags=Scale?uint32(Scale->GetFlags()):0;
+    return EmberAdaptive::Writable(Scale!=nullptr,(Flags&uint32(ECVF_ReadOnly))!=0,
+        Flags&uint32(ECVF_SetByMask),uint32(ECVF_SetByGameSetting));
+}
+bool AEmberArenaMode::ManualSupersampleSupported()const
+{
+    const auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
+    return UGameUserSettings::GetGameUserSettings()&&
+        EmberAdaptive::FixedScale(Method&&Method->GetInt()==4,NativeDynamicScale(),ScreenPercentageWritable());
+}
+bool AEmberArenaMode::WriteScreenPercentage(float Value)
+{
+    if(NativeDynamicScale()||!ScreenPercentageWritable()||!FMath::IsFinite(Value)||Value<=0)return false;
+    auto* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));if(!Scale)return false;
+    Scale->Set(Value,ECVF_SetByGameSetting);
+    return EmberAdaptive::ReadbackMatches(Value,Scale->GetFloat());
+}
 bool AEmberArenaMode::AutoScaleSupported()const
 {
     auto* Settings=UGameUserSettings::GetGameUserSettings();if(!Settings)return false;
     const auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
-    const auto* Dynamic=IConsoleManager::Get().FindConsoleVariable(TEXT("r.DynamicRes.OperationMode"));
-    const auto* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
-    const bool Writable=Scale&&!(Scale->GetFlags()&ECVF_ReadOnly)&&
-        (uint32(Scale->GetFlags())&uint32(ECVF_SetByMask))<=uint32(ECVF_SetByGameSetting);
     float N=0,V=100,L=0,H=100;Settings->GetResolutionScaleInformationEx(N,V,L,H);
-    // Never force engine dynamic-resolution operation mode. It is platform-
-    // dependent; the existing fixed TSR path is eligible when not overridden.
     return EmberAdaptive::Eligible(true,false,Method&&Method->GetInt()==4,
-        Settings->IsDynamicResolutionEnabled()||(Dynamic&&Dynamic->GetInt()>=2),Writable,L,H,Settings->GetFrameRateLimit());
+        NativeDynamicScale(),ScreenPercentageWritable(),L,H,Settings->GetFrameRateLimit());
 }
 
 bool AEmberArenaMode::ApplyAdaptiveScale(int32 Percent)
@@ -27,8 +47,7 @@ bool AEmberArenaMode::ApplyAdaptiveScale(int32 Percent)
     if(!bAutoRenderScaleRequested||bSuperSampleRequested||bAutoScaleBlocked||!AutoScaleSupported())return false;
     auto* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));if(!Scale)return false;
     const float Value=float(FMath::Clamp(Percent,67,100));
-    Scale->Set(Value,ECVF_SetByGameSetting); // same path as the existing 125% option
-    if(!FMath::IsNearlyEqual(Scale->GetFloat(),Value,.1f)){
+    if(!WriteScreenPercentage(Value)){
         bAutoScaleBlocked=true; // higher-priority cvar override: don't fight it
         UE_LOG(LogTemp,Display,TEXT("EMBER AUTO SCALE unavailable: requested %.0f actual %.1f"),Value,Scale->GetFloat());
         return false;
@@ -72,14 +91,14 @@ bool AEmberArenaMode::VerifyAdaptiveScaleRuntime()
     if(!Settings||!Scale)return false;
     float N=0,SavedNormal=100,L=0,H=100;Settings->GetResolutionScaleInformationEx(N,SavedNormal,L,H);
     const float SavedActual=ActualRenderScale(),SavedCVar=Scale->GetFloat();
-    const bool PriorAuto=bAutoRenderScaleRequested,PriorSuper=bSuperSampleRequested,PriorBlocked=bAutoScaleBlocked;
+    const bool PriorAuto=bAutoRenderScaleRequested,PriorSuper=bSuperSampleRequested,PriorBlocked=bAutoScaleBlocked,PriorOwned=bOwnScreenPercentage;
     const auto PriorPolicy=AutoRenderScale;
     // Exercise the real CVar with a deterministic test-only policy trace, not
     // a fabricated hardware measurement and not a startup hardware benchmark.
     bAutoRenderScaleRequested=true;bSuperSampleRequested=false;bAutoScaleBlocked=false;AutoRenderScale.Reset();
     for(int I=0;I<160;++I)AutoRenderScale.Sample(25.);
     const bool Applied=AutoRenderScale.Percent()==95&&ApplyAdaptiveScale(95)&&FMath::IsNearlyEqual(ActualRenderScale(),95.f,.1f);
-    bAutoRenderScaleRequested=PriorAuto;bSuperSampleRequested=PriorSuper;bAutoScaleBlocked=PriorBlocked;AutoRenderScale=PriorPolicy;
+    bAutoRenderScaleRequested=PriorAuto;bSuperSampleRequested=PriorSuper;bAutoScaleBlocked=PriorBlocked;bOwnScreenPercentage=PriorOwned;AutoRenderScale=PriorPolicy;
     Scale->Set(SavedCVar,ECVF_SetByGameSetting); // restore exact actual scale without saving a test value
     float EndNormal=0;Settings->GetResolutionScaleInformationEx(N,EndNormal,L,H);
     AutoScalePrevious=AutoScaleWarmUntil=0;

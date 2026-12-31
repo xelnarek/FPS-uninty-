@@ -161,33 +161,34 @@ void AEmberArenaMode::MenuClick()
 }
 float AEmberArenaMode::ActualRenderScale()const
 {
+    // CVar readback/requested fixed percentage, not measured scene pixel throughput.
     if(auto* C=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))){const float V=C->GetFloat();if(V>0.f)return V;}
     if(auto* Settings=UGameUserSettings::GetGameUserSettings()){float N=0,Scale=100,Low=0,High=0;Settings->GetResolutionScaleInformationEx(N,Scale,Low,High);return Scale;}
     return 100.f;
 }
 void AEmberArenaMode::ApplyUserRenderScale()
 {
-    auto* Settings=UGameUserSettings::GetGameUserSettings();auto* ScaleCVar=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
-    if(!Settings||!ScaleCVar)return;
+    auto* Settings=UGameUserSettings::GetGameUserSettings();
+    if(!Settings)return;
     AutoRenderScale.Suspend();AutoScalePrevious=AutoScaleWarmUntil=0;
-    if(bSuperSampleRequested&&Method&&Method->GetInt()==4&&!Settings->IsDynamicResolutionEnabled()){
-        // UGameUserSettings caps its normal scale. UE TSR separately accepts
-        // r.ScreenPercentage >100 for real supersampled scene rendering.
+    if(bSuperSampleRequested&&ManualSupersampleSupported()){
+        // The normal saved scale stays within UGameUserSettings' own limits.
         Settings->SetResolutionScaleValueEx(100.f);Settings->ApplyNonResolutionSettings();
-        ScaleCVar->Set(125.f,ECVF_SetByGameSetting);bOwnScreenPercentage=true;
-        return;
+        if(ManualSupersampleSupported()&&WriteScreenPercentage(125.f)){bOwnScreenPercentage=true;return;}
     }
     if(bAutoRenderScaleRequested&&!bAutoScaleBlocked&&AutoScaleSupported()&&ApplyAdaptiveScale(AutoRenderScale.Percent()))return;
     if(bOwnScreenPercentage){
+        // Restore only the value previously overridden by this game. Never
+        // fight a read-only/higher-priority CVar or forced native dynamic mode.
         float N=0,Value=100,Low=0,High=0;Settings->GetResolutionScaleInformationEx(N,Value,Low,High);
-        ScaleCVar->Set(Value,ECVF_SetByGameSetting);
+        WriteScreenPercentage(Value);
+        bOwnScreenPercentage=false;
     }
 }
 void AEmberArenaMode::CycleRenderScale()
 {
     auto* Settings=UGameUserSettings::GetGameUserSettings();if(!Settings)return;
-    const auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
-    const bool Supported=Method&&Method->GetInt()==4&&!Settings->IsDynamicResolutionEnabled()&&IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+    const bool Supported=ManualSupersampleSupported();
     float N=0,Value=100,Low=0,High=100;Settings->GetResolutionScaleInformationEx(N,Value,Low,High);
     // Keep every existing manual scale and supersampling in the same order.
     // AUTO is an additional explicit choice after 125%; it starts at 100.
@@ -291,11 +292,10 @@ bool AEmberArenaMode::PrepareVideoSmoke()
     float Normal=0,Low=0,High=0;Settings->GetResolutionScaleInformationEx(Normal,VideoSmokeScale,Low,High);VideoSmokeScale=ActualRenderScale();
     // Explicit test-only settings snapshot. Never toggle HDR output automatically.
     const bool PriorSuper=bSuperSampleRequested;const float OldNormalScale=Settings->GetResolutionScaleNormalized();
-    const auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
-    if(Method&&Method->GetInt()==4&&!Settings->IsDynamicResolutionEnabled()){
+    if(ManualSupersampleSupported()){
         bSuperSampleRequested=true;ApplyUserRenderScale();
-        if(FMath::Abs(ActualRenderScale()-125.f)>.5f){bSuperSampleRequested=PriorSuper;Settings->SetResolutionScaleNormalized(OldNormalScale);Settings->ApplyNonResolutionSettings();ApplyUserRenderScale();return false;}
-        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE TSR PASS: output=%dx%d r.ScreenPercentage=%.0f requested_scene=%dx%d"),W,H,ActualRenderScale(),FMath::RoundToInt(W*1.25f),FMath::RoundToInt(H*1.25f));
+        if(FMath::Abs(ActualRenderScale()-125.f)>.1f||!bOwnScreenPercentage||!MenuLabel(EmberFlow::Command::RenderScale,0).Contains(TEXT("TSR 125% / CVAR 125%"))){bSuperSampleRequested=PriorSuper;Settings->SetResolutionScaleNormalized(OldNormalScale);Settings->ApplyNonResolutionSettings();ApplyUserRenderScale();return false;}
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE TSR PASS: output=%dx%d r.ScreenPercentage=%.0f requested_scene=%dx%d label=verified"),W,H,ActualRenderScale(),FMath::RoundToInt(W*1.25f),FMath::RoundToInt(H*1.25f));
     }
     bSuperSampleRequested=PriorSuper;Settings->SetResolutionScaleNormalized(OldNormalScale);Settings->ApplyNonResolutionSettings();ApplyUserRenderScale();
     if(FMath::Abs(ActualRenderScale()-VideoSmokeScale)>.5f)return false;
@@ -419,12 +419,25 @@ FString AEmberArenaMode::MenuLabel(EmberFlow::Command Command,int32 Index)const
         case EmberFlow::Command::ConfirmVideo:return FString::Printf(TEXT("ZACHOWAJ [%d s]"),FMath::Max(0,FMath::CeilToInt32(ConfirmUntil-FPlatformTime::Seconds())));
         case EmberFlow::Command::RevertVideo:return TEXT("COFNIJ ZMIANY");
         case EmberFlow::Command::RenderScale:{
-            if(!Settings)return TEXT("SKALA TSR / N/D");
-            const float Actual=ActualRenderScale();
-            if(bAutoRenderScaleRequested)return FString::Printf(TEXT("TSR AUTO / %.0f%% %s"),Actual,
-                AutoScaleSupported()&&!bAutoScaleBlocked?TEXT("CEL 60 FPS"):TEXT("NIEAKTYWNE"));
-            if(bSuperSampleRequested&&Actual<124.f)return FString::Printf(TEXT("TSR / %.0f%% (125 NIEAKTYWNE)"),Actual);
-            return FString::Printf(TEXT("SKALA TSR / %.0f%%%s"),Actual,Actual>100.f?TEXT(" SUPERSAMPLING"):TEXT(""));
+            if(!Settings)return TEXT("SKALA / N/D");
+            const auto* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+            const auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
+            const float Actual=Scale?Scale->GetFloat():0.f;
+            using EmberAdaptive::ScaleLabel;
+            const auto Status=EmberAdaptive::Describe(Scale!=nullptr,Method&&Method->GetInt()==4,
+                NativeDynamicScale(),ScreenPercentageWritable(),bSuperSampleRequested,bAutoRenderScaleRequested,
+                AutoScaleSupported()&&!bAutoScaleBlocked,bOwnScreenPercentage,float(AutoRenderScale.Percent()),Actual);
+            switch(Status){
+                case ScaleLabel::Missing:return TEXT("SKALA / BRAK ODCZYTU");
+                case ScaleLabel::Dynamic:return FString::Printf(TEXT("DYNAMICZNA / CVAR %.0f%%"),Actual);
+                case ScaleLabel::NotTSR:return FString::Printf(TEXT("BEZ TSR / CVAR %.0f%%"),Actual);
+                case ScaleLabel::Locked:return FString::Printf(TEXT("SKALA ZEWN. / CVAR %.0f%%"),Actual);
+                case ScaleLabel::SuperActive:return TEXT("TSR 125% / CVAR 125%");
+                case ScaleLabel::SuperInactive:return FString::Printf(TEXT("125%% NIEAKT. / CVAR %.0f%%"),Actual);
+                case ScaleLabel::AutoActive:return FString::Printf(TEXT("TSR AUTO 60 / CVAR %.0f%%"),Actual);
+                case ScaleLabel::AutoInactive:return FString::Printf(TEXT("AUTO NIEAKT. / CVAR %.0f%%"),Actual);
+                default:return FString::Printf(TEXT("SKALA TSR / CVAR %.0f%%"),Actual);
+            }
         }
         case EmberFlow::Command::AntiAliasing:{
             if(!Settings)return TEXT("AA / N/D");const auto* Method=IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
@@ -961,7 +974,7 @@ void AEmberArenaHud::DrawHUD()
             Text(TEXT("Zachowaj lub ESC, aby cofnac."),510,427,.8f,Muted,394);
         }else{
             Text(TEXT("Wybierz tryb, rozmiar i ZASTOSUJ."),510,393,.9f,Ice,394);
-            Text(TEXT("TSR to skala renderowania, nie ekranu."),510,427,.8f,Muted,394);
+            Text(TEXT("CVAR to odczyt zadanej skali, nie pomiar pikseli."),510,427,.8f,Muted,394);
         }
     }else{
         Text(FString::Printf(TEXT("CZAS %.1f s   /   FALA %d"),G->Age,G->Wave),510,358,1.0f,Ivory,394);

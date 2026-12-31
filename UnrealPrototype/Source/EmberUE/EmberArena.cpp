@@ -6,6 +6,8 @@
 #include "EmberObserverEye.h"
 #include "EmberPressure.h"
 #include "EmberLighting.h"
+#include "EmberModularFloorRules.h"
+#include "EmberGrimLook.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "HAL/PlatformTime.h"
@@ -39,6 +41,10 @@
 
 namespace {
 constexpr float SafeRadius=3490.f;
+bool GrimLookRequested(){return FParse::Param(FCommandLine::Get(),TEXT("EmberGrimLook"));}
+FLinearColor LookColor(EmberGrimLook::RGB C){return FLinearColor(C.R,C.G,C.B);}
+FVector4 LookVector(EmberGrimLook::RGBA C){return FVector4(C.R,C.G,C.B,C.W);}
+
 UStaticMesh* LoadEmberMesh(const TCHAR* Name)
 {
     const FString Path=FString::Printf(TEXT("/Game/Ember/Meshes/%s.%s"),Name,Name);
@@ -64,6 +70,65 @@ AStaticMeshActor* Place(UWorld* W,UStaticMesh* Shape,FVector Location,FVector Sc
     C->SetMobility(EComponentMobility::Static); // immutable environment, VSM cache and Nanite
     return A;
 }
+constexpr const TCHAR* ModularFloorPath=TEXT("/Game/Ember/LookDev/ModularFloor/SM_ModularAbyssFloor.SM_ModularAbyssFloor");
+constexpr const TCHAR* ModularMaterialFolder=TEXT("/Game/Ember/LookDev/ModularFloor/Import/");
+bool ValidModularFloor(UStaticMesh* Mesh)
+{
+    if(!Mesh||Mesh->GetPathName()!=ModularFloorPath||Mesh->GetNumLODs()<1||Mesh->GetStaticMaterials().Num()!=1)return false;
+    auto* Mat=Mesh->GetMaterial(0);
+    if(!Mat||!Mat->GetPathName().StartsWith(ModularMaterialFolder)||Mat->GetBlendMode()!=BLEND_Opaque||Mat->IsTwoSided())return false;
+    const auto Bounds=Mesh->GetBounds();
+    const auto Min=Bounds.Origin-Bounds.BoxExtent,Max=Bounds.Origin+Bounds.BoxExtent;
+    return EmberModularFloor::LocalBounds(Min.X,Min.Y,Min.Z,Max.X,Max.Y,Max.Z);
+}
+bool ModularSurfaceReady(UStaticMeshComponent* Surface,UStaticMesh* Candidate)
+{
+    if(!Surface||!ValidModularFloor(Candidate)||Surface->GetStaticMesh()!=Candidate||
+        Surface->GetMaterial(0)!=Candidate->GetMaterial(0)||!Surface->IsVisible()||
+        Surface->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)return false;
+    if(!Surface->GetComponentLocation().Equals(FVector(0,0,1),.01)||
+        !Surface->GetComponentTransform().GetScale3D().Equals(FVector(1),.001)||
+        !Surface->GetComponentRotation().Equals(FRotator::ZeroRotator,.01))return false;
+    const auto Min=Surface->Bounds.Origin-Surface->Bounds.BoxExtent;
+    const auto Max=Surface->Bounds.Origin+Surface->Bounds.BoxExtent;
+    return EmberModularFloor::WorldBounds(Min.X,Min.Y,Min.Z,Max.X,Max.Y,Max.Z);
+}
+bool TryModularFloor(UStaticMeshComponent* Surface,UStaticMesh* Dry,UStaticMesh* Candidate)
+{
+    // Validate the actual generated mesh and its slot material before modifying
+    // the existing single visual component. Never touch the collision disc.
+    if(!Surface||!Dry||Surface->GetStaticMesh()!=Dry||Surface->GetCollisionEnabled()!=ECollisionEnabled::NoCollision||!ValidModularFloor(Candidate))return false;
+    Surface->SetMobility(EComponentMobility::Movable);
+    const bool bAssigned=Surface->SetStaticMesh(Candidate);
+    Surface->SetCollisionProfileName(TEXT("NoCollision"));
+    Surface->SetMobility(EComponentMobility::Static);
+    Surface->UpdateBounds();
+    if(bAssigned&&ModularSurfaceReady(Surface,Candidate))return true;
+    Surface->SetMobility(EComponentMobility::Movable);
+    Surface->SetStaticMesh(Dry);
+    Surface->SetCollisionProfileName(TEXT("NoCollision"));
+    Surface->SetMobility(EComponentMobility::Static);
+    Surface->UpdateBounds();
+    return false;
+}
+#if !UE_BUILD_SHIPPING
+bool ModularColliderReady(UWorld* W,AStaticMeshActor* Disc,UStaticMesh* Cylinder)
+{
+    if(!W||!Disc||!Cylinder||!Disc->GetActorLocation().Equals(FVector(0,0,-26),.01)||
+        !Disc->GetActorScale3D().Equals(FVector(72.f,72.f,.5f),.001)||!FMath::IsNearlyEqual(SafeRadius,3490.f,.001f))return false;
+    auto* C=Disc->GetStaticMeshComponent();
+    if(!C||C->GetStaticMesh()!=Cylinder||C->GetCollisionProfileName()!=FName(TEXT("BlockAll"))||
+        C->GetCollisionEnabled()==ECollisionEnabled::NoCollision||C->IsVisible())return false;
+    // At centre and safe near-rim, the actual query must hit the independent
+    // invisible blocking Cylinder, not the optional decorative mesh.
+    for(const FVector At:{FVector(0),FVector(3400,0,0),FVector(0,-3400,0)}){
+        FHitResult Hit;
+        if(!W->LineTraceSingleByChannel(Hit,At+FVector(0,0,150),At-FVector(0,0,150),ECC_Visibility)||
+            Hit.GetComponent()!=C||!FMath::IsNearlyEqual(Hit.ImpactPoint.Z,-1.,2.))return false;
+    }
+    return true;
+}
+#endif
 }
 
 AEmberRunner::AEmberRunner()
@@ -140,6 +205,19 @@ void AEmberRunner::BeginPlay(){
     Grade.bOverride_FilmShoulder=true;Grade.FilmShoulder=.30f;
     Grade.bOverride_FilmBlackClip=true;Grade.FilmBlackClip=0.f;
     Grade.bOverride_FilmWhiteClip=true;Grade.FilmWhiteClip=.035f;
+    if(GrimLookRequested()){
+        using namespace EmberGrimLook;
+        Grade.AutoExposureBias=Exposure;Grade.BloomIntensity=Bloom;Grade.BloomThreshold=BloomThreshold;
+        Grade.ColorSaturation=LookVector(Saturation);
+        Grade.bOverride_ColorSaturationShadows=true;Grade.ColorSaturationShadows=LookVector(ShadowSaturation);
+        Grade.ColorGammaShadows=LookVector(ShadowGamma);Grade.ColorGainShadows=LookVector(ShadowGain);
+        Grade.bOverride_ColorGainMidtones=true;Grade.ColorGainMidtones=LookVector(MidtoneGain);
+        Grade.bOverride_ColorSaturationMidtones=true;Grade.ColorSaturationMidtones=LookVector(MidtoneSaturation);
+        Grade.bOverride_ColorGainHighlights=true;Grade.ColorGainHighlights=LookVector(HighlightGain);
+        Grade.bOverride_ColorSaturationHighlights=true;Grade.ColorSaturationHighlights=LookVector(HighlightSaturation);
+        Grade.FilmSlope=FilmSlope;Grade.FilmToe=FilmToe;Grade.FilmShoulder=FilmShoulder;Grade.FilmWhiteClip=FilmWhiteClip;
+        UE_LOG(LogTemp,Display,TEXT("EMBER GRIM LOOKDEV ACTIVE: exposure %.2f, bloom %.2f, threshold %.2f; split-tone color only"),Exposure,Bloom,BloomThreshold);
+    }
     Eyes->PostProcessSettings.bOverride_VignetteIntensity=true;
     Eyes->PostProcessSettings.VignetteIntensity=.24f;
 }
@@ -777,36 +855,87 @@ void AEmberArenaMode::BuildArena()
     UStaticMesh* Cylinder=EngineMesh(TEXT("Cylinder"));
     UStaticMesh* Floor=LoadEmberMesh(TEXT("SM_AbyssFloor"));
     // The existing collision disc and 34.9m safety radius are immutable.
-    Place(W,Cylinder,FVector(0,0,-26),FVector(72.f,72.f,.5f),true,!Floor);
+    auto* CollisionDisc=Place(W,Cylinder,FVector(0,0,-26),FVector(72.f,72.f,.5f),true,!Floor);
+    (void)CollisionDisc; // used by the Development native floor fixture
+    const bool bWet=FParse::Param(FCommandLine::Get(),TEXT("EmberWetFloor"));
+    const bool bModular=FParse::Param(FCommandLine::Get(),TEXT("EmberModularFloor"));
+    const auto Look=EmberModularFloor::Choose(bWet,bModular);
     bool bFloorReady=false;
     if(Floor){
         auto* FloorActor=Place(W,Floor,FVector(0,0,1),FVector(1),false);
-        if(FloorActor&&FParse::Param(FCommandLine::Get(),TEXT("EmberWetFloor"))){
+        auto* Surface=FloorActor?FloorActor->GetStaticMeshComponent():nullptr;
+        const auto DryRetained=[&](){return Surface&&Surface->GetStaticMesh()==Floor&&Floor->GetMaterial(0)&&
+            Surface->GetMaterial(0)==Floor->GetMaterial(0)&&Surface->GetCollisionEnabled()==ECollisionEnabled::NoCollision&&Surface->IsVisible();};
+        if(Look==EmberModularFloor::Request::Conflict){
+            UE_LOG(LogTemp,Warning,TEXT("EMBER FLOOR LOOKDEV CONFLICT: wet and modular are mutually exclusive; dry visual %s"),DryRetained()?TEXT("retained"):TEXT("not verified"));
+        }
+        bool bModularActive=false;
+        UStaticMesh* Modular=nullptr;
+#if !UE_BUILD_SHIPPING
+        const bool bFloorSmoke=bNativeSmoke&&FParse::Param(FCommandLine::Get(),TEXT("EmberModularFloorSmoke"));
+        bool bRejectFallback=true;
+        if(bFloorSmoke){
+            const auto* Before=Surface?Surface->GetMaterial(0):nullptr;
+            bRejectFallback=Surface&&Before&&
+                !TryModularFloor(Surface,Floor,nullptr)&&
+                !TryModularFloor(Surface,Floor,Floor)&&
+                Surface->GetStaticMesh()==Floor&&Surface->GetMaterial(0)==Before;
+        }
+#endif
+        if(Look==EmberModularFloor::Request::Modular){
+            Modular=LoadObject<UStaticMesh>(nullptr,ModularFloorPath);
+            bModularActive=TryModularFloor(Surface,Floor,Modular);
+            if(bModularActive){ UE_LOG(LogTemp,Display,TEXT("EMBER MODULAR FLOOR LOOKDEV ACTIVE: verified visual only, physical collider unchanged")); }
+            else if(DryRetained()){ UE_LOG(LogTemp,Warning,TEXT("EMBER MODULAR FLOOR LOOKDEV INACTIVE: missing/incompatible asset or bounds; verified dry floor retained")); }
+            else{ UE_LOG(LogTemp,Error,TEXT("EMBER MODULAR FLOOR LOOKDEV INACTIVE: visual assignment failed and dry fallback is NOT verified")); }
+        }
+        if(FloorActor&&Look==EmberModularFloor::Request::Wet){
             auto* Wet=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/LookDev/WetFloor/M_AbyssWetStone.M_AbyssWetStone"));
             if(Wet){
-                FloorActor->GetStaticMeshComponent()->SetMaterial(0,Wet);
+                Surface->SetMaterial(0,Wet);
                 UE_LOG(LogTemp,Display,TEXT("EMBER WET FLOOR LOOKDEV ACTIVE"));
             }else{
                 UE_LOG(LogTemp,Warning,TEXT("EMBER WET FLOOR LOOKDEV IMPORT REQUIRED; verified dry floor retained"));
             }
         }
         // Native object diagnostics, not proof it reached the render buffer.
-        // Exact original actor and material remain intact unless wet lookdev was requested.
-        if(FloorActor){
-            auto* Surface=FloorActor->GetStaticMeshComponent();
-            auto* Material=Surface?Surface->GetMaterial(0):nullptr;
+        if(Surface){
+            auto* Material=Surface->GetMaterial(0);
             const FString MaterialPath=Material?Material->GetPathName():TEXT("<missing>");
-            if(Surface){
-                const FVector Extent=Surface->Bounds.BoxExtent;
-                const FVector Origin=Surface->Bounds.Origin;
-                bFloorReady=Surface->IsVisible()&&Surface->GetStaticMesh()==Floor&&
-                    MaterialPath.StartsWith(TEXT("/Game/Ember/"))&&
-                    FMath::IsNearlyEqual(Extent.X,3600.,5.)&&FMath::IsNearlyEqual(Extent.Y,3600.,5.)&&Extent.Z<10.;
-                UE_LOG(LogTemp,Display,TEXT("EMBER FLOOR DIAGNOSTIC mesh=%s material=%s visible=%d origin=(%.2f,%.2f,%.2f) extent=(%.2f,%.2f,%.2f) metadata=%s"),
-                    *Floor->GetPathName(),*MaterialPath,Surface->IsVisible()?1:0,Origin.X,Origin.Y,Origin.Z,
-                    Extent.X,Extent.Y,Extent.Z,bFloorReady?TEXT("READY"):TEXT("CHECK"));
+            const FString MeshPath=Surface->GetStaticMesh()?Surface->GetStaticMesh()->GetPathName():TEXT("<missing>");
+            const FVector Extent=Surface->Bounds.BoxExtent;
+            const FVector Origin=Surface->Bounds.Origin;
+            bFloorReady=bModularActive?ModularSurfaceReady(Surface,Modular):
+                Surface->IsVisible()&&Surface->GetStaticMesh()==Floor&&
+                MaterialPath.StartsWith(TEXT("/Game/Ember/"))&&
+                FMath::IsNearlyEqual(Extent.X,3600.,5.)&&FMath::IsNearlyEqual(Extent.Y,3600.,5.)&&Extent.Z<10.;
+            UE_LOG(LogTemp,Display,TEXT("EMBER FLOOR DIAGNOSTIC mesh=%s material=%s visible=%d origin=(%.2f,%.2f,%.2f) extent=(%.2f,%.2f,%.2f) metadata=%s"),
+                *MeshPath,*MaterialPath,Surface->IsVisible()?1:0,Origin.X,Origin.Y,Origin.Z,
+                Extent.X,Extent.Y,Extent.Z,bFloorReady?TEXT("READY"):TEXT("CHECK"));
+        }
+#if !UE_BUILD_SHIPPING
+        if(bFloorSmoke){
+            const bool bExpected=Look==EmberModularFloor::Request::Modular?
+                bModularActive&&ModularSurfaceReady(Surface,Modular):
+                Look!=EmberModularFloor::Request::Wet&&Surface&&Surface->GetStaticMesh()==Floor&&Surface->GetMaterial(0)==Floor->GetMaterial(0);
+            if(!bRejectFallback||!bExpected||!bFloorReady||!ModularColliderReady(W,CollisionDisc,Cylinder)){
+                UE_LOG(LogTemp,Error,TEXT("EMBER NATIVE SMOKE FAIL: modular floor asset/transform/true collider/fallback contract"));
+                FPlatformMisc::RequestExit(false);
+            }else{
+                UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE MODULAR FLOOR PASS: %s actual mesh/material, signed bounds, collider traces, missing/invalid fallback"),
+                    bModularActive?TEXT("modular"):TEXT("dry"));
             }
         }
+#endif
+    }
+    else{
+        if(bModular)UE_LOG(LogTemp,Warning,TEXT("EMBER MODULAR FLOOR LOOKDEV INACTIVE: original dry floor missing; optional assignment not attempted"));
+#if !UE_BUILD_SHIPPING
+        if(bNativeSmoke&&FParse::Param(FCommandLine::Get(),TEXT("EmberModularFloorSmoke"))){
+            UE_LOG(LogTemp,Error,TEXT("EMBER NATIVE SMOKE FAIL: modular floor baseline missing"));
+            FPlatformMisc::RequestExit(false);
+        }
+#endif
     }
     // One opt-in photometric fill covers the dark centre, not the horizon.
     // No collision, particle/volumetric beam, new shadow map, or gameplay light registration.
@@ -847,9 +976,13 @@ void AEmberArenaMode::BuildArena()
             auto* Surface=Disc->GetStaticMeshComponent();
             Surface->SetCastShadow(false);
             Surface->SetMaterial(0,Eclipse);
+            if(GrimLookRequested())if(auto* Tint=UMaterialInstanceDynamic::Create(Eclipse,Disc)){
+                Tint->SetVectorParameterValue(TEXT("Color"),LookColor(EmberGrimLook::Eclipse));
+                Surface->SetMaterial(0,Tint);
+            }
         }
     }
-    // Distinct exterior sightline; the original black sun remains unchanged.
+    // Distinct exterior sightline; the original black-sun geometry is unchanged.
     // Exclude the eye from fixed benchmark counts, never hide it from actual play.
     if(!BenchmarkCount){
         const FVector ObserverLocation(3650.f,-6300.f,3000.f);
@@ -867,7 +1000,8 @@ void AEmberArenaMode::BuildArena()
             if(Light){auto* C=Cast<UPointLightComponent>(Light->GetLightComponent());if(C){
                 C->SetMobility(EComponentMobility::Movable);
                 const bool bWarm=I%4==0;
-                C->SetLightColor(bWarm?FLinearColor(1.f,.43f,.19f):FLinearColor(.66f,.74f,.85f));
+                C->SetLightColor(GrimLookRequested()?LookColor(bWarm?EmberGrimLook::Warm:EmberGrimLook::Cold):
+                    (bWarm?FLinearColor(1.f,.43f,.19f):FLinearColor(.66f,.74f,.85f)));
                 C->SetIntensityUnits(ELightUnits::Lumens);
                 C->SetIntensity(bWarm?EmberLighting::WarmLumens:EmberLighting::ColdLumens);
                 C->SetAttenuationRadius(EmberLighting::PracticalRadius);
@@ -890,7 +1024,7 @@ void AEmberArenaMode::BuildArena()
             auto* C=Cast<USpotLightComponent>(Shaft->GetLightComponent());
             if(C){
                 C->SetMobility(EComponentMobility::Movable);
-                C->SetLightColor(FLinearColor(.77f,.81f,.86f));
+                C->SetLightColor(GrimLookRequested()?LookColor(EmberGrimLook::Shaft):FLinearColor(.77f,.81f,.86f));
                 C->SetIntensityUnits(ELightUnits::Lumens);
                 C->SetIntensity(EmberLighting::ShaftLumens);
                 C->SetAttenuationRadius(EmberLighting::ShaftRadius);
@@ -903,12 +1037,12 @@ void AEmberArenaMode::BuildArena()
     // One shadowed directional moon key, plus a restrained unshadowed backfill.
     auto* Sun=W->SpawnActor<ADirectionalLight>(FVector(0),FRotator(-42,-45,0));
     if(Sun){auto* C=Sun->GetLightComponent();C->SetMobility(EComponentMobility::Movable);
-        C->SetIntensity(EmberLighting::KeyLux);C->SetLightColor(FLinearColor(.78f,.84f,.94f));
+        C->SetIntensity(EmberLighting::KeyLux);C->SetLightColor(GrimLookRequested()?LookColor(EmberGrimLook::Key):FLinearColor(.78f,.84f,.94f));
         C->SetVolumetricScatteringIntensity(.34f);C->SetCastShadows(true);
         if(auto* D=Cast<UDirectionalLightComponent>(C))D->SetForwardShadingPriority(1);}
     auto* Fill=W->SpawnActor<ADirectionalLight>(FVector(0),FRotator(-16,130,0));
     if(Fill){auto* C=Fill->GetLightComponent();C->SetMobility(EComponentMobility::Movable);
-        C->SetIntensity(EmberLighting::FillLux);C->SetLightColor(FLinearColor(.60f,.64f,.70f));
+        C->SetIntensity(EmberLighting::FillLux);C->SetLightColor(GrimLookRequested()?LookColor(EmberGrimLook::Fill):FLinearColor(.60f,.64f,.70f));
         C->SetCastShadows(false);C->SetVolumetricScatteringIntensity(.08f);
         if(auto* D=Cast<UDirectionalLightComponent>(C))D->SetForwardShadingPriority(0);}
     auto* Fog=W->SpawnActor<AExponentialHeightFog>(FVector(0,0,30),FRotator::ZeroRotator);
@@ -916,12 +1050,12 @@ void AEmberArenaMode::BuildArena()
         C->SetFogDensity(EmberLighting::FogDensity);C->SetFogHeightFalloff(EmberLighting::FogFalloff);
         C->SetSecondFogDensity(EmberLighting::FloorFogDensity);C->SetSecondFogHeightFalloff(EmberLighting::FloorFogFalloff);
         C->SetSecondFogHeightOffset(-40.f);C->SetFogMaxOpacity(.87f);
-        C->SetFogInscatteringColor(FLinearColor(.012f,.014f,.017f));C->SetStartDistance(EmberLighting::FogStart);
-        C->SetDirectionalInscatteringColor(FLinearColor(.045f,.036f,.029f));
+        C->SetFogInscatteringColor(GrimLookRequested()?LookColor(EmberGrimLook::Fog):FLinearColor(.012f,.014f,.017f));C->SetStartDistance(EmberLighting::FogStart);
+        C->SetDirectionalInscatteringColor(GrimLookRequested()?LookColor(EmberGrimLook::DirectionalFog):FLinearColor(.045f,.036f,.029f));
         C->SetDirectionalInscatteringExponent(12.f);
         C->SetVolumetricFog(true);C->SetVolumetricFogDistance(EmberLighting::FogDistance);
         C->SetVolumetricFogStartDistance(EmberLighting::FogStart);C->SetVolumetricFogNearFadeInDistance(300.f);
-        C->SetVolumetricFogAlbedo(FColor(140,145,151));C->SetVolumetricFogScatteringDistribution(.42f);
+        C->SetVolumetricFogAlbedo(GrimLookRequested()?FColor(EmberGrimLook::FogAlbedoR,EmberGrimLook::FogAlbedoG,EmberGrimLook::FogAlbedoB):FColor(140,145,151));C->SetVolumetricFogScatteringDistribution(.42f);
         C->SetVolumetricFogExtinctionScale(.88f);
     }
     UE_LOG(LogTemp,Display,TEXT("EMBER ABYSS ART %s: open 36m floor, exterior arches, static Nanite assets, six practical lights, two bounded shafts, layered fog"),

@@ -12,6 +12,7 @@ param(
     [ValidateRange(360,2160)][int]$ResY=1080,
     [ValidateRange(50,100)][int]$ScreenPercentage=75,
     [string]$ManualQaPath,
+    [string]$PackagedInputQaPath,
     [string]$SharedDdcPath,
     [string]$QaPolicyParentDir,
     [switch]$UseStagedAssets,
@@ -20,10 +21,80 @@ param(
     [switch]$BellEyeSmoke,
     [switch]$MindSmoke,
     [switch]$BookSmoke,
+    [ValidateSet("None","Dry","Modular","Conflict")][string]$ModularFloorSmoke="None",
     [switch]$DevelopmentPreview,
+    [switch]$FastExperimental,
     [switch]$Execute
 )
 $ErrorActionPreference='Stop'
+# Experimental speed is an explicit QA policy, not a bypass of current native smoke.
+function Assert-FastExperimentalOptions([bool]$Fast,[bool]$Preview,[string]$RequestedStage){
+    if($Fast -and (!$Preview -or $RequestedStage -notin @('Package','VerifyPackage','Zip'))){
+        throw 'FastExperimental is only for DevelopmentPreview Package, VerifyPackage and Zip.'
+    }
+}
+function Assert-FastExperimentalSmoke($Record){
+    foreach($key in @('videoSmoke','ritualSmoke','objectiveEchoSmoke','bellEyeSmoke','mindSmoke','bookSmoke')){
+        if($Record.$key -isnot [bool] -or !$Record.$key){throw "Experimental preview requires current strict smoke: $key"}
+    }
+}
+function Assert-FastExperimentalManual($Manual){
+    foreach($key in @('previewVisualReview','menuInput','previewCombatObserved','cleanExit')){
+        if($Manual.$key -isnot [bool] -or !$Manual.$key){throw "Experimental preview requires actual short menu/combat review: $key"}
+    }
+    if([string]::IsNullOrWhiteSpace($Manual.previewManualNotes)){throw 'Experimental preview requires specific observed visual and test limitations.'}
+}
+function Assert-FastExperimentalRecord($Record,[bool]$Requested){
+    if($null -ne $Record.fastExperimental -and $Record.fastExperimental -isnot [bool]){throw 'Invalid experimental policy evidence'}
+    if([bool]$Record.fastExperimental -ne $Requested){throw 'Experimental package policy must match explicit flag.'}
+    if($Requested -and ($Record.developmentPreview -isnot [bool] -or !$Record.developmentPreview -or
+        $Record.benchmarkRerun -isnot [bool] -or $Record.benchmarkRerun)){
+        throw 'Experimental package must remain a development preview with benchmarkRerun=false.'
+    }
+}
+function Get-QAPackageFolder([bool]$Fast){
+    if($Fast){'Package-EXPERIMENTAL-NO-NEW-BENCHMARK'}else{'Package'}
+}
+function Get-QAZipName([string]$Id,[bool]$Fast){
+    if($Fast){"EmberAbyss-Win64-$Id-EXPERIMENTAL-NO-NEW-BENCHMARK.zip"}else{"EmberAbyss-Win64-$Id.zip"}
+}
+function Get-FastPackagedInputCoverage($Record,[string]$ExpectedDigest){
+    if($Record.packageDigest -ne $ExpectedDigest -or $Record.extractedPackageDigest -ne $ExpectedDigest -or [string]::IsNullOrWhiteSpace($ExpectedDigest)){
+        throw 'Experimental extracted-game visual/input review package digest mismatch.'
+    }
+    foreach($key in @('packagedRuntimeVerified','previewVisualReview','menuInput','previewCombatObserved','cleanExit')){
+        if($Record.$key -isnot [bool] -or !$Record.$key){throw "Experimental extracted-game actual review required: $key"}
+    }
+    if([string]::IsNullOrWhiteSpace($Record.previewManualNotes)){throw 'Extracted-game actual review requires specific observations.'}
+    $keys=@('classSelect','lmbTap','rmbHoldRelease','wheelSwitchNoFire','mmbSingle','mmbCooldownAfterSwitch','pauseResumeNoStuckFire')
+    $coverage=[ordered]@{};$limitations=[ordered]@{}
+    foreach($key in $keys){
+        $status=$Record.physicalInputStatus.$key
+        if($status -isnot [string] -or $status -cnotin @('passed','failed','unavailable','not_run')){
+            throw "Physical input status required for $key (passed, failed, unavailable, not_run)"
+        }
+        if($status -ceq 'failed'){throw "Observed physical input failure blocks even experimental ZIP: $key"}
+        $coverage[$key]=$status -ceq 'passed'
+        if(!$coverage[$key]){
+            $note=$Record.physicalInputNotes.$key
+            if($note -isnot [string] -or [string]::IsNullOrWhiteSpace($note)){throw "Physical input limitation needs a reason: $key"}
+            $limitations[$key]="$status : $note"
+        }
+    }
+    return [pscustomobject]@{
+        physicalInputVerified=($limitations.Count -eq 0)
+        physicalInputCoverage=$coverage
+        physicalInputLimitations=$limitations
+        packagedPreviewManualNotes=[string]$Record.previewManualNotes
+    }
+}
+Assert-FastExperimentalOptions ([bool]$FastExperimental) ([bool]$DevelopmentPreview) $Stage
+if($PackagedInputQaPath -and (!$FastExperimental -or $Stage -ne 'Zip')){
+    throw 'PackagedInputQaPath belongs only to FastExperimental Zip.'
+}
+if($FastExperimental -and $Stage -eq 'VerifyPackage' -and (!$VideoSmoke -or !$RitualSmoke -or !$BellEyeSmoke -or !$MindSmoke -or !$BookSmoke)){
+    throw 'FastExperimental packaged verification requires explicit Video, Ritual, BellEye, Mind and Book smoke.'
+}
 $ProjectDir=[IO.Path]::GetFullPath($ProjectDir)
 $EngineRoot=[IO.Path]::GetFullPath($EngineRoot)
 $UnityRoot=[IO.Path]::GetFullPath($UnityRoot)
@@ -260,6 +331,7 @@ try{
             # startup editor world; the script creates and saves the real map.
             Run-Editor @($project,"-ExecutePythonScript=$(Join-Path $ProjectDir 'Content\Python\import_ember.py')",'-unattended','-nosplash','-NoSound') $log
             $contents=Require-Log $log 'EMBER UE IMPORT READY'
+            if($env:EMBER_MODULAR_FLOOR -eq '1' -and !$contents.Contains('EMBER MODULAR FLOOR IMPORT READY')){throw 'Missing modular floor import validation'}
             if($contents -notmatch 'EMBER OBSERVER IMPORT READY'){throw 'Missing ObserverEye material preflight'}
             if($contents -notmatch 'EMBER AUDIO IMPORT READY count=21\b'){throw 'Missing audio import marker'}
             foreach($mesh in $requiredMesh){
@@ -276,12 +348,20 @@ try{
             $null=Read-Evidence 'import';Assert-Imported
             $log=New-Log 'smoke'
             $smokeArgs=@($project,$map,'-game','-EmberSmoke','-EmberArmorySmoke','-EmberObjectiveEchoSmoke','-EmberRitualSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=120','-nosplash')
+            if($ModularFloorSmoke -ne 'None'){$smokeArgs+='-EmberModularFloorSmoke'}
+            if($ModularFloorSmoke -in @('Modular','Conflict')){$smokeArgs+='-EmberModularFloor'}
+            if($ModularFloorSmoke -eq 'Conflict'){$smokeArgs+='-EmberWetFloor'}
             if($VideoSmoke){$smokeArgs+='-EmberVideoSmoke'}
             if($BellEyeSmoke -or $MindSmoke){$smokeArgs+='-EmberBellEyeSmoke'}
             if($MindSmoke){$smokeArgs+='-EmberMindSmoke'}
             if($BookSmoke){$smokeArgs+='-EmberBookSmoke'}
             Run-Editor $smokeArgs $log
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
+            if($ModularFloorSmoke -ne 'None'){
+                $selection=if($ModularFloorSmoke -eq 'Modular'){'modular'}else{'dry'}
+                if(!$contents.Contains("EMBER NATIVE MODULAR FLOOR PASS: $selection actual mesh/material")){throw 'Missing expected native modular floor object/collision/fallback check'}
+                if($ModularFloorSmoke -eq 'Conflict' -and !$contents.Contains('EMBER FLOOR LOOKDEV CONFLICT')){throw 'Missing explicit dry fallback for conflicting floor flags'}
+            }
             if($contents -notmatch 'EMBER ABYSS ART READY' -or $contents -notmatch 'EMBER ENEMY ASSETS READY count=7'){throw 'Missing imported-art runtime markers'}
             foreach($marker in @('EMBER GOTHIC DECOR READY censers=4 banners=5','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER MAGIC V3 READY heads=3 bolts=24 impacts=8 sparks=48 tapered=1','EMBER NATIVE CALLING LOADOUT PASS','EMBER NATIVE ARMORY PASS','EMBER NATIVE KNIGHT VISUAL PASS','EMBER RELIC READY','EMBER AUDIO READY count=21')){
                 if(!$contents.Contains($marker)){throw "Missing smoke marker: $marker"}
@@ -295,7 +375,7 @@ try{
             if(($BellEyeSmoke -or $MindSmoke) -and !$contents.Contains('EMBER NATIVE BELL EYE PASS')){throw 'Missing opt-in native bell eye marker'}
             if($MindSmoke -and !$contents.Contains('EMBER NATIVE RITUAL MIND PASS')){throw 'Missing opt-in native Ritual Mind marker'}
             if($BookSmoke -and !$contents.Contains('EMBER NATIVE RITUAL BOOK PASS')){throw 'Missing opt-in native Ritual Book marker'}
-            Save-Evidence 'smoke' @{pass=$true;log=$log;resolution="$ResX x $ResY";videoSmoke=[bool]$VideoSmoke;ritualSmoke=$true;objectiveEchoSmoke=$true;bellEyeSmoke=[bool]($BellEyeSmoke -or $MindSmoke);mindSmoke=[bool]$MindSmoke;bookSmoke=[bool]$BookSmoke}
+            Save-Evidence 'smoke' @{modularFloorSmoke=$ModularFloorSmoke;pass=$true;log=$log;resolution="$ResX x $ResY";videoSmoke=[bool]$VideoSmoke;ritualSmoke=$true;objectiveEchoSmoke=$true;bellEyeSmoke=[bool]($BellEyeSmoke -or $MindSmoke);mindSmoke=[bool]$MindSmoke;bookSmoke=[bool]$BookSmoke}
         }
         'Benchmark'{
             $null=Read-Evidence 'smoke';Assert-Imported
@@ -323,7 +403,9 @@ try{
         }
         'Zip'{
             $record=Read-Evidence 'package';$verified=Read-Evidence 'verifypackage'
-            $relative="Saved/EmberQA/$RunId/Package"
+            Assert-FastExperimentalRecord $record ([bool]$FastExperimental)
+            Assert-FastExperimentalRecord $verified ([bool]$FastExperimental)
+            $relative="Saved/EmberQA/$RunId/$(Get-QAPackageFolder ([bool]$FastExperimental))"
             $bundle=Join-Path $ProjectDir $relative
             $digest=Package-Digest $bundle
             if(!$verified.packagedRuntimeVerified -or $digest -ne $record.packageDigest -or $digest -ne $verified.packageDigest){throw 'Package changed or actual runtime not verified'}
@@ -338,14 +420,45 @@ try{
                     if($manual.$key -isnot [bool] -or !$manual.$key){throw "Packaged QA incomplete: $key"}
                 }
             }
-            $zip=Join-Path $qa "EmberAbyss-Win64-$RunId.zip"
+            $inputRecord=$null
+            if($FastExperimental){
+                if(!$PackagedInputQaPath){throw 'Experimental ZIP requires separate extracted-game input review record.'}
+                Assert-File $PackagedInputQaPath
+                $packagedManual=Get-Content -Raw -LiteralPath $PackagedInputQaPath|ConvertFrom-Json
+                $inputRecord=Get-FastPackagedInputCoverage $packagedManual $digest
+                if([string]::IsNullOrWhiteSpace($packagedManual.reviewBundlePath) -or ![IO.Path]::IsPathFullyQualified([string]$packagedManual.reviewBundlePath)){throw 'Explicit absolute extracted review bundle path required.'}
+                $reviewBundle=[IO.Path]::GetFullPath([string]$packagedManual.reviewBundlePath)
+                $qaPrefix=[IO.Path]::GetFullPath($qa).TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar
+                $bundlePrefix=[IO.Path]::GetFullPath($bundle).TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar
+                if(!$reviewBundle.StartsWith($qaPrefix,[StringComparison]::OrdinalIgnoreCase) -or
+                    ($reviewBundle.TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar).StartsWith($bundlePrefix,[StringComparison]::OrdinalIgnoreCase)){
+                    throw 'Review must use a separate exact runtime copy inside this QA run.'
+                }
+                # Reject reparse points before hashing any of the review copy.
+                $cursor=Get-Item -LiteralPath $reviewBundle -Force -ErrorAction Stop
+                while($cursor.FullName.StartsWith($qaPrefix,[StringComparison]::OrdinalIgnoreCase)){
+                    if(!$cursor.PSIsContainer -or ($cursor.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unsafe review bundle path.'}
+                    $cursor=$cursor.Parent
+                }
+                if(Get-ChildItem -LiteralPath $reviewBundle -Force -Recurse | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | Select-Object -First 1){
+                    throw 'Review bundle contains a reparse point.'
+                }
+                Assert-File (Join-Path $reviewBundle 'Windows\EmberUE.exe')
+                if((Package-Digest $reviewBundle) -ne $digest){throw 'Reviewed extracted runtime copy differs from verified package.'}
+                if(!$inputRecord.physicalInputVerified){Write-Host 'EXPERIMENTAL INPUT LIMITATIONS: not all physical mouse checks were observable.'}
+            }
+            $zip=Join-Path $qa (Get-QAZipName $RunId ([bool]$FastExperimental))
             New-VerifiedZip $bundle $zip -RuntimeBundle
             if((Package-Digest $bundle) -ne $digest){throw 'Package changed during ZIP verification'}
-            Save-Evidence 'zip' @{pass=$true;packageDigest=$digest;zip=$zip;sha256=(Get-FileHash -LiteralPath $zip).Hash;packagedRuntimeVerified=$true;developmentPreview=[bool]$record.developmentPreview;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward}
+            Save-Evidence 'zip' @{pass=$true;packageDigest=$digest;zip=$zip;sha256=(Get-FileHash -LiteralPath $zip).Hash;packagedRuntimeVerified=$true;developmentPreview=[bool]$record.developmentPreview;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward;fastExperimental=[bool]$FastExperimental;benchmarkRerun=[bool](!$FastExperimental);previewCombatObserved=[bool]$record.previewCombatObserved;experimentalNote=[string]$record.experimentalNote;physicalInputVerified=[bool]($FastExperimental -and $inputRecord.physicalInputVerified);physicalInputCoverage=$inputRecord.physicalInputCoverage;physicalInputLimitations=$inputRecord.physicalInputLimitations;packagedPreviewManualNotes=$inputRecord.packagedPreviewManualNotes}
             Write-Host "Verified Windows x64 ZIP $zip"
         }
         'Package'{
-            $smokeRecord=Read-Evidence 'smoke';$null=Read-Evidence 'benchmark';Assert-Imported
+            $smokeRecord=Read-Evidence 'smoke';Assert-Imported
+            if($FastExperimental){
+                Assert-FastExperimentalSmoke $smokeRecord
+                Write-Host 'EXPERIMENTAL DEVELOPMENT PREVIEW: no new benchmark; strict current native and packaged smoke remain mandatory.'
+            }else{$null=Read-Evidence 'benchmark'}
             if(!$ManualQaPath){throw 'Manual QA checklist is required; see Docs/NativeQA.md'}
             Assert-File $ManualQaPath;$manual=Get-Content -Raw -LiteralPath $ManualQaPath|ConvertFrom-Json
             if($manual.sourceDigest -ne $smokeRecord.sourceDigest -or $manual.assetDigest -ne $smokeRecord.assetDigest -or $manual.importDigest -ne $smokeRecord.importDigest){throw 'Manual QA source/assets/import digests mismatched.'}
@@ -360,25 +473,32 @@ try{
                 # preview with observed visuals/UI and every genuine native gate.
                 if($manual.previewVisualReview -isnot [bool] -or !$manual.previewVisualReview -or [string]::IsNullOrWhiteSpace($manual.previewManualNotes)){throw 'Development preview requires actual visual review and specific notes.'}
                 $smokeLog=Get-Content -Raw -LiteralPath $smokeRecord.log
+                if($FastExperimental){
+                    Assert-FastExperimentalManual $manual
+                    foreach($marker in @('EMBER NATIVE VIDEO PASS','EMBER NATIVE TSR PASS','EMBER NATIVE HDR STATUS','EMBER NATIVE RITUAL PASS','EMBER NATIVE BELL EYE PASS','EMBER NATIVE RITUAL MIND PASS','EMBER NATIVE RITUAL BOOK PASS')){
+                        if(!$smokeLog.Contains($marker)){throw "Experimental strict smoke marker missing: $marker"}
+                    }
+                }
                 foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY count=7','EMBER GOTHIC DECOR READY censers=4 banners=5','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER MAGIC V3 READY heads=3 bolts=24 impacts=8 sparks=48 tapered=1','EMBER NATIVE CALLING LOADOUT PASS','EMBER NATIVE ARMORY PASS','EMBER NATIVE KNIGHT VISUAL PASS','EMBER RELIC READY','EMBER AUDIO READY count=21','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE AUTO SCALE PASS','EMBER NATIVE ENEMY MOTION PASS','EMBER NATIVE NEW ENEMIES PASS','EMBER NATIVE LARGE THREATS PASS','EMBER NATIVE NIGHTMARE VISUAL PASS','EMBER NATIVE NIGHTMARE PASS','EMBER NATIVE RITUAL PASS','EMBER NATIVE PACT ARMORY PASS','EMBER NATIVE OBJECTIVE ECHO PASS','EMBER OBSERVER READY','EMBER OBSERVER GAZE ACTIVE','EMBER NATIVE WEATHER PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE SMOKE PASS: intro, class, draft, start, actual spawn, pause, resume, damage/results, retry, respawn, boundary, combat, light priority','LogExit: Exiting')){
                     if(!$smokeLog.Contains($marker)){throw "Development preview native gate not met: $marker"}
                 }
             }else{
                 foreach($key in $manualKeys){if(!$manualCoverage[$key]){throw "Manual QA incomplete: $key"}}
             }
-            $archive=Join-Path $qa 'Package'
+            $archive=Join-Path $qa (Get-QAPackageFolder ([bool]$FastExperimental))
             if(Test-Path -LiteralPath $archive){throw 'Package output exists; use a new RunId, no overwrite.'}
             $log=New-Log 'package';Run-Console $uat @('BuildCookRun',"-project=$project",'-noP4','-platform=Win64','-clientconfig=Development',"-map=$map",'-build','-cook','-stage','-pak','-archive',"-archivedirectory=$archive",'-unattended','-utf8output') $log
             if(!(Get-ChildItem -LiteralPath $archive -Recurse -Filter 'EmberUE.exe' -File|Select-Object -First 1)){throw 'Packaged executable missing'}
             if(!(Get-ChildItem -LiteralPath $archive -Recurse -File|Where-Object Extension -in @('.pak','.utoc')|Select-Object -First 1)){throw 'Cooked package data missing'}
             $null=Require-Log $log 'AutomationTool exiting with ExitCode=0|BUILD SUCCESSFUL'
             $packageDigest=Package-Digest $archive
-            Save-Evidence 'package' @{pass=$true;packageDigest=$packageDigest;log=$log;archive=$archive;packagedRuntimeVerified=$false;developmentPreview=[bool]$DevelopmentPreview;manualCombatVerified=[bool]$manual.combatReadability;manualBoundaryVerified=[bool]$manual.arenaBoundary;manualCoverage=$manualCoverage;previewManualNotes=[string]$manual.previewManualNotes;validatedRuntimeSourceDigest=$smokeRecord.sourceDigest;qaPolicyCarryForward=[bool]($smokeRecord.sourceDigest -ne (Source-Digest))}
+            Save-Evidence 'package' @{pass=$true;packageDigest=$packageDigest;log=$log;archive=$archive;packagedRuntimeVerified=$false;developmentPreview=[bool]$DevelopmentPreview;manualCombatVerified=[bool]$manual.combatReadability;manualBoundaryVerified=[bool]$manual.arenaBoundary;manualCoverage=$manualCoverage;previewManualNotes=[string]$manual.previewManualNotes;validatedRuntimeSourceDigest=$smokeRecord.sourceDigest;qaPolicyCarryForward=[bool]($smokeRecord.sourceDigest -ne (Source-Digest));fastExperimental=[bool]$FastExperimental;benchmarkRerun=[bool](!$FastExperimental);previewCombatObserved=[bool]$manual.previewCombatObserved;experimentalNote=$(if($FastExperimental){'Experimental Development preview: no new benchmark; performance unmeasured on this build.'}else{''});physicalInputVerified=$false}
             Write-Host 'PACKAGE CREATED; run VerifyPackage before delivery.'
         }
         'VerifyPackage'{
             $record=Read-Evidence 'package';Assert-Imported
-            $expected=Join-Path $qa 'Package'
+            Assert-FastExperimentalRecord $record ([bool]$FastExperimental)
+            $expected=Join-Path $qa (Get-QAPackageFolder ([bool]$FastExperimental))
             if([IO.Path]::GetFullPath([string]$record.archive) -ne [IO.Path]::GetFullPath($expected)){throw 'Package evidence path mismatch'}
             $digest=Package-Digest $expected
             if($digest -ne $record.packageDigest){throw 'Package changed after archive'}
@@ -387,6 +507,10 @@ try{
             if((Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Packaged folder is a reparse point'}
             $log=New-Log 'packaged-smoke'
             $argv=@('-EmberSmoke','-EmberArmorySmoke','-EmberObjectiveEchoSmoke','-EmberRitualSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-nosplash',"-abslog=$log")
+            if($ModularFloorSmoke -ne 'None'){$argv+='-EmberModularFloorSmoke'}
+            if($ModularFloorSmoke -in @('Modular','Conflict')){$argv+='-EmberModularFloor'}
+            if($ModularFloorSmoke -eq 'Conflict'){$argv+='-EmberWetFloor'}
+            if($FastExperimental){$argv+='-EmberVideoSmoke'}
             if($BellEyeSmoke -or $MindSmoke){$argv+='-EmberBellEyeSmoke'}
             if($MindSmoke){$argv+='-EmberMindSmoke'}
             if($BookSmoke){$argv+='-EmberBookSmoke'}
@@ -394,6 +518,11 @@ try{
             $proc=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $quoted -Wait -PassThru
             if($proc.ExitCode -ne 0){throw "Packaged game exited $($proc.ExitCode)"}
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
+            if($ModularFloorSmoke -ne 'None'){
+                $selection=if($ModularFloorSmoke -eq 'Modular'){'modular'}else{'dry'}
+                if(!$contents.Contains("EMBER NATIVE MODULAR FLOOR PASS: $selection actual mesh/material")){throw 'Missing expected native modular floor object/collision/fallback check'}
+                if($ModularFloorSmoke -eq 'Conflict' -and !$contents.Contains('EMBER FLOOR LOOKDEV CONFLICT')){throw 'Missing explicit dry fallback for conflicting floor flags'}
+            }
             foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY count=7','EMBER GOTHIC DECOR READY censers=4 banners=5','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER MAGIC V3 READY heads=3 bolts=24 impacts=8 sparks=48 tapered=1','EMBER NATIVE CALLING LOADOUT PASS','EMBER NATIVE ARMORY PASS','EMBER NATIVE KNIGHT VISUAL PASS','EMBER RELIC READY','EMBER AUDIO READY count=21','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE AUTO SCALE PASS','EMBER NATIVE ENEMY MOTION PASS','EMBER NATIVE NEW ENEMIES PASS','EMBER NATIVE LARGE THREATS PASS','EMBER NATIVE NIGHTMARE VISUAL PASS','EMBER NATIVE NIGHTMARE PASS','EMBER NATIVE RITUAL PASS','EMBER NATIVE PACT ARMORY PASS','EMBER NATIVE OBJECTIVE ECHO PASS','EMBER OBSERVER READY','EMBER OBSERVER GAZE ACTIVE','EMBER NATIVE WEATHER PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE BOUNDARY PASS','LogExit: Exiting')){if($contents -notmatch [regex]::Escape($marker)){throw "Packaged runtime marker missing: $marker"}}
             if(!$contents.Contains('EMBER NATIVE RITUAL PASS')){throw 'Missing required packaged RITUAL marker'}
             if(!$contents.Contains('EMBER NATIVE PACT ARMORY PASS')){throw 'Missing required packaged PACT ARMORY marker'}
@@ -403,7 +532,8 @@ try{
             foreach($marker in @('EMBER MAGIC V3 CAST form=0 mesh=SM_OrbBolt','EMBER MAGIC V3 CAST form=1 mesh=SM_LanceBolt','EMBER MAGIC V3 CAST form=2 mesh=SM_StarBolt')){if(!$contents.Contains($marker)){throw "Missing packaged actual magic form: $marker"}}
             if((Package-Digest $expected) -ne $digest){throw 'Runtime bundle changed during verification'}
             if($BookSmoke -and !$contents.Contains('EMBER NATIVE RITUAL BOOK PASS')){throw 'Missing opt-in packaged Ritual Book marker'}
-            Save-Evidence 'verifypackage' @{pass=$true;packageDigest=$digest;log=$log;archive=$expected;packagedRuntimeVerified=$true;ritualSmoke=$true;objectiveEchoSmoke=$true;bellEyeSmoke=[bool]($BellEyeSmoke -or $MindSmoke);mindSmoke=[bool]$MindSmoke;bookSmoke=[bool]$BookSmoke;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward}
+            if($FastExperimental){foreach($marker in @('EMBER NATIVE VIDEO PASS','EMBER NATIVE TSR PASS','EMBER NATIVE HDR STATUS')){if(!$contents.Contains($marker)){throw "Missing experimental packaged video marker: $marker"}}}
+            Save-Evidence 'verifypackage' @{modularFloorSmoke=$ModularFloorSmoke;pass=$true;packageDigest=$digest;log=$log;archive=$expected;packagedRuntimeVerified=$true;ritualSmoke=$true;objectiveEchoSmoke=$true;bellEyeSmoke=[bool]($BellEyeSmoke -or $MindSmoke);mindSmoke=[bool]$MindSmoke;bookSmoke=[bool]$BookSmoke;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward;fastExperimental=[bool]$FastExperimental;benchmarkRerun=[bool](!$FastExperimental);previewCombatObserved=[bool]$record.previewCombatObserved;experimentalNote=[string]$record.experimentalNote;physicalInputVerified=$false;videoSmoke=[bool]($FastExperimental -and $VideoSmoke)}
             Write-Host 'PACKAGED RUNTIME SMOKE PASS: actual portable EXE, imported arena and enemy meshes, gameplay and clean exit.'
         }
     }

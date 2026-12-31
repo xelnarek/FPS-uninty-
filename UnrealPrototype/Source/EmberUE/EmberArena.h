@@ -298,6 +298,10 @@ private:
     EmberAdaptive::Controller AutoRenderScale;
     double AutoScalePrevious=0,AutoScaleWarmUntil=0;
     bool AutoScaleSupported()const;
+    bool NativeDynamicScale()const;
+    bool ScreenPercentageWritable()const;
+    bool ManualSupersampleSupported()const;
+    bool WriteScreenPercentage(float Value);
     bool ApplyAdaptiveScale(int32 Percent);
     void UpdateAdaptiveRenderScale();
     bool VerifyAdaptiveScaleRuntime();
@@ -321,11 +325,15 @@ private:
     float NextSpawn=1.f;
     int32 SpawnNumber=0;
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> EnemyMeshes;
-    UPROPERTY() TObjectPtr<UStaticMesh> CentipedeHead,CentipedeSegment,ColossusMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CentipedeHead;
+    UPROPERTY() TObjectPtr<UStaticMesh> CentipedeSegment;
+    UPROPERTY() TObjectPtr<UStaticMesh> ColossusMesh;
     bool LargeThreatAssets()const{return CentipedeHead&&CentipedeSegment&&ColossusMesh;}
     AEmberWraith* SpawnSpecial(int32 Kind,const FVector& Position,const FRotator& Facing);
     bool VerifyLargeThreatRuntime(AEmberRunner* Runner);
-    UPROPERTY() TObjectPtr<UStaticMesh> BoneMesh,MotherMesh,ReaperMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> BoneMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> MotherMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> ReaperMesh;
     bool NightmareAssets()const{return BoneMesh&&MotherMesh&&ReaperMesh;}
     AEmberWraith* SpawnNightmare(int32 Kind,const FVector& Pos,const FRotator& Facing);
     bool VerifyNightmareRuntime(AEmberRunner* Runner);
