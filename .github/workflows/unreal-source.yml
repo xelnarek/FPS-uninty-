@@ -55,3 +55,6 @@ jobs:
           node Tools/validate-assets.mjs
           node Tools/validate-assets.mjs --staged
           cmp GeneratedImport/manifest.json Docs/verified-export-manifest.json
+      - name: Validate fail-closed Blender-to-UE pipeline
+        working-directory: UnrealPrototype
+        run: python -B Tests/test_ue5_pipeline.py
