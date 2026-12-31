@@ -151,6 +151,7 @@ void AEmberRunner::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction("TalentTree",IE_Pressed,this,&AEmberRunner::OpenTree);
     Input->BindAction("Hound",IE_Pressed,this,&AEmberRunner::SendHound);
     Input->BindAction("SwitchFocus",IE_Pressed,this,&AEmberRunner::SwitchFocus);
+    Input->BindAction("RitualFocus",IE_Pressed,this,&AEmberRunner::CycleRitualFocus);
     Input->BindAction("RiftStep",IE_Pressed,this,&AEmberRunner::RiftStep);
     Input->BindAction("Restart",IE_Pressed,this,&AEmberRunner::Restart);
     Input->BindAction("MenuUp",IE_Pressed,this,&AEmberRunner::MenuUp);
@@ -836,7 +837,7 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     }
     if(SmokeStage==-6){
         if(!VerifyAdaptiveScaleRuntime())return Fail(TEXT("adaptive render scale restore"));
-        if(FParse::Param(FCommandLine::Get(),TEXT("EmberRitualSmoke"))&&!VerifyRitualRuntime(Runner))return Fail(TEXT("ritual runtime fixture"));
+        if((FParse::Param(FCommandLine::Get(),TEXT("EmberRitualSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke")))&&!VerifyRitualRuntime(Runner))return Fail(TEXT("ritual runtime fixture"));
         HandleMenu(Command::Start);
         if(Flow.Page!=Screen::Calling)return Fail(TEXT("class selection"));
         MenuConfirm();

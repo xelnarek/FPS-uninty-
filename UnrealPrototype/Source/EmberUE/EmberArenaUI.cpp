@@ -327,12 +327,12 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
     if(Before==EmberFlow::Screen::Main&&(Command==EmberFlow::Command::Start||Command==EmberFlow::Command::StartRitual))bRitual=Command==EmberFlow::Command::StartRitual;
     if(Before==EmberFlow::Screen::RitualUrn){
         if(Command==EmberFlow::Command::Choose)ChooseRitual(Runner,Pick);
-        else if(Command==EmberFlow::Command::Escape){Ritual.Fail();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
+        else if(Command==EmberFlow::Command::Escape){Ritual.Fail();ResetBellEye();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
         return;
     }
     if(Before==EmberFlow::Screen::RitualCleared){
         if(Command==EmberFlow::Command::EnterEndless&&Ritual.BeginEndless()){Flow.Page=EmberFlow::Screen::Running;Flow.Selected=0;ApplyFlowInput(Runner);}
-        else if(Command==EmberFlow::Command::Finish||Command==EmberFlow::Command::Escape){Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
+        else if(Command==EmberFlow::Command::Finish||Command==EmberFlow::Command::Escape){ResetBellEye();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
         return;
     }
     const auto Effect=Flow.Apply(Command);
@@ -375,7 +375,7 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
             if(Before==EmberFlow::Screen::Calling)Runner->Trial.Role=EmberRun::Calling(Pick);
             ResetArenaRun(Runner);break;
         case EmberFlow::Effect::ResetMenu:bRitual=false;ResetArenaRun(Runner);break;
-        case EmberFlow::Effect::RecordResult:if(bRitual)Ritual.Fail();else Best.Record(Age,Runner->Kills);break;
+        case EmberFlow::Effect::RecordResult:if(bRitual){Ritual.Fail();ResetBellEye();}else Best.Record(Age,Runner->Kills);break;
         case EmberFlow::Effect::Quit:UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return;
         case EmberFlow::Effect::Sensitivity:Sensitivity=EmberFlow::CycleValue(Sensitivity,EmberFlow::Sensitivities,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
         case EmberFlow::Effect::Fov:CameraFov=EmberFlow::CycleValue(CameraFov,EmberFlow::Fovs,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
@@ -552,8 +552,15 @@ void AEmberArenaHud::DrawHUD()
             FString::Printf(TEXT("UNIK   %.1f s"),Trial.Recharge),728,94,.82f,Ice,204);
         if(Trial.Combo>=5)Center(TEXT("SZAŁ  +25%"),{392,40,176,32},1.f,Red);
         const FString Forecast=G->WeatherNotice();
-        if(!Forecast.IsEmpty())Center(Forecast,{296,77,368,27},.79f,Muted);
-        const FString RitualText=G->RitualNotice();if(!RitualText.IsEmpty()){Plate(250,109,460,28,Ink);Center(RitualText,{250,109,460,28},.80f,Ice);}
+        if(!Forecast.IsEmpty())Center(Forecast,ForecastPanel,.79f,Muted);
+        const FString RitualText=G->RitualNotice(),BellText=G->BellEyeNotice();
+        if(!RitualText.IsEmpty()){
+            // Single shared stage/ritual row. Active Eye/Apo details temporarily
+            // replace the ordinary goal; no extra HUD plate is reserved.
+            const bool Urgent=!BellText.IsEmpty();Backing(RitualGoalPanel);
+            const FString Label=Urgent?BellText:FString::Printf(TEXT("%s | DZWON(Q) %d/2"),*RitualText,G->BellChargeCount());
+            Center(Label,RitualGoalPanel,.80f,Urgent?Gold:Ice);
+        }
         if(R->HitMarker>0){
             for(int32 I=0;I<4;++I){
                 const float X=I%2?1.f:-1.f,Y=I<2?1.f:-1.f;
@@ -587,7 +594,7 @@ void AEmberArenaHud::DrawHUD()
         }
         Backing(Weapon);
                 const auto Spec=EmberRun::Weapon(R->Form);
-        Center(FString::Printf(TEXT("Q   /   %s"),(R->IsJoanna()?Bolts:Weapons)[int32(R->Form)]),
+        Center(FString::Printf(TEXT("%s   /   %s"),G->IsRitual()?TEXT("X"):TEXT("Q"),(R->IsJoanna()?Bolts:Weapons)[int32(R->Form)]),
             {Weapon.X,Weapon.Y,Weapon.W,24},.90f,Ivory);
         Center(FString::Printf(TEXT("%d × %.2f   /   %.2f s"),Spec.Count,Trial.Power()*Spec.Damage,Trial.Interval()*Spec.Delay),
             {Weapon.X,Weapon.Y+22,Weapon.W,19},.72f,Ice);

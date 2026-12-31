@@ -13,6 +13,7 @@
 #include "EmberViewMotion.h"
 #include "EmberWeather.h"
 #include "EmberRitualBridge.h"
+#include "EmberBellEye.h"
 #include "EmberArena.generated.h"
 
 class AEmberWraith;
@@ -92,6 +93,8 @@ private:
     void TickHound(float Dt,float Age);
     void OpenTree();
     void SwitchFocus();
+    void CycleRitualFocus();
+    void CycleFocus();
     void Equip(EmberRun::Focus Next);
     static constexpr int32 BoltCount=24;
     FEmberBolt Bolts[BoltCount];
@@ -197,6 +200,10 @@ public:
     bool CanPlay()const{return Flow.CanSimulate();}
     FString WeatherNotice()const;
     FString RitualNotice()const;
+    FString BellEyeNotice()const;
+    int32 BellChargeCount()const{return bRitual?BellEye.Charges():0;}
+    bool TryRitualBell(AEmberRunner* Runner);
+    float RitualMagicMultiplier()const;
     bool IsRitual()const{return bRitual;}
     void RecordRitualDefeat(AEmberWraith* Enemy);
     bool IsNativeSmoke()const{return bNativeSmoke;}
@@ -276,6 +283,14 @@ private:
     TWeakObjectPtr<AEmberWraith> RitualEnemy;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> RitualSeal;
     FVector SealPosition=FVector::ZeroVector;float SealHold=0;int32 SealStage=0,SealIndex=-1;
+    EmberBellEye::State BellEye;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BellEyeMarks;
+    FVector BellEyeCenter=FVector::ZeroVector;float BellFloorNotice=0.f;
+    bool BellRuntimeLive()const;
+    bool PrepareBellEye(AEmberRunner* Runner);
+    void UpdateBellEye(AEmberRunner* Runner,float Dt);
+    void ResetBellEye();
+    bool VerifyBellEyeRuntime(AEmberRunner* Runner);
     void ResetRitual();
     void UpdateRitual(AEmberRunner* Runner,float Dt);
     bool SpawnRitualGate();

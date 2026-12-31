@@ -7,6 +7,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "EngineUtils.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 using EmberEclipse::Gate;
 using EmberEclipse::Phase;
 using EmberEclipse::Event;
@@ -19,6 +21,7 @@ void AEmberWraith::DesignateRitualGate(Gate Role){
     if(MarkInk)MarkInk->SetVectorParameterValue(TEXT("Color"),FLinearColor(1.f,.12f,.06f)*4.f);
 }
 void AEmberArenaMode::ResetRitual(){
+    ResetBellEye();
     if(RitualSeal){RitualSeal->DestroyComponent();RitualSeal=nullptr;}
     RitualEnemy.Reset();SealHold=0;SealStage=0;SealIndex=-1;RitualSerial=0;
     RitualSeed=bRitual?uint32(FPlatformTime::Cycles()):0;Ritual=EmberEclipse::Ritual(RitualSeed);
@@ -51,6 +54,7 @@ bool AEmberArenaMode::SpawnRitualGate(){
 }
 void AEmberArenaMode::UpdateRitual(AEmberRunner* Runner,float Dt){
     if(!bRitual||!Runner||!CanPlay())return;
+    UpdateBellEye(Runner,Dt);
     Ritual.Tick(Dt,true);
     if(Ritual.State()==Phase::Active){
         const auto Goal=EmberEclipse::Goal(Ritual.Stage());
@@ -67,7 +71,7 @@ void AEmberArenaMode::UpdateRitual(AEmberRunner* Runner,float Dt){
                 RitualSeal->SetVisibility(true);
                 const FVector Player=Runner->GetActorLocation();
                 if(FVector::Dist2D(Player,SealPosition)<145.f&&FMath::Abs(Player.Z-SealPosition.Z)<165.f)SealHold+=EmberEnemyRules::SafeDt(Dt);else SealHold=0;
-                if(SealHold>=1.2f){if(Ritual.Report(Ritual.Stage(),++RitualSerial,Event::Seal))Cue(TEXT("Surge"),&SealPosition,.6f);SealHold=0;RitualSeal->SetVisibility(false);}
+                if(SealHold>=1.2f){if(Ritual.Report(Ritual.Stage(),++RitualSerial,Event::Seal)){BellEye.CreditSeal(SealStage,SealIndex);Cue(TEXT("Surge"),&SealPosition,.6f);}SealHold=0;RitualSeal->SetVisibility(false);}
             }
         }else if(RitualSeal)RitualSeal->SetVisibility(false);
     }
@@ -95,7 +99,7 @@ FString AEmberArenaMode::RitualNotice()const{
         Guide=SealHold>0?FString::Printf(TEXT(" / TRZYMAJ %.1fs"),FMath::Max(0.f,1.2f-SealHold)):
             FString::Printf(TEXT(" / %dm %+.0f°"),FMath::RoundToInt(D.Size2D()/100.f),Turn);
     }
-    return FString::Printf(TEXT("ETAP %d/5 | %ds | POK. %d/%d | PIECZĘCIE %d/%d%s"),Ritual.Stage(),FMath::Max(0,FMath::CeilToInt(G.Seconds-Ritual.Elapsed())),Ritual.StageKills(),G.Kills,Ritual.StageSeals(),G.Seals,*Guide);
+    return FString::Printf(TEXT("%d/5 | %ds | POK. %d/%d | PIECZ. %d/%d%s"),Ritual.Stage(),FMath::Max(0,FMath::CeilToInt(G.Seconds-Ritual.Elapsed())),Ritual.StageKills(),G.Kills,Ritual.StageSeals(),G.Seals,*Guide);
 }
 
 bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
@@ -115,11 +119,14 @@ bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
         for(int32 I=0;I<Spec.Seconds*10;++I)Ritual.Tick(.1,true);return true;};
     auto Choose=[&](){UpdateRitual(Runner,.01f);if(Flow.Page!=Screen::RitualUrn)return false;const auto Gift=EmberRitualBridge::Effect(Ritual.Offer()[0]).Gift;const int32 Prior=Runner->Trial.Rank(Gift);MenuConfirm();return Runner->Trial.Rank(Gift)==Prior+1&&!ChooseRitual(Runner,0)&&Runner->Trial.Rank(Gift)==Prior+1;};
     if(!AdvanceGoals()||!Choose()||Ritual.Stage()!=2||!CanPlay())return false;
+    if(FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke"))){const auto Prior=Runner->Form;Runner->SwitchFocus();if(BellEye.Charges()!=0||BellEye.Current()!=EmberBellEye::Phase::Idle||Runner->Form!=Prior)return false;}
     UpdateRitual(Runner,.01f);if(!RitualSeal||RitualSeal->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)return false;
     const FVector SavePosition=Runner->GetActorLocation();Runner->SetActorLocation(SealPosition+FVector(0,0,85),false);
     for(int I=0;I<13;++I)UpdateRitual(Runner,.1f);
     Runner->SetActorLocation(SavePosition,false);
-    if(Ritual.StageSeals()!=1||!AdvanceGoals()||!Choose()||Ritual.Stage()!=3)return false;
+    if(Ritual.StageSeals()!=1)return false;
+    if(FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke"))&&!VerifyBellEyeRuntime(Runner))return false;
+    if(!AdvanceGoals()||!Choose()||Ritual.Stage()!=3)return false;
     auto GateCase=[&](Gate Role){
         if(!AdvanceGoals()||!Ritual.NeedsGate()||!SpawnRitualGate())return false;
         auto* Enemy=RitualEnemy.Get();if(!Enemy||Enemy->RitualGate()!=Role||Enemy->RemainingDurability()<10.f)return false;
@@ -135,6 +142,6 @@ bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
     if(!GateCase(Gate::Boss)||Ritual.State()!=Phase::Cleared||Flow.Page!=Screen::RitualCleared)return false;
     HandleMenu(Command::EnterEndless);if(!CanPlay()||Ritual.State()!=Phase::Endless)return false;
     HandleMenu(Command::Finish);HandleMenu(Command::MainMenu);
-    if(Flow.Page!=Screen::Main||bRitual||RitualSeal||RitualEnemy.IsValid()||Ritual.Completed()!=0||Runner->Kills!=0)return false;
+    if(Flow.Page!=Screen::Main||bRitual||RitualSeal||RitualEnemy.IsValid()||Ritual.Completed()!=0||Runner->Kills!=0||BellEye.Charges()!=0||BellEye.Current()!=EmberBellEye::Phase::Idle||RitualMagicMultiplier()!=1.f)return false;
     UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE RITUAL PASS: fixture goals, real actor kill/duplicate rejection, seal capture, two real gate defeats, pacts, Endless and reset"));return true;
 }

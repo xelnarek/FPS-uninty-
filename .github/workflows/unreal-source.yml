@@ -35,7 +35,7 @@ jobs:
           for test in FlowTests PressureTests LightingTests VideoModesTests; do
             g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fsyntax-only "Tests/$test.cpp"
           done
-          for test in RunTests EmberEnemyRulesTests MagicVisualTests ViewModelVisualTests WeatherTests CardUITests AdaptiveScaleTests DecorLayoutTests ObserverRulesTests EclipseRulesTests RitualBridgeTests; do
+          for test in RunTests EmberEnemyRulesTests MagicVisualTests ViewModelVisualTests WeatherTests CardUITests AdaptiveScaleTests DecorLayoutTests ObserverRulesTests EclipseRulesTests RitualBridgeTests BellEyeTests; do
             g++ -std=c++20 -Wall -Wextra -Werror -pedantic "Tests/$test.cpp" -o "$RUNNER_TEMP/ember-$test"
             "$RUNNER_TEMP/ember-$test"
           done

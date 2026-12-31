@@ -148,6 +148,14 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
 void AEmberRunner::SwitchFocus()
 {
     if(!CanRun())return;
+    auto* Mode=GetWorld()->GetAuthGameMode<AEmberArenaMode>();
+    if(Mode&&Mode->IsRitual()){Mode->TryRitualBell(this);return;}
+    CycleFocus();
+}
+void AEmberRunner::CycleRitualFocus(){if(CanRun()){auto* Mode=GetWorld()->GetAuthGameMode<AEmberArenaMode>();if(Mode&&Mode->IsRitual())CycleFocus();}}
+void AEmberRunner::CycleFocus()
+{
+    if(!CanRun())return;
     Equip(EmberRun::Focus((int32(Form)+1)%3));ViewMotion.Swap();
     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Select"),nullptr,.48f);
 }
@@ -214,7 +222,7 @@ void AEmberRunner::Pulse()
         Bolt=FEmberBolt{};
         Bolt.Position=Eyes->GetComponentLocation();
         Bolt.Direction=Aim.RotateAngleAxis(EmberRun::Spread(Shot++,Spec.Count),Up);
-        Bolt.Power=Trial.Power()*Spec.Damage;Bolt.Range=3700.f;Bolt.Form=Form;
+        Bolt.Power=Trial.Power()*Spec.Damage*Mode->RitualMagicMultiplier();Bolt.Range=3700.f;Bolt.Form=Form;
         auto* Part=BoltMeshes[I].Get();
         if(Flames[int32(Form)])Part->SetMaterial(0,Flames[int32(Form)]);
         Part->SetWorldLocationAndRotation(Relic->Bounds.Origin,Bolt.Direction.Rotation());
