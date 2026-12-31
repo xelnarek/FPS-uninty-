@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.48.0 - Pogoda Otchłani i sceny aktów
+
+- Popielata zamieć i krwawy deszcz w otwartej Otchłani: zapowiedź, czasowe ograniczenie widoczności i ruchu, ograniczona pula GPU oraz tryb ograniczonego ruchu.
+- Opcjonalna mapa taktyczna pokazuje wyłącznie dostrzeżone zagrożenia i chroni wolne obszary HUD.
+- Trzy krótkie przerywniki 3D otwierają akty kampanii. POMIŃ / Esc, bez zegara rozgrywki, bez powtarzania przy każdym restarcie i bez nowych zależności narzędziowych.
+
 ## 1.47.0 - Rzeźbiony arsenał i bestie Otchłani
 
 - Pięć własnych form pierwszoosobowych i pięć charakterystycznych pocisków z siatkami High/Low. PBR, wspólny atlas, zachowane działanie, kolizje i animacje. Lżejsze siatki pocisków na telefonach.

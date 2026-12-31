@@ -242,7 +242,17 @@ namespace EmberArena
             surface.shadowCastingMode=ShadowCastingMode.Off;surface.receiveShadows=false;
             curtain=shell.transform;shell.SetActive(false);
         }
+        AbyssWeatherEffects weatherFx;
+        float lastWeatherFog=1f;
+        void SyncWeather(){
+            if(!game||!game.Player)return;
+            bool show=IsOpen&&game.Playing;
+            float multiplier=show?game.Weather.FogMultiplier(ActiveDarkness):1f;
+            if(Mathf.Abs(multiplier-lastWeatherFog)>.001f){lastWeatherFog=multiplier;ApplyAtmosphere(false);}
+            weatherFx?.Sync(game.Weather,game.Player.transform.position,show,game.Player.ReduceMotion,adaptive,Quality);
+        }
         void LateUpdate(){
+            SyncWeather();
             if(game&&(phantomShown||sanityTint>0)&&(!game.Playing||game.Player.ReduceMotion))ClearSanityEffects();
             if(!curtain||!world)return;
             bool show=ActiveDarkness>0;
@@ -289,6 +299,11 @@ namespace EmberArena
             RenderSettings.fogMode=open?FogMode.ExponentialSquared:FogMode.Exponential;
             RenderSettings.fogColor=library?(mode==0?new Color(.037f,.021f,.055f):mode==1?new Color(.016f,.007f,.028f):new Color(.007f,.003f,.012f)):sunken?(mode==0?new Color(.012f,.043f,.047f):mode==1?new Color(.006f,.020f,.024f):new Color(.003f,.010f,.013f)):open?(mode==0?new Color(.020f,.018f,.021f):mode==1?new Color(.012f,.010f,.014f):new Color(.008f,.006f,.010f))+(moodFog*heat*.06f):mode==0?new Color(.055f,.040f,.071f):moodFog*(mode==2?.70f:1f);
             RenderSettings.fogDensity=library?(mode==0?.028f:mode==1?.049f+heat*.006f:.080f+heat*.010f):sunken?(mode==0?.030f:mode==1?.050f+heat*.006f:.082f+heat*.010f):open?OpenAtmosphereRules.Density(mode,heat):mode==0?fogBase+heat*.006f:AbyssLightRules.Density(mode,heat);
+            if(open&&game.Playing){
+                RenderSettings.fogDensity*=game.Weather.FogMultiplier(mode);
+                Color tint=game.Weather.Kind==AbyssWeatherKind.BloodRain?new Color(.040f,.007f,.009f):new Color(.029f,.027f,.030f);
+                RenderSettings.fogColor=Color.Lerp(RenderSettings.fogColor,tint,game.Weather.Intensity*.36f);
+            }
             if(world&&world.clearFlags==CameraClearFlags.SolidColor)world.backgroundColor=RenderSettings.fogColor;
             if(sky){
                 sky.SetFloat(EclipseId,heat);sky.SetFloat(AbyssId,mode==0?0:mode==1?.72f:1f);sky.SetFloat(OpenArenaId,open?1f:0f);sky.SetFloat("_SunkenCity",sunken?1f:0f);sky.SetFloat("_Library",library?1f:0f);
@@ -334,9 +349,20 @@ namespace EmberArena
             }
             return pass;
         }
+        public bool VerifySmokeWeather(){
+            if(!game.SmokeMode||!IsOpen||weatherFx==null||!weatherFx.Ready||game.Weather.Phase!=AbyssWeatherPhase.Active||game.Weather.Intensity<.95f)return false;
+            bool reduced=game.Player.ReduceMotion;
+            game.Player.SetReduceMotion(false);ApplyAtmosphere(false);SyncWeather();
+            float expected=OpenAtmosphereRules.Density(ActiveDarkness,heat)*game.Weather.FogMultiplier(ActiveDarkness);
+            bool pass=weatherFx.Visible&&weatherFx.Count==AbyssWeatherClock.ParticleBudget(adaptive,Quality)&&Mathf.Abs(RenderSettings.fogDensity-expected)<.001f;
+            game.Player.SetReduceMotion(true);SyncWeather();pass&=!weatherFx.Visible;
+            game.Player.SetReduceMotion(false);SyncWeather();
+            game.Player.SetReduceMotion(reduced);
+            return pass;
+        }
         public void Setup(Camera camera)
         {
-            world=camera;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();Darkness=game.SmokeMode?1:AbyssLightRules.Preset(PlayerPrefs.GetInt("emberarena.darkness",1));var lights=GetComponentsInChildren<Light>(true);var list=new System.Collections.Generic.List<Light>();foreach(var l in lights)if(l.transform.parent==transform)list.Add(l);arenaLights=list.ToArray();arenaIntensities=new float[arenaLights.Length];for(int i=0;i<arenaLights.Length;i++)arenaIntensities[i]=arenaLights[i].intensity;
+            world=camera;adaptive=Application.isMobilePlatform;game=GetComponent<GameLoopManager>();weatherFx=new AbyssWeatherEffects();Darkness=game.SmokeMode?1:AbyssLightRules.Preset(PlayerPrefs.GetInt("emberarena.darkness",1));var lights=GetComponentsInChildren<Light>(true);var list=new System.Collections.Generic.List<Light>();foreach(var l in lights)if(l.transform.parent==transform)list.Add(l);arenaLights=list.ToArray();arenaIntensities=new float[arenaLights.Length];for(int i=0;i<arenaLights.Length;i++)arenaIntensities[i]=arenaLights[i].intensity;
             previousShadows=QualitySettings.shadows;previousShadowDistance=QualitySettings.shadowDistance;
             previousShadowResolution=QualitySettings.shadowResolution;previousShadowCascades=QualitySettings.shadowCascades;
             previousAntiAliasing=QualitySettings.antiAliasing;previousPixelLights=QualitySettings.pixelLightCount;
@@ -610,6 +636,7 @@ namespace EmberArena
         }
         public bool VerifyArt()=>sky&&sky.shader.isSupported&&Width>=1280&&Height>=720;public static void Stretch(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
         void OnDestroy(){
+            weatherFx?.Dispose();
             if(phantomMaterial)Destroy(phantomMaterial);if(inkMaterial)Destroy(inkMaterial);
             if(curtain)Destroy(curtain.gameObject);
             if(veilMesh)Destroy(veilMesh);
