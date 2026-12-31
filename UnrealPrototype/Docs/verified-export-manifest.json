@@ -965,5 +965,155 @@
         1.0499999523162842
       ]
     ]
+  },
+  {
+    "name": "SM_OrbBolt",
+    "file": "SM_OrbBolt/SM_OrbBolt.gltf",
+    "vertices": 2773,
+    "triangles": 3476,
+    "sourceSha": "e6ff9c89a5ce5eb290e89029ed87e905599b853ec950158432750a192514fb70",
+    "reordered": 3476,
+    "degenerate": 0,
+    "bufferSha": "e11e3fdbddda1b7662383415d5baeab512bb3041ff933e224ab542753c775856",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "UnrealPrototype/SourceAssets/MagicBolts/BoltAlbedo.png",
+        "sourceSha": "a08575fa4fd7034587ec5da2ea5ebaa9a1e247c435d7979bbd292bd8954dd0a6",
+        "sha": "a08575fa4fd7034587ec5da2ea5ebaa9a1e247c435d7979bbd292bd8954dd0a6"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/MagicBolts/BoltNormal.png",
+        "sourceSha": "2ba6d446ccf3b8a41a0e98fab6a9d887504cf1927fe47f4d9501fb2411b9cb44",
+        "sha": "2ba6d446ccf3b8a41a0e98fab6a9d887504cf1927fe47f4d9501fb2411b9cb44"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/MagicBolts/BoltPacked.png",
+        "sourceSha": "9116e5d976a101eae3dafc6eaa231a0766d131f2358985d269a5782c976bb0d7",
+        "sha": "aaa08e80f3792b6f1480ae7d2ba25671fd75a3e871831254e2e81348632b56a9",
+        "width": 512,
+        "height": 512,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.6800000071525574,
+        0.6349999308586121
+      ],
+      [
+        -0.6349999904632568,
+        0.6784050464630127
+      ],
+      [
+        -0.7375020384788513,
+        0.7375020384788513
+      ]
+    ]
+  },
+  {
+    "name": "SM_LanceBolt",
+    "file": "SM_LanceBolt/SM_LanceBolt.gltf",
+    "vertices": 1096,
+    "triangles": 1328,
+    "sourceSha": "ba9c4a3713a533ef33d3d2049c74855b06eaa127e47bee62bfd59e2f986f7351",
+    "reordered": 1328,
+    "degenerate": 0,
+    "bufferSha": "fb4651364f42b0c7875feb858e01fa490a321b6f405b4e4e617eeeb2092bf472",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "UnrealPrototype/SourceAssets/MagicBolts/BoltAlbedo.png",
+        "sourceSha": "a08575fa4fd7034587ec5da2ea5ebaa9a1e247c435d7979bbd292bd8954dd0a6",
+        "sha": "a08575fa4fd7034587ec5da2ea5ebaa9a1e247c435d7979bbd292bd8954dd0a6"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/MagicBolts/BoltNormal.png",
+        "sourceSha": "2ba6d446ccf3b8a41a0e98fab6a9d887504cf1927fe47f4d9501fb2411b9cb44",
+        "sha": "2ba6d446ccf3b8a41a0e98fab6a9d887504cf1927fe47f4d9501fb2411b9cb44"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/MagicBolts/BoltPacked.png",
+        "sourceSha": "9116e5d976a101eae3dafc6eaa231a0766d131f2358985d269a5782c976bb0d7",
+        "sha": "aaa08e80f3792b6f1480ae7d2ba25671fd75a3e871831254e2e81348632b56a9",
+        "width": 512,
+        "height": 512,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -1.0199999809265137,
+        1.290000081062317
+      ],
+      [
+        -0.2780730128288269,
+        0.2780730128288269
+      ],
+      [
+        -0.4030637741088867,
+        0.4030637741088867
+      ]
+    ]
+  },
+  {
+    "name": "SM_StarBolt",
+    "file": "SM_StarBolt/SM_StarBolt.gltf",
+    "vertices": 2361,
+    "triangles": 2876,
+    "sourceSha": "7f98fd9dbb32230133981ae14e2887a78744a21e6604d217cd1221445485afcc",
+    "reordered": 2876,
+    "degenerate": 0,
+    "bufferSha": "9137553fb1d6a65ca22fed47b737dbbccc961546c5662287a565446a1aa7e274",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.png",
+        "source": "UnrealPrototype/SourceAssets/MagicBolts/BoltAlbedo.png",
+        "sourceSha": "a08575fa4fd7034587ec5da2ea5ebaa9a1e247c435d7979bbd292bd8954dd0a6",
+        "sha": "a08575fa4fd7034587ec5da2ea5ebaa9a1e247c435d7979bbd292bd8954dd0a6"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/MagicBolts/BoltNormal.png",
+        "sourceSha": "2ba6d446ccf3b8a41a0e98fab6a9d887504cf1927fe47f4d9501fb2411b9cb44",
+        "sha": "2ba6d446ccf3b8a41a0e98fab6a9d887504cf1927fe47f4d9501fb2411b9cb44"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/MagicBolts/BoltPacked.png",
+        "sourceSha": "9116e5d976a101eae3dafc6eaa231a0766d131f2358985d269a5782c976bb0d7",
+        "sha": "aaa08e80f3792b6f1480ae7d2ba25671fd75a3e871831254e2e81348632b56a9",
+        "width": 512,
+        "height": 512,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.5900000333786011,
+        0.8574264049530029
+      ],
+      [
+        -0.663226306438446,
+        0.7484557628631592
+      ],
+      [
+        -0.7083017826080322,
+        0.7083017826080322
+      ]
+    ]
   }
 ]

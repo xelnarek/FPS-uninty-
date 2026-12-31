@@ -105,6 +105,7 @@ const focus=r+'BlenderFocus/';
 const organic='UnrealPrototype/SourceAssets/OrganicThreats/';
 const house='UnrealPrototype/SourceAssets/DarkHouse/';
 const decor='UnrealPrototype/SourceAssets/GothicDecor/';
+const bolts='UnrealPrototype/SourceAssets/MagicBolts/';
 const cc0='UnrealPrototype/SourceAssets/CC0Materials/';
 const cc0Maps=name=>[cc0+name+'_diff_2k.jpg',cc0+name+'_nor_gl_2k.png',.04,.78,cc0+name+'_packed_2k.png'];
 const specs=[
@@ -129,6 +130,7 @@ for(const item of expansionMeshes){
  const [base,normal,packed]=expansionTextures.map(x=>expansionRoot+x.file);
  specs.push([item.name,mesh,base,normal,.38,.55,packed]);
 }
+for(const name of ['OrbBolt','LanceBolt','StarBolt'])specs.push(['SM_'+name,decode(source(bolts+name+'.bytes')),bolts+'BoltAlbedo.png',bolts+'BoltNormal.png',.72,.38,bolts+'BoltPacked.png']);
 const report=specs.map(s=>write(...s));
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report.map(({name,vertices,triangles,degenerate,bounds})=>({name,vertices,triangles,degenerate,bounds})),null,2));

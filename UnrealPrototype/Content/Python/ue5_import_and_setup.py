@@ -42,7 +42,7 @@ def main():
                 raise RuntimeError("Stale generated asset: "+final+". Use clean staging; no asset replaced.")
         elif library.does_directory_exist(dest) and library.list_assets(dest,recursive=True):
             raise RuntimeError("Partial import exists: "+dest+". Use clean staging.")
-    unreal.log("EMBER UE5 PREFLIGHT READY: 20 verified meshes; "+version)
+    unreal.log("EMBER UE5 PREFLIGHT READY: 23 verified meshes; "+version)
     runpy.run_path(str(project/"Content/Python/import_ember.py"),run_name="__main__")
     for entry,_ in records:
         path="/Game/Ember/Meshes/"+entry["name"]
@@ -53,6 +53,6 @@ def main():
         c=bounds.origin;e=bounds.box_extent
         helper["check_ue_cm_bounds"](entry,(c.x,c.y,c.z),(e.x,e.y,e.z))
         unreal.log("EMBER UE5 UNIT READY "+entry["name"]+" center/extent cm: "+str(c)+" / "+str(e))
-    unreal.log("EMBER UE5 PIPELINE READY: actual imported 20 cm-scale bounds verified; inspect signed facing and native gameplay before cook.")
+    unreal.log("EMBER UE5 PIPELINE READY: actual imported 23 cm-scale bounds verified; inspect signed facing and native gameplay before cook.")
 if __name__=="__main__":
     main()

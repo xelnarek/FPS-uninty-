@@ -2,7 +2,7 @@
 
 The existing game has a registered static-mesh pipeline, not a blanket DCC
 converter. Stable artifact format: glTF 2.0 (`.gltf + .bin + textures`). Current
-source-validated roster: 20 IDs / 58 texture bindings, including CC0 stone and Gothic
+source-validated roster: 23 IDs / 67 texture bindings, including CC0 stone and Gothic
 Knight. Preserve registered IDs, gameplay envelopes, origins, UVs and material
 slots. No USD, FBX or skeletal animation export is implemented here.
 
@@ -43,7 +43,7 @@ Omit `--blender` only if unavailable and record that roundtrip remains
 unverified. Node is required. Wrapper runs the existing exporter, full/staged
 validation, ORM fixtures and optional actual Blender glTF import in isolated
 temporary staging. Independent Python preflight checks trusted manifest,
-20 binary hashes, all texture hashes, exact glTF layout and identity pivots,
+23 binary hashes, all texture hashes, exact glTF layout and identity pivots,
 bounds, material bindings and CC0 provenance. It publishes only a successful
 new local GeneratedImport. If one exists, use --verify-only or explicitly
 move that generated directory to backup; no overwrite. No UE Content, Unity
@@ -75,7 +75,7 @@ map and sounds. After success wrapper reads real StaticMesh local bounds and
 checks expected centimetre dimensions and pivot offsets (horizontal axis
 permutation/sign tolerated, vertical checked strictly). Actual signed facing,
 collision/movement and normal orientation still require native play review.
-Inspect 20 EMBER UE5 UNIT READY markers and final EMBER UE5 PIPELINE READY.
+Inspect 23 EMBER UE5 UNIT READY markers and final EMBER UE5 PIPELINE READY.
 Old importer stays callable for existing CI, and the new native path remains
 unverified until actual Editor execution.
 
@@ -108,3 +108,5 @@ References verified against Epic's 5.9 documentation, **not enabled here**:
 
 No LFS migration, vendor dependency, extra engine feature, hardware flag or
 new shader model has been activated by this pipeline.
+
+Three imported repaired optional MagicBolts models are registered only for future native A/B visual testing. Current MagicV2 actor meshes, trail/material hooks and gameplay are unchanged; no runtime-active bolt replacement marker is required. ObserverEye keeps its independent three-model/six-map package and verification.

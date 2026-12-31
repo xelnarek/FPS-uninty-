@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-NAMES = frozenset("AbyssFloor AbyssFoundation AbyssRimInlay AbyssArches RivenColumn Knight Maw Oracle BellPriest Shatterling Orb Lance Star Joanna Kluska DarkCrossbow HangingCenser CrimsonBanner CinderGolem AshWisp".split())
+NAMES = frozenset("AbyssFloor AbyssFoundation AbyssRimInlay AbyssArches RivenColumn Knight Maw Oracle BellPriest Shatterling Orb Lance Star Joanna Kluska DarkCrossbow HangingCenser CrimsonBanner CinderGolem AshWisp OrbBolt LanceBolt StarBolt".split())
 NAMES = frozenset("SM_" + n for n in NAMES)
 ROLE_FILE = {"base": {"base.jpg", "base.png"}, "normal": {"normal.png"},
              "orm": {"orm.png"}, "ao": {"ao.png"}, "emission": {"emission.png"}}
@@ -43,7 +43,7 @@ def confined(root, name):
     return target
 
 def by_name(data):
-    require(isinstance(data, list) and len(data) == len(NAMES), "Expected all twenty unique entries")
+    require(isinstance(data, list) and len(data) == len(NAMES), "Expected all twenty-three unique entries")
     require(all(isinstance(x, dict) and isinstance(x.get("name"), str) for x in data), "Malformed manifest")
     result = {x["name"]: x for x in data}
     require(set(result) == NAMES and len(result) == len(data), "Unexpected or duplicate mesh ID")
@@ -208,6 +208,29 @@ def verify_pack(generated, trusted_manifest, source_project=None):
         require(head[:8]==b"\x89PNG\r\n\x1a\n" and head[12:16]==b"IHDR" and
                 int.from_bytes(head[16:20],"big")==1024 and int.from_bytes(head[20:24],"big")==1024 and head[24:29]==bytes([8,6,0,0,0]),
                 "Enemy expansion texture must be 1024 RGBA8")
+    magic={image["source"] for entry,_ in result for image in entry["images"] if image["source"].startswith("UnrealPrototype/SourceAssets/MagicBolts/")}
+    if magic:
+        require(source_project is not None, "Magic bolt source proof unavailable")
+        root=Path(source_project).resolve()/"SourceAssets/MagicBolts"
+        proof=read_json(confined(root,"provenance.json"))
+        require(proof["sourceCommit"]=="7cf19c76d011e1fcb28f4bc75557fac40769cdf5" and len(proof["meshes"])==len(proof["textures"])==3,"Magic bolt proof mismatch")
+        for record in proof["meshes"]+proof["textures"]:
+            raw=confined(root/"Originals",Path(record["original"]["path"]).name)
+            pinned={"OrbBolt.bytes":"4fee1e3039efe33edda94f28079bb6c298c3d14a","LanceBolt.bytes":"6d8acc566acda6de633ad1a487adbbf5d0c1e380","StarBolt.bytes":"9f0385bf71e2476db1e77aef4c75ae45a6921477",
+                    "ExpansionRelic_Albedo.png":"a7a34f2984431f031724cb962a311d7f6d626bc7","ExpansionRelic_Normal.png":"15c96d8b9645a6e4e56e6c6886d1e7dfcb28dfef","ExpansionRelic_Packed.png":"6e6309770dee6c4b66b284d2484ae5e2adc6549d"}
+            raw_bytes=raw.read_bytes()
+            git_blob=hashlib.sha1(f"blob {len(raw_bytes)}\0".encode()+raw_bytes).hexdigest()
+            require(record["original"]["git_blob"]==pinned.get(raw.name)==git_blob and sha(raw)==record["original"]["sha256"],"Magic bolt original bytes changed")
+            ready=confined(root,record["derived"]["file"])
+            require(sha(ready)==record["derived"]["sha256"],"Magic bolt derived bytes changed")
+        require(magic=={"UnrealPrototype/SourceAssets/MagicBolts/"+r["derived"]["file"] for r in proof["textures"]},"Magic bolt texture binding mismatch")
+        for r in proof["textures"]:
+            path="UnrealPrototype/SourceAssets/MagicBolts/"+r["derived"]["file"]
+            hashes={image["sourceSha"] for entry,_ in result for image in entry["images"] if image["source"]==path}
+            require(hashes=={r["derived"]["sha256"]},"Magic bolt texture source proof mismatch")
+        for r in proof["meshes"]:
+            mesh=actual[r["name"]]
+            require(mesh["sourceSha"]==r["derived"]["sha256"],"Magic bolt geometry source hash changed")
     return result
 
 def check_ue_cm_bounds(entry, center, extents):

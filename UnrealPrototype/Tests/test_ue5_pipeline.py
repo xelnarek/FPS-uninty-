@@ -36,9 +36,9 @@ class PipelineTests(unittest.TestCase):
         finally: p.write_bytes(original)
     def test_real_pack(self):
         records=self.verify()
-        self.assertEqual(len(records),20)
-        self.assertEqual(sum(len(x["images"]) for x,_ in records),58)
-        self.assertEqual(sum(x["triangles"] for x,_ in records),126250)
+        self.assertEqual(len(records),23)
+        self.assertEqual(sum(len(x["images"]) for x,_ in records),67)
+        self.assertEqual(sum(x["triangles"] for x,_ in records),133930)
     def test_duplicate_manifest_id(self):
         self.rejected_json("manifest.json",lambda x:x.__setitem__(1,x[0]),"duplicate mesh ID")
     def test_stale_manifest_image(self):
@@ -65,6 +65,12 @@ class PipelineTests(unittest.TestCase):
         self.rejected_bytes("SM_AshWisp/normal.png")
         self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_AshWisp").__setitem__("degenerateRemoved",0),"stale manifest field degenerateRemoved")
         self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_CinderGolem").__setitem__("sourceSha","bad"),"stale manifest field sourceSha")
+    def test_repaired_bolt_corrupt_geometry(self):
+        self.rejected_bytes("SM_OrbBolt/SM_OrbBolt.bin")
+    def test_repaired_bolt_corrupt_orm(self):
+        self.rejected_bytes("SM_StarBolt/orm.png")
+    def test_repaired_bolt_stale_provenance(self):
+        self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_LanceBolt").__setitem__("sourceSha","bad"),"stale manifest field sourceSha")
     def test_native_centimeters_contract(self):
         records=dict((entry["name"],entry) for entry,_ in self.verify())
         floor=records["SM_AbyssFloor"]

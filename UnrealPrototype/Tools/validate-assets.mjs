@@ -46,7 +46,7 @@ for(const [mesh,asset] of [['SM_AbyssFloor','monastery_stone_floor'],['SM_AbyssF
 }
 console.log('EMBER CC0 SOURCE PASS: six provenance-bound 2048x2048 runtime textures, 3 unchanged source geometry bindings');
 
-const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[4848,1616],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[9568,14958],SM_Maw:[8647,14352],SM_Oracle:[9229,15636],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296],SM_Lance:[2002,1096],SM_Star:[2296,1244],SM_CinderGolem:[5328,6689],SM_AshWisp:[4320,5349]};
+const expected={SM_Joanna:[38682,12894],SM_Kluska:[21792,7264],SM_DarkCrossbow:[4848,1616],SM_AbyssFloor:[129,128],SM_AbyssFoundation:[9216,3072],SM_AbyssRimInlay:[13824,4608],SM_AbyssArches:[37728,12576],SM_HangingCenser:[6923,11288],SM_CrimsonBanner:[3605,6112],SM_RivenColumn:[2824,2576],SM_Knight:[9568,14958],SM_Maw:[8647,14352],SM_Oracle:[9229,15636],SM_BellPriest:[1353,2560],SM_Shatterling:[1800,936],SM_Orb:[2212,1296],SM_Lance:[2002,1096],SM_Star:[2296,1244],SM_CinderGolem:[5328,6689],SM_AshWisp:[4320,5349],SM_OrbBolt:[2773,3476],SM_LanceBolt:[1096,1328],SM_StarBolt:[2361,2876]};
 assert.equal(report.length,Object.keys(expected).length);
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0,derivedFloorPixels=0; const seenNames=new Set();
 for(const item of report){
@@ -137,14 +137,14 @@ for(const item of report){
   }
   texcount++;
  }
- if(['SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_HangingCenser','SM_CrimsonBanner','SM_Knight','SM_BellPriest','SM_Shatterling'].includes(item.name))assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
+ if(['SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_HangingCenser','SM_CrimsonBanner','SM_OrbBolt','SM_LanceBolt','SM_StarBolt','SM_Knight','SM_BellPriest','SM_Shatterling'].includes(item.name))assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
  for(let i=0;i<indices.length;i+=3){const [a,b,c]=indices.slice(i,i+3).map(x=>x*3);
  const u=[0,1,2].map(k=>points[b+k]-points[a+k]),v=[0,1,2].map(k=>points[c+k]-points[a+k]);
  const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
  assert.ok(Math.hypot(...cross)>1e-10);
  assert.ok(cross.reduce((t,x,k)=>t+x*(normals[a+k]+normals[b+k]+normals[c+k]),0)>=-1e-7,'Face normal winding');
  }
- if(['SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_HangingCenser','SM_CrimsonBanner','SM_Knight','SM_BellPriest','SM_Shatterling','SM_Maw','SM_Oracle'].includes(item.name)){
+ if(['SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_HangingCenser','SM_CrimsonBanner','SM_OrbBolt','SM_LanceBolt','SM_StarBolt','SM_Knight','SM_BellPriest','SM_Shatterling','SM_Maw','SM_Oracle'].includes(item.name)){
    const edges=new Map();let signedVolume=0;
    const p=i=>points.slice(i*3,i*3+3),weld=i=>p(i).map(x=>Math.round(x*1e5)).join(',');
    for(let i=0;i<indices.length;i+=3){
@@ -155,6 +155,35 @@ for(const item of report){
      for(let j=0;j<3;j++){const x=weld(is[j]),y=weld(is[(j+1)%3]),key=[x,y].sort().join('|');const [n,d]=edges.get(key)??[0,0];edges.set(key,[n+1,d+(x<y?1:-1)]);}
    }
    assert.ok(signedVolume>0,'Outward normals');assert.ok([...edges.values()].every(([n,d])=>n===2&&d===0),'Closed watertight topology after seam welding');
+   if(['SM_OrbBolt','SM_LanceBolt','SM_StarBolt'].includes(item.name)){
+     const key=item.name.slice(3),dir=path.join(project,'SourceAssets/MagicBolts'),proof=JSON.parse(fs.readFileSync(path.join(dir,'provenance.json')));
+     assert.equal(proof.sourceCommit,'7cf19c76d011e1fcb28f4bc75557fac40769cdf5');
+     assert.equal(proof.meshes.length,3);assert.equal(proof.textures.length,3);
+     const record=proof.meshes.find(x=>x.name===item.name),expectedHash={
+       OrbBolt:'e6ff9c89a5ce5eb290e89029ed87e905599b853ec950158432750a192514fb70',
+       LanceBolt:'ba9c4a3713a533ef33d3d2049c74855b06eaa127e47bee62bfd59e2f986f7351',
+       StarBolt:'7f98fd9dbb32230133981ae14e2887a78744a21e6604d217cd1221445485afcc'};
+     const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+     const original=fs.readFileSync(path.join(dir,'Originals',key+'.bytes'));
+     assert.equal(hash(original),record.original.sha256);
+     const gitBlob=bytes=>crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+     assert.equal(gitBlob(original),record.original.git_blob);
+     assert.equal(hash(fs.readFileSync(path.join(dir,key+'.bytes'))),expectedHash[key]);assert.equal(item.sourceSha,expectedHash[key]);assert.equal(record.derived.sha256,expectedHash[key]);
+     assert.equal(record.derived.removedDegenerate,{OrbBolt:96,LanceBolt:36,StarBolt:128}[key]);
+     assert.equal(item.images.find(x=>x.role==='orm').width,512);
+     assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);
+     for(const tex of proof.textures){
+       const raw=fs.readFileSync(path.join(dir,'Originals',path.basename(tex.original.path)));
+       assert.equal(hash(raw),tex.original.sha256);assert.equal(gitBlob(raw),tex.original.git_blob);
+       const ready=fs.readFileSync(path.join(dir,tex.derived.file));
+       assert.equal(hash(ready),tex.derived.sha256);
+       const binding=item.images.find(i=>i.source.endsWith('/'+tex.derived.file));
+       assert.equal(binding.sourceSha,tex.derived.sha256);
+     }
+     const graph=new Map();for(const k of edges.keys()){const [a,b]=k.split('|');if(!graph.has(a))graph.set(a,new Set());if(!graph.has(b))graph.set(b,new Set());graph.get(a).add(b);graph.get(b).add(a);}
+     let components=0;const seen=new Set();for(const p of graph.keys())if(!seen.has(p)){components++;const todo=[p];seen.add(p);while(todo.length)for(const other of graph.get(todo.pop()))if(!seen.has(other)){seen.add(other);todo.push(other);}}
+     assert.equal(components,{OrbBolt:9,LanceBolt:6,StarBolt:12}[key]);assert.equal(edges.size,{OrbBolt:5214,LanceBolt:1992,StarBolt:4314}[key]);
+   }
    if(['SM_HangingCenser','SM_CrimsonBanner'].includes(item.name)){
      const key=item.name.slice(3),source=fs.readFileSync(originalSource('UnrealPrototype/SourceAssets/GothicDecor/'+key+'.bytes'));
      const expectedHash={HangingCenser:'1077e0bf290bf08ab44188c81198785d31d43c5b34e07653f2193a1aefd97f4e',CrimsonBanner:'cc87dc997a7debb2ff605f765d983cf7b703aa43f535c014e637b0f2ce1534fe'};
@@ -218,5 +247,5 @@ for(const item of report){
 }
 assert.deepEqual(report.find(r=>r.name==='SM_AbyssFloor').bounds,[[-36,36],[0,0],[-36,36]]);
 for(const name of ['SM_Orb','SM_Lance','SM_Star'])assert.deepEqual(report.find(r=>r.name===name).images.map(x=>x.role),['base','normal','ao']);
-assert.equal(texcount,58);
+assert.equal(texcount,67);
 console.log((staged?'EMBER UE STAGING PASS: ':'EMBER UE ASSET PASS: ')+report.length+' meshes, '+vcount+' vertices, '+tcount+' triangles, bounds/index/normal/texture/hash verified; '+texcount+' texture bindings, '+ormpixels+' ORM pixels / '+(exactPixels*3)+' verified source channel comparisons ('+derivedFloorPixels+' derived floor roughness; '+(exactPixels*3-derivedFloorPixels)+' raw channel matches)'+(staged?' (remaining staged textures verified against committed hashes).':'.'));

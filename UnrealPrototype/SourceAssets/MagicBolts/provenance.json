@@ -1,0 +1,163 @@
+{
+  "schema": "ember.magic-bolts.selective.v1",
+  "sourceCommit": "7cf19c76d011e1fcb28f4bc75557fac40769cdf5",
+  "sourceRepo": "https://github.com/xelnarek/FPS-uninty-",
+  "purpose": "asset-only optional visual shapes; MagicV2 is not modified or activated",
+  "meshes": [
+    {
+      "name": "SM_OrbBolt",
+      "original": {
+        "repo": "https://github.com/xelnarek/FPS-uninty-",
+        "commit": "7cf19c76d011e1fcb28f4bc75557fac40769cdf5",
+        "path": "UnrealPrototype/SourceAssets/Expansion/OrbBolt.bytes",
+        "git_blob": "4fee1e3039efe33edda94f28079bb6c298c3d14a",
+        "sha256": "105b4ca324cd8afecfdcb5c4ffe67e4f3f260495d55ed0c82d007c32bbe643fd",
+        "bytes": 110692
+      },
+      "derived": {
+        "file": "OrbBolt.bytes",
+        "sha256": "e6ff9c89a5ce5eb290e89029ed87e905599b853ec950158432750a192514fb70",
+        "vertices": 2773,
+        "triangles": 3476,
+        "removedDegenerate": 96,
+        "closedEdges": 5214,
+        "components": 9,
+        "sourceBounds": [
+          [
+            -0.6800000071525574,
+            0.6349999308586121
+          ],
+          [
+            -0.6349999904632568,
+            0.6784050464630127
+          ],
+          [
+            -0.7375020384788513,
+            0.7375020384788513
+          ]
+        ]
+      }
+    },
+    {
+      "name": "SM_LanceBolt",
+      "original": {
+        "repo": "https://github.com/xelnarek/FPS-uninty-",
+        "commit": "7cf19c76d011e1fcb28f4bc75557fac40769cdf5",
+        "path": "UnrealPrototype/SourceAssets/Expansion/LanceBolt.bytes",
+        "git_blob": "6d8acc566acda6de633ad1a487adbbf5d0c1e380",
+        "sha256": "aec54842c3c96e1e83450a52c4afc2b8fafa93d507f27687ec5081855a9642fd",
+        "bytes": 43268
+      },
+      "derived": {
+        "file": "LanceBolt.bytes",
+        "sha256": "ba9c4a3713a533ef33d3d2049c74855b06eaa127e47bee62bfd59e2f986f7351",
+        "vertices": 1096,
+        "triangles": 1328,
+        "removedDegenerate": 36,
+        "closedEdges": 1992,
+        "components": 6,
+        "sourceBounds": [
+          [
+            -1.0199999809265137,
+            1.290000081062317
+          ],
+          [
+            -0.2780730128288269,
+            0.2780730128288269
+          ],
+          [
+            -0.4030637741088867,
+            0.4030637741088867
+          ]
+        ]
+      }
+    },
+    {
+      "name": "SM_StarBolt",
+      "original": {
+        "repo": "https://github.com/xelnarek/FPS-uninty-",
+        "commit": "7cf19c76d011e1fcb28f4bc75557fac40769cdf5",
+        "path": "UnrealPrototype/SourceAssets/Expansion/StarBolt.bytes",
+        "git_blob": "9f0385bf71e2476db1e77aef4c75ae45a6921477",
+        "sha256": "8b57a884b5cc6643c5ea6248b04dd21bd2ac34ea27a539f01f8ba88dd993fdaa",
+        "bytes": 93652
+      },
+      "derived": {
+        "file": "StarBolt.bytes",
+        "sha256": "7f98fd9dbb32230133981ae14e2887a78744a21e6604d217cd1221445485afcc",
+        "vertices": 2361,
+        "triangles": 2876,
+        "removedDegenerate": 128,
+        "closedEdges": 4314,
+        "components": 12,
+        "sourceBounds": [
+          [
+            -0.5900000333786011,
+            0.8574264049530029
+          ],
+          [
+            -0.663226306438446,
+            0.7484557628631592
+          ],
+          [
+            -0.7083017826080322,
+            0.7083017826080322
+          ]
+        ]
+      }
+    }
+  ],
+  "textures": [
+    {
+      "original": {
+        "repo": "https://github.com/xelnarek/FPS-uninty-",
+        "commit": "7cf19c76d011e1fcb28f4bc75557fac40769cdf5",
+        "path": "UnrealPrototype/SourceAssets/Expansion/ExpansionRelic_Albedo.png",
+        "git_blob": "a7a34f2984431f031724cb962a311d7f6d626bc7",
+        "sha256": "85880d9b58a48da36974ad9cca09ffc249c32931acddc43d01ffdf8dbbf22b4e",
+        "bytes": 1110205
+      },
+      "derived": {
+        "file": "BoltAlbedo.png",
+        "sha256": "a08575fa4fd7034587ec5da2ea5ebaa9a1e247c435d7979bbd292bd8954dd0a6",
+        "width": 512,
+        "height": 512,
+        "method": "2x2 linear-light box then sRGB"
+      }
+    },
+    {
+      "original": {
+        "repo": "https://github.com/xelnarek/FPS-uninty-",
+        "commit": "7cf19c76d011e1fcb28f4bc75557fac40769cdf5",
+        "path": "UnrealPrototype/SourceAssets/Expansion/ExpansionRelic_Normal.png",
+        "git_blob": "15c96d8b9645a6e4e56e6c6886d1e7dfcb28dfef",
+        "sha256": "ccfbc163bd18c2667f0ca092c805c6760449105daadf277dded7da3bbdf37539",
+        "bytes": 2214346
+      },
+      "derived": {
+        "file": "BoltNormal.png",
+        "sha256": "2ba6d446ccf3b8a41a0e98fab6a9d887504cf1927fe47f4d9501fb2411b9cb44",
+        "width": 512,
+        "height": 512,
+        "method": "2x2 linear vector mean then renormalize; no green flip"
+      }
+    },
+    {
+      "original": {
+        "repo": "https://github.com/xelnarek/FPS-uninty-",
+        "commit": "7cf19c76d011e1fcb28f4bc75557fac40769cdf5",
+        "path": "UnrealPrototype/SourceAssets/Expansion/ExpansionRelic_Packed.png",
+        "git_blob": "6e6309770dee6c4b66b284d2484ae5e2adc6549d",
+        "sha256": "9aa6676b683811154a4eaf46676984bdfe13a2a6dba6747309f3d22566cb0971",
+        "bytes": 2069090
+      },
+      "derived": {
+        "file": "BoltPacked.png",
+        "sha256": "9116e5d976a101eae3dafc6eaa231a0766d131f2358985d269a5782c976bb0d7",
+        "width": 512,
+        "height": 512,
+        "method": "2x2 linear channel mean; preserve Unity packed metal/AO/smooth channels"
+      }
+    }
+  ]
+}

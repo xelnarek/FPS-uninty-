@@ -92,3 +92,5 @@ Resolution hotfix: run Smoke with -VideoSmoke -ResX 1280 -ResY 720 (dedicated te
 ### Separate Observer Eye visual import
 
 The shared export/preflight remains **18 meshes / 52 texture bindings** (including Gothic decor). The Observer Eye imports independently from three original glTF meshes with six texture bindings. Do not inflate the main manifest count. The import must emit EMBER OBSERVER IMPORT READY; real game smoke and packaged verification must emit EMBER OBSERVER READY and EMBER OBSERVER GAZE ACTIVE as well as EMBER GOTHIC DECOR READY censers=4 banners=5. See ObserverEyePass.md for visual coverage. None of these markers is asserted from portable tests alone.
+
+Optional repaired MagicBolts adds three registered source-only visual models (main 23 / 67 bindings, ObserverEye 3 / 6 remains independent). Native import must verify real assets/materials; no active Bolt replacement is asserted. Existing MagicV2 runtime stays unchanged until native A/B and frame-time verification.
