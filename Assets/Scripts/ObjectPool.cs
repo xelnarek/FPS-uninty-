@@ -309,6 +309,7 @@ namespace EmberArena
                 game.Audio.Play(Sfx.SprayShot,Position,.65f,.62f);dt=age-Windup;
             }
             var delta=velocity*dt;
+            bool groundHit=game.WideTerrainStops(Position,delta,out float groundFraction);if(groundHit){delta*=groundFraction;dt*=groundFraction;}
             var playerTravel=game.Player.FrameDisplacement*(frame>0?dt/frame:0);
             var playerStart=game.Player.transform.position-playerTravel;var relative=playerTravel-delta;var boltStart=Position;
             if(BodyCollisionRules.PlayerOverlap(playerStart.x,playerStart.y,playerStart.z,boltStart.x,boltStart.y,boltStart.z,CoreRadius)||
@@ -316,7 +317,7 @@ namespace EmberArena
                 game.EnemyContact(Position);Hide();return;
             }
             root.position+=delta;
-            if(age>6||Position.y<0||Position.sqrMagnitude>27*27)Hide();
+            if(groundHit||age>6||Position.y<game.ArenaGround(Position.x,Position.z)||Position.sqrMagnitude>(game.ActiveArenaRadius+3)*(game.ActiveArenaRadius+3))Hide();
         }
     }
 
@@ -471,7 +472,7 @@ namespace EmberArena
         readonly List<GemPickup> gems=new List<GemPickup>(160);
         readonly List<SparkFX> sparks=new List<SparkFX>(192);
         readonly List<EnemyBase> enemies=new List<EnemyBase>(224);
-        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7,8,5,4,1,1,4,5,CovenantEnemyRules.StitcherCapacity,CovenantEnemyRules.FissionCapacity}; // normal-wave cap is 22; avoid prewarming unreachable skull populations
+        readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7,8,5,4,1,1,4,5,CovenantEnemyRules.StitcherCapacity,CovenantEnemyRules.FissionCapacity}; // fixed per-type prewarm; larger survival hordes are mixed, never allocate new actors during a run
                 int lightSerial;
         readonly struct SummonRequest { public readonly EnemyKind Kind;public readonly Vector3 Position;public readonly float Until;public SummonRequest(EnemyKind kind,Vector3 p,float until){Kind=kind;Position=p;Until=until;} }
         readonly Queue<SummonRequest> summons=new Queue<SummonRequest>(8);float lastRelease=-999;
@@ -550,7 +551,7 @@ namespace EmberArena
         }
         GameObject New(string name){var o=new GameObject(name);o.transform.SetParent(transform,false);return o;}
         public bool CanSpawnEnemy(EnemyKind kind)=>(uint)kind<freeEnemies.Length&&freeEnemies[(int)kind].Count>0;
-        public bool SpawnEnemy(EnemyKind kind,Vector3 p,EliteAffix mutation=EliteAffix.None){if(!CanSpawnEnemy(kind))return false;var stack=freeEnemies[(int)kind];var e=stack.Pop();e.PoolIndex=enemies.Count;mutation=EliteRules.Valid(kind,mutation);if(mutation!=EliteAffix.None&&ActiveElites>=EliteRules.Cap(game.GameTime))mutation=EliteAffix.None;enemies.Add(e);e.Spawn(p,mutation);lastRelease=game.GameTime;return true;}
+        public bool SpawnEnemy(EnemyKind kind,Vector3 p,EliteAffix mutation=EliteAffix.None){if(!CanSpawnEnemy(kind))return false;if(game.WideCampaignArena){float x=p.x,z=p.z;game.ClampArena(ref x,ref z);p.x=x;p.z=z;}var stack=freeEnemies[(int)kind];var e=stack.Pop();e.PoolIndex=enemies.Count;mutation=EliteRules.Valid(kind,mutation);if(mutation!=EliteAffix.None&&ActiveElites>=EliteRules.Cap(game.GameTime))mutation=EliteAffix.None;enemies.Add(e);e.Spawn(p,mutation);lastRelease=game.GameTime;return true;}
         internal EnemyBase FindStitchTarget(EnemyBase source){
             EnemyBase best=null;float bestDistance=CovenantEnemyRules.HealRange*CovenantEnemyRules.HealRange;
             var p=source.transform.position;
@@ -561,7 +562,7 @@ namespace EmberArena
             }
             return best;
         }
-        public bool TrySummon(EnemyKind kind,Vector3 position){if(enemies.Count+summons.Count>=WaveBudget.Cap(game.GameTime)||summons.Count>=6)return false;
+        public bool TrySummon(EnemyKind kind,Vector3 position){if(enemies.Count+summons.Count>=game.NormalHordeLimit||summons.Count>=6)return false;
             var gap=position-game.Player.transform.position;gap.y=0;if(gap.sqrMagnitude<16f)return false;summons.Enqueue(new SummonRequest(kind,position,game.GameTime+3f));return true;
         }
         public void ReturnEnemy(EnemyBase e){foreach(var bolt in bolts)bolt.Cancel(e);int i=e.PoolIndex;if(i<0)return;int last=enemies.Count-1;var tail=enemies[last];enemies[i]=tail;tail.PoolIndex=i;enemies.RemoveAt(last);freeEnemies[(int)e.Kind].Push(e);e.Despawn();}
@@ -606,9 +607,9 @@ namespace EmberArena
             if(!weak)return false;fission.Hit(999,weak,weak.transform.position);
             if(fission.Active||PendingSummons!=0||game.Score.Kills!=kills+2)return false;
             ResetAll();if(!SpawnEnemy(EnemyKind.RiftFission,center))return false;
-            fission=(RiftFission)enemies[0];for(int i=1;i<WaveBudget.Cap(game.GameTime);i++)if(!SpawnEnemy(EnemyKind.SkullI,center+Vector3.right*i*.45f))return false;
+            fission=(RiftFission)enemies[0];for(int i=1;i<game.NormalHordeLimit;i++)if(!SpawnEnemy(i%2==0?EnemyKind.SkullI:EnemyKind.SkullII,center+Vector3.right*i*.45f))return false;
             for(int i=0;i<32&&!fission.Armed;i++)fission.Tick(.05f);fission.Hit(999,null,fission.transform.position);
-            bool bounded=PendingSummons==1&&ActiveEnemies+PendingSummons==WaveBudget.Cap(game.GameTime)&&game.Score.Kills==kills+3;
+            bool bounded=PendingSummons==1&&ActiveEnemies+PendingSummons==game.NormalHordeLimit&&game.Score.Kills==kills+3;
             ResetAll();return bounded&&CanSpawnEnemy(EnemyKind.AbyssStitcher)&&CanSpawnEnemy(EnemyKind.RiftFission);
         }
         public void NeutralizeHostileBolts(){foreach(var bolt in bolts)bolt.Hide();}
@@ -856,7 +857,7 @@ namespace EmberArena
         public void Tick(float dt)
         {
             AnimateImpacts(dt);
-            if(summons.Count>0&&CanReleaseNormal(game.GameTime)&&enemies.Count<WaveBudget.Cap(game.GameTime)){
+            if(summons.Count>0&&CanReleaseNormal(game.GameTime)&&enemies.Count<game.NormalHordeLimit){
                 var request=summons.Dequeue();var gap=request.Position-game.Player.transform.position;gap.y=0;
                 if(request.Until>=game.GameTime&&gap.sqrMagnitude>=16f)SpawnEnemy(request.Kind,request.Position);
             }

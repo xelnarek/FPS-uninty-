@@ -82,7 +82,7 @@ namespace EmberArena
         }
         public static string WeaponUse(FocusMode mode)=>mode==FocusMode.Lance?"Precyzyjnie w silny cel.":mode==FocusMode.Scythe?"Szeroki wachlarz na grupę.":mode==FocusMode.EmberStar?"Wielokierunkowy ogień w tłum.":mode==FocusMode.StormOrb?"Wybuch obszarowy na skupiska.":"Ruch, szybki ogień i salwy z bliska.";
         public static string HeroTactic(int hero)=>hero==0?"Pierwsza próba: wypróbuj salwę i zachowaj ULT na spadek psychiki.":hero==1?"Krąż po arenie; wykorzystuj częste uniki.":hero==2?"Zbijaj grupy i aktywuj ULT, gdy wrogowie są blisko.":hero==3?"Celuj w słabe punkty, korzystaj z osłony.":hero==4?"Buduj serię; zachowaj ULT na utratę życia.":hero==5?"Utrzymuj serię, korzystaj z osłony i fali dusz.":"Zbieraj klejnoty i rozwijaj broń szybciej.";
-        public static int SettingCount(int page)=>page==0?6:page==1?7:page==2?4:page==4?5:0;
+        public static int SettingCount(int page)=>page==0?7:page==1?7:page==2?4:page==4?5:0;
         public static Cell SettingRow(int row,bool tall)=>tall?R(0,133-row*52,466,44):R(109,120-row*45,510,40);
         public static Cell SettingTab(int page,bool tall)=>tall?R(-120+(page%2)*240,312-(page/2)*45,226,39):R(-287,118-page*53,174,44);
         public static Cell HeroRow(int hero,bool tall)=>tall?R(-121+hero%2*242,329-hero/2*48,230,42):R(-274,126-hero*47,200,42);

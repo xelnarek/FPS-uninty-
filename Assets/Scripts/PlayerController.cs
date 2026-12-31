@@ -93,13 +93,13 @@ namespace EmberArena
         // Always enforce the mathematical edge, even if the player hides the glowing ring.
         public bool EnsureArenaPosition(){
             var p=transform.position;float x=p.x,y=p.y,z=p.z;
-            if(!MobileAssistRules.Recover(ref x,ref y,ref z))return false;
+            if(!Game.RecoverArena(ref x,ref y,ref z))return false;
             Body.enabled=false;transform.position=new Vector3(x,y,z);Body.enabled=true;Velocity=Vector3.zero;FrameDisplacement=Vector3.zero;Physics.SyncTransforms();return true;
         }
         public void ResolveBodyPush(Vector3 push){
             if(!Game.Playing||!Body.enabled)return;
             push.y=0;var before=transform.position;var after=before+Vector3.ClampMagnitude(push,.65f);
-            if(SafeArena){float x=after.x,z=after.z;MobileAssistRules.Clamp(ref x,ref z);after.x=x;after.z=z;}
+            if(SafeArena){float x=after.x,z=after.z;Game.ClampArena(ref x,ref z);after.x=x;after.z=z;}
             Body.Move(after-before);FrameDisplacement+=transform.position-before;
         }
         public void QueueJump(){if(fixedInputActive){if(Game.Playing)fixedInput.Push(SimulationAction.Jump);}else jumpBuffer=MotionRules.JumpBuffer;}
@@ -243,7 +243,7 @@ namespace EmberArena
             var previous=transform.position;
             if(SafeArena){
                 Vector3 goal=previous+step;float x=goal.x,z=goal.z;
-                if(MobileAssistRules.Clamp(ref x,ref z)){
+                if(Game.ClampArena(ref x,ref z)){
                     if(dashStep>0&&!struckEdge){
                         struckEdge=true;
                         Game.Pool.Impact(previous+Vector3.up*.62f,Game.Assets.ProjectileCyan,.85f);
@@ -259,7 +259,7 @@ namespace EmberArena
                 Game.EnemyContact(bodyContact.transform.position,bodyContact.CollisionDamage);
                 if(!Game.Playing)return;
                 float into=Vector3.Dot(v,bodyNormal);if(into<0)v-=bodyNormal*into;
-                if(SafeArena){float x=previous.x+step.x,z=previous.z+step.z;MobileAssistRules.Clamp(ref x,ref z);step.x=x-previous.x;step.z=z-previous.z;}
+                if(SafeArena){float x=previous.x+step.x,z=previous.z+step.z;Game.ClampArena(ref x,ref z);step.x=x-previous.x;step.z=z-previous.z;}
             }
             var hit=Body.Move(step);
             bool recovered=EnsureArenaPosition();if(recovered)v=Vector3.zero;

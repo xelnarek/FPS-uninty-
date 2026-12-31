@@ -21,6 +21,46 @@ namespace EmberArena
         }
     }
 
+    // C36 is a deliberately bounded expansion for campaign only. The older C42
+    // asset remains isolated until its obstacle navigation is implemented.
+    public static class CampaignWideRules
+    {
+        public const float Radius=36f, SafeRadius=34.9f;
+        public static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
+        public static bool AtFloor(float x,float z)=>Finite(x)&&Finite(z)&&(double)x*x+(double)z*z<=Radius*Radius;
+        public static bool Clamp(ref float x,ref float z){
+            if(!Finite(x)||!Finite(z)){x=z=0;return true;}
+            double d=(double)x*x+(double)z*z;
+            if(d<=SafeRadius*SafeRadius)return false;
+            double m=SafeRadius/Math.Sqrt(d);x=(float)(x*m);z=(float)(z*m);return true;
+        }
+        public static bool Recover(ref float x,ref float y,ref float z){
+            if(!Finite(x)||!Finite(z)||!Finite(y)||y<-.7f){x=z=0;y=.12f;return true;}
+            return Clamp(ref x,ref z);
+        }
+        // Three different outer shelves with smooth low relief, central objectives
+        // stay on the original flat floor. Rim is flat, no vertical trap or wall.
+        public static float Height(float x,float z,int scene){
+            if(!Finite(x)||!Finite(z))return 0;
+            double d=Math.Sqrt((double)x*x+(double)z*z);
+            if(d<=24||d>=35)return 0;
+            double envelope=Math.Sin((d-24)*Math.PI/11);
+            double a=Math.Atan2(z,x);
+            double variation=.55+.45*Math.Cos(a*(scene==0?4:scene==2?3:6)+scene*1.1+(d-24)*.22);
+            return (float)(.24*envelope*envelope*variation);
+        }
+        public static bool TrySpawn(int start,float px,float pz,Func<float,float,bool> clear,out float x,out float z){
+            x=z=0;if(!Finite(px)||!Finite(pz))return false;
+            int first=((start%48)+48)%48;
+            for(int i=0;i<48;i++){
+                double a=(first+i*17)%48*Math.PI/24;float radius=px*px+pz*pz<16*16?24f:31f;float sx=radius*(float)Math.Cos(a),sz=radius*(float)Math.Sin(a);
+                double dx=(double)sx-px,dz=(double)sz-pz;
+                if(dx*dx+dz*dz>=144&&(clear==null||clear(sx,sz))){x=sx;z=sz;return true;}
+            }
+            return false;
+        }
+    }
+
     public static class CampaignCatalog
     {
         public const int ActCount=3, PerAct=3, Count=ActCount*PerAct;

@@ -87,8 +87,8 @@ namespace EmberArena
         int count,fastWindows;float total;
         public int Step{get;private set;}
         public void Reset(){Step=count=fastWindows=0;total=0;}
-        public int Height(int quality,int screenHeight){
-            int target=VisualDepthRules.MobileTarget(quality);
+        public int Height(int quality,int screenHeight,bool premium=false){
+            int target=premium&&quality>=2?1440:VisualDepthRules.MobileTarget(quality);
             float factor=Step==0?1:Step==1?.85f:Step==2?.70f:.58f;
             int value=(int)Math.Round(target*factor/2)*2;
             return Math.Max(2,Math.Min(Math.Max(2,screenHeight/2*2),Math.Max(360,value)));
@@ -136,6 +136,7 @@ namespace EmberArena
     }
 
     public static class RenderBenchmarkRules {
+        public static int StressCount(int count)=>count==32||count==48?count:22;
         public static bool Valid(double milliseconds)=>!double.IsNaN(milliseconds)&&!double.IsInfinity(milliseconds)&&milliseconds>0&&milliseconds<=10000;
         public static double Percentile(double[] sorted,int count,double p){
             if(sorted==null||count<1||count>sorted.Length||double.IsNaN(p)||p<0||p>1)return 0;
@@ -576,6 +577,40 @@ namespace EmberArena
         public static int CapChoice(int value)=>value==144||value==165||value==240?value:HdrQualityRules.CapChoice(value);
         public static int NextCap(int current)=>current==120?144:current==144?165:current==165?240:current==240?0:HdrQualityRules.NextCap(CapChoice(current));
     }
+    // One world antialiasing method at a time: MSAA where memory permits,
+    // a post AA pass for larger targets, never both. The overlay UI stays native.
+    public static class ClarityRules
+    {
+        public const int Auto=0,Off=1,Fxaa=2,Smaa=3,Msaa=4;
+        public const int PremiumMobilePixels=3200000,DesktopAutoPixels=4200000;
+        public static int Choice(int value)=>Math.Max(Auto,Math.Min(Msaa,value));
+        public static int Next(int value)=>(Choice(value)+1)%5;
+        public static bool PremiumMobile(bool mobile,int ramMb,int quality)=>mobile&&ramMb>=4096&&quality>=2;
+        public static int DesktopAutoHeight(bool ultra)=>ultra?int.MaxValue:1440;
+        public static void Fit(int screenWidth,int screenHeight,int requestedHeight,int pixels,int maxTexture,out int width,out int height){
+            int w=Math.Max(2,screenWidth),h=Math.Max(2,screenHeight),max=Math.Max(2,maxTexture);
+            double f=Math.Min(1d,Math.Min((double)Math.Max(2,requestedHeight)/h,Math.Min((double)max/Math.Max(w,h),Math.Sqrt((double)Math.Max(4,pixels)/((double)w*h)))));
+            width=Math.Max(2,(int)(w*f/2)*2);height=Math.Max(2,(int)(h*f/2)*2);
+        }
+        public static int DesiredSamples(int choice,int quality,bool mobile,int w,int h,int memoryMb,bool postSupported){
+            long pixels=(long)Math.Max(2,w)*Math.Max(2,h);
+            choice=Choice(choice);
+            if(quality<=0||choice==Off)return 1;
+            if(choice==Fxaa||choice==Smaa){if(postSupported)return 1;choice=Msaa;}
+            if(mobile)return choice==Msaa&&memoryMb>=4096&&pixels<=1400000?2:1;
+            if(choice==Msaa&&quality>=2&&memoryMb>=6144&&pixels<=2073600)return 8;
+            return HdrQualityRules.Samples(quality,false,w,h);
+        }
+        public static int PostMode(int choice,int quality,bool mobile,int w,int h,int actualSamples,bool supported){
+            if(!supported||quality<=0||actualSamples>1||Choice(choice)==Off)return Off;
+            if(choice==Fxaa)return Fxaa;
+            long pixels=(long)Math.Max(2,w)*Math.Max(2,h);
+            // 4K/SSAA and large mobile render targets prefer the one-pass filter.
+            return quality>=2&&pixels<=(mobile?2400000:4200000)?Smaa:choice==Smaa&&pixels<=(mobile?2400000:4200000)?Smaa:Fxaa;
+        }
+        public static bool FullHdrPrecision(bool hdr,int quality,bool mobile,int w,int h,int ramMb)
+            =>hdr&&quality>=2&&(!mobile||(ramMb>=4096&&(long)Math.Max(2,w)*Math.Max(2,h)<=2400000));
+    }
     public static class VisualDepthRules
     {
         public const int MobilePixels=2400000;
@@ -598,9 +633,9 @@ namespace EmberArena
             =>Clamp(Clamp(bodyRadius,.15f,1.7f)*(1.12f+.07f*Clamp(altitude,0,6)),.25f,2.2f);
         public static float ShadowOpacity(int quality,float altitude)
             =>(quality<=0?.30f:quality==1?.40f:.25f)*Clamp(1-Clamp(altitude,0,7)/8f,.14f,1);
-        public static bool ShadowInside(float x,float z,float radius,float altitude){
+        public static bool ShadowInside(float x,float z,float radius,float altitude,float arenaRadius=ArenaRules.Radius){
             if(!Finite(x)||!Finite(z)||!Finite(radius)||!Finite(altitude)||altitude<-.1f||altitude>7||radius<.1f||radius>2.2f)return false;
-            float limit=ArenaRules.Radius-radius-.08f;return x*x+z*z<limit*limit;
+            float limit=arenaRadius-radius-.08f;return x*x+z*z<limit*limit;
         }
         public static float SmoothRadius(float before,float a,float b,float after,float t){
             if(t<=0)return a;if(t>=1)return b;
@@ -643,7 +678,94 @@ namespace EmberArena
         public static bool NormalReleaseAllowed(float time,float next,int active)=>time>=next&&active<Cap(time);
         public static bool BonusGem(int kills,int power)=>kills>0&&kills%4==0&&power<3;
     }
-    // Run identity is immutable once play starts. Normal Survival preserves the original balance.
+    // Keep the 22-enemy legacy budget for the reproducible render benchmark and authored non-Survival modes.
+    // Endless Survival has separate population and replenishment targets; no catch-up burst.
+    public static class HordePressureRules
+    {
+        public const int DesktopMax=48,MobileMax=32,QueueMax=40;
+        static float Time(float value)=>float.IsNaN(value)||float.IsInfinity(value)?0:Math.Max(0,value);
+        public static int PlannedCap(float seconds,bool mobile,int difficulty,int mode)
+        {
+            float t=Time(seconds);
+            if(mode!=RunOptions.Survival)return WaveBudget.Cap(t);
+            int cap=mobile?(t<15?6:t<45?10:t<90?14:t<150?20:t<240?24:t<420?28:MobileMax):
+                (t<15?6:t<45?12:t<90?18:t<150?26:t<240?34:t<420?42:DesktopMax);
+            if(t>=45)cap+=2*Math.Max(0,Math.Min(2,difficulty));
+            return Math.Min(mobile?MobileMax:DesktopMax,cap);
+        }
+        public static int EffectiveCap(float seconds,bool mobile,int difficulty,int mode,int penalty)
+        {
+            int cap=PlannedCap(seconds,mobile,difficulty,mode);
+            return mode==RunOptions.Survival&&mobile?Math.Max(6,cap-Math.Max(0,Math.Min(12,penalty))):cap;
+        }
+        // Keep space for a scheduled boss, not an extra body every time a normal or summoned foe releases.
+        public static int NormalCap(float seconds,int cap,int mode,bool bossActive)=>
+            Math.Max(0,Math.Max(0,cap)-(mode==RunOptions.Survival&&!bossActive&&Time(seconds)>=45?1:0));
+        public static int QueueLimit(int cap,int mode){int limit=mode==RunOptions.Survival?QueueMax:26;return Math.Min(limit,Math.Max(0,Math.Min(limit,cap))+6);}
+        public static float ReleaseInterval(float seconds,int mode)
+        {
+            float t=Time(seconds);
+            return mode==RunOptions.Survival?(t<30?.85f:t<90?.63f:t<150?.52f:.48f):WaveBudget.Interval(t);
+        }
+        public static int PressureFloor(float seconds,int normalCap)
+        {
+            float t=Time(seconds);int cap=Math.Max(0,normalCap);
+            if(t<12)return 0;
+            int floor=t<30?3:t<60?5:t<100?9:t<150?13:(int)Math.Floor(cap*(t<240?.66f:t<420?.74f:.8f));
+            return Math.Min(cap,floor);
+        }
+        public static int Request(float seconds,int normalCap,int active,int waiting,int summons)
+        {
+            if(waiting!=0)return 0;
+            float t=Time(seconds);
+            long occupied=(long)Math.Max(0,active)+Math.Max(0,summons);
+            int gap=(int)Math.Max(0,PressureFloor(t,normalCap)-occupied);
+            return Math.Min(gap,t<45?1:t<120?2:3);
+        }
+        public static float ReinforcementDelay(float seconds)
+        {
+            float t=Time(seconds);return t<30?4.8f:t<90?3.5f:t<150?2.7f:t<240?2.2f:1.75f;
+        }
+        public static int LateWaveCount(int wave,int cap,int mode)
+        {
+            int safe=Math.Max(0,Math.Min(10000,wave));
+            return mode==RunOptions.Survival?Math.Min(Math.Max(0,cap),Math.Min(24,7+2*safe)):Math.Min(17,7+safe);
+        }
+        public static float LateWaveDelay(int wave,int mode)
+        {
+            int safe=Math.Max(0,wave);
+            return mode==RunOptions.Survival?Math.Max(6.5f,10.5f-safe*.32f):Math.Max(7.5f,12-safe*.27f);
+        }
+    }
+    // Mobile Survival only. Observe completed rendered frames, never fixed substeps.
+    // Two slow 2s windows to shed four slots; five healthy windows to regain them.
+    // Existing actors stay alive; a lower cap merely pauses new normal spawns.
+    public sealed class HordeFrameBudget
+    {
+        int tier,badWindows,goodWindows,target;
+        float windowTime;int frames;
+        public int PenaltySlots=>tier*4;
+        void ClearWindow(){windowTime=0;frames=0;}
+        void ClearTrend(){ClearWindow();badWindows=goodWindows=0;}
+        public void Reset(){tier=target=0;ClearTrend();}
+        public void Sample(float frameSeconds,int targetFps)
+        {
+            if(!(frameSeconds>0)||float.IsInfinity(frameSeconds)||frameSeconds>.25f){ClearTrend();return;}
+            int fps=Math.Max(30,Math.Min(120,targetFps>0?targetFps:60));
+            if(fps!=target){target=fps;ClearTrend();}
+            windowTime+=frameSeconds;frames++;
+            if(windowTime<2f)return;
+            float average=windowTime/frames,budget=1f/fps;ClearWindow();
+            if(average>budget*1.35f){
+                goodWindows=0;
+                if(++badWindows>=2){tier=Math.Min(3,tier+1);badWindows=0;}
+            }else if(average<=budget*1.12f){
+                badWindows=0;
+                if(++goodWindows>=5){tier=Math.Max(0,tier-1);goodWindows=0;}
+            }else badWindows=goodWindows=0;
+        }
+    }
+    // Run identity is immutable once play starts; non-Survival modes retain authored pressure.
     public static class RunOptions
     {
         public const int Survival=0,Rush=1,Daily=2,Expedition=3,Campaign=4,ModeCount=5;public static int ClampMode(int value)=>Math.Max(0,Math.Min(ModeCount-1,value));

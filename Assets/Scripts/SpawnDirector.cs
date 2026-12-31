@@ -28,15 +28,20 @@ namespace EmberArena
             new SpawnEvent(94,EnemyKind.RiftFission,220),new SpawnEvent(97,EnemyKind.SkullII,310,5),new SpawnEvent(103,EnemyKind.SkullI,60,7),
             new SpawnEvent(105,EnemyKind.OracleBoss,70),new SpawnEvent(113,EnemyKind.Spider,210,2),new SpawnEvent(119,EnemyKind.Squid,15),
             new SpawnEvent(125,EnemyKind.Centipede,340,1),new SpawnEvent(132,EnemyKind.SkullII,120,7)};
-        readonly Queue<Pending> waiting=new Queue<Pending>(28);
+        readonly Queue<Pending> waiting=new Queue<Pending>(HordePressureRules.QueueMax);
+        readonly HordeFrameBudget frameBudget=new HordeFrameBudget();
+        WaveTheme pressureTheme;int pressureSlot;
+        public int Cap(float time)=>HordePressureRules.EffectiveCap(time,Application.isMobilePlatform,game.RunDifficulty,game.RunMode,frameBudget.PenaltySlots);
+        public int NormalCap(float time)=>HordePressureRules.NormalCap(time,Cap(time),game.RunMode,game.Pool&&game.Pool.ActiveBoss!=null);
         int at,wave,rushDefeated,expeditionAct;float expeditionNext;bool campaignBossPending;float next,nextRelease,nextReinforcement,rushNext;bool pendingVeil,tideDue,tideSeen;readonly BossDebutQueue oracle=new BossDebutQueue();
         public bool PendingOracle=>oracle.Pending;
         public int PendingCount=>waiting.Count;
         public int WaveNumber=>game.Expedition.Enabled?game.Expedition.Act:game.RunMode==RunOptions.Rush?1+game.Rewards.Bosses:Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
         public SpawnDirector(GameLoopManager owner){game=owner;Reset();}
-        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);elites=new EliteDeck(runSeed^0x454c4954);at=wave=rushDefeated=expeditionAct=0;expeditionNext=0;campaignBossPending=false;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=tideSeen=tideDue=false;waiting.Clear();oracle.Reset();}
+        public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);elites=new EliteDeck(runSeed^0x454c4954);at=wave=rushDefeated=expeditionAct=0;expeditionNext=0;campaignBossPending=false;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=tideSeen=tideDue=false;waiting.Clear();oracle.Reset();frameBudget.Reset();pressureTheme=WaveTheme.Hunt;pressureSlot=0;}
         public void Tick(float time)
         {
+            if(game.RunMode==RunOptions.Survival&&Application.isMobilePlatform&&!game.SmokeMode&&time>=15)frameBudget.Sample(Time.unscaledDeltaTime,Application.targetFrameRate);
             if(game.Campaign!=null){TickCampaign(time);return;}
             if(game.Expedition.Enabled){TickExpedition(time);return;}
             if(game.RunMode==RunOptions.Rush){
@@ -63,17 +68,30 @@ namespace EmberArena
                 SpawnBoss(EnemyKind.TideLord,175);
                 if(game.Pool.ActiveBoss){tideSeen=true;tideDue=false;}
             }
-            // Reinforce only a cleared arena between authored beats. Preserve
-            // the common spawn distance, queue and release budget.
-            if(time>12&&time>=nextReinforcement&&waiting.Count==0&&game.Pool.ActiveEnemies<2&&
+            // Survival refills a growing pressure floor between authored beats, but only
+            // from a nearly empty queue and with a bounded burst of requests (not spawns).
+            // Daily retains the exact legacy authored schedule and seed.
+            bool survival=game.RunMode==RunOptions.Survival;
+            if(survival&&time>=nextReinforcement&&
+                (at<Events.Length?Events[at].Time-time>2.5f:time<next)){
+                int count=HordePressureRules.Request(time,NormalCap(time),game.Pool.ActiveEnemies,waiting.Count,game.Pool.PendingSummons);
+                if(count>0){
+                    nextReinforcement=time+HordePressureRules.ReinforcementDelay(time);
+                    float angle=(time*83)%360+deck.Jitter(130);
+                    for(int i=0;i<count;i++){
+                        var kind=wave>0?deck.PickForWave(time,pressureTheme,pressureSlot++):deck.Pick(time);
+                        Enqueue(kind,angle+i*137.5f,1,time);
+                    }
+                }
+            }else if(!survival&&time>12&&time>=nextReinforcement&&waiting.Count==0&&game.Pool.ActiveEnemies<2&&
                 at<Events.Length&&Events[at].Time-time>3f){
                 nextReinforcement=time+6;
                 Enqueue(deck.Pick(time),(time*83)%360+deck.Jitter(130),1,time);
             }
             if(at==Events.Length&&time>=next){
-                wave++;next=time+Mathf.Max(7.5f,12-wave*.27f);float angle=(wave*137.5f)%360;
-                int count=Mathf.Min(17,7+wave);
-                var theme=deck.NextWaveTheme();
+                wave++;next=time+HordePressureRules.LateWaveDelay(wave,game.RunMode);float angle=(wave*137.5f)%360;
+                int count=HordePressureRules.LateWaveCount(wave,Cap(time),game.RunMode);
+                var theme=deck.NextWaveTheme();pressureTheme=theme;pressureSlot=1;
                 for(int i=0;i<count;i++)Enqueue(deck.PickForWave(time,theme,i),angle+i*137.5f+deck.Jitter(45),1,time);
                 if(wave%5==0&&!game.Pool.ActiveBoss)SpawnBoss(wave%15==0?EnemyKind.TideLord:wave%10==0?EnemyKind.VeilBoss:EnemyKind.OracleBoss,angle+200);
             }
@@ -110,25 +128,33 @@ namespace EmberArena
             Release(time);
         }
         void Release(float time){
-            if(waiting.Count>0&&game.Pool.CanReleaseNormal(time)&&WaveBudget.NormalReleaseAllowed(time,nextRelease,game.Pool.ActiveEnemies)){
-                var e=waiting.Dequeue();nextRelease=time+WaveBudget.Interval(time);
-                var position=Position(e.Kind,e.Angle);
+            if(waiting.Count>0&&game.Pool.CanReleaseNormal(time)&&time>=nextRelease&&game.Pool.ActiveEnemies+(game.RunMode==RunOptions.Survival?game.Pool.PendingSummons:0)<NormalCap(time)){
+                var e=waiting.Dequeue();nextRelease=time+HordePressureRules.ReleaseInterval(time,game.RunMode);
+                if(!TryPosition(e.Kind,e.Angle,out var position)){if(game.WideCampaignArena)waiting.Enqueue(e);return;}
                 if(game.Pool.CanSpawnEnemy(e.Kind)&&game.Pool.SpawnEnemy(e.Kind,position,elites.Pick(e.Kind,time,game.Pool.ActiveElites,game.RunDifficulty))&&e.Kind==EnemyKind.TideWarden)game.Prologue.PlayCue(1);
             }
         }
         void Enqueue(EnemyKind kind,float angle,int count,float time){
-            int limit=WaveBudget.QueueLimit(time);
+            int limit=HordePressureRules.QueueLimit(Cap(time),game.RunMode);
             for(int i=0;i<count&&waiting.Count<limit;i++){
                 float spread=(i-(count-1)*.5f)*14f+deck.Jitter(3.5f);
                 waiting.Enqueue(new Pending(kind,angle+spread));
             }
         }
-        void SpawnBoss(EnemyKind kind,float angle){if(!game.Pool.ActiveBoss&&game.Pool.SpawnEnemy(kind,Position(kind,angle)))game.Prologue.PlayCue(0);}
-        Vector3 Position(EnemyKind kind,float angle)
+        void SpawnBoss(EnemyKind kind,float angle){if(!game.Pool.ActiveBoss&&TryPosition(kind,angle,out var p)&&game.Pool.SpawnEnemy(kind,p))game.Prologue.PlayCue(0);}
+        bool TryPosition(EnemyKind kind,float angle,out Vector3 position)
         {
             float radius=kind==EnemyKind.Squid?21.5f:kind==EnemyKind.VeilBoss||kind==EnemyKind.OracleBoss?17f:kind==EnemyKind.Centipede?19f:kind==EnemyKind.Wraith||kind==EnemyKind.BellPriest?19.5f:22.3f;
             float y=kind==EnemyKind.Shatterling?.85f:kind==EnemyKind.AbyssKnight?1.25f:kind==EnemyKind.Spider?.55f:kind==EnemyKind.Maw?.8f:kind==EnemyKind.RiftMoth?2.9f:kind==EnemyKind.BellPriest?1.8f:kind==EnemyKind.Wraith?2.9f:kind==EnemyKind.Squid?2.3f:kind==EnemyKind.Centipede?-.4f:1.55f;
-            Vector3 p=Vector3.zero;for(int attempt=0;attempt<6;attempt++){float a=(angle+deck.Jitter(3)+attempt*65)*Mathf.Deg2Rad;p=new Vector3(Mathf.Cos(a)*radius,y,Mathf.Sin(a)*radius);Vector3 diff=p-game.Player.transform.position;diff.y=0;if(diff.sqrMagnitude>=144)break;}return p;
+            if(game.WideCampaignArena){
+                var player=game.Player.transform.position;
+                if(CampaignWideRules.TrySpawn(Mathf.RoundToInt(angle/7.5f),player.x,player.z,(x,z)=>{
+                    for(int i=0;i<game.Pool.ActiveEnemies;i++){var enemy=game.Pool.EnemyForTacticalMap(i);if(enemy){var ep=enemy.transform.position;float dx=ep.x-x,dz=ep.z-z;if(dx*dx+dz*dz<4)return false;}}return true;},out float sx,out float sz)){
+                    position=new Vector3(sx,y,sz);return true;
+                }
+                position=Vector3.zero;return false;
+            }
+            Vector3 p=Vector3.zero;for(int attempt=0;attempt<6;attempt++){float a=(angle+deck.Jitter(3)+attempt*65)*Mathf.Deg2Rad;p=new Vector3(Mathf.Cos(a)*radius,y,Mathf.Sin(a)*radius);Vector3 diff=p-game.Player.transform.position;diff.y=0;if(diff.sqrMagnitude>=144)break;}position=p;return true;
         }
     }
 }

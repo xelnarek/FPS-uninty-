@@ -124,11 +124,11 @@ namespace EmberArena
         void UpdateContact(){
             if(!contact)return;
             var p=transform.position;float radius=VisualDepthRules.ShadowRadius(HitRadius,p.y);
-            bool visible=Armed&&!WindingUp&&VisualDepthRules.ShadowInside(p.x,p.z,radius,p.y);
+            float ground=Game.ArenaGround(p.x,p.z);bool visible=Armed&&!WindingUp&&VisualDepthRules.ShadowInside(p.x,p.z,radius,p.y-ground,Game.ActiveArenaRadius);
             contact.enabled=visible;if(!visible)return;
-            contact.transform.SetPositionAndRotation(new Vector3(p.x,.047f,p.z),Quaternion.identity);
+            contact.transform.SetPositionAndRotation(new Vector3(p.x,ground+.047f,p.z),Quaternion.identity);
             contact.transform.localScale=new Vector3(radius,1,radius);
-            float opacity=VisualDepthRules.ShadowOpacity(Game.Renderer.Quality,p.y);
+            float opacity=VisualDepthRules.ShadowOpacity(Game.Renderer.Quality,p.y-ground);
             if(Mathf.Abs(opacity-contactOpacity)>.01f){contactOpacity=opacity;contactBlock.SetFloat(ContactOpacityId,opacity);contact.SetPropertyBlock(contactBlock);}
         }
         public bool VerifySmokeContact(){
@@ -151,8 +151,8 @@ namespace EmberArena
         }
         public virtual Vector3 NudgeBody(Vector3 correction){
             correction.y=0;var before=transform.position;var after=before+correction;
-            if(ArenaRules.AtFloor(before.x,before.z)){
-                var flat=Vector2.ClampMagnitude(new Vector2(after.x,after.z),ArenaRules.Radius-.12f);
+            if(Game.AtArenaFloor(before.x,before.z)){
+                var flat=Vector2.ClampMagnitude(new Vector2(after.x,after.z),Game.ActiveArenaRadius-.12f);
                 after.x=flat.x;after.z=flat.y;
             }
             transform.position=after;return after-before;
@@ -169,7 +169,7 @@ namespace EmberArena
             Travel=Vector3.zero;brand=chill=stagger=bellMark=0;Active=true;Enraged=false;gameObject.SetActive(true);Age=0;deflectAt=0;Telegraph=EliteRules.Warning(Mutation);Flash=0;Health=HP*EliteRules.Health(Mutation);
             if(eliteMark){eliteMark.SetActive(Mutation!=EliteAffix.None);if(Mutation!=EliteAffix.None){Material ink=Mutation==EliteAffix.Carapace?Assets.ProjectileAmber:Mutation==EliteAffix.Frenzy?Assets.ProjectileCyan:Assets.ProjectileEmber;eliteRing.sharedMaterial=eliteGlyph.sharedMaterial=ink;eliteGlyphMesh.sharedMesh=Mutation==EliteAffix.Carapace?Assets.EliteArmorGlyph:Mutation==EliteAffix.Frenzy?Assets.EliteFrenzyGlyph:Assets.EliteBloodGlyph;eliteMark.transform.localRotation=Quaternion.identity;}}
             if(Loop){Loop.clip=Game.Audio.Clip(Voice);Loop.volume=.25f*Game.Audio.SfxVolume;Loop.Play();}
-            damageOwner=unchecked(++nextDamageOwner);OnSpawn();Face(new Vector3(Game.Player.transform.position.x,p.y,Game.Player.transform.position.z),1);warning.SetActive(true);warning.transform.position=new Vector3(p.x,.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
+            damageOwner=unchecked(++nextDamageOwner);OnSpawn();Face(new Vector3(Game.Player.transform.position.x,p.y,Game.Player.transform.position.z),1);warning.SetActive(true);warning.transform.position=new Vector3(p.x,Game.ArenaGround(p.x,p.z)+.032f,p.z);warning.transform.rotation=Quaternion.identity;Game.Audio.PlaySpawn(p,BossTitle!=null);
         }
         public void Tick(float dt)
         {
@@ -195,11 +195,12 @@ namespace EmberArena
             Vector3 from=transform.position;
             if(stagger<=0)Step((BossTitle==null?dt*Game.ArenaEvents.EnemySpeed:dt)*RunOptions.EnemyTempo(Game.RunDifficulty)*(chill>0?.52f:1)*EliteRules.Tempo(Mutation));
             if(!Active)return;
+            if(Game.WideCampaignArena&&Kind!=EnemyKind.Centipede){var p=transform.position;var edge=Vector2.ClampMagnitude(new Vector2(p.x,p.z),Game.ActiveArenaRadius-.65f);transform.position=new Vector3(edge.x,p.y,edge.y);}
             if(dt>.0001f)Travel=Vector3.Lerp(Travel,Vector3.ClampMagnitude((transform.position-from)/dt,13f),Mathf.Min(1,dt*15));
             if(WindingUp){
                 if(!warning.activeSelf)warning.SetActive(true);
                 var p=transform.position;
-                warning.transform.position=new Vector3(p.x,.056f,p.z);
+                warning.transform.position=new Vector3(p.x,Game.ArenaGround(p.x,p.z)+.056f,p.z);
                 warning.transform.rotation=Quaternion.identity;
                 float r=(BossTitle==null?.86f:1.55f)+.10f*Mathf.Sin(Age*18);
                 warning.transform.localScale=new Vector3(r,1,r);

@@ -57,7 +57,7 @@ namespace EmberArena
             accum+=dt*45;while(accum>=1){accum--;cursor=(cursor+1)%History;path[cursor]=head;}
             transform.position=head;
             for(int i=0;i<Segments;i++){var part=parts[i];if(!part.Alive)continue;int at=(cursor-i*9+History)%History;var along=i==0?head:Vector3.Lerp(path[at],path[(at+1)%History],accum);part.transform.position=along;var dir=path[(at+3)%History]-path[at];if(dir.sqrMagnitude>.0001f)part.transform.rotation=Quaternion.Slerp(part.transform.rotation,Quaternion.LookRotation(dir),Mathf.Clamp01(14*dt));}
-            if(!ArenaRules.AtFloor(head.x,head.z)){heading+=Mathf.PI;head=Vector3.ClampMagnitude(head,23f);}
+            if(!Game.AtArenaFloor(head.x,head.z)){heading+=Mathf.PI;if(Game.WideCampaignArena){var edge=Vector2.ClampMagnitude(new Vector2(head.x,head.z),Game.ActiveArenaRadius-1f);head.x=edge.x;head.z=edge.y;}else head=Vector3.ClampMagnitude(head,23f);}
         }
         protected override bool CanContact(Vector3 player,Vector3 from)
         {

@@ -57,7 +57,7 @@ namespace EmberArena
             if(!gameObject.activeSelf){gameObject.SetActive(true);next=0;}
         }
         void Update(){if(game&&game.Playing&&Time.unscaledTime>=next){next=Time.unscaledTime+TacticalMapRules.RefreshSeconds;RefreshNow();}}
-        void Position(Image icon,Vector3 position){var p=TacticalMapRules.Project(position.x,position.z);icon.rectTransform.anchoredPosition=new Vector2(p.X,p.Y)*size*.425f;}
+        void Position(Image icon,Vector3 position){var p=TacticalMapRules.Project(position.x,position.z,game.ActiveArenaRadius);icon.rectTransform.anchoredPosition=new Vector2(p.X,p.Y)*size*.425f;}
         public void RefreshNow(){
             if(!game||!game.Player||!game.Pool||!fitted||!enabledByUser||!gameObject.activeInHierarchy||!game.Playing)return;
             next=Time.unscaledTime+TacticalMapRules.RefreshSeconds;targetCount=goalCount=0;
@@ -66,11 +66,11 @@ namespace EmberArena
             for(int i=0;i<game.Pool.ActiveEnemies;i++){
                 var e=game.Pool.EnemyForTacticalMap(i);if(!e||!e.Armed)continue;
                 var p=e.Aim;var ray=p-origin;float dist=ray.sqrMagnitude;
-                if(!TacticalMapRules.Visible(dist,sight,true,false))continue;
+                if(!TacticalMapRules.Visible(dist,sight,true,false,game.ActiveArenaRadius))continue;
                 var screen=view.WorldToViewportPoint(p);bool inView=screen.z>0&&screen.x>=0&&screen.x<=1&&screen.y>=0&&screen.y<=1;
                 if(!inView)continue;
                 bool blocked=Physics.Raycast(origin,ray.normalized,Mathf.Max(0,Mathf.Sqrt(dist)-.08f),~0,QueryTriggerInteraction.Ignore);
-                if(!TacticalMapRules.Visible(dist,sight,inView,blocked))continue;
+                if(!TacticalMapRules.Visible(dist,sight,inView,blocked,game.ActiveArenaRadius))continue;
                 // Stable nearest-first insertion; no allocations and no hidden opponent coordinates.
                 int at=targetCount;while(at>0&&dist<distances[at-1])at--;
                 if(at>=targets.Length)continue;

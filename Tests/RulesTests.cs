@@ -126,6 +126,23 @@ static class RulesTests
         Check(HdrQualityRules.CapTarget(0,false,144)==-1&&HdrQualityRules.CapTarget(0,true,120)==120&&HdrQualityRules.CapTarget(120,true,90)==90&&HdrQualityRules.CapTarget(60,true,120)==60,"uncapped desktop and refresh-aware mobile");
         Check(HdrQualityRules.NextCap(30)==60&&HdrQualityRules.NextCap(60)==90&&HdrQualityRules.NextCap(90)==120&&HdrQualityRules.NextCap(120)==0&&HdrQualityRules.NextCap(0)==30,"FPS limits all reachable");
         Check(HdrQualityRules.Shoulder(.1f)==.1f&&HdrQualityRules.Shoulder(2)>HdrQualityRules.Shoulder(1)&&HdrQualityRules.Shoulder(8)<1,"HDR highlights compress while dim silhouettes retain contrast");
+        ClarityRules.Fit(2560,1440,ClarityRules.DesktopAutoHeight(false),ClarityRules.DesktopAutoPixels,8192,out int cw,out int ch);
+        Check(cw==2560&&ch==1440,"desktop high AUTO now renders QHD");
+        ClarityRules.Fit(3840,2160,ClarityRules.DesktopAutoHeight(true),HdrQualityRules.DesktopNativePixels,8192,out cw,out ch);
+        Check(cw==3840&&ch==2160,"ultra AUTO uses bounded native 4K");
+        ClarityRules.Fit(3200,1440,1440,ClarityRules.PremiumMobilePixels,4096,out cw,out ch);
+        Check(ch>1080&&(long)cw*ch<=3200000&&Math.Abs((float)cw/ch-3200f/1440)<.01f,"capable mobile auto raises peak without exceeding budget");
+        Check(ClarityRules.PremiumMobile(true,4096,2)&&!ClarityRules.PremiumMobile(true,2048,2)&&!ClarityRules.PremiumMobile(false,8192,2),"premium mobile memory guard");
+        var clarityGovernor=new MobileRenderGovernor();Check(clarityGovernor.Height(2,1440,true)==1440&&clarityGovernor.Height(2,1440)==1080,"premium adaptive target");
+        for(int i=0;i<90;i++)clarityGovernor.Sample(1f/30,2,60);
+        Check(clarityGovernor.Height(2,1440,true)<1440,"premium target still governed");
+        Check(ClarityRules.DesiredSamples(ClarityRules.Msaa,2,false,1920,1080,6144,true)==8&&ClarityRules.DesiredSamples(ClarityRules.Msaa,2,false,1920,1080,4096,true)==4,"explicit MSAA 8x requires VRAM guard");
+        Check(ClarityRules.DesiredSamples(ClarityRules.Fxaa,2,false,1920,1080,8192,true)==1&&ClarityRules.DesiredSamples(ClarityRules.Off,2,false,1920,1080,8192,true)==1,"post AA and off do not allocate MSAA");
+        Check(ClarityRules.DesiredSamples(ClarityRules.Msaa,2,true,1280,720,4096,true)==2&&ClarityRules.DesiredSamples(ClarityRules.Msaa,2,true,2308,1038,4096,true)==1,"mobile MSAA bounded");
+        Check(ClarityRules.PostMode(ClarityRules.Auto,2,false,3840,2160,1,true)==ClarityRules.Fxaa&&ClarityRules.PostMode(ClarityRules.Auto,2,false,1920,1080,4,true)==ClarityRules.Off,"4K fallback, no stacked AA");
+        Check(ClarityRules.PostMode(ClarityRules.Smaa,2,false,1920,1080,1,true)==ClarityRules.Smaa&&ClarityRules.PostMode(ClarityRules.Smaa,2,true,3200,1440,1,true)==ClarityRules.Fxaa,"SMAA balanced by framebuffer budget");
+        Check(ClarityRules.PostMode(ClarityRules.Auto,0,true,1280,720,1,true)==ClarityRules.Off&&ClarityRules.Next(ClarityRules.Msaa)==ClarityRules.Auto,"low-power and complete AA selection");
+        Check(ClarityRules.FullHdrPrecision(true,2,false,3840,2160,8192)&&ClarityRules.FullHdrPrecision(true,2,true,1920,1080,4096)&&!ClarityRules.FullHdrPrecision(true,2,true,3200,1440,4096)&&!ClarityRules.FullHdrPrecision(false,2,false,1920,1080,8192),"FP16 intermediate precision only within platform budget");
         Check(HdrQualityRules.Samples(2,false,3840,2160)==1&&HdrQualityRules.Samples(2,false,1920,1080)==4&&HdrQualityRules.Samples(2,true,1920,1080)==1,"native pixel budget avoids multiplying framebuffer memory");
         Check(OpenArenaRules.Mode(-1)==0&&OpenArenaRules.Mode(2)==2&&OpenArenaRules.Mode(3)==3&&OpenArenaRules.Mode(99)==3&&OpenArenaRules.Next(0)==1&&OpenArenaRules.Next(1)==2&&OpenArenaRules.Next(2)==3&&OpenArenaRules.Next(3)==0&&OpenArenaRules.OpenDuringRun(2,false,false)&&!OpenArenaRules.OpenDuringRun(2,true,false)&&OpenArenaRules.OpenDuringRun(1,false,false)&&!OpenArenaRules.OpenDuringRun(1,true,false)&&!OpenArenaRules.OpenDuringRun(1,false,true)&&!OpenArenaRules.OpenDuringRun(0,false,false),"open arena style never replaces the cathedral menu or prologue");
         // The physical arena is unchanged: only squared exponential opacity,
@@ -319,6 +336,40 @@ static class RulesTests
         Check(!WaveBudget.NormalReleaseAllowed(3,3,6)&&WaveBudget.NormalReleaseAllowed(3,3,5)&&!WaveBudget.NormalReleaseAllowed(2,3,0),"wave pacing and cap");
         Check(WaveBudget.QueueLimit(0)==12&&WaveBudget.QueueLimit(200)==26&&WaveBudget.Interval(0)>WaveBudget.Interval(120),"bounded backlog and progression");
         Check(WaveBudget.BonusGem(4,1)&&!WaveBudget.BonusGem(5,1)&&!WaveBudget.BonusGem(4,3),"early reward pacing");
+        Check(HordePressureRules.PlannedCap(0,false,2,RunOptions.Survival)==6&&HordePressureRules.PlannedCap(14.99f,true,2,RunOptions.Survival)==6,"opening grace preserved on every difficulty");
+        Check(HordePressureRules.PlannedCap(15,false,0,RunOptions.Survival)==12&&HordePressureRules.PlannedCap(45,false,0,RunOptions.Survival)==18&&HordePressureRules.PlannedCap(90,false,0,RunOptions.Survival)==26&&HordePressureRules.PlannedCap(150,false,0,RunOptions.Survival)==34&&HordePressureRules.PlannedCap(240,false,0,RunOptions.Survival)==42&&HordePressureRules.PlannedCap(420,false,0,RunOptions.Survival)==48,"desktop progressive caps");
+        Check(HordePressureRules.PlannedCap(15,true,0,RunOptions.Survival)==10&&HordePressureRules.PlannedCap(45,true,0,RunOptions.Survival)==14&&HordePressureRules.PlannedCap(90,true,0,RunOptions.Survival)==20&&HordePressureRules.PlannedCap(150,true,0,RunOptions.Survival)==24&&HordePressureRules.PlannedCap(240,true,0,RunOptions.Survival)==28&&HordePressureRules.PlannedCap(420,true,0,RunOptions.Survival)==32,"mobile progressive caps");
+        for(int difficulty=0;difficulty<3;difficulty++){
+            int oldPC=0,oldMobile=0;
+            for(int seconds=0;seconds<=900;seconds++){
+                int pc=HordePressureRules.PlannedCap(seconds,false,difficulty,0),mobile=HordePressureRules.PlannedCap(seconds,true,difficulty,0);
+                Check(pc>=oldPC&&mobile>=oldMobile&&pc>=mobile&&pc<=48&&mobile<=32,"monotonic bounded survival cap");
+                int limited=HordePressureRules.EffectiveCap(seconds,true,difficulty,0,12);
+                Check(limited>=6&&limited<=mobile&&HordePressureRules.EffectiveCap(seconds,false,difficulty,0,12)==pc,"only mobile can reduce performance budget");
+                int normal=HordePressureRules.NormalCap(seconds,pc,0,false);
+                Check(normal==pc-(seconds>=45?1:0)&&HordePressureRules.NormalCap(seconds,pc,0,true)==pc,"reserve boss slot without a second boss");
+                Check(HordePressureRules.PressureFloor(seconds,normal)<=normal&&HordePressureRules.QueueLimit(pc,0)<=40&&HordePressureRules.ReleaseInterval(seconds,0)>=.48f,"bounded queue, floor and paced release");
+                oldPC=pc;oldMobile=mobile;
+            }
+        }
+        foreach(int mode in new[]{RunOptions.Daily,RunOptions.Rush,RunOptions.Expedition,RunOptions.Campaign}){
+            Check(HordePressureRules.PlannedCap(600,false,2,mode)==WaveBudget.Cap(600)&&HordePressureRules.EffectiveCap(600,true,2,mode,12)==WaveBudget.Cap(600)&&HordePressureRules.NormalCap(600,22,mode,false)==22,"other modes preserve their authored budgets");
+            Check(HordePressureRules.QueueLimit(22,mode)==26&&HordePressureRules.ReleaseInterval(600,mode)==WaveBudget.Interval(600),"legacy queue and cadence unchanged");
+        }
+        Check(HordePressureRules.Request(11,6,0,0,0)==0&&HordePressureRules.Request(12,6,0,0,0)==1,"one reinforcement only after grace");
+        Check(HordePressureRules.Request(60,17,0,0,0)==2&&HordePressureRules.Request(150,33,0,0,0)==3,"pressure replenishes progressively");
+        Check(HordePressureRules.Request(150,33,22,0,1)==0&&HordePressureRules.Request(150,33,0,1,0)==0&&HordePressureRules.Request(150,33,33,0,0)==0,"never replenish above floor, queue or cap");
+        Check(HordePressureRules.ReinforcementDelay(12)>HordePressureRules.ReinforcementDelay(180)&&HordePressureRules.LateWaveCount(1,26,0)==9&&HordePressureRules.LateWaveCount(50,48,0)==24&&HordePressureRules.LateWaveCount(50,22,RunOptions.Daily)==17,"late horde pacing, fixed daily");
+        Check(HordePressureRules.LateWaveDelay(1,0)>HordePressureRules.LateWaveDelay(50,0)&&HordePressureRules.LateWaveDelay(50,0)>=6.5f,"bounded late wave timing");
+        var frameBudget=new HordeFrameBudget();
+        frameBudget.Sample(.18f,60);for(int i=0;i<240;i++)frameBudget.Sample(1f/60,60);
+        Check(frameBudget.PenaltySlots==0,"single spike never shrinks the horde");
+        for(int i=0;i<164;i++)frameBudget.Sample(.025f,60);Check(frameBudget.PenaltySlots==4,"sustained slow frames degrade one tier");
+        for(int i=0;i<350;i++)frameBudget.Sample(.030f,60);Check(frameBudget.PenaltySlots==12,"degradation bounded at three tiers");
+        frameBudget.Sample(float.NaN,60);frameBudget.Sample(1f,60);Check(frameBudget.PenaltySlots==12,"invalid or background gap cannot change cap");
+        for(int i=0;i<360;i++)frameBudget.Sample(1f/60,60);Check(frameBudget.PenaltySlots==12,"slow recovery hysteresis");
+        for(int i=0;i<300;i++)frameBudget.Sample(1f/60,60);Check(frameBudget.PenaltySlots==8,"healthy frames restore one tier");
+        frameBudget.Reset();Check(frameBudget.PenaltySlots==0,"new run resets adaptive budget");
         Check(MotionRules.WishSpeed(false,1,11.4f)==2.8f&&MotionRules.WishSpeed(true,1,11.4f)==11.4f,"quakelike air wish");
         Check(MotionRules.CanJump(.1f,false,.03f)&&!MotionRules.CanJump(.1f,false,0)&&!MotionRules.CanJump(0,true,0),"buffer/coyote");
         Check(MotionRules.TapBurstRemaining(10)==9&&MotionRules.TapBurstRemaining(40)==39,"instant first attack counted in burst");
@@ -532,6 +583,7 @@ static class RulesTests
         var hpShop=new RunVitality();hpShop.Reset(shop.StartingHp);Check(hpShop.Hp==145&&hpShop.Capacity==145,"run capacity");hpShop.TakeHit(34);hpShop.Heal(100);Check(hpShop.Hp==145,"heart cap");
         var earn=new RunRewards();earn.Begin();earn.Kill(false,1);earn.Kill(true,2);earn.Milestone();var newcomer=new EmberProfile();Check(earn.Bank(newcomer,20,2)&&newcomer.credits>0&&!earn.Bank(newcomer,20,2),"shop banking exactly once");
         var goals=new ArenaStages();Check(!goals.Advance(29,0)&&goals.Stage==1&&goals.Advance(30,0)&&goals.Stage==2&&!goals.Advance(69,0),"first stage");Check(goals.Advance(70,1)&&goals.Stage==3&&goals.Advance(105,2)&&goals.Stage==4&&goals.Advance(150,2)&&goals.Stage==5&&!goals.Advance(200,2),"boss stages one-time");goals.Reset();Check(goals.Stage==1,"fresh stage run");
+        Check(RenderBenchmarkRules.StressCount(22)==22&&RenderBenchmarkRules.StressCount(32)==32&&RenderBenchmarkRules.StressCount(48)==48&&RenderBenchmarkRules.StressCount(500)==22&&RenderBenchmarkRules.StressCount(-1)==22,"Only bounded reproducible renderer stress loads");
         var bench=new double[]{16,8,10,20,40};Check(RenderBenchmarkRules.Summarize(bench,5,out var mean,out var p95,out var p99)&&Math.Abs(mean-18.8)<.001&&p95==40&&p99==40,"benchmark mean and tail percentile");
         Check(!RenderBenchmarkRules.Summarize(new[]{8d,double.NaN},2,out _,out _,out _)&&!RenderBenchmarkRules.Summarize(new[]{0d},1,out _,out _,out _)&&RenderBenchmarkRules.Percentile(new[]{1d,2d,3d,4d},4,.5)==2,"benchmark rejects invalid samples and uses nearest rank");
         var thermal=new MobileThermalPolicy();Check(thermal.Sample(-1,120)==120&&thermal.Sample(2,120)==120&&thermal.Sample(3,120)==60&&thermal.Sample(4,120)==30,"thermal fallback only severe and critical");for(int i=0;i<3;i++)Check(thermal.Sample(1,90)==30,"thermal cooldown hysteresis");Check(thermal.Sample(0,90)==90&&thermal.Sample(0,30)==30,"thermal recovers original cap");
