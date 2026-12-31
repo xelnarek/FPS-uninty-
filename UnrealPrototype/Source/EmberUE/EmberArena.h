@@ -12,6 +12,7 @@
 #include "EmberEnemyRules.h"
 #include "EmberViewMotion.h"
 #include "EmberWeather.h"
+#include "EmberRitualBridge.h"
 #include "EmberArena.generated.h"
 
 class AEmberWraith;
@@ -142,6 +143,10 @@ public:
     void Configure(UStaticMesh* Mesh,int32 Kind,bool bEffects=true);
     void ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force);
     bool Alive()const{return !bDying;}
+    bool ConsumeRitualDefeat(){if(!bDying||bRitualDefeatReported)return false;bRitualDefeatReported=true;return true;}
+    void DesignateRitualGate(EmberEclipse::Gate Gate);
+    EmberEclipse::Gate RitualGate()const{return GateRole;}
+    float RemainingDurability()const{return Durability;}
     bool IsWeakPoint(const FHitResult& Hit)const;
 private:
     UPROPERTY() TObjectPtr<UCapsuleComponent> Body;
@@ -153,10 +158,12 @@ private:
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Marks;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MarkInk;
     EmberEnemyRules::AttackClock Attack;
+    EmberEclipse::Gate GateRole=EmberEclipse::Gate::None;
+    EmberEnemyRules::Spec CombatSpec()const{return EmberRitualBridge::GateSpec(EmberEnemyRules::Get(KindId),GateRole);}
     int32 KindId=0, LastMarkStyle=-1;
     float Stride=0.f,Side=1.f,Detour=0.f,MotionBlend=0.f;
     float Durability=3.f, HitFlash=0.f, DeathLeft=0.f;
-    bool bDying=false;
+    bool bDying=false,bRitualDefeatReported=false;
     FVector RestLocation=FVector::ZeroVector, RestScale=FVector::OneVector;
     FVector LockedDirection=FVector::ForwardVector, WarningCenter=FVector::ZeroVector;
     FRotator RestRotation=FRotator::ZeroRotator;
@@ -188,6 +195,9 @@ public:
     bool ReserveAttack(bool Ranged){return Director.Reserve(Age,Ranged);}
     bool CanPlay()const{return Flow.CanSimulate();}
     FString WeatherNotice()const;
+    FString RitualNotice()const;
+    bool IsRitual()const{return bRitual;}
+    void RecordRitualDefeat(AEmberWraith* Enemy);
     bool IsNativeSmoke()const{return bNativeSmoke;}
     void MenuNavigate(int32 Direction);
     void MenuConfirm();
@@ -259,6 +269,17 @@ private:
     void ApplyWeatherVisual(EmberWeather::Snapshot State);
     bool VerifyWeatherRuntime();
     void SpawnWraith();
+    bool bRitual=false;
+    EmberEclipse::Ritual Ritual;
+    uint64 RitualSerial=0;uint32 RitualSeed=0;
+    TWeakObjectPtr<AEmberWraith> RitualEnemy;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> RitualSeal;
+    FVector SealPosition=FVector::ZeroVector;float SealHold=0;int32 SealStage=0,SealIndex=-1;
+    void ResetRitual();
+    void UpdateRitual(AEmberRunner* Runner,float Dt);
+    bool SpawnRitualGate();
+    bool ChooseRitual(AEmberRunner* Runner,int32 Index);
+    bool VerifyRitualRuntime(AEmberRunner* Runner);
     void BuildBenchmark(AEmberRunner* Runner);
     void SampleBenchmark();
     void LogRenderProfile();

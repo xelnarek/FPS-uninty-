@@ -16,6 +16,7 @@ param(
     [string]$QaPolicyParentDir,
     [switch]$UseStagedAssets,
     [switch]$VideoSmoke,
+    [switch]$RitualSmoke,
     [switch]$DevelopmentPreview,
     [switch]$Execute
 )
@@ -273,6 +274,7 @@ try{
             $log=New-Log 'smoke'
             $smokeArgs=@($project,$map,'-game','-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-seconds=120','-nosplash')
             if($VideoSmoke){$smokeArgs+='-EmberVideoSmoke'}
+            if($RitualSmoke){$smokeArgs+='-EmberRitualSmoke'}
             Run-Editor $smokeArgs $log
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
             if($contents -notmatch 'EMBER ABYSS ART READY' -or $contents -notmatch 'EMBER ENEMY ASSETS READY'){throw 'Missing imported-art runtime markers'}
@@ -281,7 +283,8 @@ try{
             }
             foreach($marker in @('EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE AUTO SCALE PASS','EMBER NATIVE ENEMY MOTION PASS','EMBER OBSERVER READY','EMBER OBSERVER GAZE ACTIVE','EMBER NATIVE WEATHER PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE BOUNDARY PASS','EMBER NATIVE COMBAT PASS')){if($contents -notmatch $marker){throw "Missing native check: $marker"}}
             if($VideoSmoke){foreach($marker in @('EMBER NATIVE VIDEO PASS','EMBER NATIVE TSR PASS','EMBER NATIVE HDR STATUS')){if(!$contents.Contains($marker)){throw "Missing native video marker: $marker"}}}
-            Save-Evidence 'smoke' @{pass=$true;log=$log;resolution="$ResX x $ResY";videoSmoke=[bool]$VideoSmoke}
+            if($RitualSmoke -and !$contents.Contains('EMBER NATIVE RITUAL PASS')){throw 'Missing opt-in native ritual marker'}
+            Save-Evidence 'smoke' @{pass=$true;log=$log;resolution="$ResX x $ResY";videoSmoke=[bool]$VideoSmoke;ritualSmoke=[bool]$RitualSmoke}
         }
         'Benchmark'{
             $null=Read-Evidence 'smoke';Assert-Imported
@@ -373,13 +376,15 @@ try{
             if((Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Packaged folder is a reparse point'}
             $log=New-Log 'packaged-smoke'
             $argv=@('-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-nosplash',"-abslog=$log")
+            if($RitualSmoke){$argv+='-EmberRitualSmoke'}
             $quoted=foreach($a in $argv){if($a -match '["\r\n]'){throw 'Invalid packaged argument'};if($a -match '\s'){'"'+$a+'"'}else{$a}}
             $proc=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $quoted -Wait -PassThru
             if($proc.ExitCode -ne 0){throw "Packaged game exited $($proc.ExitCode)"}
             $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
             foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY','EMBER GOTHIC DECOR READY censers=4 banners=5','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19','EMBER NATIVE INTRO PASS','EMBER NATIVE AUDIO PASS','EMBER NATIVE AUTO SCALE PASS','EMBER NATIVE ENEMY MOTION PASS','EMBER OBSERVER READY','EMBER OBSERVER GAZE ACTIVE','EMBER NATIVE WEATHER PASS','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE BOUNDARY PASS','LogExit: Exiting')){if($contents -notmatch [regex]::Escape($marker)){throw "Packaged runtime marker missing: $marker"}}
+            if($RitualSmoke -and !$contents.Contains('EMBER NATIVE RITUAL PASS')){throw 'Missing opt-in packaged ritual marker'}
             if((Package-Digest $expected) -ne $digest){throw 'Runtime bundle changed during verification'}
-            Save-Evidence 'verifypackage' @{pass=$true;packageDigest=$digest;log=$log;archive=$expected;packagedRuntimeVerified=$true;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward}
+            Save-Evidence 'verifypackage' @{pass=$true;packageDigest=$digest;log=$log;archive=$expected;packagedRuntimeVerified=$true;ritualSmoke=[bool]$RitualSmoke;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified;manualCoverage=$record.manualCoverage;previewManualNotes=$record.previewManualNotes;validatedRuntimeSourceDigest=$record.validatedRuntimeSourceDigest;qaPolicyCarryForward=$record.qaPolicyCarryForward}
             Write-Host 'PACKAGED RUNTIME SMOKE PASS: actual portable EXE, imported arena and enemy meshes, gameplay and clean exit.'
         }
     }

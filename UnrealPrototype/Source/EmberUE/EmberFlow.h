@@ -5,18 +5,19 @@
 // for mouse hit tests, so scaling cannot diverge from interactive controls.
 namespace EmberFlow
 {
-enum class Screen { Intro, Main, Calling, Draft, Talents, Running, Paused, Results, Settings, Benchmark, VideoConfirm };
-enum class Command { None, Start, Choose, LevelUp, Tree, Resume, Retry, Settings, MainMenu, Quit, Back, Escape, Finish, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo, WindowMode, ApplyVideo, ConfirmVideo, RevertVideo, AntiAliasing, HDROutput };
+enum class Screen { Intro, Main, Calling, Draft, Talents, Running, Paused, Results, Settings, Benchmark, VideoConfirm, RitualUrn, RitualCleared };
+enum class Command { None, Start, Choose, LevelUp, Tree, Resume, Retry, Settings, MainMenu, Quit, Back, Escape, Finish, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo, WindowMode, ApplyVideo, ConfirmVideo, RevertVideo, AntiAliasing, HDROutput, StartRitual, EnterEndless };
 enum class Effect { None, Learn, AcceptGift, ResetRun, ResetMenu, RecordResult, Quit, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo, WindowMode, ApplyVideo, ConfirmVideo, RevertVideo, AntiAliasing, HDROutput };
 
 constexpr int MenuCount(Screen P){
-    return P==Screen::Calling?4:P==Screen::Talents||P==Screen::Draft?3:P==Screen::Main?3:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?14:P==Screen::VideoConfirm?2:0;
+    return P==Screen::Calling?4:P==Screen::Talents||P==Screen::Draft||P==Screen::RitualUrn?3:P==Screen::RitualCleared?2:P==Screen::Main?4:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?14:P==Screen::VideoConfirm?2:0;
 }
 constexpr Command Item(Screen P,int I){
     if(I<0||I>=MenuCount(P))return Command::None;
     switch(P){
-        case Screen::Calling:case Screen::Talents:case Screen::Draft:return Command::Choose;
-        case Screen::Main: return I==0?Command::Start:I==1?Command::Settings:Command::Quit;
+        case Screen::Calling:case Screen::Talents:case Screen::Draft:case Screen::RitualUrn:return Command::Choose;
+        case Screen::Main: return I==0?Command::Start:I==1?Command::Settings:I==2?Command::Quit:Command::StartRitual;
+        case Screen::RitualCleared:return I==0?Command::EnterEndless:Command::Finish;
         case Screen::Paused: return I==0?Command::Resume:I==1?Command::Retry:I==2?Command::Settings:Command::MainMenu;
         case Screen::Results:return I==0?Command::Retry:I==1?Command::MainMenu:Command::Settings;
         case Screen::Settings:return I==0?Command::Quality:I==1?Command::Sensitivity:I==2?Command::Fov:I==3?Command::FrameCap:I==4?Command::VSync:I==5?Command::Volume:I==6?Command::WindowMode:I==7?Command::Resolution:I==8?Command::ApplyVideo:I==9?Command::RenderScale:I==10?Command::Tempo:I==11?Command::AntiAliasing:I==12?Command::HDROutput:Command::Back;
@@ -58,7 +59,7 @@ struct State
     constexpr void Move(int Direction){Selected=NextIndex(Selected,MenuCount(Page),Direction);}
     constexpr Command Current()const{return Item(Page,Selected);}
     constexpr Effect Apply(Command C){
-        if(Page==Screen::Benchmark)return Effect::None;
+        if(Page==Screen::Benchmark||Page==Screen::RitualUrn||Page==Screen::RitualCleared)return Effect::None;
         if(Page==Screen::VideoConfirm){if(C==Command::ConfirmVideo)return Effect::ConfirmVideo;if(C==Command::RevertVideo||C==Command::Escape)return Effect::RevertVideo;return Effect::None;}
         if(Page==Screen::Intro){
             if(C==Command::Escape)Page=Screen::Main;
@@ -78,7 +79,7 @@ struct State
             else if(Page==Screen::Results)C=Command::MainMenu;
         }
         if(C==Command::Finish&&Page==Screen::Running){Page=Screen::Results;Selected=0;return Effect::RecordResult;}
-        if(C==Command::Start&&Page==Screen::Main){Page=Screen::Calling;Selected=0;return Effect::None;}
+        if((C==Command::Start||C==Command::StartRitual)&&Page==Screen::Main){Page=Screen::Calling;Selected=0;return Effect::None;}
         if(C==Command::LevelUp&&Page==Screen::Running){Page=Screen::Draft;Selected=0;return Effect::None;}
         if(C==Command::Choose&&Current()==Command::Choose){
             const auto Result=Page==Screen::Calling?Effect::ResetRun:Effect::AcceptGift;
@@ -135,7 +136,7 @@ struct Viewport{
 constexpr Rect MenuRect(Screen P,int Index){
     if(P==Screen::Calling)return {26.f+Index*230.f,148.f,218.f,265.f};
     if(P==Screen::Talents||P==Screen::Draft)return {54.f+Index*292.f,148.f,268.f,265.f};
-    if(P==Screen::Main)return {68.f,232.f+Index*58.f,310.f,45.f};
+    if(P==Screen::Main)return {68.f,232.f+Index*49.f,310.f,42.f};
     if(P==Screen::Settings){if(Index==11||Index==12)return {510.f,141.f+(Index-11)*35.f,394.f,29.f};return {56.f,139.f+(Index==13?11:Index)*27.f,368.f,25.f};}
     return {56.f,178.f+Index*56.f,368.f,48.f};
 }

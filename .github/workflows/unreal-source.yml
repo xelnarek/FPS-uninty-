@@ -2,7 +2,7 @@ name: Ember Unreal source checks
 
 on:
   push:
-    branches: [experiment/unreal-pc, polish/ue59-nextgen, polish/ue59-cathedral]
+    branches: [experiment/unreal-pc, polish/ue59-nextgen, polish/ue59-cathedral, "polish/ue59-ritual*", polish/ue59-integration]
     paths:
       - 'UnrealPrototype/**'
       - '.github/workflows/unreal-source.yml'
@@ -35,7 +35,7 @@ jobs:
           for test in FlowTests PressureTests LightingTests VideoModesTests; do
             g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fsyntax-only "Tests/$test.cpp"
           done
-          for test in RunTests EmberEnemyRulesTests MagicVisualTests ViewModelVisualTests WeatherTests CardUITests AdaptiveScaleTests DecorLayoutTests ObserverRulesTests; do
+          for test in RunTests EmberEnemyRulesTests MagicVisualTests ViewModelVisualTests WeatherTests CardUITests AdaptiveScaleTests DecorLayoutTests ObserverRulesTests EclipseRulesTests RitualBridgeTests; do
             g++ -std=c++20 -Wall -Wextra -Werror -pedantic "Tests/$test.cpp" -o "$RUNNER_TEMP/ember-$test"
             "$RUNNER_TEMP/ember-$test"
           done

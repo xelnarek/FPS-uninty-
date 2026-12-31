@@ -2,7 +2,7 @@
 using namespace EmberFlow;
 constexpr bool Flow(){
     State S;
-    if(S.Page!=Screen::Main||S.CanSimulate()||MenuCount(S.Page)!=3)return false;
+    if(S.Page!=Screen::Main||S.CanSimulate()||MenuCount(S.Page)!=4)return false;
     if(S.Apply(Command::Resume)!=Effect::None||S.Page!=Screen::Main)return false;
     if(S.Apply(Command::Escape)!=Effect::None||S.Page!=Screen::Main)return false;
     if(S.Apply(Command::Settings)!=Effect::None||S.Page!=Screen::Settings||MenuCount(S.Page)!=14)return false;
@@ -38,13 +38,13 @@ constexpr bool Benchmark(){
 }
 constexpr bool Navigation(){
     State S;
-    S.Move(-1);if(S.Selected!=MenuCount(Screen::Main)-1||S.Current()!=Command::Quit)return false;
+    S.Move(-1);if(S.Selected!=MenuCount(Screen::Main)-1||S.Current()!=Command::StartRitual)return false;
     S.Move(1);if(S.Selected!=0||S.Current()!=Command::Start)return false;
     S.Apply(Command::Settings);S.Move(13);if(S.Current()!=Command::Back)return false;
     S.Apply(S.Current());return S.Page==Screen::Main;
 }
 constexpr bool Layout(){
-    constexpr Screen Pages[]={Screen::Main,Screen::Calling,Screen::Draft,Screen::Talents,Screen::Paused,Screen::Results,Screen::Settings,Screen::VideoConfirm};
+    constexpr Screen Pages[]={Screen::Main,Screen::Calling,Screen::Draft,Screen::Talents,Screen::Paused,Screen::Results,Screen::Settings,Screen::VideoConfirm,Screen::RitualUrn,Screen::RitualCleared};
     for(auto P:Pages){
         int Count=MenuCount(P);
         for(int I=0;I<Count;++I){
