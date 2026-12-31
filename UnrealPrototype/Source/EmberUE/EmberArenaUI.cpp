@@ -13,7 +13,7 @@
 namespace
 {
 const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek")};
-const TCHAR* Callings[]={TEXT("STRAŻNIK DZWONU"),TEXT("WIDZĄCA"),TEXT("POWRACAJĄCY")};
+const TCHAR* Callings[]={TEXT("STRAŻNIK DZWONU"),TEXT("WIDZĄCA"),TEXT("POWRACAJĄCY"),TEXT("JOANNA Z RODU DARK")};
 const TCHAR* Gifts[]={TEXT("DANINA KRWI"),TEXT("GORĄCZKA"),TEXT("SKÓRA KATEDRY"),
     TEXT("ZĄB GŁĘBIN"),TEXT("KROK W CIENIU"),TEXT("CISZA")};
 const TCHAR* Promises[]={TEXT("Każde zabójstwo zwraca dodatkowy punkt życia."),
@@ -57,6 +57,7 @@ void AEmberArenaMode::ApplyFlowInput(AEmberRunner* Runner)
     if(!Runner||BenchmarkCount)return;
     Runner->ApplyControlSettings(Sensitivity,CameraFov);
     Runner->SetFlowActive(CanPlay());
+    Runner->ShowHouse(Flow.Page);
     UGameplayStatics::SetGlobalTimeDilation(this,CanPlay()?Tempo:1.f);
     if(auto* PC=Cast<APlayerController>(Runner->GetController())){
         PC->bShowMouseCursor=!CanPlay();
@@ -358,8 +359,25 @@ void AEmberArenaHud::DrawHUD()
         Text(Points>0?FString::Printf(TEXT("TAB   /   ROZWÓJ   +%d"),Points):FString(TEXT("TAB   /   ROZWÓJ")),
             22,474,.88f,Points>0?Gold:Muted,300);
         const TCHAR* Weapons[]={TEXT("KULA  /  WYBUCH"),TEXT("LANCA  /  PRZEBICIE"),TEXT("GWIAZDA  /  SALWA")};
+        const TCHAR* Bolts[]={TEXT("KUSZA  /  ŻAR"),TEXT("KUSZA  /  CIERŃ"),TEXT("KUSZA  /  RÓJ")};
+        if(R->IsJoanna()){
+            const auto& Hunt=R->Hunt;
+            const bool Open=Hunt.OpenLeft>0&&R->Exposed.IsValid()&&R->Exposed->Alive();
+            const bool Mark=Hunt.MarkLeft>0&&R->Marked.IsValid()&&R->Marked->Alive();
+            const FString Hint=Open?FString::Printf(TEXT("BEŁT +75%%   %.1f s"),Hunt.OpenLeft):
+                R->Pursued.IsValid()?FString(TEXT("KLUSKA W POGONI")):
+                Hunt.ReadyIn>0?FString::Printf(TEXT("KLUSKA   %.1f s"),Hunt.ReadyIn):
+                Mark?FString(TEXT("E   /   BIERZ GO, KLUSKA!")):FString(TEXT("E   /   TRAF CEL KUSZĄ"));
+            Plate(694,433,248,34,Ink);
+            Center(Hint,{694,433,248,34},.88f,Open||Mark?Gold:Ivory);
+            const auto* Target=Open?R->Exposed.Get():Mark?R->Marked.Get():nullptr;
+            if(Target){
+                const FVector Pin=Project(Target->GetActorLocation()+FVector(0,0,115));
+                if(Pin.Z>0)DrawLine(Pin.X-6*V.Scale,Pin.Y,Pin.X+6*V.Scale,Pin.Y,Open?Red:Gold,3*V.Scale);
+            }
+        }
         Plate(694,473,248,44,Ink);
-        Center(FString::Printf(TEXT("Q   /   %s"),Weapons[int32(R->Form)]),{694,473,248,44},.96f,Gold);
+        Center(FString::Printf(TEXT("Q   /   %s"),(R->IsJoanna()?Bolts:Weapons)[int32(R->Form)]),{694,473,248,44},.96f,Gold);
         Text(TEXT("WASD   /   LPM  STRZAŁ   /   F  UNIK   /   SPACJA  SKOK   /   ESC  PAUZA"),22,502,.78f,Muted,646);
         return;
     }
@@ -434,13 +452,13 @@ void AEmberArenaHud::DrawHUD()
     }
     if(Flow.Page==EmberFlow::Screen::Calling||Flow.Page==EmberFlow::Screen::Draft){
         const bool IsClass=Flow.Page==EmberFlow::Screen::Calling;
-        const TCHAR* Lore[]={TEXT("Milczenie jest moją zbroją."),TEXT("Widziałam dno przed potopem."),TEXT("Grób nie pamięta mojego imienia.")};
-        const TCHAR* Stats[]={TEXT("125 życia   /   wytrzymałość"),TEXT("80 życia   /   moc pocisku 1,4"),TEXT("100 życia   /   częstszy unik")};
-        const TCHAR* Talent[]={TEXT("Przetrwa więcej uderzeń."),TEXT("Zadaje większe obrażenia."),TEXT("+1,5 życia za zabójstwo.")};
+        const TCHAR* Lore[]={TEXT("Milczenie jest moją zbroją."),TEXT("Widziałam dno przed potopem."),TEXT("Grób nie pamięta mojego imienia."),TEXT("Kluska, zostaw tę kość!")};
+        const TCHAR* Stats[]={TEXT("125 życia   /   wytrzymałość"),TEXT("80 życia   /   moc pocisku 1,4"),TEXT("100 życia   /   częstszy unik"),TEXT("95 życia   /   kusza i ogar")};
+        const TCHAR* Talent[]={TEXT("Przetrwa więcej uderzeń."),TEXT("Zadaje większe obrażenia."),TEXT("+1,5 życia za zabójstwo."),TEXT("Traf cel i wciśnij E.")};
         Center(IsClass?TEXT("KTO USŁYSZAŁ DZWON?"):TEXT("WYBIERZ PAKT"),{70,44,820,58},1.95f,Ivory,Large);
         Center(IsClass?FString(TEXT("Unik w chwili ataku daje ripostę.")):
             FString::Printf(TEXT("POZIOM %d   /   Jeden dar do końca próby"),Trial.Level),{80,100,800,30},.94f,Gold);
-        for(int32 I=0;I<3;++I){
+        for(int32 I=0;I<EmberFlow::MenuCount(Flow.Page);++I){
             const auto B=EmberFlow::MenuRect(Flow.Page,I);
             const int32 Id=IsClass?I:int32(Trial.Choices[I]);
             const bool Selected=Flow.Selected==I;

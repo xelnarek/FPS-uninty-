@@ -10,7 +10,7 @@ enum class Command { None, Start, Choose, LevelUp, Tree, Resume, Retry, Settings
 enum class Effect { None, Learn, AcceptGift, ResetRun, ResetMenu, RecordResult, Quit, Quality, Sensitivity, Fov, FrameCap, VSync, Volume, Resolution, RenderScale, Tempo };
 
 constexpr int MenuCount(Screen P){
-    return P==Screen::Calling||P==Screen::Talents||P==Screen::Draft?3:P==Screen::Main?3:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?10:0;
+    return P==Screen::Calling?4:P==Screen::Talents||P==Screen::Draft?3:P==Screen::Main?3:P==Screen::Paused?4:P==Screen::Results?3:P==Screen::Settings?10:0;
 }
 constexpr Command Item(Screen P,int I){
     if(I<0||I>=MenuCount(P))return Command::None;
@@ -123,7 +123,8 @@ struct Viewport{
     constexpr float Y(float V)const{return OffsetY+V*Scale;}
 };
 constexpr Rect MenuRect(Screen P,int Index){
-    if(P==Screen::Calling||P==Screen::Talents||P==Screen::Draft)return {54.f+Index*292.f,148.f,268.f,265.f};
+    if(P==Screen::Calling)return {26.f+Index*230.f,148.f,218.f,265.f};
+    if(P==Screen::Talents||P==Screen::Draft)return {54.f+Index*292.f,148.f,268.f,265.f};
     if(P==Screen::Main)return {68.f,232.f+Index*58.f,310.f,45.f};
     if(P==Screen::Settings)return {56.f,141.f+Index*32.f,368.f,29.f};
     return {56.f,178.f+Index*56.f,368.f,48.f};

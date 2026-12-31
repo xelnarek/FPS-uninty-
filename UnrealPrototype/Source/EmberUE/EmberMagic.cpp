@@ -85,8 +85,11 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
     const int32 Slot=int32(Next);
     if(!Weapons.IsValidIndex(Slot)||!Weapons[Slot])return;
     Form=Next;
-    Relic->SetStaticMesh(Weapons[Slot]);
-    Relic->SetRelativeScale3D(FVector(Slot==1?.17f:.12f));
+    const bool Bow=IsJoanna()&&Crossbow;
+    Relic->SetStaticMesh(Bow?Crossbow.Get():Weapons[Slot].Get());
+    Relic->SetRelativeScale3D(FVector(Bow?.52f:Slot==1?.17f:.12f));
+    Core->SetRelativeLocation(Bow?FVector(28,0,8):FVector::ZeroVector);
+    Core->SetRelativeScale3D(FVector(Bow?.1f:.63f));
     if(Flames[Slot])Core->SetMaterial(0,Flames[Slot]);
     const FLinearColor Colors[]={FLinearColor(1,.24f,.06f),FLinearColor(.05f,.52f,1),FLinearColor(.74f,.1f,1)};
     PulseGlow->SetLightColor(Colors[Slot]);
@@ -209,7 +212,12 @@ void AEmberRunner::TickBolts(float Dt)
                     CriticalMarker=.22f;
                     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Select"),nullptr,.65f);
                 }
-                Enemy->ReceivePulse(this,EmberRun::Strike(Bolt.Power,Weak),
+                float Damage=EmberRun::Strike(Bolt.Power,Weak);
+                if(IsJoanna()){
+                    Damage*=Hunt.Bolt(Exposed.Get()==Enemy);
+                    Marked=Enemy;
+                }
+                Enemy->ReceivePulse(this,Damage,
                     Bolt.Direction.GetSafeNormal2D()*EmberRun::Push(Bolt.Form));
                 if(EmberRun::CanPierce(Bolt.Form,!Bolt.Pierced.IsExplicitlyNull())&&CanRun()){
                     Bolt.Pierced=Enemy;

@@ -6,6 +6,13 @@
 
 int main(){
     using namespace EmberRun;
+    Trial Witch;Witch.Role=Calling::Joanna;assert(Witch.MaxHP()==95);
+    Hunt H;assert(!H.Send(true));assert(H.Bolt(false)==1);
+    assert(!H.Send(false)&&H.Send(true)&&!H.Send(true));
+    H.OpenLeft=3;assert(H.Bolt(false)==1&&H.Bolt(true)==1.75f&&H.Bolt(true)==1);
+    H.Tick(4);assert(H.MarkLeft==0&&!H.Send(true));
+    H.Bolt(false);H.Tick(2);assert(H.Send(true));
+    H.OpenLeft=3;H.Tick(3);assert(H.Bolt(true)==1);
     Trial T;
     assert(T.MaxHP()==125 && T.Power()==1);
     T.Role=Calling::Seer;assert(T.MaxHP()==80 && T.Power()>1);

@@ -1,7 +1,7 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [ValidateSet('Plan','Preflight','Export','Build','Import','Smoke','Benchmark','Package','VerifyPackage','Zip')]
+    [ValidateSet('Plan','Preflight','Export','Build','Import','Smoke','Play','Benchmark','Package','VerifyPackage','Zip')]
     [string]$Stage='Plan',
     [string]$EngineRoot='D:\unreal eng\UE_5.9',
     [string]$ProjectDir=(Split-Path -Parent $PSScriptRoot),
@@ -106,7 +106,7 @@ function Folder-Digest([string]$Relative){
     if(!(Test-Path -LiteralPath $folder -PathType Container)){throw "Missing QA input folder: $folder"}
     $files=@(Get-ChildItem -LiteralPath $folder -File -Force -Recurse|Sort-Object FullName)
     if(!$files.Count){throw "Empty QA input folder: $folder"}
-    $lines=foreach($f in $files){$rel=[IO.Path]::GetRelativePath($ProjectDir,$f.FullName).Replace('\','/');"$rel $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)"}
+    $lines=foreach($f in $files){$rel=[IO.Path]::GetRelativePath($folder,$f.FullName).Replace('\','/');"$rel $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)"}
     return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($lines -join "`n")))
 }
 function New-Log([string]$Name){Join-Path $qa ("{0}-{1}.log" -f $Name,[Guid]::NewGuid().ToString('N').Substring(0,8))}
@@ -198,6 +198,11 @@ try{
                 if($contents -notmatch "EMBER MATERIAL READY $mesh "){throw "Missing material validation: $mesh"}
             }
             Assert-Imported;Save-Evidence 'import' @{pass=$true;log=$log}
+        }
+        'Play'{
+            $null=Read-Evidence 'smoke'
+            Assert-Imported
+            Run-Editor @($project,$map,'-game','-EmberProfile','-nosplash') (New-Log 'play')
         }
         'Smoke'{
             $null=Read-Evidence 'import';Assert-Imported

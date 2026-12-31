@@ -109,3 +109,11 @@ constexpr bool TreeFlow(){
     return S.CanSimulate();
 }
 static_assert(TreeFlow());
+
+constexpr bool DarkHouseSelection(){
+    State S;S.Apply(Command::Start);S.Move(-1);
+    if(S.Selected!=3||S.Apply(S.Current())!=Effect::ResetRun)return false;
+    S.Apply(Command::LevelUp);
+    return MenuCount(S.Page)==3&&Item(S.Page,3)==Command::None;
+}
+static_assert(DarkHouseSelection());

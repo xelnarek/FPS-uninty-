@@ -19,11 +19,31 @@ constexpr float Strike(float Power,bool Weak){return Power*(Weak?1.75f:1.f);}
 constexpr float Spread(int I,int Count){return (I-.5f*(Count-1))*4.5f;}
 enum class Path { Blood, Abyss, Shade };
 constexpr int Branches=3, Depth=3;
-enum class Calling { Warden, Seer, Revenant };
+enum class Calling { Warden, Seer, Revenant, Joanna };
 enum class Gift { Blood, Haste, Ward, Talon, Step, Sanity, Count };
 constexpr int GiftCount = int(Gift::Count);
 constexpr float DashDuration = .18f;
 constexpr float Clamp(float X, float Min, float Max){return X < Min ? Min : X > Max ? Max : X;}
+
+struct Hunt
+{
+    float ReadyIn=0, MarkLeft=0, OpenLeft=0;
+    void Tick(float Dt){
+        if(!std::isfinite(Dt)||Dt<=0)return;
+        ReadyIn=Clamp(ReadyIn-Dt,0,6);
+        MarkLeft=Clamp(MarkLeft-Dt,0,4);
+        OpenLeft=Clamp(OpenLeft-Dt,0,3);
+    }
+    bool Send(bool Valid){
+        if(!Valid||ReadyIn>0||MarkLeft<=0)return false;
+        ReadyIn=6;MarkLeft=0;return true;
+    }
+    float Bolt(bool SameTarget){
+        MarkLeft=4;
+        if(!SameTarget||OpenLeft<=0)return 1.f;
+        OpenLeft=0;return 1.75f;
+    }
+};
 
 struct Trial
 {
@@ -47,7 +67,7 @@ struct Trial
     Gift Choices[3]={};
     bool Choosing=false;
     int Rank(Gift G)const{return Ranks[int(G)];}
-    float MaxHP()const{return (Role==Calling::Warden?125.f:Role==Calling::Seer?80.f:100.f)+18*Rank(Gift::Ward)+(Has(Path::Blood,1)?20.f:0.f);}
+    float MaxHP()const{return (Role==Calling::Warden?125.f:Role==Calling::Seer?80.f:Role==Calling::Joanna?95.f:100.f)+18*Rank(Gift::Ward)+(Has(Path::Blood,1)?20.f:0.f);}
     float Cooldown()const{return Clamp((Role==Calling::Revenant?1.95f:2.6f)*(Has(Path::Shade,1)?.8f:1.f)/(1.f+.12f*Rank(Gift::Step)),.45f,2.6f);}
     float Interval()const{return .09f+.13f/(1.f+.22f*Rank(Gift::Haste));}
     float Power()const{

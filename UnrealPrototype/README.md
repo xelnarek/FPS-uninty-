@@ -3,6 +3,10 @@ Independent Unreal Engine 5.9 project, intentionally NOT merged into Unity main.
 
 See [gameplay and class rules](Docs/GameplayFlow.md) and [native acceptance](Docs/NativeQA.md). Use a fresh project copy and matching staged assets for this revision. Do not mix with an in-progress import.
 
+## Quick launch with staged assets
+
+After the existing Unreal session finishes, extract the source archive with GeneratedImport to a new folder under `D:\unreal eng`. Run `Graj.cmd` there with PowerShell 7, Node.js and the UE 5.9 Windows build toolchain available. This sequentially checks staging, builds the editor module, imports, runs the native smoke and opens the game with sound. Later launches reuse matching evidence. For a Git checkout without staging, use the export below first. The launcher never installs tools or terminates workers.
+
 ## What is here
 - Windows DX12/SM6, Lumen software indirect lighting and reflections, Virtual Shadow Maps and TSR. Use hardware Lumen only as an explicit A/B experiment after baseline; DLSS/Reflex is not bundled.
 - C++ first-person arena survival: menu, settings, start, pause/resume, retry and results; WASD, mouse, jump, LMB fantasy pulse, five enemy types (Knight, Maw, Oracle, BellPriest, Shatterling) with distinct warning, strike and recovery timings, hit/death effects, escalating waves, health and arena edge guard. Persistent Unity progression/saves are not ported.

@@ -6,7 +6,7 @@ This procedure is source readiness, not evidence that the game has already compi
 
 Leave the editor and workers running. From this revision, `node Tools/check-logs.mjs` scans project logs, QA run logs and the current user's UBT log read-only. Pass explicit log paths when the running copy is elsewhere or to isolate one attempt. A progress marker is not a pass. Exit 1 indicates error signals, 2 indicates unavailable inputs. The first ten findings per log include line numbers. Check timestamps because older runs may also be present.
 
-Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (35 bindings including Focus albedo, normal and AO). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
+Use a separate clean checkout for this revision **after** the active process finishes. Regenerate the export or use matching staging (41 bindings including Focus albedo, normal and AO). Earlier staging and generated assets lack the new material identity, FX and sounds. Keep the existing project's edits and evidence intact.
 
 ## Commands (explicit execution required)
 
@@ -21,7 +21,7 @@ If you have the full original Unity asset checkout, pass -UnityRoot with that ro
     pwsh -File Tools\NativeQA.ps1 -Stage Smoke -RunId first-win64 -Execute
     pwsh -File Tools\NativeQA.ps1 -Stage Benchmark -RunId first-win64 -Execute -ResX 1920 -ResY 1080 -ScreenPercentage 75
 
-Import runs the documented full-editor Python invocation with UnrealEditor-Cmd.exe -ExecutePythonScript=...; it is not assumed to be a headless commandlet because the script uses a loaded level and Editor asset systems. If this import fails, open the compiled project normally, use File > Execute Python Script and select Content/Python/import_ember.py. Inspect the error log and rerun the scripted Import stage in a fresh RunId after confirming all 13 assets and map saved. The importer refuses stale generated assets; do not delete user content to bypass that gate. Use a fresh project copy if necessary.
+Import runs the documented full-editor Python invocation with UnrealEditor-Cmd.exe -ExecutePythonScript=...; it is not assumed to be a headless commandlet because the script uses a loaded level and Editor asset systems. If this import fails, open the compiled project normally, use File > Execute Python Script and select Content/Python/import_ember.py. Inspect the error log and rerun the scripted Import stage in a fresh RunId after confirming all 16 assets and map saved. The importer refuses stale generated assets; do not delete user content to bypass that gate. Use a fresh project copy if necessary.
 
 The Development-only -EmberSmoke flow checks intro skip, class selection, a spawned knight, suspended enemy and projectile during pause, resume, a swept projectile kill, three additional test rewards to reach the draft, a pact and skill point, real Hurt() results, reset, respawn, directional light priorities, rim clamp and outward braking, fall recovery, aimed LMB fire and death removal. It exits itself and emits EMBER NATIVE SMOKE PASS or FAIL. Art markers must separately say READY for environment and all five enemy meshes. This is not a screenshot check nor substitute for actual playtesting.
 
@@ -39,7 +39,7 @@ Launch the imported map using Unreal Editor standalone game (not the synthetic s
 - settings: quality, FOV, mouse sensitivity, frame cap and vsync changes actually work and persist.
 - intro: watch the full camera descent and repeat with skip by mouse, Enter and Escape.
 - audio: check all five directional warnings, impact, death, dash, ambient wind, danger pulse, mute and saved volume using audio-enabled play.
-- progression: play all classes, earn echoes, select gifts with mouse and keyboard, spend Tab skill points, check perfect evade, panic threshold and reset.
+- progression: play all four classes, verify Joanna’s aimed crossbow and E companion, test a missed command, bite and one enhanced hit, earn echoes, select gifts with mouse and keyboard, spend Tab skill points, check perfect evade, panic threshold and reset.
 - performance: review benchmark JSON and profile live horde frame times, RAM and dedicated GPU memory on the target GPU. Check repeated retries for growth.
 - cleanExit: return to menu/exit without hangs, errors or crashes.
 
@@ -71,7 +71,7 @@ The script checks matching source digest, source-specific evidence, map and all 
 
     pwsh -File Tools\NativeQA.ps1 -Stage VerifyPackage -RunId first-win64 -Execute
 
-VerifyPackage launches the real portable bootstrap EXE and requires both art READY markers, native gameplay/combat/boundary checks and clean exit with no fallback, producing separate verifypackage.json evidence. Repeat the manual checklist before claiming a tested full release.
+VerifyPackage makes a digest-checked copy under VerifyCopy and launches the real portable bootstrap EXE and requires both art READY markers, native gameplay/combat/boundary checks and clean exit with no fallback, producing separate verifypackage.json evidence. Repeat the manual checklist before claiming a tested full release.
 
 Official UE 5.9 references: [Python editor scripting](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python), [Build/cook/package](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine), [Running UE](https://dev.epicgames.com/documentation/en-us/unreal-engine/running-unreal-engine), [Derived Data Cache](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-derived-data-cache-in-unreal-engine), [Command line flags](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-command-line-arguments-reference).
 

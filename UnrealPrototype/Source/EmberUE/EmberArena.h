@@ -9,6 +9,7 @@
 #include "EmberEnemyRules.h"
 #include "EmberArena.generated.h"
 
+class AEmberWraith;
 class UCameraComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
@@ -53,6 +54,9 @@ public:
     float Health=100.f;
     int32 Kills=0;
     EmberRun::Trial Trial;
+    EmberRun::Hunt Hunt;
+    TWeakObjectPtr<AEmberWraith> Marked, Pursued, Exposed;
+    bool IsJoanna()const{return Trial.Role==EmberRun::Calling::Joanna;}
     EmberRun::Focus Form=EmberRun::Focus::Orb;
     void SetIntroCamera(float Progress);
     void Reward(int32 Kind);
@@ -68,6 +72,12 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Core;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Flames;
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Weapons;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Witch;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Kluska;
+    UPROPERTY() TObjectPtr<UStaticMesh> Crossbow;
+    void ShowHouse(EmberFlow::Screen Page);
+    void SendHound();
+    void TickHound(float Dt,float Age);
     void OpenTree();
     void SwitchFocus();
     void Equip(EmberRun::Focus Next);
@@ -108,6 +118,7 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     void Configure(UStaticMesh* Mesh,int32 Kind,bool bEffects=true);
     void ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force);
+    bool Alive()const{return !bDying;}
     bool IsWeakPoint(const FHitResult& Hit)const;
 private:
     UPROPERTY() TObjectPtr<UCapsuleComponent> Body;
