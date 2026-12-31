@@ -3,6 +3,8 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/PlatformMisc.h"
+#include "HAL/IConsoleManager.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
@@ -337,6 +339,9 @@ void AEmberArenaMode::InitGame(const FString& MapName,const FString& Options,FSt
     Super::InitGame(MapName,Options,ErrorMessage);
     int32 Requested=0; FParse::Value(FCommandLine::Get(),TEXT("EmberBenchmark="),Requested);
     BenchmarkCount=EmberPressure::BenchmarkCount(Requested);Flow.Initialize(BenchmarkCount>0);
+#if !UE_BUILD_SHIPPING
+    bNativeSmoke=!BenchmarkCount&&FParse::Param(FCommandLine::Get(),TEXT("EmberSmoke"));
+#endif
     GetWorld()->SpawnActor<APlayerStart>(FVector(0,0,110),FRotator::ZeroRotator);
 }
 void AEmberArenaMode::StartPlay()
@@ -345,6 +350,8 @@ void AEmberArenaMode::StartPlay()
     EnemyMeshes={Mesh(TEXT("SM_Knight")),Mesh(TEXT("SM_Maw")),Mesh(TEXT("SM_Oracle")),Mesh(TEXT("SM_BellPriest")),Mesh(TEXT("SM_Shatterling"))};
     Super::StartPlay();
     if(!BenchmarkCount)LoadControls();
+    bool bEnemyAssets=EnemyMeshes.Num()==5;for(const auto& M:EnemyMeshes)bEnemyAssets&=M!=nullptr;
+    UE_LOG(LogTemp,Display,TEXT("EMBER ENEMY ASSETS %s"),bEnemyAssets?TEXT("READY"):TEXT("IMPORT REQUIRED"));
 }
 void AEmberArenaMode::BuildArena()
 {
@@ -412,12 +419,60 @@ void AEmberArenaMode::Tick(float Dt)
         return;
     }
     if(FlowRunner.Get()!=Runner){FlowRunner=Runner;ApplyFlowInput(Runner);}
+    if(bNativeSmoke&&TickNativeSmoke(Runner))return;
     if(!CanPlay()||Runner->Health<=0)return;
     Age+=Dt;Wave=EmberPressure::Wave(Age);
     if(Age<NextSpawn) return;
     ActiveWraiths=0;for(TActorIterator<AEmberWraith> It(GetWorld());It;++It)++ActiveWraiths;
     if(ActiveWraiths<EmberPressure::HordeCap(Age))SpawnWraith();
     NextSpawn=Age+EmberPressure::SpawnInterval(Age);
+}
+bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
+{
+    using namespace EmberFlow;
+    const double Now=FPlatformTime::Seconds();
+    auto Fail=[this](const TCHAR* Why){
+        SmokeStage=99;UE_LOG(LogTemp,Error,TEXT("EMBER NATIVE SMOKE FAIL: %s"),Why);
+        FPlatformMisc::RequestExit(false);return true;
+    };
+    if(SmokeStage==99)return true;
+    // This drives the actual runtime methods in a Development game, never
+    // synthesizes a screenshot, and does not change ordinary runs.
+    if(SmokeStage==0){
+        if(SmokeWall==0)SmokeWall=Now;
+        if(Now-SmokeWall<.6)return true;
+        if(Flow.Page!=Screen::Main||Age!=0||ActiveWraiths!=0||Runner->Health!=100.f)return Fail(TEXT("menu freeze"));
+        HandleMenu(Command::Start);
+        if(!CanPlay()||Age!=0)return Fail(TEXT("start"));
+        SmokeStage=1;SmokeWall=Now;return false;
+    }
+    if(Now-SmokeWall>18.0)return Fail(TEXT("stage timeout"));
+    if(SmokeStage==1&&Age>=2.f){
+        for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){SmokeEnemy=*It;break;}
+        if(!SmokeEnemy.IsValid()||ActiveWraiths<1)return Fail(TEXT("spawn"));
+        SmokePosition=SmokeEnemy->GetActorLocation();SmokeAge=Age;HandleMenu(Command::Escape);
+        if(Flow.Page!=Screen::Paused)return Fail(TEXT("pause"));
+        SmokeStage=2;SmokeWall=Now;return true;
+    }
+    if(SmokeStage==2){
+        if(Now-SmokeWall<.7)return true;
+        if(Age!=SmokeAge||!SmokeEnemy.IsValid()||FVector::DistSquared(SmokeEnemy->GetActorLocation(),SmokePosition)>.01)return Fail(TEXT("paused simulation"));
+        HandleMenu(Command::Resume);if(!CanPlay())return Fail(TEXT("resume"));
+        SmokeStage=3;SmokeWall=Now;return false;
+    }
+    if(SmokeStage==3&&Age>=SmokeAge+.25f){
+        Runner->Hurt(1000.f);
+        if(Flow.Page!=Screen::Results||Runner->Health!=0.f||Best.Seconds<=0.f)return Fail(TEXT("results"));
+        HandleMenu(Command::Retry);
+        if(!CanPlay()||Age!=0.f||Runner->Health!=100.f||Runner->Kills!=0||ActiveWraiths!=0)return Fail(TEXT("retry reset"));
+        SmokeStage=4;SmokeWall=Now;return false;
+    }
+    if(SmokeStage==4&&Age>=1.5f){
+        if(ActiveWraiths<1||SmokeEnemy.IsValid())return Fail(TEXT("retry respawn/old enemy cleanup"));
+        SmokeStage=99;UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE SMOKE PASS: menu freeze, start, actual spawn, pause, resume, damage/results, retry, respawn"));
+        FPlatformMisc::RequestExit(false);return true;
+    }
+    return false;
 }
 void AEmberArenaMode::BuildBenchmark(AEmberRunner* Runner)
 {
@@ -439,6 +494,10 @@ void AEmberArenaMode::BuildBenchmark(AEmberRunner* Runner)
     BenchmarkSamples.Reserve(20000);
     BenchmarkStart=BenchmarkPrevious=FPlatformTime::Seconds();
     UE_LOG(LogTemp,Display,TEXT("EMBER BENCH START requested=%d actual=%d"),BenchmarkCount,ActiveWraiths);
+    // Record actual settings, not just command-line requests.
+    int32 ViewX=0,ViewY=0;if(auto* PC=Cast<APlayerController>(Runner->GetController()))PC->GetViewportSize(ViewX,ViewY);
+    auto CVar=[](const TCHAR* Name){auto* Var=IConsoleManager::Get().FindConsoleVariable(Name);return Var?Var->GetFloat():-1.f;};
+    UE_LOG(LogTemp,Display,TEXT("EMBER BENCH PROFILE viewport=%dx%d screen=%.1f vsync=%.0f maxfps=%.1f"),ViewX,ViewY,CVar(TEXT("r.ScreenPercentage")),CVar(TEXT("r.VSync")),CVar(TEXT("t.MaxFPS")));
 }
 void AEmberArenaMode::SampleBenchmark()
 {

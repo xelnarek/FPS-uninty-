@@ -117,6 +117,9 @@ private:
     double BenchmarkStart=0, BenchmarkPrevious=0;
     TArray<double> BenchmarkSamples;
     bool bBenchmarkLogged=false;
+    bool bNativeSmoke=false;int32 SmokeStage=0;double SmokeWall=0;float SmokeAge=0;
+    TWeakObjectPtr<AEmberWraith> SmokeEnemy;FVector SmokePosition=FVector::ZeroVector;
+    bool TickNativeSmoke(AEmberRunner* Runner);
 };
 
 UCLASS()
