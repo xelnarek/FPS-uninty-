@@ -185,6 +185,7 @@ void AEmberRunner::ResetRunState(){
     LastThreat=-1;LastDamage=DamageBearing=0.f;
     Health=Trial.MaxHP();HitMarker=CriticalMarker=DamageFlash=Kickback=0;
     TickSparks(1.f);
+    ResetBloodFX();
     for(auto& Bolt:Bolts)Bolt=FEmberBolt{};
     for(auto& Part:BoltMeshes)Part->SetVisibility(false);
     Relic->SetRelativeLocation(FVector(52,24,-22));
