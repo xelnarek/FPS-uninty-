@@ -441,7 +441,7 @@ void AEmberRunner::BuildRoleWeapons()
 
 void AEmberRunner::SetRoleWeaponVisibility(bool bInRun)
 {
-    const bool bJoanna=IsJoanna()&&Crossbow;
+    const bool bJoanna=IsJoanna()&&Crossbow!=nullptr;
     const bool bHasWarden=WardenWeaponParts.Num()>0;
     const bool bHasSeer=SeerWeaponParts.Num()>0;
     const bool bHasRevenant=RevenantWeaponParts.Num()>0;
@@ -451,9 +451,9 @@ void AEmberRunner::SetRoleWeaponVisibility(bool bInRun)
         (Trial.Role==EmberRun::Calling::Revenant&&bHasRevenant));
     if(WeaponViewRoot)WeaponViewRoot->SetVisibility(bInRun&&bCustom,false);
     Relic->SetVisibility(bInRun&&!bCustom,true);
-    for(auto* Part:WardenWeaponParts)if(Part)Part->SetVisibility(bInRun&&bCustom&&Trial.Role==EmberRun::Calling::Warden,false);
-    for(auto* Part:SeerWeaponParts)if(Part)Part->SetVisibility(bInRun&&bCustom&&Trial.Role==EmberRun::Calling::Seer,false);
-    for(auto* Part:RevenantWeaponParts)if(Part)Part->SetVisibility(bInRun&&bCustom&&Trial.Role==EmberRun::Calling::Revenant,false);
+    for(UStaticMeshComponent* Part:WardenWeaponParts)if(Part)Part->SetVisibility(bInRun&&bCustom&&Trial.Role==EmberRun::Calling::Warden,false);
+    for(UStaticMeshComponent* Part:SeerWeaponParts)if(Part)Part->SetVisibility(bInRun&&bCustom&&Trial.Role==EmberRun::Calling::Seer,false);
+    for(UStaticMeshComponent* Part:RevenantWeaponParts)if(Part)Part->SetVisibility(bInRun&&bCustom&&Trial.Role==EmberRun::Calling::Revenant,false);
 }
 
 void AEmberRunner::Equip(EmberRun::Focus Next)
@@ -461,7 +461,7 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
     const int32 Slot=int32(Next);
     if(!Weapons.IsValidIndex(Slot)||!Weapons[Slot])return;
     Form=Next;
-    const bool Bow=IsJoanna()&&Crossbow;
+    const bool Bow=IsJoanna()&&Crossbow!=nullptr;
     Relic->SetStaticMesh(Bow?Crossbow.Get():Weapons[Slot].Get());
     const bool ForgedBow=Bow&&Crossbow->GetName()==TEXT("SM_DarkCrossbowForge");
     Relic->SetRelativeScale3D(FVector(Bow?(ForgedBow?.22f:.52f):Slot==1?.17f:.12f));
