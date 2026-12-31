@@ -749,6 +749,12 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     }
     if(Now-SmokeWall>18.0)return Fail(TEXT("stage timeout"));
     if(SmokeStage==1&&Age>=2.f){
+        if(Runner->SparkSystems.Num()!=3||Runner->ImpactFlashes.Num()!=3||!Runner->BloodDrops||!Runner->BloodStains)
+            return Fail(TEXT("combat feedback pools"));
+        if(!Runner->KluskaRoot||Runner->KluskaParts.Num()<48||Runner->KluskaLegRoots.Num()!=4||
+            Runner->KluskaKneeRoots.Num()!=4||Runner->KluskaEars.Num()!=2||Runner->KluskaEyes.Num()!=2)
+            return Fail(TEXT("Kluska articulated rig"));
+        UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE FX PASS: weapon spark pools, impact flashes, blood pools and Kluska rig"));
         for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){SmokeEnemy=*It;break;}
         if(!SmokeEnemy.IsValid()||ActiveWraiths<1)return Fail(TEXT("spawn"));
         if(!Runner->GetController())return Fail(TEXT("missing controller"));
@@ -775,6 +781,7 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
             return false;
         }
         if(Runner->Trial.XP!=1)return Fail(TEXT("kill reward"));
+        if(Runner->BloodIndex<=0)return Fail(TEXT("blood burst on real hit"));
         if(!CheckSmokeAudio())return Fail(TEXT("audio device/ambient/cast/spatial hit playback"));
         UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE AUDIO PASS: real audio device, ambient loop, cast and spatial hit"));
         for(int32 I=0;I<3;++I)Runner->Reward(0);
