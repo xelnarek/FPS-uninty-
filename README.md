@@ -1,5 +1,9 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.45.1 - Widoczny bestiariusz 3D
+
+- Oddzielne studyjne renderowanie autentycznych siatek w podglądzie, bez zależności od ciemności i SSAO areny. Natywny test sprawdza realne piksele podglądu.
+
 ## 1.45.0 - Kodeks 3D i pipeline tekstur
 
 - Rzeczywiste modele bestiariusza renderowane w izolowanym podglądzie 3D, bez AI, kolizji ani wpływu na profil. Mistrzostwo widoczne na podstawie istniejących pokonań bez zmiany obrażeń i rankingu.
