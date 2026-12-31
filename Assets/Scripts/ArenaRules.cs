@@ -1373,7 +1373,7 @@ namespace EmberArena
     // Combat resonance is independent from the narrative BellHunt and class ultimate.
     public sealed class CombatBellRules
     {
-        public const int SanityCost=8;
+        public const int SanityCost=8,QuietSanityCost=5;
         public const float Radius=7f,Slow=1.8f,FeedbackSeconds=1.4f;
         public int Charge{get;private set;}
         public int Affected{get;private set;}
@@ -1599,7 +1599,7 @@ namespace EmberArena
         public void Hit(int actualDamage){if(actualDamage>0)Change(-Math.Min(12f,actualDamage*.18f));}
         public void Kill(bool boss){Change(boss?14f:2.5f);}
         public void Shelter(){Change(18f);}
-        public void SpendResonance(){Change(-CombatBellRules.SanityCost);}
+        public void SpendResonance(int cost=CombatBellRules.SanityCost){Change(-(cost==CombatBellRules.QuietSanityCost?CombatBellRules.QuietSanityCost:CombatBellRules.SanityCost));}
         public void ArchiveInsight(){Change(12f);}
         public void Gem(){Change(.8f);}
         public void Advance(float dt,float danger,bool boss)

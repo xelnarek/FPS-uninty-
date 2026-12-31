@@ -15,7 +15,7 @@ namespace EmberArena
         public override bool WindingUp=>Armed&&cycle>=3.1f&&cycle<4.7f;
         public override Vector3 Aim=>clapper?clapper.position:transform.position;
         protected override void Build(){
-            var shell=Assets.MeshObject(Visual,"Ossuary bell",Assets.SquidShell,Assets.Bone,new Vector3(0,.32f,0));
+            var shell=Assets.MeshObject(Visual,"Ossuary bell",Assets.BellPriestShell,Assets.BellPriestPlating,new Vector3(0,.32f,0));
             shell.transform.localScale=new Vector3(.81f,.81f,.81f);bell=shell.transform;MainRenderer=shell.GetComponent<Renderer>();
             clapper=Assets.MeshObject(Visual,"Violet clapper",Assets.Gem,Assets.ProjectileViolet,new Vector3(0,-.27f,.36f)).transform;
             clapper.localScale=Vector3.one*1.4f;

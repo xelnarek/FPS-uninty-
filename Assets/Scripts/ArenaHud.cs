@@ -15,8 +15,8 @@ namespace EmberArena
         readonly Text[] perkNames=new Text[RelicRules.Count],perkEffects=new Text[RelicRules.Count],perkEvolution=new Text[RelicRules.Count],training=new Text[EmberProfile.Skills];
         readonly Button[] perkChoices=new Button[RelicRules.Count],trainingButtons=new Button[EmberProfile.Skills];
         readonly string[] talents={"ŻAR","LEKKI KROK","PRZYCIĄGANIE","REFLEKS","ŻNIWA"};
-        readonly string[] perks={"WĘDROWIEC","REZONANS","SKUPIENIE","SZYBKOSTRZAŁ","KONDENSATOR","TARCZA OTCHŁANI","DANINA","POGŁOS","ODWET","FALOCHRON","SÓL GŁĘBIN","KRWAWE ŻNIWO","CHÓR OSTRZY","KOTWICA","PRYZMAT"};
-        readonly string[] effectsText={"+10% szybkości","+2 m zasięgu magnesu","−12% rozrzutu","+15% tempa ataku","Zabójstwo z namierzaniem\nzwraca ładunek","Zatrzymaj jeden cios\naż do końca próby","Co 3. zabójstwo w serii\n+6 PŻ za rangę","Co 3. salwa lub czar\n+6 ostrzy","Idealny unik kasuje kule\nw promieniu 10 m","Unik w barierę kasuje\npociski w zasięgu 10 m","Trafienie w słaby punkt\nspowalnia zwykłe cele","+3 PŻ co 3 zabójstwa\nDanina: dodatkowe +3","+10% tempo ataku\nPogłos: +3 dodatkowe ostrza","+1,5 m magnes\nRezonans: dodatkowe +2,5 m","+8% mocy magii\nSkupienie: dodatkowe +12%"};
+        readonly string[] perks={"WĘDROWIEC","REZONANS","SKUPIENIE","SZYBKOSTRZAŁ","KONDENSATOR","TARCZA OTCHŁANI","DANINA","POGŁOS","ODWET","FALOCHRON","SÓL GŁĘBIN","KRWAWE ŻNIWO","CHÓR OSTRZY","KOTWICA","PRYZMAT","RYTM OTCHŁANI","CICHY DZWON"};
+        readonly string[] effectsText={"+10% szybkości","+2 m zasięgu magnesu","−12% rozrzutu","+15% tempa ataku","Zabójstwo z namierzaniem\nzwraca ładunek","Zatrzymaj jeden cios\naż do końca próby","Co 3. zabójstwo w serii\n+6 PŻ za rangę","Co 3. salwa lub czar\n+6 ostrzy","Idealny unik kasuje kule\nw promieniu 10 m","Unik w barierę kasuje\npociski w zasięgu 10 m","Trafienie w słaby punkt\nspowalnia zwykłe cele","+3 PŻ co 3 zabójstwa\nDanina: dodatkowe +3","+10% tempo ataku\nPogłos: +3 dodatkowe ostrza","+1,5 m magnes\nRezonans: dodatkowe +2,5 m","+8% mocy magii\nSkupienie: dodatkowe +12%","−20% czasu odnowienia ALT\nKoszt ładunku bez zmian","Dzwon kosztuje 5 zamiast\n8 poczytalności"};
         Text account,skillLink,bankLabel,records,runXp,stepState,dashButton,phaseLabel;
         Image expFill,dashFill,comboBar,arrow,crest,healthFill,rallyFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1,lastCapacity=-1,lastRecoverable=-1;
         GameObject trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard;Text heroName,heroDetail,heroStatus,heroAction,heroMastery;int heroPage;Text codexSummary,codexPageText,codexTitleButton;int codexTab,codexPage;readonly Text[] codexName=new Text[5],codexDetail=new Text[5],codexStatus=new Text[5];readonly GameObject[] codexRows=new GameObject[5];Text modeSelect,difficultySelect,rankingBody,rankingHint,statsDary,statsRun,fpsLabel,fpsText;
@@ -65,7 +65,10 @@ namespace EmberArena
         Sprite plate,deckFrame,menuButtonFace;
         Text stateKicker,menuFooter,modeHeading,difficultyHeading,menuTitle,guideLink,optionsLink,detailBack,settingsHeading,heroPassive,heroFunds;
         Image mainSidebar,mainArt,heroEmblem;
-        readonly RectTransform[] mainNodes=new RectTransform[18];
+        readonly RectTransform[] mainNodes=new RectTransform[EditorialUi.MainCount];
+        GameObject progressionCard;Text progressionShortcut,trainingBack,shopBack;bool progressionReturn,progressionTall,progressionLayoutReady;
+        readonly RectTransform[] progressionNodes=new RectTransform[EditorialUi.ProgressionCount];
+        readonly Text[] progressionLabels=new Text[EditorialUi.ProgressionCount];
         readonly Text[] heroRoster=new Text[HeroRules.Count],heroRosterState=new Text[HeroRules.Count],heroStats=new Text[4],heroStatNames=new Text[4];
         readonly Image[] heroMarks=new Image[HeroRules.Count];
         readonly Sprite[] heroSigils=new Sprite[HeroRules.Count];
@@ -287,10 +290,11 @@ namespace EmberArena
             guideLink=MainButton(EditorialUi.Guide,"PORADNIK",Slate,ivory,()=>ShowDetails(1),15,true);
             prologueButton=MainButton(EditorialUi.Prologue,"PROLOG",Slate,ivory,()=>{if(game.Paused)OpenRunStats();else if(game.MainMenu&&game.SelectedMode!=RunOptions.Campaign)game.ReplayPrologue();else OpenRanking();},16,true);
             optionsLink=MainButton(EditorialUi.Options,"USTAWIENIA",Slate,ivory,()=>ShowDetails(2),16,true);
+            progressionShortcut=MainButton(EditorialUi.Progression,"ROZWÓJ / CELE",Slate,Ice,OpenProgression,16,true);
             menuFooter=MainText(EditorialUi.Footer,"PRZETRWAJ / ZDOBYWAJ DARY / WRÓĆ SILNIEJSZY",12,new Color(.75f,.67f,.61f),true);
             menuFooter.alignment=TextAnchor.MiddleLeft;
-            BuildTraining();BuildWorkshop();BuildRanking();BuildRunStats();BuildCodex();BuildHeroes();
-            foreach(var card in new[]{trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard})DressDeck(card.GetComponent<Image>());
+            BuildTraining();BuildWorkshop();BuildRanking();BuildRunStats();BuildCodex();BuildHeroes();BuildProgression();
+            foreach(var card in new[]{trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard,progressionCard})DressDeck(card.GetComponent<Image>());
             RefreshAccount();
             detailCard=Panel(overlay.transform,"Detail deck",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(680,490),Color.white).gameObject;
             DressDeck(detailCard.GetComponent<Image>());
@@ -437,7 +441,7 @@ namespace EmberArena
             "Pokonaj czterech bossów, żeby dojść do piątego etapu. Każde zwycięstwo skraca przerwę przed kolejnym starciem.\n\nNajpierw zrób sobie miejsce na unik. Gdy pojawi się boss, poruszaj się w bok i zachowaj moc na jego atak.",
             "Każdy dzień ma swój układ fal i ofert darów. Gra wybiera go według daty UTC. Zasady etapów są takie jak w Przetrwaniu.\n\nPowtórz próbę tą samą postacią na tej samej trudności. Zmień pierwszy dar i porównaj wyniki w rankingu.",
             "Normalny — podstawowe tempo i obrażenia kontaktowe.\nGroza — wrogowie są o 8% szybsi, a kontakt boli o 25% mocniej.\nKoszmar — tempo rośnie o 17%, obrażenia przy kontakcie o 50%.",
-            "Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK albo włącz AUTO. Celuj we wroga. Strzał specjalny pozostaje ręczny.\n\nMOC wystrzeliwuje pociski naprowadzane. BROŃ przełącza dostępną formę. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu. DZWON ładuje się z pokonań; usuwa bliskie pociski i osłabia cele kosztem 8% poczytalności.",
+            "Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK albo włącz AUTO. Celuj we wroga. Strzał specjalny pozostaje ręczny.\n\nMOC wystrzeliwuje pociski naprowadzane. BROŃ przełącza dostępną formę. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu. DZWON ładuje się z pokonań; usuwa bliskie pociski i osłabia cele kosztem 8% poczytalności (5% z Cichym Dzwonem).",
             "WASD — ruch     •     Mysz — celowanie     •     Spacja — skok\nLewy przycisk — strzał     •     Prawy lub E — naprowadzanie\nF lub lewy Ctrl — unik     •     U - moc bohatera, B - Dzwon\nQ lub 1–5 — wybór broni     •     Esc — pauza",
             "Dobieraj dary, by ulepszać odblokowane formy broni.\n\nSztylety — Skupienie II i Szybkostrzał (+20% mocy)\nLanca II — Skupienie i Sól Głębin (dwa promienie)\nSierp III — Wędrowiec i Danina (9 ostrzy)\nGwiazda III — Pogłos i Szybkostrzał (6 promieni)\nOko IV — Odwet i Rezonans II (wybuch w promieniu 3,2 m)",
             "Po 12 sekundach wypatruj fioletowego oka. Masz 14 sekund, by w nie wbiec, a potem 10 na wybór jednej pieczęci.\n\nTarcza leczy i daje osłonę. Ostrza szukają celów przez 8 sekund. Obie drogi dają 20 PD. Możesz ominąć oko bez kary.",
@@ -749,6 +753,8 @@ namespace EmberArena
                     case 11:mark=Mathf.Abs(r-.46f+.2f*v)<.065f&&v<.35f||Mathf.Abs(a-.22f-.25f*v)<.06f&&v>.1f;break;
                     case 12:mark=Mathf.Abs(u-v*.85f)<.065f||Mathf.Abs(u+v*.85f)<.065f||Mathf.Abs(r-.56f)<.04f;break;
                     case 13:mark=a<.065f&&Mathf.Abs(v)<.65f||Mathf.Abs(r-.48f)<.07f&&v<.18f;break;
+                    case 15:mark=Mathf.Abs(r-.58f)<.055f||a<.065f&&v>0&&v<.42f||Mathf.Abs(v)<.055f&&u>0&&u<.36f;break;
+                    case 16:mark=Mathf.Abs(a-.18f-v*.40f)<.06f&&Mathf.Abs(v)<.42f||Mathf.Abs(v+.45f)<.06f&&a<.43f||r<.10f&&v<0;break;
                     case 14:mark=Mathf.Abs(a+Mathf.Abs(v)*.65f-.62f)<.055f||r<.12f;break;
                     case 10:mark=Mathf.Abs(a*.9f+Mathf.Abs(v)*.65f-.46f)<.07f||r<.18f;break;
                     case 8:mark=Mathf.Abs(r-.64f)<.055f||Mathf.Abs(a+Mathf.Abs(v)-.46f)<.085f;break;
@@ -760,6 +766,70 @@ namespace EmberArena
             tex.filterMode=FilterMode.Bilinear;tex.wrapMode=TextureWrapMode.Clamp;tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,w,w),Mid));
         }
 
+        void BuildProgression(){
+            var panel=Panel(overlay.transform,"Rozwój i cele",Mid,Mid,Vector2.zero,new Vector2(800,500),Ink);
+            progressionCard=panel.gameObject;
+            var title=progressionLabels[0]=Label(panel.transform,"ROZWÓJ / TWOJA ŚCIEŻKA",25,Gold,Vector2.zero,Vector2.one);
+            title.fontStyle=FontStyle.Bold;title.resizeTextForBestFit=true;title.resizeTextMinSize=20;title.resizeTextMaxSize=25;progressionNodes[0]=title.rectTransform;
+            for(int i=1;i<=5;i++){
+                var tile=Panel(panel.transform,"Postęp "+i,Mid,Mid,Vector2.zero,Vector2.one,i<=3?Slate:new Color(.055f,.036f,.039f,.97f));
+                tile.sprite=plate;tile.raycastTarget=false;progressionNodes[i]=tile.rectTransform;
+                var t=progressionLabels[i]=Label(tile.transform,"",i<=3?16:15,i<=3?Ice:ivory,Vector2.zero,Vector2.one);
+                t.fontStyle=i<=3?FontStyle.Bold:FontStyle.Normal;t.resizeTextForBestFit=true;t.resizeTextMinSize=i<=3?12:11;t.resizeTextMaxSize=t.fontSize;
+                t.verticalOverflow=VerticalWrapMode.Truncate;t.raycastTarget=false;
+            }
+            AddProgressionButton(EditorialUi.ProgressionClasses,"BOHATEROWIE",Gold,Ink,()=>{progressionReturn=true;OpenHeroes();});
+            AddProgressionButton(EditorialUi.ProgressionTraining,"TALENTY",Slate,Ice,()=>{progressionReturn=true;OpenTraining();});
+            AddProgressionButton(EditorialUi.ProgressionForge,"KUŹNIA",Slate,ivory,()=>{progressionReturn=true;OpenWorkshop();});
+            AddProgressionButton(EditorialUi.ProgressionBack,"WRÓĆ DO MENU",Slate,ivory,()=>{progressionReturn=false;progressionCard.SetActive(false);menuCard.SetActive(true);RefreshAccount();ReflowMenu();FocusMenu(progressionShortcut);});
+            progressionCard.SetActive(false);
+        }
+        void AddProgressionButton(int id,string label,Color bg,Color fg,UnityEngine.Events.UnityAction click){
+            var t=progressionLabels[id]=MenuButton(progressionCard.transform,label,Vector2.zero,new Vector2(200,48),bg,fg,click);
+            t.fontSize=16;t.resizeTextForBestFit=true;t.resizeTextMinSize=12;t.resizeTextMaxSize=16;progressionNodes[id]=(RectTransform)t.transform.parent;
+        }
+        static void FocusMenu(Text t){if(t&&EventSystem.current)EventSystem.current.SetSelectedGameObject(t.transform.parent.gameObject);}
+        void LayoutProgression(){
+            var bounds=menuRoot.rect;bool tall=EditorialUi.Portrait(bounds.width,bounds.height);progressionTall=tall;progressionLayoutReady=true;
+            ((RectTransform)progressionCard.transform).sizeDelta=new Vector2(EditorialUi.ProgressionWidth(tall),EditorialUi.ProgressionHeight(tall));
+            for(int i=0;i<progressionNodes.Length;i++){
+                var c=EditorialUi.ProgressionCell(i,tall);
+                if(i==0)Place(progressionNodes[i],c);
+                else if(i<EditorialUi.ProgressionClasses){Place(progressionNodes[i],c);progressionLabels[i].rectTransform.sizeDelta=new Vector2(c.W-18,c.H-14);}
+                else Place(progressionNodes[i],c,progressionLabels[i]);
+            }
+            for(int i=EditorialUi.ProgressionClasses;i<EditorialUi.ProgressionCount;i++){
+                var b=progressionNodes[i].GetComponent<Button>();var nav=b.navigation;nav.mode=Navigation.Mode.Explicit;
+                int back=EditorialUi.ProgressionBack,first=EditorialUi.ProgressionClasses,last=EditorialUi.ProgressionForge;
+                nav.selectOnUp=i==back?progressionNodes[tall?last:first+1].GetComponent<Button>():tall&&i>first?progressionNodes[i-1].GetComponent<Button>():null;
+                nav.selectOnDown=i==back?null:progressionNodes[tall?i+1:back].GetComponent<Button>();
+                nav.selectOnLeft=!tall&&i>first&&i<=last?progressionNodes[i-1].GetComponent<Button>():null;
+                nav.selectOnRight=!tall&&i>=first&&i<last?progressionNodes[i+1].GetComponent<Button>():null;
+                b.navigation=nav;
+            }
+            FitCard(progressionCard,bounds);
+        }
+        void OpenProgression(){
+            if(!game.AtRest)return;
+            progressionReturn=false;CloseSpecimen();menuCard.SetActive(false);heroCard.SetActive(false);shopCard.SetActive(false);trainingCard.SetActive(false);rankingCard.SetActive(false);codexCard.SetActive(false);statsCard.SetActive(false);detailCard.SetActive(false);
+            progressionCard.SetActive(true);RefreshProgression();LayoutProgression();ReflowMenu();FocusMenu(progressionLabels[EditorialUi.ProgressionClasses]);
+        }
+        void RefreshProgression(){
+            var p=game.Profile;int hero=p.selectedHero,next=EditorialUi.ProgressionNextHero(p);
+            progressionLabels[EditorialUi.ProgressionXp].text=EditorialUi.ProgressionAccount(p);
+            progressionLabels[EditorialUi.ProgressionFunds].text="SALDO PD\n"+p.credits+" PD\nDo wydania";
+            progressionLabels[EditorialUi.ProgressionTalents].text="TALENTY\n"+p.Points+" wolne\nDo rozdania";
+            int path=p.HeroAffinityRank(hero),xp=p.HeroAffinityXP(hero),mastery=p.HeroMasteryRank(hero),masteryCost=p.HeroMasteryCost(hero);
+            progressionLabels[EditorialUi.ProgressionActive].text="AKTYWNA KLASA / "+HeroRules.Name(hero).ToUpperInvariant()+"\n"+EditorialUi.Form(hero)+" • "+EditorialUi.Stat(hero,0)+" • ruch "+EditorialUi.Stat(hero,1)+"\nŚCIEŻKA "+path+"/3 • "+xp+" XP\n"+ClassAffinity.NextText(xp)+"\nMISTRZOSTWO "+mastery+"/3 • "+(masteryCost<0?"MAKS.":masteryCost+" PD");
+            progressionLabels[EditorialUi.ProgressionNext].text=next<0?"CEL / KOLEKCJA KLAS\n"+EditorialUi.ProgressionHeroRequirement(p,next):
+                "CEL / "+HeroRules.Name(next).ToUpperInvariant()+"\n"+EditorialUi.Form(next)+"\n"+EditorialUi.ProgressionHeroRequirement(p,next)+"\nWZGLĘDEM AKTYWNEJ KLASY\n"+EditorialUi.ProgressionCompare(hero,next);
+            progressionLabels[EditorialUi.ProgressionTraining].text=p.Points>0?"TALENTY / +"+p.Points+" PKT":"TALENTY";
+            progressionLabels[EditorialUi.ProgressionForge].text="KUŹNIA / "+p.credits+" PD";
+        }
+        void ReturnToLobby(){
+            if(progressionReturn){OpenProgression();return;}
+            menuCard.SetActive(true);RefreshAccount();ReflowMenu();
+        }
         void BuildTraining(){
             var panel=Panel(overlay.transform,"Dziedzictwo",Mid,Mid,Vector2.zero,new Vector2(678,458),Ink);
             panel.sprite=plate;trainingCard=panel.gameObject;
@@ -782,9 +852,9 @@ namespace EmberArena
                 if(!confirmRefund){confirmRefund=true;refund.text="POTWIERDŹ ZWROT";return;}
                 game.ResetEchoes();confirmRefund=false;RefreshTraining();
             });refund.fontSize=15;
-            MenuButton(panel.transform,"WRÓĆ",new Vector2(145,-188),new Vector2(280,44),Gold,Ink,()=>{
-                trainingCard.SetActive(false);menuCard.SetActive(true);RefreshAccount();
-            }).fontSize=16;
+            trainingBack=MenuButton(panel.transform,"WRÓĆ",new Vector2(145,-188),new Vector2(280,44),Gold,Ink,()=>{
+                trainingCard.SetActive(false);ReturnToLobby();
+            });trainingBack.fontSize=16;
             trainingCard.SetActive(false);
         }
         void BuildWorkshop(){
@@ -804,7 +874,7 @@ namespace EmberArena
             MenuButton(panel.transform,"KODEKS",new Vector2(81,-189),new Vector2(148,43),Slate,Ice,OpenCodex).fontSize=16;
             MenuButton(panel.transform,"RANKING",new Vector2(-81,-189),new Vector2(148,43),Slate,Gold,OpenRanking).fontSize=16;
             MenuButton(panel.transform,"TALENTY (PD)",new Vector2(-243,-189),new Vector2(148,43),Slate,Ice,OpenTraining).fontSize=16;
-            MenuButton(panel.transform,"WRÓĆ",new Vector2(243,-189),new Vector2(148,43),Gold,Ink,()=>{shopCard.SetActive(false);menuCard.SetActive(true);RefreshAccount();}).fontSize=16;
+            shopBack=MenuButton(panel.transform,"WRÓĆ",new Vector2(243,-189),new Vector2(148,43),Gold,Ink,()=>{shopCard.SetActive(false);ReturnToLobby();});shopBack.fontSize=16;
             shopCard.SetActive(false);
         }
         void BuildHeroes(){
@@ -835,7 +905,7 @@ namespace EmberArena
             heroAction=MenuButton(panel.transform,"",Vector2.zero,new Vector2(460,48),Gold,Ink,()=>{if(game.Profile.HeroUnlocked(heroPage))game.EquipHero(heroPage);else if(game.BuyHero(heroPage))game.EquipHero(heroPage);RefreshHeroes();});
             heroMastery=MenuButton(panel.transform,"",Vector2.zero,new Vector2(214,52),Slate,Ice,()=>{game.BuyHeroMastery(heroPage);RefreshHeroes();});
             heroMastery.fontSize=13;heroMastery.resizeTextForBestFit=true;heroMastery.resizeTextMinSize=10;heroMastery.resizeTextMaxSize=13;
-            heroBack=MenuButton(panel.transform,"← WRÓĆ",Vector2.zero,new Vector2(200,46),Slate,ivory,()=>{heroCard.SetActive(false);if(heroFromWorkshop)OpenWorkshop();else{menuCard.SetActive(true);RefreshAccount();ReflowMenu();}});
+            heroBack=MenuButton(panel.transform,"← WRÓĆ",Vector2.zero,new Vector2(200,46),Slate,ivory,()=>{heroCard.SetActive(false);if(heroFromWorkshop)OpenWorkshop();else ReturnToLobby();});
             heroBack.fontSize=14;heroAction.fontSize=18;heroAction.resizeTextForBestFit=true;heroAction.resizeTextMinSize=11;heroAction.resizeTextMaxSize=18;heroCard.SetActive(false);
         }
         Sprite MakeClassSigil(int hero){
@@ -886,8 +956,8 @@ namespace EmberArena
         }
         void OpenHeroes(){
             if(!game.AtRest)return;heroPage=game.Profile.selectedHero;heroFromWorkshop=shopCard.activeSelf;
-            menuCard.SetActive(false);shopCard.SetActive(false);heroCard.SetActive(true);heroBack.text=heroFromWorkshop?"← WRÓĆ DO KUŹNI":"← WRÓĆ DO MENU";
-            LayoutHeroes();RefreshHeroes();ReflowMenu();
+            progressionCard.SetActive(false);menuCard.SetActive(false);shopCard.SetActive(false);heroCard.SetActive(true);heroBack.text=heroFromWorkshop?"← WRÓĆ DO KUŹNI":"← WRÓĆ DO MENU";
+            if(progressionReturn&&!heroFromWorkshop)heroBack.text="WRÓĆ DO ROZWOJU";LayoutHeroes();RefreshHeroes();ReflowMenu();if(progressionReturn)FocusMenu(heroRoster[heroPage]);
         }
         public bool VerifySmokeHeroPanel(int hero,bool buy){
             if(!game.SmokeMode||!game.AtRest||hero<0||hero>=HeroRules.Count)return false;
@@ -1111,7 +1181,7 @@ namespace EmberArena
             rankingBody.text=lines.ToString();ReflowMenu();
         }
         public bool VerifySmokeRanking(){if(!game.SmokeMode)return false;OpenRanking();return rankingCard.activeSelf&&game.Profile.topRuns.Length>0&&rankingBody.text.Contains(game.Profile.topRuns[0].score+" PKT");}
-        void OpenWorkshop(){if(!game.AtRest)return;CloseSpecimen();heroCard.SetActive(false);codexCard.SetActive(false);rankingCard.SetActive(false);menuCard.SetActive(false);trainingCard.SetActive(false);shopCard.SetActive(true);RefreshWorkshop();}
+        void OpenWorkshop(){if(!game.AtRest)return;progressionCard.SetActive(false);CloseSpecimen();heroCard.SetActive(false);codexCard.SetActive(false);rankingCard.SetActive(false);menuCard.SetActive(false);trainingCard.SetActive(false);shopCard.SetActive(true);RefreshWorkshop();if(progressionReturn){ReflowMenu();FocusMenu(shopBack);}}
         public void OpenSmokeCores(){if(game.SmokeMode){forgePage=2;OpenWorkshop();}}
         public void OpenSmokeSigils(){if(game.SmokeMode){forgePage=1;OpenWorkshop();}}
         public bool VerifyEchoPreview(){
@@ -1181,7 +1251,7 @@ namespace EmberArena
         public void OpenSmokeTraining(){if(game.SmokeMode)OpenTraining();}
         void OpenTraining(){
             if(!game.AtRest)return;
-            confirmRefund=false;menuCard.SetActive(false);shopCard.SetActive(false);trainingCard.SetActive(true);RefreshTraining();
+            confirmRefund=false;progressionCard.SetActive(false);menuCard.SetActive(false);shopCard.SetActive(false);trainingCard.SetActive(true);RefreshTraining();if(progressionReturn){ReflowMenu();FocusMenu(trainingBack);}
         }
         void RefreshTraining(){
             var p=game.Profile;
@@ -1225,9 +1295,9 @@ namespace EmberArena
         void RefreshAccount(){
             RefreshRunOptions();
             var p=game.Profile;if(prologueButton){prologueButton.text=game.Paused?"STATYSTYKI":game.SelectedMode==RunOptions.Campaign?"MISJE":game.MainMenu?"PROLOG":"WYNIKI";}
-            account.text="POZ. "+p.Level+"  •  "+(p.Required>0?p.Current+"/"+p.Required+" PD":"MAKS.")+"  •  SALDO "+p.credits+" PD";
+            account.text="POZ. "+p.Level+"  •  "+(p.Required>0?p.Current+"/"+p.Required+" XP":"MAKS.")+"  •  SALDO "+p.credits+" PD";
             SetAccountProgress();
-            heroShortcut.transform.parent.gameObject.SetActive(game.AtRest);
+            heroShortcut.transform.parent.gameObject.SetActive(EditorialUi.MainActionVisible(EditorialUi.Heroes,game.AtRest));progressionShortcut.transform.parent.gameObject.SetActive(EditorialUi.MainActionVisible(EditorialUi.Progression,game.AtRest));
             stateKicker.text=game.Paused?"PRÓBA / PAUZA":game.MainMenu?"WROTA / 01":"KRONIKA / WYNIK";
             modeHeading.text=game.AtRest?"TRYB  /  ZMIEŃ":"BIEŻĄCY TRYB";
             difficultyHeading.text=game.AtRest?"TRUDNOŚĆ  /  ZMIEŃ":"BIEŻĄCA TRUDNOŚĆ";
@@ -1451,17 +1521,18 @@ namespace EmberArena
             if(!overlay||!overlay.activeInHierarchy||!menuRoot)return;
             var bounds=menuRoot.rect;
             if(bounds.width<=16||bounds.height<=16)return;
-            FitCard(detailCard,bounds);FitCard(perkCard,bounds);FitCard(trainingCard,bounds);FitCard(shopCard,bounds);FitCard(rankingCard,bounds);FitCard(statsCard,bounds);FitCard(codexCard,bounds);FitCard(heroCard,bounds);
+            FitCard(detailCard,bounds);FitCard(perkCard,bounds);FitCard(trainingCard,bounds);FitCard(shopCard,bounds);FitCard(rankingCard,bounds);FitCard(statsCard,bounds);FitCard(codexCard,bounds);FitCard(heroCard,bounds);FitCard(progressionCard,bounds);
             if(menuCard&&menuCard.activeInHierarchy)UpdateMenuLayout();
             bool tall=EditorialUi.Portrait(bounds.width,bounds.height);
             if(codexCard.activeInHierarchy&&specimenCard.activeSelf&&specimenTall!=tall)LayoutSpecimen(tall);
             if(heroCard.activeInHierarchy&&(!heroLayoutReady||heroTall!=tall))LayoutHeroes();
+            if(progressionCard.activeInHierarchy&&(!progressionLayoutReady||progressionTall!=tall))LayoutProgression();
             if(detailCard.activeInHierarchy&&optionsOpen&&(!detailLayoutReady||detailTall!=tall))LayoutSettings();
         }
         public bool VerifySmokeMenuBounds(){
             if(!game.SmokeMode||!overlay.activeInHierarchy)return true;
             var corners=new Vector3[4];var bounds=menuRoot.rect;
-            foreach(var card in new[]{menuCard,detailCard,perkCard,trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard}){
+            foreach(var card in new[]{menuCard,detailCard,perkCard,trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard,progressionCard}){
                 if(!card||!card.activeInHierarchy)continue;
                 ((RectTransform)card.transform).GetWorldCorners(corners);
                 foreach(var corner in corners){
@@ -1470,6 +1541,7 @@ namespace EmberArena
                 }
             }
             if(heroCard.activeInHierarchy&&!VerifyHeroRoster())return false;
+            if(progressionCard.activeInHierarchy&&!VerifyProgressionCard())return false;
             if(detailCard.activeInHierarchy&&optionsOpen){
                 if(!VerifyOptionRows())return false;
                 if(!optionsVerified&&pendingEcho==null){
@@ -1485,6 +1557,66 @@ namespace EmberArena
             }
             return true;
         }
+        bool VerifyProgressionCard(){
+            var controls=new System.Collections.Generic.List<RectTransform>();
+            for(int i=EditorialUi.ProgressionClasses;i<EditorialUi.ProgressionCount;i++)controls.Add(progressionNodes[i]);
+            if(!VerifyEditorialRects((RectTransform)progressionCard.transform,controls))return false;
+            for(int i=0;i<EditorialUi.ProgressionClasses;i++){
+                var t=progressionLabels[i];var size=t.rectTransform.rect.size;var gen=t.GetGenerationSettings(size);gen.resizeTextForBestFit=false;gen.fontSize=t.resizeTextMinSize;gen.verticalOverflow=VerticalWrapMode.Overflow;
+                if(new TextGenerator().GetPreferredHeight(t.text,gen)/t.pixelsPerUnit>size.y+2)return false;
+            }
+            return true;
+        }
+        // Native smoke uses real button handlers, EventSystem raycasts and
+        // synthetic safe rectangles. It is read-only with respect to the profile.
+        public bool VerifySmokeProgression(){
+            if(!game.SmokeMode||!game.AtRest||!menuCard.activeInHierarchy||!EventSystem.current)return false;
+            var p=game.Profile;int xp=p.experience,pd=p.credits,hero=p.selectedHero,points=p.Points;
+            var target=progressionShortcut.transform.parent.gameObject;
+            var node=(RectTransform)target.transform;
+            Canvas.ForceUpdateCanvases();
+            var pointer=new PointerEventData(EventSystem.current){pointerId=21,position=RectTransformUtility.WorldToScreenPoint(null,node.TransformPoint(node.rect.center)),button=PointerEventData.InputButton.Left};
+            var hits=new System.Collections.Generic.List<RaycastResult>();EventSystem.current.RaycastAll(pointer,hits);
+            bool found=false;foreach(var hit in hits)if(hit.gameObject==target||hit.gameObject.transform.IsChildOf(target.transform)){found=true;break;}
+            if(!found)return false;
+            ExecuteEvents.Execute(target,pointer,ExecuteEvents.pointerClickHandler);Canvas.ForceUpdateCanvases();
+            if(!progressionCard.activeSelf||menuCard.activeSelf||!VerifySmokeMenuBounds())return false;
+            if(progressionLabels[EditorialUi.ProgressionFunds].text.IndexOf(pd+" PD",System.StringComparison.Ordinal)<0||
+               progressionLabels[EditorialUi.ProgressionTalents].text.IndexOf(points+" wolne",System.StringComparison.Ordinal)<0||
+               progressionLabels[EditorialUi.ProgressionActive].text.IndexOf(HeroRules.Name(hero).ToUpperInvariant(),System.StringComparison.Ordinal)<0||
+               EventSystem.current.currentSelectedGameObject!=progressionNodes[EditorialUi.ProgressionClasses].gameObject)return false;
+            Vector2 min=menuRoot.anchorMin,max=menuRoot.anchorMax,low=menuRoot.offsetMin,high=menuRoot.offsetMax;
+            var screen=new Vector2Int(Screen.width,Screen.height);var safe=Screen.safeArea;
+            float narrow=Mathf.Min(safe.width*.92f,safe.height*.58f);bool fit=true;
+            try{
+                foreach(var area in new[]{new Rect(safe.x+safe.width*.05f,safe.y+safe.height*.04f,safe.width*.90f,safe.height*.92f),new Rect(safe.center.x-narrow*.5f,safe.y+safe.height*.035f,narrow,safe.height*.93f)}){
+                    SetSafeRoot(menuRoot,area,screen);Canvas.ForceUpdateCanvases();LayoutProgression();Canvas.ForceUpdateCanvases();fit&=VerifySmokeMenuBounds();
+                    var nav=progressionNodes[EditorialUi.ProgressionClasses].GetComponent<Button>().navigation;
+                    fit&=progressionTall?nav.selectOnDown==progressionNodes[EditorialUi.ProgressionTraining].GetComponent<Button>():nav.selectOnRight==progressionNodes[EditorialUi.ProgressionTraining].GetComponent<Button>();
+                }
+            }finally{
+                menuRoot.anchorMin=min;menuRoot.anchorMax=max;menuRoot.offsetMin=low;menuRoot.offsetMax=high;Canvas.ForceUpdateCanvases();LayoutProgression();Canvas.ForceUpdateCanvases();
+            }
+            if(!fit)return false;
+            ExecuteEvents.Execute(progressionNodes[EditorialUi.ProgressionClasses].gameObject,new BaseEventData(EventSystem.current),ExecuteEvents.submitHandler);
+            if(!heroCard.activeSelf||progressionCard.activeSelf)return false;
+            heroBack.transform.parent.GetComponent<Button>().onClick.Invoke();
+            if(!progressionCard.activeSelf||heroCard.activeSelf)return false;
+            progressionNodes[EditorialUi.ProgressionTraining].GetComponent<Button>().onClick.Invoke();
+            if(!trainingCard.activeSelf||progressionCard.activeSelf)return false;
+            trainingBack.transform.parent.GetComponent<Button>().onClick.Invoke();
+            if(!progressionCard.activeSelf||trainingCard.activeSelf)return false;
+            progressionNodes[EditorialUi.ProgressionForge].GetComponent<Button>().onClick.Invoke();
+            if(!shopCard.activeSelf||progressionCard.activeSelf)return false;
+            shopBack.transform.parent.GetComponent<Button>().onClick.Invoke();
+            if(!progressionCard.activeSelf||shopCard.activeSelf)return false;
+            progressionNodes[EditorialUi.ProgressionBack].GetComponent<Button>().onClick.Invoke();
+            if(!menuCard.activeSelf||progressionCard.activeSelf||p.experience!=xp||p.credits!=pd||p.selectedHero!=hero||p.Points!=points)return false;
+            // Leave the actual overview open for the integration harness to capture.
+            progressionShortcut.transform.parent.GetComponent<Button>().onClick.Invoke();
+            return progressionCard.activeSelf&&VerifySmokeMenuBounds();
+        }
+        public void CloseSmokeProgression(){if(game.SmokeMode&&progressionCard.activeSelf)progressionNodes[EditorialUi.ProgressionBack].GetComponent<Button>().onClick.Invoke();}
         bool VerifyHeroRoster(){
             var controls=new System.Collections.Generic.List<RectTransform>();
             foreach(var row in heroRoster)controls.Add((RectTransform)row.transform.parent);
@@ -1564,7 +1696,10 @@ namespace EmberArena
             }
             // Most submenu screens use the same checked FitCard path; the main
             // deck uniquely has a two-state shop/finish control and safe docking.
-            return boxes.Count==(game.AtRest?8:7)&&root.rect.width*root.localScale.x<=menuRoot.rect.width-MenuDeckLayout.Margin*2+.01f&&root.rect.height*root.localScale.y<=menuRoot.rect.height-MenuDeckLayout.Margin*2+.01f;
+            for(int id=0;id<mainNodes.Length;id++)if(EditorialUi.MainActionVisible(id,true)){
+                var node=mainNodes[id];if(!node||!node.GetComponent<Button>()||node.gameObject.activeInHierarchy!=EditorialUi.MainActionVisible(id,game.AtRest))return false;
+            }
+            return boxes.Count==EditorialUi.MainActionCount(game.AtRest)&&root.rect.width*root.localScale.x<=menuRoot.rect.width-MenuDeckLayout.Margin*2+.01f&&root.rect.height*root.localScale.y<=menuRoot.rect.height-MenuDeckLayout.Margin*2+.01f;
         }
         static void FitCard(GameObject card,Rect bounds){
             if(!card||!card.activeSelf)return;
@@ -1661,11 +1796,12 @@ namespace EmberArena
         }
         void UpdateCombatBell(){
             var bell=game.CombatBell;bool cue=bell.FeedbackActive(game.GameTime);
-            int key=bell.Charge+(cue?1000+bell.Affected:0);if(key==lastBellKey)return;lastBellKey=key;
+            int cost=(game.Playing||game.Paused)?game.Relics.BellSanityCost:CombatBellRules.SanityCost;int key=cost*100000+bell.Charge+(cue?1000+bell.Affected:0);if(key==lastBellKey)return;lastBellKey=key;
             string value=cue?"FALA "+bell.Affected:bell.Ready?"GOTOWY":bell.Charge+"%";
-            bellDesktop.text="[B] DZWON  "+value;bellDesktop.color=bell.Ready||cue?Gold:new Color(.65f,.49f,.31f);
-            bellCaption.text="DZWON\n"+value;bellButton.color=bell.Ready||cue?new Color(.97f,.71f,.27f,.98f):new Color(.48f,.36f,.20f,.82f);
+            string label=cost==CombatBellRules.SanityCost?"DZWON":"DZWON −"+cost;bellDesktop.text="[B] "+label+"  "+value;bellDesktop.color=bell.Ready||cue?Gold:new Color(.65f,.49f,.31f);
+            bellCaption.text=label+"\n"+value;bellButton.color=bell.Ready||cue?new Color(.97f,.71f,.27f,.98f):new Color(.48f,.36f,.20f,.82f);
         }
+        public bool VerifySmokeQuietBellLabel()=>game.SmokeMode&&bellCaption.text.Contains("DZWON −5")&&bellDesktop.text.Contains("DZWON −5")&&bellCaption.text.Contains("GOTOWY");
         public bool VerifySmokeBellPress(){
             if(!game.SmokeMode||!game.CombatBell.Ready||!bellCaption.text.Contains("GOTOWY"))return false;
             SetTouch(true);Canvas.ForceUpdateCanvases();
@@ -2080,7 +2216,7 @@ namespace EmberArena
                 perkEvolution[i].text=mastery?(synergy!=0?(count>0?"KLASA + SYNERGIA\n+ EWOLUCJA":"KLASA +6%\nSYNERGIA"):count>0?"KLASA +6%\nEWOLUCJA":"KLASA\n+6% BRONI"):synergy!=0?(count>0?"SYNERGIA +\nEWOLUCJA":"SYNERGIA\nNOWA"):count==0?"":count==1?"EWOLUCJA\n"+shortName:"EWOLUCJE\n×"+count;
                 if(perkEvolution[i].text.Length==0&&game.Relics.Ingredient(game.Player.Weapon.Mode,kind))
                     perkEvolution[i].text="DO EWOLUCJI\n"+EvolutionRules.ShortName(game.Player.Weapon.Mode);
-                if(!mastery&&count==0){if((synergy&128)!=0)perkEvolution[i].text="MROŹNA KOTWICA\n1,65 s spowolnienia";else if((synergy&256)!=0)perkEvolution[i].text="KRWAWA KONTRA\nIdealny unik +6 PŻ";}
+                if(!mastery&&count==0){if((synergy&128)!=0)perkEvolution[i].text="MROŹNA KOTWICA\n1,65 s spowolnienia";else if((synergy&256)!=0)perkEvolution[i].text="KRWAWA KONTRA\nIdealny unik +6 PŻ";else if((synergy&512)!=0)perkEvolution[i].text="ZGRANIE ECHA\nDzwon odnawia ALT";}
                 rect.localScale=Vector3.one;
             }
             safeRoot.gameObject.SetActive(false);overlay.SetActive(true);menuCard.SetActive(false);
@@ -2091,7 +2227,7 @@ namespace EmberArena
             bool death=display&&game.AtRest&&!game.MainMenu&&game.Expedition.Phase!=ExpeditionPhase.Complete&&(game.Campaign==null||game.Campaign.Phase!=CampaignPhase.Complete);
             deathWash.gameObject.SetActive(death&&!game.Player.ReduceMotion);
             if(deathWash.gameObject.activeSelf){deathUntil=Time.unscaledTime+.55f;deathWash.color=new Color(.35f,.012f,.06f,.38f);}
-            if(!display)PactMode=false;safeRoot.gameObject.SetActive(!display);overlay.SetActive(display);UpdateMenuLayout();if(display){RefreshAccount();trainingCard.SetActive(false);shopCard.SetActive(false);rankingCard.SetActive(false);statsCard.SetActive(false);codexCard.SetActive(false);heroCard.SetActive(false);menuCard.SetActive(true);detailCard.SetActive(false);perkCard.SetActive(false);reason.text=text;actionLabel.text=action;if(game.MainMenu&&(game.SelectedMode!=0||game.SelectedDifficulty!=0))RefreshRunOptions(true);}
+            if(!display)PactMode=false;safeRoot.gameObject.SetActive(!display);overlay.SetActive(display);UpdateMenuLayout();if(display){RefreshAccount();trainingCard.SetActive(false);shopCard.SetActive(false);rankingCard.SetActive(false);statsCard.SetActive(false);codexCard.SetActive(false);heroCard.SetActive(false);progressionCard.SetActive(false);progressionReturn=false;menuCard.SetActive(true);detailCard.SetActive(false);perkCard.SetActive(false);reason.text=text;actionLabel.text=action;if(game.MainMenu&&(game.SelectedMode!=0||game.SelectedDifficulty!=0))RefreshRunOptions(true);}
         }
     }
 }

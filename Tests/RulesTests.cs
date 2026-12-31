@@ -120,7 +120,7 @@ static class RulesTests
             var gift=ClassMastery.Gift(hero);Check((int)gift>=0&&ClassMastery.DamageBonus(hero,HeroRules.StartForm(hero),2)>.119f&&ClassMastery.DamageBonus(hero,(FocusMode)(((int)HeroRules.StartForm(hero)+1)%5),2)==0,"class-specific gift strengthens its own starting form");
         }
         Check(ClassMastery.DamageBonus(0,FocusMode.Daggers,3)==0&&ClassMastery.DamageBonus(1,FocusMode.Daggers,99)<=.18f,"class mastery bounded and classic unchanged");
-        Check(RelicRules.Count==15,"four additional gifts");
+        Check(RelicRules.Count==17&&RelicRules.SynergyCount==10,"two additional bell gifts and one recipe");
         var odysseyRelics=new RelicRules();odysseyRelics.StartRun(0);
         odysseyRelics.Offer();Check(odysseyRelics.Choose((PerkKind)11),"new blood gift offered");
         odysseyRelics.Offer();Check(odysseyRelics.Choose(PerkKind.Bloodchain),"blood synergy pair");
@@ -135,6 +135,17 @@ static class RulesTests
         odysseyRelics.Offer();Check(odysseyRelics.Choose(PerkKind.Prism)&&Math.Abs(odysseyRelics.MagicScale-1.08f)<.001f,"prism base");
         odysseyRelics.Offer();Check(odysseyRelics.Choose(PerkKind.Focus)&&Math.Abs(odysseyRelics.MagicScale-1.20f)<.001f,"prism focus");
         Check(odysseyRelics.SynergyMask==14&&!odysseyRelics.CanChoose(PerkKind.Prism),"three distinct pairs and cap");
+        var echoBell=new RelicRules();Check((int)PerkKind.Prism==14&&(int)PerkKind.AbyssRhythm==15&&(int)PerkKind.QuietBell==16,"gift IDs append only");
+        Check(echoBell.BellSanityCost==8&&echoBell.TickAlternate(2,1)==1&&echoBell.AfterBell(2,true)==2,"old cooldown and bell cost unchanged");
+        echoBell.Offer();Check(echoBell.Choose(PerkKind.AbyssRhythm)&&!echoBell.CanChoose(PerkKind.AbyssRhythm)&&Math.Abs(echoBell.TickAlternate(2,1)-.75f)<.001f&&echoBell.BellSanityCost==8&&echoBell.AfterBell(2,true)==2,"rhythm single rank and 20 percent shorter ALT");
+        echoBell.Offer();Check((echoBell.SynergyUnlocks(PerkKind.QuietBell)&512)!=0&&echoBell.Choose(PerkKind.QuietBell)&&!echoBell.CanChoose(PerkKind.QuietBell)&&echoBell.BellSanityCost==5&&echoBell.HasSynergy(9),"quiet bell single rank and recipe preview");
+        Check(echoBell.AfterBell(2,false)==2&&echoBell.AfterBell(2,true)==0&&echoBell.AfterBell(0,true)==0,"successful ring only clears existing cooldown");
+        Check(echoBell.TickAlternate(.1f,1)==0&&echoBell.TickAlternate(1,-1)==1&&echoBell.TickAlternate(1,float.NaN)==1,"cooldown bounded and bad dt inert");
+        var mutedMind=new SanityClock();mutedMind.SpendResonance(echoBell.BellSanityCost);Check(mutedMind.Value==95,"quiet cost actual sanity");
+        var echoProof=new RunRewards();echoProof.Begin();int freshPair=echoProof.DiscoveryBonus(echoBell.SynergyMask,0);Check(freshPair>0&&echoProof.DiscoveryBonus(echoBell.SynergyMask,0)==0,"new synergy discovery pays only once");
+        echoBell.Reset();Check(echoBell.BellSanityCost==8&&echoBell.AfterBell(2,true)==2&&echoBell.TickAlternate(2,1)==1,"new run clears build");
+        echoBell.Offer();Check(echoBell.Choose(PerkKind.QuietBell)&&echoBell.BellSanityCost==5&&echoBell.AfterBell(2,true)==2,"quiet alone does not reset ALT");
+        echoBell.Offer();Check((echoBell.SynergyUnlocks(PerkKind.AbyssRhythm)&512)!=0&&echoBell.Choose(PerkKind.AbyssRhythm)&&echoBell.AfterBell(2,true)==0,"pair works in reverse order");
         var seals=new RunCheckpoints();
         Check(!seals.Advance(14.99f,10,0,0)&&!seals.Advance(15,3,0,0)&&seals.Advance(15,4,0,0),"first seal time and kill objective");
         Check(seals.Completed==1&&seals.Reward==18&&seals.Healing==8&&!seals.Advance(15,4,0,0),"checkpoint payout once");

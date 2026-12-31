@@ -8,7 +8,7 @@ namespace EmberArena
         protected override float HP=>2.8f;protected override int Drops=>2;protected override float HitRadius=>.56f;protected override Sfx Voice=>Sfx.SkullLoop;
         public override bool WindingUp=>Armed&&fuse>0;public override Vector3 Aim=>heart?heart.position:transform.position;
         protected override void Build(){
-            var body=Assets.MeshObject(Visual,"Splintered volcanic shell",Assets.SpiderShell,Assets.Obsidian,Vector3.zero);body.transform.localScale=new Vector3(.66f,.66f,.66f);MainRenderer=body.GetComponent<Renderer>();
+            var body=Assets.MeshObject(Visual,"Splintered volcanic shell",Assets.ShatterlingShell,Assets.ShatterlingPlating,Vector3.zero);body.transform.localScale=new Vector3(.66f,.66f,.66f);MainRenderer=body.GetComponent<Renderer>();
             heart=Assets.MeshObject(Visual,"Cracked fire core",Assets.Gem,Assets.ProjectileEmber,new Vector3(0,.12f,.33f)).transform;heart.localScale=Vector3.one*1.55f;AttachHit(Visual.gameObject,.55f);AttachHit(heart.gameObject,.19f,true);
             for(int i=0;i<6;i++){float a=i*60*Mathf.Deg2Rad;var spike=Assets.MeshObject(Visual,"Radial glass splinter",Assets.Dagger,Assets.Bone,new Vector3(Mathf.Sin(a)*.35f,.04f,Mathf.Cos(a)*.35f));spike.transform.localRotation=Quaternion.Euler(65,i*60,0);spike.transform.localScale=Vector3.one*.85f;}
             var ring=new GameObject("Committed blast radius");ring.transform.SetParent(transform,false);radiusRing=ring.AddComponent<LineRenderer>();radiusRing.useWorldSpace=false;radiusRing.loop=true;radiusRing.positionCount=48;radiusRing.startWidth=radiusRing.endWidth=.065f;radiusRing.sharedMaterial=Assets.ProjectileEmber;radiusRing.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;

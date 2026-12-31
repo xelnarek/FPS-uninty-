@@ -455,7 +455,7 @@ namespace EmberArena
             previousAmbientIntensity=RenderSettings.ambientIntensity;previousReflectionIntensity=RenderSettings.reflectionIntensity;
             previousFog=RenderSettings.fog;previousFogMode=RenderSettings.fogMode;previousFogColor=RenderSettings.fogColor;
             previousFogDensity=RenderSettings.fogDensity;previousSkybox=RenderSettings.skybox;capturedRenderSettings=true;
-            previousStreaming=QualitySettings.streamingMipmapsActive;previousStreamingBudget=QualitySettings.streamingMipmapsMemoryBudget;if(SystemInfo.supportsMipStreaming){QualitySettings.streamingMipmapsActive=true;QualitySettings.streamingMipmapsMemoryBudget=Application.isMobilePlatform?96:256;}
+            previousStreaming=QualitySettings.streamingMipmapsActive;previousStreamingBudget=QualitySettings.streamingMipmapsMemoryBudget;
             BuildCurtain();SanityEffects=game.SmokeMode||PlayerPrefs.GetInt("emberarena.sanityfx",1)!=0;BuildPhantoms();
                         // Apply the requested mobile quality defaults once per installation/update;
             // subsequent user choices remain respected. Keep the hardware memory guard.
@@ -499,6 +499,7 @@ namespace EmberArena
             QualitySettings.pixelLightCount=adaptive?(Quality==0?1:Quality==1?2:4):(Quality==0?4:Quality==1?8:16);
             QualitySettings.anisotropicFiltering=Quality==0?AnisotropicFiltering.Disable:
                 Quality==1?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;
+            ApplyTextureBudget(Quality,adaptive,DesktopUltra);
             ApplyUniversalQuality();
             if(game&&game.Presentation)game.Presentation.SetSurfaceQuality(Quality,adaptive);
             world.allowMSAA=!adaptive&&Quality>0;
@@ -506,6 +507,11 @@ namespace EmberArena
             fogBase=Quality==0?.026f:.022f;
             ApplyColorGrade(adaptive);
             ApplyAtmosphere();
+        }
+        void ApplyTextureBudget(int quality,bool mobile,bool ultra){
+            if(!SystemInfo.supportsMipStreaming)return;
+            QualitySettings.streamingMipmapsActive=true;
+            QualitySettings.streamingMipmapsMemoryBudget=TextureResidencyRules.BudgetMb(quality,mobile,ultra,SystemInfo.systemMemorySize,SystemInfo.graphicsMemorySize);
         }
         // Clone once so settings never modify the saved project asset or another scene.
         void ApplyUniversalQuality(){
@@ -595,11 +601,49 @@ namespace EmberArena
             var albedo=Resources.Load<Texture2D>("BlenderWorld/LibraryShelfAlbedo");
             var normal=Resources.Load<Texture2D>("BlenderWorld/LibraryShelfNormal");
             if(!albedo||!normal||albedo.mipmapCount<2||normal.mipmapCount<2||!albedo.streamingMipmaps||!normal.streamingMipmaps)return false;
-            if(SystemInfo.supportsMipStreaming&&!QualitySettings.streamingMipmapsActive)return false;
+            if(!VerifyTextureResidency(albedo))return false;
             if(Application.isMobilePlatform){
                 return !SystemInfo.SupportsTextureFormat(TextureFormat.ASTC_6x6)||(albedo.format==TextureFormat.ASTC_6x6&&normal.format==TextureFormat.ASTC_6x6);
             }
             return (!SystemInfo.SupportsTextureFormat(TextureFormat.BC7)||albedo.format==TextureFormat.BC7)&&(!SystemInfo.SupportsTextureFormat(TextureFormat.BC5)||normal.format==TextureFormat.BC5);
+        }
+        bool VerifyTextureResidency(Texture2D imported){
+            if(!world||!target||!target.IsCreated()||world.targetTexture!=target)return false;
+            if(!SystemInfo.supportsMipStreaming){
+                bool active=QualitySettings.streamingMipmapsActive;float budget=QualitySettings.streamingMipmapsMemoryBudget;
+                ApplyTextureBudget(2,adaptive,true);
+                bool same=active==QualitySettings.streamingMipmapsActive&&Mathf.Approximately(budget,QualitySettings.streamingMipmapsMemoryBudget);
+                if(same)Debug.Log("EMBER TEXTURE RESIDENCY FALLBACK PASS: mip streaming unsupported");
+                return same;
+            }
+            int ram=SystemInfo.systemMemorySize,vram=SystemInfo.graphicsMemorySize;
+            float expected=TextureResidencyRules.BudgetMb(Quality,adaptive,DesktopUltra,ram,vram);
+            bool pass=QualitySettings.streamingMipmapsActive&&Mathf.Approximately(expected,QualitySettings.streamingMipmapsMemoryBudget);
+            // Exercise the real runtime budget API through all quality/platform
+            // branches, without changing AA, HDR, render targets or texture importers.
+            try{
+                for(int platform=0;platform<2;platform++)for(int q=0;q<4;q++){
+                    bool mobile=platform==1,ultra=q==3;
+                    ApplyTextureBudget(q,mobile,ultra);
+                    pass&=QualitySettings.streamingMipmapsActive&&Mathf.Approximately(QualitySettings.streamingMipmapsMemoryBudget,TextureResidencyRules.BudgetMb(q,mobile,ultra,ram,vram));
+                }
+            }finally{ApplyTextureBudget(Quality,adaptive,DesktopUltra);}
+            pass&=Mathf.Approximately(expected,QualitySettings.streamingMipmapsMemoryBudget)&&Texture.currentTextureMemory>0;
+            // Native GPU smoke: sample the actual imported streaming albedo via
+            // a tiny render target. No published screenshot or timing is fabricated.
+            RenderTexture probe=null;Texture2D read=null;var previous=RenderTexture.active;
+            try{
+                probe=RenderTexture.GetTemporary(8,8,0,RenderTextureFormat.ARGB32);
+                Graphics.Blit(imported,probe);RenderTexture.active=probe;
+                read=new Texture2D(8,8,TextureFormat.RGBA32,false);
+                read.ReadPixels(new Rect(0,0,8,8),0,0,false);read.Apply(false,false);
+                int nonBlack=0;foreach(var pixel in read.GetPixels32())if(pixel.r+pixel.g+pixel.b>3)nonBlack++;
+                pass&=nonBlack>0;
+            }finally{
+                RenderTexture.active=previous;if(probe)RenderTexture.ReleaseTemporary(probe);if(read)Destroy(read);
+            }
+            if(pass)Debug.Log("EMBER TEXTURE RESIDENCY PASS: budget="+expected+" MB; current="+Texture.currentTextureMemory+" bytes; target="+Texture.targetTextureMemory+" bytes; eight quality transitions and GPU albedo sample");
+            return pass;
         }
         public bool VerifySmokeRichSurface(){
             if(!game.SmokeMode||!cinematicAo||!DesktopUltra)return false;

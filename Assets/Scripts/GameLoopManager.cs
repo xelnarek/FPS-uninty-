@@ -249,6 +249,9 @@ namespace EmberArena
             if(startup.Active||startup.Begin()||!hud.gameObject.activeSelf||!MainMenu){Debug.LogError("EMBER SMOKE FAIL: startup menu restore");Application.Quit(88);yield break;}
             Debug.Log("EMBER STARTUP PASS: local film frame, natural completion, restored menu, one launch");
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"01-menu.png"));
+            if(!hud.VerifySmokeProgression()){Debug.LogError("EMBER SMOKE FAIL: progression overview");Application.Quit(299);yield break;}
+            Debug.Log("EMBER PROGRESSION PASS: real menu pointer, safe-area layouts, class/training/forge return, no profile mutation");
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"121-progression-overview.png"));hud.CloseSmokeProgression();
             if(!Prologue.VerifySmoke()){Debug.LogError("EMBER SMOKE FAIL: prologue restore and recorded narration");Application.Quit(86);yield break;}Debug.Log("EMBER PROLOGUE PASS: shot transitions, subtitles, skip-once, restored camera, recorded voice");
             if(Prologue.TryPlay(null,true)){
                 yield return new WaitForSecondsRealtime(.9f);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"22-prologue.png"));Prologue.Finish();
@@ -1035,6 +1038,25 @@ namespace EmberArena
             if(!bellElite.WeaponHit(FocusMode.Daggers,.1f,null,bellElite.Aim)||bellElite.SmokeResonanceMark!=0||bellElite.HealthFraction>=eliteBefore){Debug.LogError("EMBER SMOKE FAIL: bell mark consumption");Application.Quit(43);yield break;}
             Restart();if(CombatBell.Charge!=0||Pool.VerifySmokeBellRing()){Debug.LogError("EMBER SMOKE FAIL: bell reset");Application.Quit(43);yield break;}
             Debug.Log("EMBER COMBAT BELL PASS: independent charge, empty/pause guard, real mobile pointer, radius, hostile bolt, elite mark, sanity cost, ring and reset");
+            // Live run build: a real ALT cast, real Bell targets and separate charge pools.
+            Restart();Pool.ResetAll();for(int i=0;i<230;i++)Rules.Collect();
+            Relics.Offer();if(!Relics.Choose(PerkKind.AbyssRhythm)){Debug.LogError("EMBER SMOKE FAIL: rhythm gift");Application.Quit(43);yield break;}
+            Relics.Offer();if(!Relics.Choose(PerkKind.QuietBell)||!Relics.HasSynergy(9)||!Player.Weapon.SelectMode(FocusMode.Lance)){Debug.LogError("EMBER SMOKE FAIL: bell build recipe");Application.Quit(43);yield break;}
+            int giftAmmo=Rules.Charges;Player.Weapon.Tick(.016f,false,true);
+            if(Rules.Charges!=giftAmmo-1||Player.Weapon.AltReady>.001f){Debug.LogError("EMBER SMOKE FAIL: live ALT resource spend");Application.Quit(43);yield break;}
+            Player.Weapon.Tick(.20f,false,false);float heldAlt=Player.Weapon.AltReady;
+            if(Mathf.Abs(heldAlt-.25f/FocusAlternate.Cooldown(FocusMode.Lance))>.001f||TryCombatBell()||Player.Weapon.AltReady!=heldAlt){Debug.LogError("EMBER SMOKE FAIL: live ALT recovery and uncharged bell");Application.Quit(43);yield break;}
+            for(int i=0;i<10;i++)CombatBell.Kill(false);
+            if(TryCombatBell()||Player.Weapon.AltReady!=heldAlt||!CombatBell.Ready){Debug.LogError("EMBER SMOKE FAIL: empty Bell must not renew ALT");Application.Quit(43);yield break;}
+            GameTime=60;if(!Pool.PrepareSmokeResonance(out _,out _,out _)){Debug.LogError("EMBER SMOKE FAIL: echo bell targets");Application.Quit(43);yield break;}GameTime=0;
+            hud.Tick(GameTime,CurrentRecord);if(!hud.VerifySmokeQuietBellLabel()){Debug.LogError("EMBER SMOKE FAIL: echo Bell displayed actual cost");Application.Quit(43);yield break;}
+            Pause();if(TryCombatBell()||Player.Weapon.AltReady!=heldAlt){Debug.LogError("EMBER SMOKE FAIL: paused Bell must not renew ALT");Application.Quit(43);yield break;}BeginOrRestart();
+            float quietSanity=Sanity.Value;giftAmmo=Rules.Charges;
+            if(!TryCombatBell()||Player.Weapon.AltReady<.999f||CombatBell.Ready||Rules.Charges!=giftAmmo||Mathf.Abs(Sanity.Value-Mathf.Max(0,quietSanity-5))>.001f){Debug.LogError("EMBER SMOKE FAIL: echo Bell atomic refresh, separate charge and quiet cost");Application.Quit(43);yield break;}
+            Player.Weapon.Tick(.016f,false,true);
+            if(Rules.Charges!=giftAmmo-1||Player.Weapon.AltReady>.001f||TryCombatBell()||Player.Weapon.AltReady>.001f){Debug.LogError("EMBER SMOKE FAIL: echo Bell may not grant a free ALT or refresh twice");Application.Quit(43);yield break;}
+            Restart();if(Relics.Rank(PerkKind.AbyssRhythm)!=0||Relics.Rank(PerkKind.QuietBell)!=0||Relics.HasSynergy(9)||Relics.BellSanityCost!=8){Debug.LogError("EMBER SMOKE FAIL: echo Bell fresh run");Application.Quit(43);yield break;}
+            Debug.Log("EMBER ECHO BELL PASS: live ALT recovery, valid Bell only, separate charge, quiet cost, no repeated refresh and restart");
             Die("QA");if(!SetRunOptions(RunOptions.Expedition,0)){Debug.LogError("EMBER SMOKE FAIL: expedition selector");Application.Quit(44);yield break;}
             Restart();int pilgrimageDeaths=Profile.deaths,pilgrimageBank=Profile.credits;int[] expeditionKills={8,14,20},expeditionSeconds={15,25,35};
             if(!Expedition.Enabled||Expedition.Act!=1||Presentation.Mode!=0||SetRunOptions(0,0)){Debug.LogError("EMBER SMOKE FAIL: act start");Application.Quit(44);yield break;}
@@ -1493,7 +1515,7 @@ namespace EmberArena
             if(!CombatBell.TryCast(affected,GameTime))return false;
             if(Campaign!=null)campaignBells++;
             Presentation.PulseBasaltBell(GameTime);
-            Pool.RingBell(pos);Sanity.SpendResonance();Audio.Play(Sfx.BellStrike,pos,.82f,1,true);
+            Pool.RingBell(pos);Sanity.SpendResonance(Relics.BellSanityCost);Player.Weapon.RefreshAlternateAfterBell();Audio.Play(Sfx.BellStrike,pos,.82f,1,true);
             return true;
         }
         public bool TryUltimate()
