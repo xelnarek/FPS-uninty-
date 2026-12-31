@@ -609,7 +609,7 @@ namespace EmberArena
                 if(premium)ClarityRules.Fit(w,h,wanted,ClarityRules.PremiumMobilePixels,SystemInfo.maxTextureSize,out width,out height);
                 else{height=VisualDepthRules.BudgetHeight(wanted,w,h);width=MobileDisplayRules.RenderWidth(height,w,h,true);}
             }
-            else if(Quality>=2)ClarityRules.Fit(w,h,ClarityRules.DesktopAutoHeight(DesktopUltra),DesktopUltra?HdrQualityRules.DesktopNativePixels:ClarityRules.DesktopAutoPixels,SystemInfo.maxTextureSize,out width,out height);
+            else if(Quality>=2)ClarityRules.DesktopAutoSize(w,h,DesktopUltra,SystemInfo.maxTextureSize,out width,out height);
             else{height=Quality==0?360:720;width=MobileDisplayRules.RenderWidth(height,w,h,false);}
             int depth=VisualDepthRules.DepthBits(Quality,ArenaMaterialPipeline.IsUniversal,adapt);
             var format=HdrQualityRules.UseHdr(HdrRequested,Quality,HdrSupported)?RenderTextureFormat.ARGBHalf:RenderTextureFormat.ARGB32;
@@ -743,7 +743,7 @@ namespace EmberArena
             int shadowKeys=0;foreach(var light in arenaLights)if(light&&light.shadows!=LightShadows.None)shadowKeys++;
             return full&&budget&&shadowKeys==1&&arenaLights.Length>=2;
         }
-        public bool VerifyArt()=>sky&&sky.shader.isSupported&&Width>=1280&&Height>=720;public static void Stretch(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
+        public bool VerifyArt(){bool ready=sky&&sky.shader.isSupported&&target&&target.IsCreated();if(!game.SmokeMode||adaptive)return ready&&Width>=1280&&Height>=720;int old=DesktopResolutionMode;SetDesktopResolution(0);Resize(1280,720,false);bool pass=ready&&target&&target.IsCreated()&&Width==1280&&Height==720;Debug.Log("EMBER ART TARGET: "+Width+"x"+Height+" shader="+(sky&&sky.shader.isSupported)+" actual screen="+Screen.width+"x"+Screen.height);SetDesktopResolution(old);return pass;}public static void Stretch(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
         void OnDestroy(){
             weatherFx?.Dispose();
             if(phantomMaterial)Destroy(phantomMaterial);if(inkMaterial)Destroy(inkMaterial);
