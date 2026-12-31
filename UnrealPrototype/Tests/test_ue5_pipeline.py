@@ -38,7 +38,7 @@ class PipelineTests(unittest.TestCase):
         records=self.verify()
         self.assertEqual(len(records),23)
         self.assertEqual(sum(len(x["images"]) for x,_ in records),67)
-        self.assertEqual(sum(x["triangles"] for x,_ in records),178858)
+        self.assertEqual(sum(x["triangles"] for x,_ in records),201030)
     def test_duplicate_manifest_id(self):
         self.rejected_json("manifest.json",lambda x:x.__setitem__(1,x[0]),"duplicate mesh ID")
     def test_stale_manifest_image(self):
@@ -56,7 +56,7 @@ class PipelineTests(unittest.TestCase):
     def test_wrong_orm_input(self):
         self.rejected_json("SM_Knight/SM_Knight.gltf",lambda x:x["materials"][0]["occlusionTexture"].__setitem__("index",0),"packed ORM")
     def test_wrong_constant_pbr(self):
-        self.rejected_json("SM_Lance/SM_Lance.gltf",lambda x:x["materials"][0]["pbrMetallicRoughness"].__setitem__("metallicFactor",0),"constant PBR")
+        self.rejected_json("SM_DarkCrossbow/SM_DarkCrossbow.gltf",lambda x:x["materials"][0]["pbrMetallicRoughness"].__setitem__("metallicFactor",0),"constant PBR")
     def test_wrong_image(self): self.rejected_bytes("SM_Knight/normal.png")
     def test_missing_image(self): self.rejected_bytes("SM_Knight/orm.png",remove=True)
     def test_wrong_geometry_bytes(self): self.rejected_bytes("SM_Knight/SM_Knight.bin")
@@ -84,6 +84,14 @@ class PipelineTests(unittest.TestCase):
         self.rejected_bytes("SM_BellPriest/SM_BellPriest.bin")
         self.rejected_bytes("SM_Shatterling/normal.png")
         self.rejected_json("manifest.json",lambda x:next(e for e in x if e["name"]=="SM_BellPriest").__setitem__("sourceSha","bad"),"stale manifest field sourceSha")
+    def test_last_focus_contract(self):
+        for name,v,t in (("SM_Lance",7643,12744),("SM_DarkCrossbow",7276,12140)):
+            records={e["name"]:e for e,_ in self.verify()}
+            self.assertEqual((records[name]["vertices"],records[name]["triangles"]),(v,t))
+            self.rejected_bytes(name+"/"+name+".bin")
+        self.rejected_bytes("SM_Lance/orm.png")
+        self.rejected_bytes("SM_DarkCrossbow/normal.png")
+        self.rejected_json("SM_Lance/SM_Lance.gltf",lambda x:x["nodes"][0].__setitem__("translation",[0,0,.1]),"identity pivot")
     def test_native_centimeters_contract(self):
         records=dict((entry["name"],entry) for entry,_ in self.verify())
         floor=records["SM_AbyssFloor"]

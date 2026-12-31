@@ -272,6 +272,29 @@ def verify_pack(generated, trusted_manifest, source_project=None):
             source=confined(focus,file)
             require(entry["source"]=="UnrealPrototype/SourceAssets/FocusRelics/"+file and
                     sha(source)==entry["sourceSha"],name+": forged focus source texture changed")
+    # Final two authored first-person relics; the old identity transforms,
+    # asymmetric extent/centres and original role count remain fixed.
+    last=Path(source_project).resolve()/"SourceAssets/LastFocus"
+    for name,count,tris,bounds,roles in (
+            ("Lance",7643,12744,[[-.38,.38],[-.26,.26],[-2.1,.0975]],["base","normal","orm"]),
+            ("DarkCrossbow",7276,12140,[[-.5198,.5198],[-.1877,.1516],[-.2502,.75]],["base","normal"])):
+        row=actual["SM_"+name]
+        require((row["vertices"],row["triangles"])==(count,tris) and
+                all(close(row["bounds"][i][j],bounds[i][j],1e-6) for i in range(3) for j in range(2)),
+                name+": final focus size/cardinality changed")
+        geometry=confined(last,name+".bytes")
+        require(sha(geometry)==row["sourceSha"],name+": final focus source geometry changed")
+        with geometry.open("rb") as stream:
+            header=stream.read(12)
+        require(header[:4]==b"RCW1" and int.from_bytes(header[4:8],"little")==count and
+                int.from_bytes(header[8:12],"little")==tris*3 and geometry.stat().st_size==12+32*count+6*tris,
+                name+": final focus source geometry header changed")
+        require([i["role"] for i in row["images"]]==roles,name+": final focus material roles changed")
+        paths=["LastFocus/LastFocusAlbedo.jpg","FocusRelics/RelicNormal.png","FocusRelics/RelicPacked.png"]
+        for entry,file in zip(row["images"],paths):
+            source=confined(last.parent,file)
+            require(entry["source"]=="UnrealPrototype/SourceAssets/"+file and
+                    sha(source)==entry["sourceSha"],name+": final focus source texture changed")
     return result
 
 def check_ue_cm_bounds(entry, center, extents):

@@ -101,7 +101,7 @@ function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null,emission=
  return {name,file:path.relative(out,gltfFile).split(path.sep).join('/'),vertices:mesh.p.length/3,triangles:mesh.idx.length/3,sourceSha:mesh.sourceSha,reordered:mesh.reordered,degenerate:mesh.degenerate,...(mesh.degenerateRemoved===undefined?{}:{degenerateRemoved:mesh.degenerateRemoved}),bufferSha:sha(binary),images:imageInfo,bounds:accessors[0].min.map((x,k)=>[x,accessors[0].max[k]])};
 }
 const r='Assets/Resources/',enemies=r+'BlenderEnemies/',world=r+'BlenderWorld/',pbr='Assets/Art/MaterialLibrary/',threats='UnrealPrototype/SourceAssets/ThreatsDetail/';
-const focus=r+'BlenderFocus/';
+const lastFocus='UnrealPrototype/SourceAssets/LastFocus/';
 const forgedFocus='UnrealPrototype/SourceAssets/FocusRelics/';
 const organic='UnrealPrototype/SourceAssets/OrganicThreats/';
 const house='UnrealPrototype/SourceAssets/DarkHouse/';
@@ -110,8 +110,9 @@ const bolts='UnrealPrototype/SourceAssets/MagicBolts/';
 const cc0='UnrealPrototype/SourceAssets/CC0Materials/';
 const cc0Maps=name=>[cc0+name+'_diff_2k.jpg',cc0+name+'_nor_gl_2k.png',.04,.78,cc0+name+'_packed_2k.png'];
 const specs=[
- ...['Joanna','Kluska','DarkCrossbow'].map(name=>['SM_'+name,decode(source(house+name+'.bytes')),
+ ...['Joanna','Kluska'].map(name=>['SM_'+name,decode(source(house+name+'.bytes')),
      house+'Albedo.png',house+'Normal.png',name==='Kluska'?.03:.46,name==='Kluska'?.77:.41]),
+ ['SM_DarkCrossbow',decode(source(lastFocus+'DarkCrossbow.bytes')),lastFocus+'LastFocusAlbedo.jpg',forgedFocus+'RelicNormal.png',.46,.41],
  ['SM_AbyssFloor',floor(),...cc0Maps('monastery_stone_floor')],
  ['SM_AbyssFoundation',foundations(),...cc0Maps('castle_wall_varriation')],
  ['SM_AbyssRimInlay',inlays(),pbr+'PatinatedBronze_Albedo.png',pbr+'PatinatedBronze_Normal.png',.55,.55,pbr+'PatinatedBronze_MetalAO_Smooth.png'],
@@ -121,8 +122,8 @@ const specs=[
  ['SM_Knight',decode(source('UnrealPrototype/SourceAssets/GothicKnight/Knight.bytes')),'UnrealPrototype/SourceAssets/GothicKnight/KnightAlbedo.jpg','UnrealPrototype/SourceAssets/GothicKnight/KnightNormal.png',.18,.74,'UnrealPrototype/SourceAssets/GothicKnight/KnightPacked.png'],
  ...['Maw','Oracle'].map(name=>['SM_'+name,decode(source(organic+name+'.bytes')),organic+name+'Albedo.jpg',organic+name+'Normal.png',.18,.65,organic+name+'Packed.png',null,organic+name+'Emission.png']),
  ...['BellPriest','Shatterling'].map(name=>['SM_'+name,decode(source(threats+name+'.bytes')),threats+name+'Albedo.jpg',threats+name+'Normal.png',.32,.56,threats+name+'Packed.png']),
- ...['Orb','Lance','Star'].map(name=>name==='Lance'?['SM_'+name,decode(source(focus+name+'High.bytes')),
-     focus+'FocusAlbedo.png',focus+'FocusNormal.png',.64,.64,null,focus+'FocusAO.png']:
+ ...['Orb','Lance','Star'].map(name=>name==='Lance'?['SM_'+name,decode(source(lastFocus+'Lance.bytes')),
+     lastFocus+'LastFocusAlbedo.jpg',forgedFocus+'RelicNormal.png',.64,.64,forgedFocus+'RelicPacked.png']:
      ['SM_'+name,decode(source(forgedFocus+name+'.bytes')),forgedFocus+'RelicAlbedo.jpg',forgedFocus+'RelicNormal.png',.64,.64,forgedFocus+'RelicPacked.png'])
 ];
 verifyEnemySources(source);
