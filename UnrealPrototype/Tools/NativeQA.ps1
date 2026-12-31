@@ -301,6 +301,28 @@ try{
                 $results+=@{enemies=$n;startMiB=$mib[0];peakMiB=$mib[1];endMiB=$mib[2];samples=[int]$m.Groups[1].Value;meanMs=$values[0];p95Ms=$values[1];p99Ms=$values[2];fps=$values[3];log=$log}
             }
             Save-Evidence 'benchmark' @{pass=$true;resolution="$ResX x $ResY";screenPercentage=$ScreenPercentage;qualityRequested='High';results=$results}
+            # Create an explicit false-by-default manual gate with the exact source/assets/import digests.
+            # The user must change a flag only after genuinely observing that scope in the native game.
+            $manualTemplatePath=Join-Path $qa 'manual-qa-template.json'
+            if(Test-Path -LiteralPath $manualTemplatePath){throw 'Manual QA template already exists; use a fresh RunId.'}
+            [ordered]@{
+                sourceDigest=(Source-Digest)
+                assetDigest=(Folder-Digest 'GeneratedImport')
+                importDigest=(Folder-Digest 'Content\Ember')
+                menuInput=$false
+                combatReadability=$false
+                arenaBoundary=$false
+                materials=$false
+                settings=$false
+                cleanExit=$false
+                intro=$false
+                audio=$false
+                progression=$false
+                performance=$false
+                previewVisualReview=$false
+                previewManualNotes=''
+            } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manualTemplatePath -Encoding utf8NoBOM
+            Write-Host "Manual QA template created (all checks false by default): $manualTemplatePath"
         }
         'Zip'{
             $record=Read-Evidence 'package';$verified=Read-Evidence 'verifypackage'
