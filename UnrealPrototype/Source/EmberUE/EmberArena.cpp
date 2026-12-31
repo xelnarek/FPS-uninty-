@@ -107,8 +107,9 @@ void AEmberRunner::BeginPlay(){
     };
     Witch=MakeModel(LoadEmberMesh(TEXT("SM_Joanna")));
     Kluska=MakeModel(LoadEmberMesh(TEXT("SM_Kluska")));
-    Kluska->SetWorldScale3D(FVector(.81f));
-    UE_LOG(LogTemp,Display,TEXT("EMBER DARK HOUSE %s"),Witch->GetStaticMesh()&&Kluska->GetStaticMesh()&&Crossbow?TEXT("READY"):TEXT("IMPORT REQUIRED"));
+    if(Kluska)Kluska->SetWorldScale3D(FVector(.81f));
+    BuildKluskaRig();
+    UE_LOG(LogTemp,Display,TEXT("EMBER DARK HOUSE %s"),Witch->GetStaticMesh()&&Kluska&&Kluska->GetStaticMesh()&&Crossbow?TEXT("READY"):TEXT("IMPORT REQUIRED"));
     Equip(EmberRun::Focus::Orb);
     Eyes->PostProcessSettings.bOverride_BloomIntensity=true;
     Eyes->PostProcessSettings.BloomIntensity=.42f;
@@ -206,6 +207,7 @@ void AEmberRunner::Tick(float Dt)
     HitMarker=FMath::Max(0.f,HitMarker-Dt);
     CriticalMarker=FMath::Max(0.f,CriticalMarker-Dt);
     TickSparks(Dt);
+    TickBlood(Dt);
     Kickback*=FMath::Exp(-16.f*Dt);
     Eyes->SetFieldOfView(BaseFov+1.25f*Kickback);
     DamageFlash=FMath::Max(0.f,DamageFlash-Dt);
@@ -399,9 +401,9 @@ void AEmberWraith::UpdateEffects(float Dt)
         const float Lift=(KindId==2?11.f:4.f)*FMath::Abs(Sway);
         const float Hover=KindId==6?14.f+5.f*FMath::Sin(Stride*1.35f):0.f;
         const float Lunge=Attack.State==Phase::Strike&&!bDying?16.f:0;
-        Shape->SetRelativeLocation(RestLocation+FVector(Lunge-12.f*Hit-7.f*Tell,0.f,Lift+Hover-30.f*Death));
-        Shape->SetRelativeScale3D(RestScale*(bDying?FMath::Max(.02f,1.f-Death):1.f+.06f*Hit+.08f*Tell));
-        Shape->SetRelativeRotation(RestRotation+FRotator(8.f*Tell-9.f*Hit-18.f*Death-Lunge*.6f,0,11.f*Hit+4*Sway));
+        Shape->SetRelativeLocation(RestLocation+FVector(Lunge-22.f*Hit-7.f*Tell,0.f,Lift+Hover-30.f*Death));
+        Shape->SetRelativeScale3D(RestScale*(bDying?FMath::Max(.02f,1.f-Death):1.f+.11f*Hit+.08f*Tell));
+        Shape->SetRelativeRotation(RestRotation+FRotator(8.f*Tell-15.f*Hit-18.f*Death-Lunge*.6f,0,15.f*Hit+4*Sway));
     }
     if(!Marks.Num())return;
     const bool bTell=Attack.State==Phase::Tell&&!bDying,bStrike=Attack.State==Phase::Strike&&!bDying;
@@ -520,14 +522,21 @@ bool AEmberWraith::IsWeakPoint(const FHitResult& Hit)const
 {
     return Hit.GetComponent()==WeakPoint.Get();
 }
-void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force)
+void AEmberWraith::ReceivePulse(AEmberRunner* Source,float Power,const FVector& Force,EmberRun::Focus Form,const FVector& HitPoint)
 {
     auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>();if(!G||!G->CanPlay()||bDying)return;
-    PushLeft=(PushLeft+Force).GetClampedToMaxSize(95.f);
+    PushLeft=(PushLeft+Force).GetClampedToMaxSize(128.f);
     Durability-=Power;
     if(Source)Durability=Source->Trial.Execute(Durability);
-    HitFlash=.15f;
-    if(Durability<=0.f){BeginDeath();if(Source)Source->Reward(KindId);}
+    HitFlash=.23f;
+    const bool bFatal=Durability<=0.f;
+    if(Source){
+        const FVector Point=HitPoint.IsNearlyZero()?GetActorLocation()+FVector(0,0,48.f):HitPoint;
+        FVector Spray=-Force.GetSafeNormal();
+        if(Spray.IsNearlyZero())Spray=GetActorForwardVector();
+        Source->SpawnBloodBurst(Point,Spray,Form,bFatal);
+    }
+    if(bFatal){BeginDeath();if(Source)Source->Reward(KindId);}
 }
 AEmberArenaMode::AEmberArenaMode()
 {
@@ -939,11 +948,14 @@ void AEmberRunner::ShowHouse(EmberFlow::Screen Page)
     const bool Display=Page==Screen::Main;
     Witch->SetVisibility(Display);
     const bool InRun=Page==Screen::Running||Page==Screen::Draft||Page==Screen::Talents||Page==Screen::Paused;
-    Kluska->SetVisibility(Display||(IsJoanna()&&InRun));
+    const bool bHoundVisible=Display||(IsJoanna()&&InRun);
+    if(Kluska)Kluska->SetVisibility(bHoundVisible&&!KluskaRoot,true);
+    for(UStaticMeshComponent* Part:KluskaParts)if(Part)Part->SetVisibility(bHoundVisible,true);
     Relic->SetVisibility(InRun,true);
     if(Display){
         Witch->SetWorldLocationAndRotation(FVector(365,178,1),FRotator(0,205,0));
-        Kluska->SetWorldLocationAndRotation(FVector(333,245,1),FRotator(0,209,0));
+        if(KluskaRoot)KluskaRoot->SetWorldLocationAndRotation(FVector(333,245,1),FRotator(0,209,0));
+        else if(Kluska)Kluska->SetWorldLocationAndRotation(FVector(333,245,1),FRotator(0,209,0));
     }
 }
 
@@ -963,7 +975,8 @@ void AEmberRunner::TickHound(float Dt,float Age)
     FVector Goal=Enemy?Enemy->GetActorLocation():GetActorLocation()+175*GetActorForwardVector()-110*GetActorRightVector();
     Goal.Z=0;
     Goal=Goal.GetClampedToMaxSize(SafeRadius);
-    FVector P=Kluska->GetComponentLocation();
+    FVector P=KluskaRoot?KluskaRoot->GetComponentLocation():
+        Kluska?Kluska->GetComponentLocation():GetActorLocation()+175*GetActorForwardVector()-110*GetActorRightVector();
     P.Z=0;
     const FVector Direction=(Goal-P).GetSafeNormal2D();
     const float Distance=float((Goal-P).Size2D());
@@ -971,15 +984,21 @@ void AEmberRunner::TickHound(float Dt,float Age)
     P+=Direction*Step;
     const float Stride=FMath::Sin(Age*(Enemy?23.f:17.f));
     P.Z=1+(Step>0?FMath::Abs(Stride)*(Enemy?11.f:4.f):0.f);
-    FRotator Facing=Step>0?Direction.Rotation():GetActorRotation();
+    const FVector FaceDirection=Enemy?(Enemy->GetActorLocation()-P).GetSafeNormal2D():
+        Step>0?Direction:GetActorForwardVector();
+    FRotator Facing=FaceDirection.IsNearlyZero()?GetActorRotation():FaceDirection.Rotation();
     if(Step>0)Facing.Pitch=Stride*6;
-    Kluska->SetWorldLocationAndRotation(P,Facing);
+    if(KluskaRoot)KluskaRoot->SetWorldLocationAndRotation(P,Facing);
+    else if(Kluska)Kluska->SetWorldLocationAndRotation(P,Facing);
+
     if(Enemy&&Distance-Step<=105){
         Pursued.Reset();
         Exposed=Enemy;Hunt.OpenLeft=3;
+        KluskaAttackLeft=.38f;
         const FVector Point=Enemy->GetActorLocation();
-        Burst(Point,FVector::UpVector,10,380);
+        SpawnImpactFX(Point,FVector::UpVector,EmberRun::Focus::Orb);
         GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Impact"),&Point,.75f);
-        Enemy->ReceivePulse(this,1.5f,Direction*52);
+        Enemy->ReceivePulse(this,1.5f,Direction*52.f,EmberRun::Focus::Orb,Point);
     }
+    TickKluskaRig(Dt,Age,Dt>0.f?Step/Dt:0.f,Enemy!=nullptr,FaceDirection);
 }
