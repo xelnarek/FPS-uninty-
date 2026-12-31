@@ -14,6 +14,9 @@ $bootstrap=Join-Path (Split-Path -Parent $ProjectDir) 'Start-EmberAbyssNativeBui
 $bootstrapErrors=$null
 $null=[Management.Automation.Language.Parser]::ParseFile($bootstrap,[ref]$null,[ref]$bootstrapErrors)
 if($bootstrapErrors.Count){throw $bootstrapErrors[0]}
+$bootstrapText=Get-Content -Raw -LiteralPath $bootstrap
+if($bootstrapText -notmatch "(?m)^\s*\[string\]\$AssetSha256 = '[a-f0-9]{64}'\s*,?$"){throw 'Bootstrap asset SHA256 pin is missing'}
+if($bootstrapText -notmatch '\$meshCount -ne 31' -or $bootstrapText -notmatch '\$textureCount -ne 86'){throw 'Bootstrap must gate 31 meshes and 86 texture bindings'}
 $sourceText=Get-Content -Raw -LiteralPath $script
 $meshMatch=[regex]::Match($sourceText,'(?s)\$requiredMesh=@\((?<items>.*?)\)\s*function')
 if(!$meshMatch.Success){throw 'Native QA required mesh list missing'}
