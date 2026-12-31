@@ -327,7 +327,7 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
     if(Before==EmberFlow::Screen::Main&&(Command==EmberFlow::Command::Start||Command==EmberFlow::Command::StartRitual))bRitual=Command==EmberFlow::Command::StartRitual;
     if(Before==EmberFlow::Screen::RitualUrn){
         if(Command==EmberFlow::Command::Choose)ChooseRitual(Runner,Pick);
-        else if(Command==EmberFlow::Command::Escape){Ritual.Fail();ResetBellEye();ResetRitualMind();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
+        else if(Command==EmberFlow::Command::Escape){Ritual.Fail();DiscardBookRun();ResetBellEye();ResetRitualMind();Flow.Page=EmberFlow::Screen::Results;Flow.Selected=0;ApplyFlowInput(Runner);}
         return;
     }
     if(Before==EmberFlow::Screen::RitualCleared){
@@ -373,9 +373,9 @@ void AEmberArenaMode::HandleMenu(EmberFlow::Command Command)
         }
         case EmberFlow::Effect::ResetRun:
             if(Before==EmberFlow::Screen::Calling)Runner->Trial.Role=EmberRun::Calling(Pick);
-            ResetArenaRun(Runner);break;
-        case EmberFlow::Effect::ResetMenu:bRitual=false;ResetArenaRun(Runner);break;
-        case EmberFlow::Effect::RecordResult:if(bRitual){Ritual.Fail();ResetBellEye();ResetRitualMind();}else Best.Record(Age,Runner->Kills);break;
+            ResetArenaRun(Runner);BeginBookRun();break;
+        case EmberFlow::Effect::ResetMenu:bRitual=false;DiscardBookRun();ResetArenaRun(Runner);break;
+        case EmberFlow::Effect::RecordResult:if(bRitual){Ritual.Fail();if(Runner->Health<=0.f&&Runner->bFallen)BankBookRun();else if(BookRunId)DiscardBookRun();ResetBellEye();ResetRitualMind();}else Best.Record(Age,Runner->Kills);break;
         case EmberFlow::Effect::Quit:UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return;
         case EmberFlow::Effect::Sensitivity:Sensitivity=EmberFlow::CycleValue(Sensitivity,EmberFlow::Sensitivities,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
         case EmberFlow::Effect::Fov:CameraFov=EmberFlow::CycleValue(CameraFov,EmberFlow::Fovs,1);SaveControls();Runner->ApplyControlSettings(Sensitivity,CameraFov);break;
@@ -682,6 +682,11 @@ void AEmberArenaHud::DrawHUD()
         Text(LOCTEXT("SessionRecord","REKORD TEJ SESJI").ToString(),69,446,.71f,Muted,320);
         Text(FString::Printf(TEXT("%.1f s   /   %d pokonanych"),G->GetBest().Seconds,G->GetBest().Kills),69,463,1.05f,Ivory,335);
         Text(TEXT("STRZAŁKI   /   ENTER   /   MYSZ"),69,498,.73f,Ice,310);
+        Frame({550,382,376,126},false);Rule(566,409,344,Gold);
+        Text(LOCTEXT("BookTitle","KSIĘGA POPIOŁÓW / RYTUAŁ").ToString(),566,390,.88f,Gold,344);
+        Text(G->BookBalanceText().ToString(),566,424,.92f,Ivory,344);
+        Text(G->BookProgressText().ToString(),566,451,.80f,Ice,344);
+        Text(LOCTEXT("BookHint","PD trwałe · popiół do przyszłych rozliczeń").ToString(),566,479,.70f,Muted,344);
         return;
     }
     DrawRect(FLinearColor(.012f,.01f,.018f,.62f),0,0,float(Canvas->SizeX),float(Canvas->SizeY));
@@ -795,7 +800,12 @@ void AEmberArenaHud::DrawHUD()
     // A real stage and live session data, not a feature list over a render lab.
     Plate(488,322,438,154,Ink);Rule(510,349,394,Gold);
     Text(Flow.Page==EmberFlow::Screen::Results?TEXT("WYNIK PRÓBY"):TEXT("ARENA OTCHŁANI"),510,329,.9f,Gold,394);
-    if(Flow.Page==EmberFlow::Screen::Settings||Flow.Page==EmberFlow::Screen::VideoConfirm){
+    if(G->IsRitual()&&(Flow.Page==EmberFlow::Screen::Results||Flow.Page==EmberFlow::Screen::RitualCleared)){
+        Text(G->BookResultText().ToString(),510,358,.9f,Ivory,394);
+        Text(G->BookBalanceText().ToString(),510,391,.85f,Ice,394);
+        Text(G->BookProgressText().ToString(),510,415,.83f,Muted,394);
+        Text(G->RitualNotice(),510,443,.72f,Muted,394);
+    }else if(Flow.Page==EmberFlow::Screen::Settings||Flow.Page==EmberFlow::Screen::VideoConfirm){
         int32 ActualW=0,ActualH=0;PC->GetViewportSize(ActualW,ActualH);
         Text(FString::Printf(TEXT("AKTYWNY WIDOK / %d x %d"),ActualW,ActualH),510,360,.9f,Ivory,394);
         if(Flow.Page==EmberFlow::Screen::VideoConfirm){

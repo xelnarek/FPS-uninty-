@@ -15,6 +15,7 @@
 #include "EmberRitualBridge.h"
 #include "EmberBellEye.h"
 #include "EmberRitualMind.h"
+#include "EmberRitualBook.h"
 #include "EmberArena.generated.h"
 
 class AEmberWraith;
@@ -211,6 +212,9 @@ public:
     FString MindHudText()const;
     FString MindNotice()const;
     FString MindTag()const;
+    FText BookBalanceText()const;
+    FText BookProgressText()const;
+    FText BookResultText()const;
     bool IsRitual()const{return bRitual;}
     void RecordRitualDefeat(AEmberWraith* Enemy);
     bool IsNativeSmoke()const{return bNativeSmoke;}
@@ -284,6 +288,19 @@ private:
     void ApplyWeatherVisual(EmberWeather::Snapshot State);
     bool VerifyWeatherRuntime();
     void SpawnWraith();
+    EmberRitualBook::Profile BookProfile;
+    FString BookPrefix;
+    bool BookWritable=false;
+    uint64 BookRunId=0,BookEarned=0;
+    enum class EBookResult{None,Banked,Failed};
+    EBookResult BookResult=EBookResult::None;
+    void InitializeRitualBook();
+    void BeginBookRun();
+    void DiscardBookRun();
+    void BankBookRun();
+    bool VerifyBookDeath(AEmberRunner* Runner);
+    bool VerifyBookClear();
+    bool FinishBookSmoke();
     bool bRitual=false;
     EmberEclipse::Ritual Ritual;
     uint64 RitualSerial=0;uint32 RitualSeed=0;

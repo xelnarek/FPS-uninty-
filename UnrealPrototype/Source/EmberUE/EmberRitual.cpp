@@ -84,6 +84,7 @@ bool AEmberArenaMode::ChooseRitual(AEmberRunner* Runner,int32 Index){
     const auto Risk=Ritual.Offer()[Index];auto Trial=Runner->Trial;float Health=Runner->Health;
     if(!EmberRitualBridge::ApplyPact(Trial,Health,Risk)||!Ritual.ChooseUrn(Index))return false;
     Runner->Trial=Trial;Runner->Health=Health;
+    if(Ritual.State()==Phase::Cleared)BankBookRun();
     Flow.Page=Ritual.State()==Phase::Cleared?EmberFlow::Screen::RitualCleared:EmberFlow::Screen::Running;Flow.Selected=0;ApplyFlowInput(Runner);Cue(TEXT("Surge"),nullptr,.7f);return true;
 }
 FString AEmberArenaMode::RitualNotice()const{
@@ -108,6 +109,8 @@ bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
     using namespace EmberFlow;
     HandleMenu(Command::StartRitual);if(Flow.Page!=Screen::Calling||!bRitual)return false;MenuConfirm();
     if(!CanPlay()||Ritual.Stage()!=1)return false;
+    const bool BookSmoke=FParse::Param(FCommandLine::Get(),TEXT("EmberBookSmoke"));
+    if(BookSmoke&&!VerifyBookDeath(Runner))return false;
     if(FParse::Param(FCommandLine::Get(),TEXT("EmberMindSmoke"))&&!VerifyRitualMindRuntime(Runner))return false;
     SpawnWraith();AEmberWraith* Normal=nullptr;for(TActorIterator<AEmberWraith> It(GetWorld());It;++It){Normal=*It;break;}
     if(!Normal)return false;
@@ -142,8 +145,10 @@ bool AEmberArenaMode::VerifyRitualRuntime(AEmberRunner* Runner){
     if(RitualEnemy.IsValid())RitualEnemy->Destroy();
     RitualEnemy.Reset();
     if(!GateCase(Gate::Boss)||Ritual.State()!=Phase::Cleared||Flow.Page!=Screen::RitualCleared)return false;
+    if(BookSmoke&&!VerifyBookClear())return false;
     HandleMenu(Command::EnterEndless);if(!CanPlay()||Ritual.State()!=Phase::Endless)return false;
     HandleMenu(Command::Finish);HandleMenu(Command::MainMenu);
     if(Flow.Page!=Screen::Main||bRitual||RitualSeal||RitualEnemy.IsValid()||Ritual.Completed()!=0||Runner->Kills!=0||BellEye.Charges()!=0||BellEye.Current()!=EmberBellEye::Phase::Idle||RitualMagicMultiplier()!=1.f||RitualMind.Sanity()!=100||RitualMind.Trials()!=0)return false;
+    if(BookSmoke&&!FinishBookSmoke())return false;
     UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE RITUAL PASS: fixture goals, real actor kill/duplicate rejection, seal capture, two real gate defeats, pacts, Endless and reset"));return true;
 }

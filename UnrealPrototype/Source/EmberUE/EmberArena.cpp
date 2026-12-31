@@ -623,7 +623,7 @@ void AEmberArenaMode::StartPlay()
     BuildHorizon();
     EnemyMeshes={LoadEmberMesh(TEXT("SM_Knight")),LoadEmberMesh(TEXT("SM_Maw")),LoadEmberMesh(TEXT("SM_Oracle")),LoadEmberMesh(TEXT("SM_BellPriest")),LoadEmberMesh(TEXT("SM_Shatterling")),LoadEmberMesh(TEXT("SM_CinderGolem")),LoadEmberMesh(TEXT("SM_AshWisp"))};
     Super::StartPlay();
-    if(!BenchmarkCount){LoadControls();SetupAudio();StartIntro();}
+    if(!BenchmarkCount){LoadControls();SetupAudio();InitializeRitualBook();StartIntro();}
     bool bEnemyAssets=EnemyMeshes.Num()==EmberEnemyRules::VariantCount;for(const auto& M:EnemyMeshes)bEnemyAssets&=M!=nullptr;
     UE_LOG(LogTemp,Display,TEXT("EMBER ENEMY ASSETS %s count=%d"),bEnemyAssets?TEXT("READY"):TEXT("IMPORT REQUIRED"),EnemyMeshes.Num());
 }
