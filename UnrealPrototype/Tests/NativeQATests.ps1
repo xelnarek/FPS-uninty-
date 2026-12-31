@@ -10,6 +10,11 @@ $runner=Join-Path $ProjectDir 'Tools/Run-EmberAbyssNativeQA.ps1'
 $runnerErrors=$null
 $null=[Management.Automation.Language.Parser]::ParseFile($runner,[ref]$null,[ref]$runnerErrors)
 if($runnerErrors.Count){throw $runnerErrors[0]}
+$runnerText=Get-Content -Raw -LiteralPath $runner
+if(!$runnerText.Contains("[ValidateSet('Preflight','Export','Build','Import','Smoke','Benchmark','Package','VerifyPackage','Zip')]")){throw 'Native QA runner must expose Zip as a resumable stage'}
+if(!$runnerText.Contains("`$sequence = @('Preflight','Export','Build','Import','Smoke','Benchmark','Package','VerifyPackage','Zip')")){throw 'Native QA runner stage order must include Package, VerifyPackage and Zip'}
+if(!$runnerText.Contains("`$Stage -in @('Package','Zip')")){throw 'Both Package and Zip must pass the manual QA gate'}
+if(!$runnerText.Contains('package-manual-qa-template.json')){throw 'Verified package must produce a separate manual distribution checklist'}
 $bootstrap=Join-Path (Split-Path -Parent $ProjectDir) 'Start-EmberAbyssNativeBuild.ps1'
 $bootstrapErrors=$null
 $null=[Management.Automation.Language.Parser]::ParseFile($bootstrap,[ref]$null,[ref]$bootstrapErrors)
