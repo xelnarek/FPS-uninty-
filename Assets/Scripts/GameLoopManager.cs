@@ -991,12 +991,12 @@ namespace EmberArena
             Player.Weapon.ResetWeapon();Pool.ResetAll();
             Debug.Log("EMBER FOCUS SHOWCASE PASS: 5 rendered authored forms and fantasy projectiles");
             // Real pooled enemies, visible elite and a rear target. Map owns no physics state.
-            Pool.ResetAll();Player.ResetPlayer();Renderer.SetDarkness(2);
+            Pool.ResetAll();Player.ResetPlayer();Renderer.SetDarkness(2);GameTime=60;
             var mapEye=Player.View.transform.position;var mapForward=Player.View.transform.forward;
             var mapVisible=mapEye+mapForward*4.5f;var mapHidden=mapEye-mapForward*4.5f;var mapDistant=mapEye+mapForward*(Mathf.Min(ArenaRules.Radius,Renderer.Sight)+1.2f);
             if(!Pool.SpawnEnemy(EnemyKind.SkullI,mapVisible,EliteAffix.Carapace)||!Pool.SpawnEnemy(EnemyKind.SkullI,mapHidden)||!Pool.SpawnEnemy(EnemyKind.SkullI,mapDistant)){
                 Debug.LogError("EMBER SMOKE FAIL: minimap enemy setup");Application.Quit(50);yield break;}
-            var mapElite=Pool.EnemyForTacticalMap(0);var mapRear=Pool.EnemyForTacticalMap(1);var mapFar=Pool.EnemyForTacticalMap(2);
+            var mapElite=Pool.EnemyForTacticalMap(0);var mapRear=Pool.EnemyForTacticalMap(1);var mapFar=Pool.EnemyForTacticalMap(2);if(mapElite.Mutation!=EliteAffix.Carapace){Debug.LogError("EMBER SMOKE FAIL: elite fixture not enabled");Application.Quit(50);yield break;}
             for(int i=0;i<40&&(!mapElite.Armed||!mapRear.Armed||!mapFar.Armed);i++){if(!mapElite.Armed)mapElite.Tick(.05f);if(!mapRear.Armed)mapRear.Tick(.05f);if(!mapFar.Armed)mapFar.Tick(.05f);}
             mapElite.transform.position=mapVisible;mapRear.transform.position=mapHidden;mapFar.transform.position=mapDistant;Physics.SyncTransforms();hud.Tick(GameTime,CurrentRecord);
             if(!hud.VerifySmokeTacticalMap(mapElite.Aim,mapRear.Aim,mapFar.Aim)){Debug.LogError("EMBER SMOKE FAIL: visible minimap markers or layout");Application.Quit(50);yield break;}

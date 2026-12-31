@@ -1645,9 +1645,9 @@ namespace EmberArena
         public bool VerifySmokeTacticalMap(Vector3 visible,Vector3 unseen,Vector3 distant){
             if(!game.SmokeMode||!minimap||!game.Playing)return false;
             bool before=touch.activeSelf;SetTouch(true);Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();minimap.RefreshNow();
-            bool pass=minimap.gameObject.activeInHierarchy&&minimap.TargetCount>0&&minimap.SmokeContains(visible)&&!minimap.SmokeContains(unseen)&&!minimap.SmokeContains(distant)&&minimap.SmokeHasVisibleRole(1);
+            bool marker=minimap.SmokeContains(visible),rear=minimap.SmokeContains(unseen),far=minimap.SmokeContains(distant),elite=minimap.SmokeHasVisibleRole(1);bool pass=minimap.gameObject.activeInHierarchy&&minimap.TargetCount>0&&marker&&!rear&&!far&&elite;
             var box=ToCaptionBox(minimap.Area);var blockers=CaptionObstacles();blockers.Add(ToCaptionBox(verseCard.rectTransform));blockers.Add(ToCaptionBox(edgeWarning.rectTransform));
-            pass&=TacticalMapRules.Clear(box,safeRoot.rect.width,safeRoot.rect.height,blockers);
+            bool clear=TacticalMapRules.Clear(box,safeRoot.rect.width,safeRoot.rect.height,blockers);pass&=clear;if(!pass)Debug.LogError($"MINIMAP detail: marker={marker} rear={rear} far={far} elite={elite} clear={clear}");
             Debug.Log("EMBER MINIMAP "+(pass?"PASS":"FAIL")+": actual UI icon count "+minimap.TargetCount+", visible elite, hidden rear and fogged targets, safe controls and captions "+box.W+" px");
             if(!pass)SetTouch(before);return pass;
         }
