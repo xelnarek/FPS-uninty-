@@ -30,7 +30,7 @@ $uat=Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat'
 $map='/Game/Ember/Maps/AbyssPrototype'
 $qa=Join-Path $ProjectDir "Saved\EmberQA\$RunId"
 $cache=if($SharedDdcPath){[IO.Path]::GetFullPath($SharedDdcPath)}else{Join-Path $ProjectDir 'Saved\EmberLocalDDC'}
-$requiredMesh=@('SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_RivenColumn','SM_Knight','SM_Maw','SM_Oracle','SM_BellPriest','SM_Shatterling','SM_Orb','SM_Lance','SM_Star','SM_Joanna','SM_Kluska','SM_DarkCrossbow','SM_CinderGolem','SM_AshWisp','SM_DarkCrossbowForge','SM_OrbFocusMk2','SM_LanceFocusMk2','SM_StarFocusMk2','SM_AbyssGate','SM_AbyssObelisk','SM_AbyssBrazier','SM_AbyssReliquary','SM_AbyssRubble')
+$requiredMesh=@('SM_AbyssFloor','SM_AbyssFoundation','SM_AbyssRimInlay','SM_AbyssArches','SM_RivenColumn','SM_Knight','SM_Maw','SM_Oracle','SM_BellPriest','SM_Shatterling','SM_Orb','SM_Lance','SM_Star','SM_Joanna','SM_Kluska','SM_DarkCrossbow','SM_CinderGolem','SM_AshWisp','SM_DarkCrossbowForge','SM_OrbFocusMk2','SM_LanceFocusMk2','SM_StarFocusMk2','SM_AbyssGate','SM_AbyssObelisk','SM_AbyssBrazier','SM_AbyssReliquary','SM_AbyssRubble','SM_OrbBolt','SM_LanceBolt','SM_StarBolt')
 function Get-PackageFiles([string]$source){
     # The playable EXE creates local user settings/crash headers after launch.
     # Treat those as run data, not distributable binaries or package identity.
@@ -255,7 +255,7 @@ try{
             # startup editor world; the script creates and saves the real map.
             Run-Editor @($project,"-ExecutePythonScript=$(Join-Path $ProjectDir 'Content\Python\import_ember.py')",'-unattended','-nosplash','-NoSound') $log
             $contents=Require-Log $log 'EMBER UE IMPORT READY'
-            if($contents -notmatch 'EMBER AUDIO IMPORT READY count=19\b'){throw 'Missing audio import marker'}
+            if($contents -notmatch 'EMBER AUDIO IMPORT READY count=21\b'){throw 'Missing audio import marker'}
             foreach($mesh in $requiredMesh){
                 if($contents -notmatch "EMBER MATERIAL READY $mesh "){throw "Missing material validation: $mesh"}
             }

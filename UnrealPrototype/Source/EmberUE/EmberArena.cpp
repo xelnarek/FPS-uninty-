@@ -601,7 +601,7 @@ void AEmberArenaMode::BuildArena()
         const float Angle=PI*.25f+I*PI*.5f;
         const FVector Radial(FMath::Cos(Angle),FMath::Sin(Angle),0);
         const FVector Center=Radial*2500.f;
-        const float Yaw=FMath::RadiansToDegrees(Angle)-90.f;
+        const float Yaw=FMath::RadiansToDegrees(Angle)+90.f; // visual stair treads align with outward collision steps
         Place(W,Terrace,Center,FVector(1),false,true,FRotator(0,Yaw,0));
         if(Block&&Terrace){
             Place(W,Block,Center+FVector(0,0,172),FVector(10.f,8.f,.56f),true,false,FRotator(0,Yaw,0));

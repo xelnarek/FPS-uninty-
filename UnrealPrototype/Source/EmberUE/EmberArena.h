@@ -72,6 +72,7 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Core;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Flames;
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Weapons;
+    UPROPERTY() TArray<TObjectPtr<UStaticMesh>> ProjectileVisuals;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Witch;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Kluska;
     UPROPERTY() TObjectPtr<UStaticMesh> Crossbow;

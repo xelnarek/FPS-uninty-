@@ -18,7 +18,7 @@ assert.ok(report.every(item=>(item.degenerateRemoved??0)>=0));
 let vcount=0,tcount=0,texcount=0,ormpixels=0,exactPixels=0,derivedFloorPixels=0; const seenNames=new Set();
 for(const item of report){
  assert.ok(expected[item.name]||expansionNames.has(item.name));
- if(expansionNames.has(item.name)){assert.ok(item.vertices>=24&&item.triangles>=24);assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);}assert.ok(!seenNames.has(item.name));seenNames.add(item.name);
+ if(expansionNames.has(item.name)){assert.ok(item.vertices>=24&&item.triangles>=24);assert.deepEqual(item.images.map(x=>x.role),['base','normal','orm']);if(item.name==='SM_AbyssTerrace')assert.ok(item.bounds[0][0]<-4.9&&item.bounds[0][1]>4.9&&item.bounds[2][0]<-3.9&&item.bounds[2][1]>9.6,'Six-step terrace dimensions');}assert.ok(!seenNames.has(item.name));seenNames.add(item.name);
  assert.equal(item.file,item.name+"/"+item.name+".gltf");
  if(staged){
    const known=trusted.get(item.name);

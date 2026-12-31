@@ -41,7 +41,7 @@ function floor(){
  const p=[0,0,0],norm=[0,1,0],uv=[12,12],idx=[],N=192;
  for(let i=0;i<N;i++){const a=i*2*Math.PI/N,x=Math.cos(a)*52,z=Math.sin(a)*52;p.push(x,0,z);norm.push(0,1,0);uv.push(x*.27+12,-z*.27+12);}
  for(let i=0;i<N;i++)idx.push(0,1+(i+1)%N,1+i);
- return {p,norm,uv,idx,sourceSha:'procedural matching 36m radius',reordered:0,degenerate:0};
+ return {p,norm,uv,idx,sourceSha:'procedural matching 52m radius',reordered:0,degenerate:0};
 }
 function write(name,mesh,albedo,normal,metal,rough,packed=null,ao=null){
  const dir=path.join(out,name);fs.mkdirSync(dir,{recursive:true});

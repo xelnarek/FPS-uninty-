@@ -13,7 +13,17 @@ void AEmberRunner::SetupMagic()
 {
     auto* Sphere=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance"));
-    UE_LOG(LogTemp,Display,TEXT("EMBER MAGIC %s"),Sphere&&Material?TEXT("READY"):TEXT("IMPORT REQUIRED"));
+    const TCHAR* ProjectileNames[]={TEXT("SM_OrbBolt"),TEXT("SM_LanceBolt"),TEXT("SM_StarBolt")};
+    bool bProjectileAssets=true;
+    ProjectileVisuals.Reset();
+    ProjectileVisuals.Reserve(UE_ARRAY_COUNT(ProjectileNames));
+    for(const TCHAR* Name:ProjectileNames){
+        const FString Path=FString::Printf(TEXT("/Game/Ember/Meshes/%s.%s"),Name,Name);
+        auto* Projectile=LoadObject<UStaticMesh>(nullptr,*Path);
+        bProjectileAssets&=Projectile!=nullptr;
+        ProjectileVisuals.Add(Projectile?Projectile:Sphere);
+    }
+    UE_LOG(LogTemp,Display,TEXT("EMBER MAGIC %s"),Sphere&&Material&&bProjectileAssets?TEXT("READY"):TEXT("IMPORT REQUIRED"));
     const FLinearColor Tints[]={FLinearColor(7,1.3f,.12f),FLinearColor(.24f,4,9),FLinearColor(6,.65f,8)};
     for(const auto& Tint:Tints){
         auto* Ink=Material?UMaterialInstanceDynamic::Create(Material,this):nullptr;
@@ -43,7 +53,7 @@ void AEmberRunner::SetupMagic()
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Part->SetCastShadow(false);
         Part->SetStaticMesh(Sphere);
-        if(Flames[0])Part->SetMaterial(0,Flames[0]);
+        if(I==0&&Flames[0])Part->SetMaterial(0,Flames[0]); // emissive core only; projectiles retain imported PBR
         Part->SetVisibility(I==0);
         Part->RegisterComponent();
         if(I==0){Core=Part;Core->SetRelativeScale3D(FVector(.65f));}
@@ -88,7 +98,7 @@ void AEmberRunner::Equip(EmberRun::Focus Next)
     const bool Bow=IsJoanna()&&Crossbow;
     Relic->SetStaticMesh(Bow?Crossbow.Get():Weapons[Slot].Get());
     const bool ForgedBow=Bow&&Crossbow->GetName()==TEXT("SM_DarkCrossbowForge");
-    Relic->SetRelativeScale3D(FVector(Bow?(ForgedBow?.36f:.52f):Slot==1?.17f:.12f));
+    Relic->SetRelativeScale3D(FVector(Bow?(ForgedBow?.22f:.52f):Slot==1?.17f:.12f));
     Core->SetRelativeLocation(Bow?FVector(28,0,8):FVector::ZeroVector);
     Core->SetRelativeScale3D(FVector(Bow?.1f:.63f));
     if(Flames[Slot])Core->SetMaterial(0,Flames[Slot]);
@@ -166,12 +176,9 @@ void AEmberRunner::Pulse()
         Bolt.Direction=Aim.RotateAngleAxis(EmberRun::Spread(Shot++,Spec.Count),Up);
         Bolt.Power=Trial.Power()*Spec.Damage;Bolt.Range=3700.f;Bolt.Form=Form;
         auto* Part=BoltMeshes[I].Get();
-        const TCHAR* ProjectileNames[]={TEXT("SM_OrbBolt"),TEXT("SM_LanceBolt"),TEXT("SM_StarBolt")};
-        const FString ProjectilePath=FString::Printf(TEXT("/Game/Ember/Meshes/%s.%s"),
-            ProjectileNames[int32(Form)],ProjectileNames[int32(Form)]);
-        if(auto* Projectile=LoadObject<UStaticMesh>(nullptr,*ProjectilePath))Part->SetStaticMesh(Projectile);
-        else Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-        if(Flames[int32(Form)])Part->SetMaterial(0,Flames[int32(Form)]);
+        const int32 ProjectileIndex=int32(Form);
+        if(ProjectileVisuals.IsValidIndex(ProjectileIndex)&&ProjectileVisuals[ProjectileIndex])
+            Part->SetStaticMesh(ProjectileVisuals[ProjectileIndex].Get());
         Part->SetWorldLocationAndRotation(Relic->GetComponentLocation(),Bolt.Direction.Rotation());
         Part->SetWorldScale3D(FVector(.22f,.065f,.065f));
         Part->SetVisibility(true);
