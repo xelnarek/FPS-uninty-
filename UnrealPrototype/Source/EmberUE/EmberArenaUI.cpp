@@ -527,16 +527,95 @@ void AEmberArenaHud::DrawHUD()
             const auto B=EmberFlow::MenuRect(Flow.Page,I);
             const int32 Id=IsClass?I:int32(Trial.Choices[I]);
             const bool Selected=Flow.Selected==I;
-            const auto Accent=Selected?Gold:Muted;
-            Plate(B.X,B.Y,B.W,B.H,Selected?FLinearColor(.115f,.04f,.035f,.97f):Ink);
-            Rule(B.X,B.Y,B.W,Accent);
-            Rule(B.X,B.Y+B.H-2,B.W,Accent);
-            Seal(B.X+B.W/2,B.Y+66,35,3+Id,Accent);
-            Center(IsClass?Callings[I]:Gifts[Id],{B.X,B.Y+118,B.W,36},1.13f,Selected?Gold:Ivory);
-            Center(IsClass?FString(Stats[I]):FString::Printf(TEXT("RANGA %d"),Trial.Ranks[Id]+1),
-                {B.X,B.Y+157,B.W,30},.92f,Ice);
-            Center(IsClass?Talent[I]:Promises[Id],{B.X,B.Y+189,B.W,28},.88f,Ivory);
-            Center(IsClass?Lore[I]:Selected?TEXT("ENTER   /   ZAWRZYJ PAKT"):TEXT(""),{B.X,B.Y+222,B.W,28},.78f,Accent);
+            if(IsClass){
+                const FLinearColor Accent=Selected?Gold:Muted;
+                Plate(B.X,B.Y,B.W,B.H,Selected?FLinearColor(.115f,.04f,.035f,.97f):Ink);
+                Rule(B.X,B.Y,B.W,Accent);
+                Rule(B.X,B.Y+B.H-2,B.W,Accent);
+                Seal(B.X+B.W/2,B.Y+66,35,3+Id,Accent);
+                Center(Callings[I],{B.X,B.Y+118,B.W,36},1.13f,Selected?Gold:Ivory);
+                Center(Stats[I],{B.X,B.Y+157,B.W,30},.92f,Ice);
+                Center(Talent[I],{B.X,B.Y+189,B.W,28},.88f,Ivory);
+                Center(Lore[I],{B.X,B.Y+222,B.W,28},.78f,Accent);
+                continue;
+            }
+
+            const auto GiftKind=EmberRun::Gift(Id);
+            const int32 Rarity=Trial.GiftRarity(GiftKind);
+            const TCHAR* RarityNames[]={TEXT("ZWYKŁA"),TEXT("RZADKA"),TEXT("EPICKA"),TEXT("LEGENDARNA")};
+            const FLinearColor RarityColors[]={
+                FLinearColor(.57f,.62f,.66f),FLinearColor(.18f,.72f,.91f),
+                FLinearColor(.67f,.33f,.98f),FLinearColor(1.f,.67f,.16f)
+            };
+            const FLinearColor Accent=RarityColors[Rarity];
+            const float CX=B.X+B.W*.5f,CY=B.Y+71.f;
+            const FLinearColor CardFill=Selected
+                ?FLinearColor(.11f,.045f,.035f,.98f)
+                :FLinearColor(.018f,.015f,.024f,.96f);
+            Plate(B.X,B.Y,B.W,B.H,CardFill);
+            Plate(B.X,B.Y,B.W,4.f,Accent);
+            Plate(B.X,B.Y+4.f,3.f,B.H-8.f,Selected?Gold:Accent*.72f);
+            Rule(B.X+4.f,B.Y+B.H-2.f,B.W-4.f,Accent*.88f);
+            Text(RarityNames[Rarity],B.X+17.f,B.Y+12.f,.72f,Accent,B.W-34.f);
+            Text(FString::Printf(TEXT("DAR  /  0%d"),I+1),B.X+B.W-82.f,B.Y+12.f,.68f,Muted,65.f);
+            Seal(CX,CY,29.f,4+Id,Accent);
+            auto IconLine=[&](float X1,float Y1,float X2,float Y2){
+                DrawLine(V.X(X1),V.Y(Y1),V.X(X2),V.Y(Y2),Accent,2.7f*V.Scale);
+            };
+            // Six distinct hand-drawn glyphs; no extra texture assets or paid art.
+            switch(GiftKind){
+                case EmberRun::Gift::Blood:
+                    IconLine(CX,CY-19,CX-13,CY+1);IconLine(CX-13,CY+1,CX,CY+19);
+                    IconLine(CX,CY+19,CX+13,CY+1);IconLine(CX+13,CY+1,CX,CY-19);
+                    IconLine(CX-7,CY+3,CX+7,CY+3);break;
+                case EmberRun::Gift::Haste:
+                    IconLine(CX+4,CY-20,CX-9,CY+1);IconLine(CX-9,CY+1,CX+2,CY+1);
+                    IconLine(CX+2,CY+1,CX-4,CY+20);IconLine(CX-4,CY+20,CX+12,CY-4);
+                    break;
+                case EmberRun::Gift::Ward:
+                    IconLine(CX,CY-20,CX+17,CY-10);IconLine(CX+17,CY-10,CX+14,CY+8);
+                    IconLine(CX+14,CY+8,CX,CY+20);IconLine(CX,CY+20,CX-14,CY+8);
+                    IconLine(CX-14,CY+8,CX-17,CY-10);IconLine(CX-17,CY-10,CX,CY-20);break;
+                case EmberRun::Gift::Talon:
+                    for(int32 K=-1;K<=1;++K){
+                        const float X=CX+K*9.f;
+                        IconLine(X-5,CY-16,X+5,CY-2);
+                        IconLine(X+5,CY-2,X+K*6.f,CY+17);
+                    }break;
+                case EmberRun::Gift::Step:
+                    IconLine(CX-17,CY-12,CX-4,CY);IconLine(CX-4,CY,CX-17,CY+12);
+                    IconLine(CX+4,CY-12,CX+17,CY);IconLine(CX+17,CY,CX+4,CY+12);
+                    break;
+                case EmberRun::Gift::Sanity:
+                    IconLine(CX-19,CY,CX-8,CY-11);IconLine(CX-8,CY-11,CX+8,CY-11);
+                    IconLine(CX+8,CY-11,CX+19,CY);IconLine(CX+19,CY,CX+8,CY+11);
+                    IconLine(CX+8,CY+11,CX-8,CY+11);IconLine(CX-8,CY+11,CX-19,CY);
+                    Seal(CX,CY,7.f,4,Accent);
+                    break;
+                default:break;
+            }
+            Center(Gifts[Id],{B.X+8.f,B.Y+111.f,B.W-16.f,34.f},1.05f,Selected?Gold:Ivory);
+            const int32 NextRank=Trial.Ranks[Id]+1;
+            Center(FString::Printf(TEXT("RANGA  %d  →  %d"),Trial.Ranks[Id],NextRank),
+                {B.X+8.f,B.Y+148.f,B.W-16.f,24.f},.83f,Ice);
+            Center(Promises[Id],{B.X+14.f,B.Y+174.f,B.W-28.f,43.f},.82f,Ivory);
+            const bool Synergy=Trial.GiftSynergy(GiftKind);
+            const TCHAR* SynergyNames[]={
+                TEXT("POWRÓCĄCY  /  KRWIOŻERCZA PRZEWAGA"),
+                TEXT("JOANNA  /  SZYBSZY RYTM KUSZY"),
+                TEXT("STRAŻNIK  /  WZMOCNIONA ZBROJA"),
+                TEXT("WIDZĄCA  /  MOCNIEJSZE UDERZENIE"),
+                TEXT("ŚCIEŻKA UNIKU  /  CZAS ODNOWIENIA"),
+                TEXT("SPOKÓJ  /  KONTROLA OBŁĘDU")
+            };
+            Center(Synergy?SynergyNames[Id]:TEXT("BEZPOŚREDNIA PREMIA DO STATYSTYK"),
+                {B.X+10.f,B.Y+216.f,B.W-20.f,22.f},.68f,Synergy?Accent:Muted);
+            if(Selected){
+                Plate(B.X+18.f,B.Y+B.H-31.f,B.W-36.f,1.5f,Gold);
+                Center(TEXT("ENTER  /  WYBIERZ PAKT"),{B.X+6.f,B.Y+B.H-28.f,B.W-12.f,22.f},.72f,Gold);
+            }else{
+                Center(TEXT("WYBIERZ, ABY POZNAĆ PAKT"),{B.X+6.f,B.Y+B.H-28.f,B.W-12.f,22.f},.66f,Muted);
+            }
         }
         Center(IsClass?TEXT("STRZAŁKI   /   ENTER  WYBIERZ   /   ESC  WRÓĆ"):TEXT("WALKA WSTRZYMANA   /   STRZAŁKI I ENTER"),
             {120,449,720,34},.88f,Ivory);
