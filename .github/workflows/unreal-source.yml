@@ -49,3 +49,10 @@ jobs:
       - name: Validate Unreal log diagnostics
         working-directory: UnrealPrototype
         run: node --test Tests/check-logs.test.mjs
+      - name: Publish tested Windows bootstrap
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ember-UE59-Windows-Bootstrap
+          path: Start-EmberAbyssNativeBuild.ps1
+          if-no-files-found: error
+          retention-days: 30
