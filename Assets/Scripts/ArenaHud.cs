@@ -75,7 +75,7 @@ namespace EmberArena
         bool optionsOpen;
         Text heroTitle,heroBack; bool heroFromWorkshop;
 
-        Sprite touchDisc,chargeRim;
+        Sprite touchDisc,chargeRim,pressFrame;
         readonly Image[] actionRims=new Image[EditorialUi.TouchCount];
         Text autoCaption;
         Image autoButton;
@@ -141,7 +141,7 @@ namespace EmberArena
             var area=new GameObject("Safe gameplay area",typeof(RectTransform));area.transform.SetParent(transform,false);safeRoot=area.GetComponent<RectTransform>();ApplySafeArea();
             for(int i=0;i<glyphs.Length;i++)glyphs[i]=MakeGlyph(i);
             plate=MakePlate();
-            deckFrame=MakeDeckFrame();menuButtonFace=MakeMenuFace();touchDisc=MakeActionDisc();chargeRim=MakeActionDisc(true);
+            deckFrame=MakeDeckFrame();menuButtonFace=MakeMenuFace();touchDisc=MakeActionDisc();pressFrame=MakeActionDisc(true);chargeRim=MakeChargeBar();
             damageTexture=new Texture2D(96,96,TextureFormat.RGBA32,false);
             var vignettePixels=new Color32[96*96];
             for(int y=0;y<96;y++)for(int x=0;x<96;x++){
@@ -698,7 +698,7 @@ namespace EmberArena
             moveZone.anchorMin=new Vector2(left?.53f:0,0);moveZone.anchorMax=new Vector2(left?1:.47f,.68f);
             lookZone.anchorMin=new Vector2(left?0:.47f,0);lookZone.anchorMax=new Vector2(left?.53f:1,.68f);if(lookCaption)lookCaption.rectTransform.anchoredPosition=new Vector2(left?68:-68,55);
             foreach(var trigger in touch.GetComponentsInChildren<MobileHoldTrigger>(true))trigger.Release();
-            for(int i=0;i<touchButtons.Count;i++){var r=touchButtons[i];var a=touchAnchors[i];a.x=EditorialUi.TouchX(i,layout);r.anchorMin=r.anchorMax=a;r.sizeDelta=touchSizes[i]*EditorialUi.TouchScale(safeRoot.rect.width,safeRoot.rect.height,layout);r.anchoredPosition=Vector2.zero;var caption=r.GetComponentInChildren<Text>();if(caption)caption.rectTransform.sizeDelta=r.sizeDelta-new Vector2(8,6);}
+            for(int i=0;i<touchButtons.Count;i++){var r=touchButtons[i];var a=touchAnchors[i];a.x=EditorialUi.TouchX(i,layout);r.anchorMin=r.anchorMax=a;r.sizeDelta=touchSizes[i]*EditorialUi.TouchScale(safeRoot.rect.width,safeRoot.rect.height,layout);r.anchoredPosition=Vector2.zero;var caption=r.GetComponentInChildren<Text>();if(caption){caption.rectTransform.anchorMin=new Vector2(.075f,MobileActionStyle.LabelBottom);caption.rectTransform.anchorMax=new Vector2(.925f,MobileActionStyle.LabelTop);caption.rectTransform.offsetMin=caption.rectTransform.offsetMax=Vector2.zero;}}
             touchGroup.alpha=player.TouchOpacity;
         }
         public bool VerifySmokeControls(){
@@ -918,12 +918,12 @@ namespace EmberArena
             heroName.text=HeroRules.Name(heroPage).ToUpperInvariant();heroDetail.text="BROŃ STARTOWA  •  "+EditorialUi.Form(heroPage).ToUpperInvariant();
             heroEmblem.sprite=heroSigils[heroPage];heroEmblem.color=heroColors[heroPage];heroPowerDetail.text=("ULT  /  "+ClassPower.Name(heroPage))+"\n"+ClassPower.Describe(heroPage)+"\n"+perks[(int)RelicRules.AwakeningGift(heroPage)]+" • "+RelicRules.Awakening(heroPage);
             heroPassive.text="PASYWNE: "+EditorialUi.Passive(heroPage);
-            var classGift=ClassMastery.Gift(heroPage);if((int)classGift>=0)heroPassive.text+="\nDAR KLASY: "+perks[(int)classGift]+" • +6% BRONI / RANGA";
+            var classGift=ClassMastery.Gift(heroPage);if((int)classGift>=0)heroPassive.text+="\nDAR W PRÓBIE: "+perks[(int)classGift]+" • +"+EditorialUi.RunGiftBonus(heroPage)+"% BRONI / RANGA";
             for(int i=0;i<heroStats.Length;i++){heroStats[i].text=EditorialUi.Stat(heroPage,i);heroStats[i].color=heroStats[i].text.StartsWith("+")?Ice:ivory;}
-            heroFunds.text="DOSTĘPNE  "+p.credits+" PD";
+            heroFunds.text="SALDO  "+p.credits+" PD";
             heroStatus.text=unlocked?(selected?"AKTYWNA KLASA":"ODBLOKOWANO"):"KOSZT  "+HeroRules.Cost(heroPage)+" PD"+(earned?"":"\n"+ArenaCodex.Achievement(achievement)+" — "+ArenaCodex.Objective(achievement));
             int masteryRank=p.HeroMasteryRank(heroPage),masteryCost=p.HeroMasteryCost(heroPage);
-            heroMastery.text="MISTRZOSTWO "+masteryRank+"/3\n"+(masteryCost<0?(unlocked?"MAKSIMUM":"ODBLOKUJ KLASĘ"):masteryCost+" PD  •  +4% BRONI");
+            heroMastery.text="MISTRZ. "+masteryRank+"/3  +"+EditorialUi.MasteryBonus(heroPage,masteryRank)+"%\n"+(masteryCost<0?(unlocked?"MAKSIMUM":"ODBLOKUJ KLASĘ"):masteryCost+" PD  •  +"+EditorialUi.MasteryBonus(heroPage,1)+"% BRONI START.");
             heroMastery.transform.parent.GetComponent<Button>().interactable=masteryCost>=0&&p.credits>=masteryCost;
             heroAction.text=selected?"WYBRANO":unlocked?"WYBIERZ":"ODBLOKUJ / "+HeroRules.Cost(heroPage)+" PD";
             heroAction.transform.parent.GetComponent<Button>().interactable=!selected&&(unlocked||earned&&p.credits>=HeroRules.Cost(heroPage));
@@ -1173,7 +1173,7 @@ namespace EmberArena
         }
         void RefreshTraining(){
             var p=game.Profile;
-            bankLabel.text="POZIOM "+p.Level+"      /      "+p.experience+" PD      /      WOLNE PUNKTY  "+p.Points;
+            bankLabel.text="POZ. "+p.Level+"  •  PD ŁĄCZNIE "+p.experience+"  •  PUNKTY TALENTÓW "+p.Points;
             for(int i=0;i<talents.Length;i++){
                 int rank=p.ranks[i];
                 string effect=i==0?"Obrażenia +"+(rank*6)+"%  •  +6% / pkt":i==1?"Prędkość +"+(rank*3)+"%  •  +3% / pkt":
@@ -1213,7 +1213,7 @@ namespace EmberArena
         void RefreshAccount(){
             RefreshRunOptions();
             var p=game.Profile;if(prologueButton){prologueButton.text=game.Paused?"STATYSTYKI":game.SelectedMode==RunOptions.Campaign?"MISJE":game.MainMenu?"PROLOG":"WYNIKI";}
-            account.text="POZIOM "+p.Level+"  /  "+(p.Required>0?p.Current+" z "+p.Required+" PD":"MAKSYMALNY")+(p.selectedHero==0?"":"  •  "+HeroRules.Name(p.selectedHero));
+            account.text="POZ. "+p.Level+"  •  "+(p.Required>0?p.Current+"/"+p.Required+" PD":"MAKS.")+"  •  SALDO "+p.credits+" PD";
             SetAccountProgress();
             heroShortcut.transform.parent.gameObject.SetActive(game.AtRest);
             stateKicker.text=game.Paused?"PRÓBA / PAUZA":game.MainMenu?"WROTA / 01":"KRONIKA / WYNIK";
@@ -1268,7 +1268,7 @@ namespace EmberArena
             var zone=Panel(root,label,min,max,Vector2.zero,Vector2.zero,c);
             var trigger=zone.gameObject.AddComponent<MobileHoldTrigger>();trigger.Player=player;trigger.Control=kind;
             var zoneCaption=Label(zone.transform,label,15,new Color(.8f,.9f,.96f,.75f),new Vector2(0,kind==MobileHoldTrigger.Kind.Move?-112:55),new Vector2(160,28));if(kind==MobileHoldTrigger.Kind.Look){lookCaption=zoneCaption;lookCaption.rectTransform.sizeDelta=new Vector2(100,28);}
-            if(kind==MobileHoldTrigger.Kind.Move){var ring=Panel(zone.transform,"Touch joystick ring",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-55),new Vector2(100,100),new Color(.65f,.92f,.9f,.8f));ring.sprite=MakeTouchCircle(false);ring.raycastTarget=false;var knob=Panel(ring.transform,"Touch joystick thumb",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(42,42),new Color(.8f,1,.95f,.95f));knob.sprite=MakeTouchCircle(true);knob.raycastTarget=false;trigger.ThumbBase=ring.rectTransform;trigger.ThumbKnob=knob.rectTransform;}
+            if(kind==MobileHoldTrigger.Kind.Move){var ring=Panel(zone.transform,"Touch joystick ring",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-55),new Vector2(100,100),new Color(.65f,.92f,.9f,.8f));ring.sprite=pressFrame;ring.raycastTarget=false;var knob=Panel(ring.transform,"Touch joystick thumb",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(42,42),new Color(.8f,1,.95f,.95f));knob.sprite=touchDisc;knob.raycastTarget=false;trigger.ThumbBase=ring.rectTransform;trigger.ThumbKnob=knob.rectTransform;}
             return zone.rectTransform;
         }
         void ButtonZone(Transform root,string label,Vector2 at,Vector2 size,MobileHoldTrigger.Kind kind,PlayerController player)
@@ -1282,13 +1282,17 @@ namespace EmberArena
                 kind==MobileHoldTrigger.Kind.Dash||kind==MobileHoldTrigger.Kind.Homing?Ice:
                 kind==MobileHoldTrigger.Kind.Ultimate?new Color(.84f,.55f,1):Gold;
             btn.color=kind==MobileHoldTrigger.Kind.Fire?new Color(.89f,.22f,.13f,.98f):new Color(.47f,.43f,.52f,.94f);
-            var rim=actionRims[slot]=Panel(btn.transform,"Readiness",Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero,accent);
-            rim.sprite=chargeRim;rim.type=Image.Type.Filled;rim.fillMethod=Image.FillMethod.Radial360;
-            rim.fillOrigin=(int)Image.Origin360.Top;rim.raycastTarget=false;
-            var press=Panel(btn.transform,"Press",Vector2.zero,Vector2.one,Vector2.zero,new Vector2(-9,-9),Color.white);
-            press.sprite=chargeRim;press.enabled=false;press.raycastTarget=false;trigger.PressedRing=press;
+            // Separately lit icon, text and linear charge indicator. Decoration never steals touches.
+            var icon=Panel(btn.transform,"Forged action glyph",new Vector2(.32f,MobileActionStyle.IconBottom),new Vector2(.68f,MobileActionStyle.IconTop),Vector2.zero,Vector2.zero,accent);
+            icon.sprite=MakeActionIcon(slot);icon.preserveAspect=true;icon.raycastTarget=false;
+            var track=Panel(btn.transform,"Charge channel",new Vector2(.15f,MobileActionStyle.ChargeBottom),new Vector2(.85f,MobileActionStyle.ChargeTop),Vector2.zero,Vector2.zero,new Color(.015f,.012f,.02f,.95f));track.raycastTarget=false;
+            var rim=actionRims[slot]=Panel(track.transform,"Readiness",Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero,accent);
+            rim.sprite=chargeRim;rim.type=Image.Type.Filled;rim.fillMethod=Image.FillMethod.Horizontal;
+            rim.fillOrigin=(int)Image.OriginHorizontal.Left;rim.raycastTarget=false;
+            var press=Panel(btn.transform,"Press",Vector2.zero,Vector2.one,Vector2.zero,new Vector2(-4,-4),Color.white);
+            press.sprite=pressFrame;press.enabled=false;press.raycastTarget=false;trigger.PressedRing=press;
             if(kind==MobileHoldTrigger.Kind.AutoFire)autoButton=btn;
-            var caption=Label(btn.transform,label,label=="ATAK"?20:16,ivory,Vector2.zero,size-new Vector2(8,6));caption.resizeTextForBestFit=true;caption.resizeTextMinSize=11;caption.resizeTextMaxSize=label=="ATAK"?20:16;caption.fontStyle=FontStyle.Bold;var outline=caption.gameObject.AddComponent<Outline>();outline.effectColor=new Color(0,0,0,.92f);outline.effectDistance=new Vector2(1,-1);
+            var caption=Label(btn.transform,kind==MobileHoldTrigger.Kind.Pause?"PAUZA":label,label=="ATAK"?20:16,ivory,Vector2.zero,size-new Vector2(8,6));caption.rectTransform.anchorMin=new Vector2(.075f,MobileActionStyle.LabelBottom);caption.rectTransform.anchorMax=new Vector2(.925f,MobileActionStyle.LabelTop);caption.rectTransform.offsetMin=caption.rectTransform.offsetMax=Vector2.zero;caption.resizeTextForBestFit=true;caption.resizeTextMinSize=10;caption.resizeTextMaxSize=label=="ATAK"?20:16;caption.fontStyle=FontStyle.Bold;var outline=caption.gameObject.AddComponent<Outline>();outline.effectColor=new Color(0,0,0,.92f);outline.effectDistance=new Vector2(1,-1);
             caption.raycastTarget=false;
             if(kind==MobileHoldTrigger.Kind.AutoFire){autoCaption=caption;autoCaption.resizeTextMaxSize=13;}
             if(kind==MobileHoldTrigger.Kind.Dash){dashButton=caption;btn.color=new Color(.24f,.73f,.70f,.97f);}
@@ -1310,24 +1314,52 @@ namespace EmberArena
             actionRims[7].fillAmount=game.CombatBell.Charge*.01f;
         }
         Sprite MakeActionDisc(bool rimOnly=false){
-            const int n=128;var tex=assets.Own(new Texture2D(n,n,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;
+            const int n=128;var tex=assets.Own(new Texture2D(n,n,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;tex.wrapMode=TextureWrapMode.Clamp;
             var px=new Color32[n*n];
             for(int y=0;y<n;y++)for(int x=0;x<n;x++){
-                float dx=(x-(n-1)*.5f)/((n-1)*.5f),dy=(y-(n-1)*.5f)/((n-1)*.5f),r=Mathf.Sqrt(dx*dx+dy*dy);
-                float cut=Mathf.Clamp01((.995f-r)*48);
-                float bevel=Mathf.Clamp01(1-Mathf.Abs(r-.865f)*48);
-                float etch=Mathf.Clamp01(1-Mathf.Abs(r-.77f)*80);
-                float facets=Mathf.Min(Mathf.Abs(dx),Mathf.Abs(dy));
-                float mark=facets<.024f&&r>.78f?1:0;
-                if(rimOnly){
-                    float ink=Mathf.Max(mark,Mathf.Clamp01((r-.912f)*50));
-                    px[y*n+x]=new Color(1,1,1,ink*cut);
-                }else{
-                    float tone=.095f+.15f*r*r+.09f*dy+.40f*bevel+.12f*etch+.19f*mark;
-                    px[y*n+x]=new Color(tone,tone*.94f,tone,cut*(.84f+.14f*r));
+                float u=(x-(n-1)*.5f)/((n-1)*.5f),v=(y-(n-1)*.5f)/((n-1)*.5f);
+                float edge=MobileActionStyle.Edge(u,v),cut=Mathf.Clamp01(edge*60);
+                float bevel=MobileActionStyle.FaceHeight(u,v);
+                float dx=MobileActionStyle.FaceHeight(u+.025f,v)-MobileActionStyle.FaceHeight(u-.025f,v),dy=MobileActionStyle.FaceHeight(u,v+.025f)-MobileActionStyle.FaceHeight(u,v-.025f);
+                Vector3 normal=new Vector3(-dx*3,-dy*3,1).normalized;
+                float light=Mathf.Clamp01(Vector3.Dot(normal,new Vector3(-.38f,.62f,.72f).normalized));
+                float line=Mathf.Clamp01(1-Mathf.Abs(edge-.045f)*80);
+                float etched=Mathf.Clamp01(1-Mathf.Abs(edge-.19f)*95);
+                if(rimOnly)px[y*n+x]=new Color(1,1,1,Mathf.Max(line,etched*.65f)*cut);
+                else{
+                    float grain=.014f*Mathf.Sin(x*1.72f+y*.53f)+.011f*Mathf.Sin(y*.93f);
+                    float tone=Mathf.Clamp01(.16f+.15f*light+.28f*(1-bevel)*light+.37f*line+.13f*etched+.065f*v+grain);
+                    px[y*n+x]=new Color(tone,tone*.93f,tone*.87f,cut*.97f);
                 }
             }
-            tex.SetPixels32(px);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,n,n),Mid,100));
+            tex.SetPixels32(px);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,n,n),Mid,100,0,SpriteMeshType.FullRect));
+        }
+        Sprite MakeChargeBar(){
+            var tex=assets.Own(new Texture2D(8,8,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;var pixels=new Color32[64];
+            for(int y=0;y<8;y++)for(int x=0;x<8;x++)pixels[y*8+x]=new Color(.74f+.26f*y/7f,.74f+.26f*y/7f,.74f+.26f*y/7f,1);
+            tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,8,8),Mid,100,0,SpriteMeshType.FullRect));
+        }
+        // Each engraved icon has a genuinely distinct silhouette, independent of tint.
+        Sprite MakeActionIcon(int slot){
+            float[][] paths={
+                new[]{.22f,.13f,.64f,.55f,.81f,.82f,.47f,.67f,.13f,.32f,.22f,.13f,.42f,.34f,.13f,.42f},
+                new[]{.50f,.10f,.83f,.50f,.50f,.90f,.17f,.50f,.50f,.10f,.50f,.90f},
+                new[]{.18f,.46f,.50f,.80f,.82f,.46f,.50f,.76f,.50f,.14f},
+                new[]{.14f,.62f,.78f,.62f,.62f,.80f,.78f,.62f,.62f,.44f,.14f,.38f,.32f,.56f,.14f,.38f,.32f,.20f,.82f,.38f},
+                new[]{.12f,.25f,.42f,.74f,.79f,.50f,.48f,.50f,.88f,.20f},
+                new[]{.35f,.18f,.35f,.82f,.35f,.18f,.65f,.18f,.65f,.82f},
+                new[]{.50f,.09f,.64f,.35f,.90f,.50f,.64f,.65f,.50f,.91f,.36f,.65f,.10f,.50f,.36f,.35f,.50f,.09f},
+                new[]{.14f,.24f,.27f,.41f,.30f,.70f,.50f,.84f,.70f,.70f,.73f,.41f,.86f,.24f,.14f,.24f},
+                new[]{.12f,.50f,.28f,.73f,.62f,.80f,.86f,.55f,.68f,.18f,.31f,.20f,.12f,.50f,.50f,.50f,.78f,.50f}
+            };
+            const int n=64;var tex=assets.Own(new Texture2D(n,n,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;var pixels=new Color32[n*n];float[] p=paths[slot];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                var q=new Vector2((x+.5f)/n,(y+.5f)/n);float d=1;
+                for(int j=0;j+3<p.Length;j+=2){var a=new Vector2(p[j],p[j+1]);var ab=new Vector2(p[j+2],p[j+3])-a;float k=Mathf.Clamp01(Vector2.Dot(q-a,ab)/Mathf.Max(.0001f,ab.sqrMagnitude));d=Mathf.Min(d,Vector2.Distance(q,a+ab*k));}
+                float alpha=Mathf.Clamp01((.064f-d)*80);float tone=.61f+.39f*Mathf.Clamp01(1-d/.064f);
+                pixels[y*n+x]=new Color(tone,tone,tone,alpha);
+            }
+            tex.SetPixels32(pixels);tex.Apply(false,true);return assets.Own(Sprite.Create(tex,new Rect(0,0,n,n),Mid,100,0,SpriteMeshType.FullRect));
         }
         Sprite MakeTouchCircle(bool filled){
             const int size=64;var tex=assets.Own(new Texture2D(size,size,TextureFormat.RGBA32,false));tex.filterMode=FilterMode.Bilinear;
@@ -1370,10 +1402,10 @@ namespace EmberArena
         bool VerifyRadialBounds(){
             var screen=safeRoot.rect;var boxes=new System.Collections.Generic.List<Rect>();
             if(touchButtons.Count!=EditorialUi.TouchCount)return false;
-            foreach(var rim in actionRims)if(!rim||rim.raycastTarget||rim.sprite!=chargeRim)return false;
+            foreach(var rim in actionRims)if(!rim||rim.raycastTarget||rim.sprite!=chargeRim||rim.fillMethod!=Image.FillMethod.Horizontal)return false;
             foreach(var btn in touchButtons){
                 var image=btn.GetComponent<Image>();
-                if(!image||image.sprite!=touchDisc||!image.raycastTarget||image.alphaHitTestMinimumThreshold!=0)return false;
+                if(!image||image.sprite!=touchDisc||!image.raycastTarget||image.alphaHitTestMinimumThreshold!=0)return false; var icon=btn.Find("Forged action glyph");var charge=btn.Find("Charge channel");var label=btn.GetComponentInChildren<Text>();if(!icon||!charge||!label||icon.GetComponent<Image>().raycastTarget||charge.GetComponent<Image>().raycastTarget||HudRect((RectTransform)icon).Overlaps(HudRect(label.rectTransform))||HudRect((RectTransform)charge).Overlaps(HudRect(label.rectTransform)))return false;
                 Rect r=HudRect(btn);
                 if(r.xMin<screen.xMin-.5f||r.xMax>screen.xMax+.5f||r.yMin<screen.yMin-.5f||r.yMax>screen.yMax+.5f)return false;
                 foreach(var other in boxes)if(r.Overlaps(other))return false;boxes.Add(r);

@@ -87,19 +87,28 @@ namespace EmberArena
         public static Cell SettingTab(int page,bool tall)=>tall?R(-120+(page%2)*240,312-(page/2)*45,226,39):R(-287,118-page*53,174,44);
         public static Cell HeroRow(int hero,bool tall)=>tall?R(-121+hero%2*242,329-hero/2*48,230,42):R(-274,126-hero*47,200,42);
         public const int TouchCount=9;
-        static readonly float[] Tx={.92f,.92f,.79f,.79f,.79f,.95f,.92f,.65f,.65f},Ty={.11f,.30f,.12f,.30f,.48f,.94f,.47f,.12f,.30f};
-        static readonly float[] Tw={94,74,68,78,70,58,74,70,72},Th={88,74,68,70,70,48,74,70,64};
+        static readonly float[] Tx={.92f,.92f,.79f,.79f,.79f,.95f,.92f,.65f,.65f},Ty={.11f,.30f,.12f,.30f,.48f,.925f,.47f,.12f,.30f};
+        static readonly float[] Tw={94,76,70,78,72,64,76,72,74},Th={82,74,68,70,70,56,74,70,64};
         public static float TouchX(int i,int layout)=>i==5?Tx[i]:ArenaControlRules.TouchX(Tx[i],layout);
         public static float TouchY(int i)=>Ty[i];
         public static float TouchWidth(int i)=>Tw[i];
         public static float TouchHeight(int i)=>Th[i];
         public static float TouchScale(float w,float h,int layout)
-            =>ArenaControlRules.ButtonScale(layout)*(w<=16||h<=16?1:Math.Min(1,Math.Min(w/860f,h/490f)));
+            =>w<=16||h<=16?ArenaControlRules.ButtonScale(layout):Math.Max(w>=520&&h>=430?.70f:0,ArenaControlRules.ButtonScale(layout)*Math.Min(1,Math.Min(w/860f,h/490f)));
         public static Cell TouchCell(int i,int layout,float w,float h){
             float scale=TouchScale(w,h,layout);
             return new Cell((TouchX(i,layout)-.5f)*w,(TouchY(i)-.5f)*h,Tw[i]*scale,Th[i]*scale);
         }
+        public static int MasteryBonus(int hero,int rank)=>(int)Math.Round(100*ClassMastery.PermanentBonus(hero,HeroRules.StartForm(hero),rank));
+        public static int RunGiftBonus(int hero)=>(int)Math.Round(100*ClassMastery.DamageBonus(hero,HeroRules.StartForm(hero),1));
         public static string[] StatLabels={"ŻYWOTNOŚĆ","PRĘDKOŚĆ","SŁABY PUNKT","OBSZAROWE"};
+    }
+    // A convex clipped-corner metal relief: flat centre, raised bevel and separate bands.
+    public static class MobileActionStyle
+    {
+        public const float ChargeBottom=.075f,ChargeTop=.15f,LabelBottom=.18f,LabelTop=.65f,IconBottom=.69f,IconTop=.91f;
+        public static float Edge(float x,float y){float a=Math.Abs(x),b=Math.Abs(y);return Math.Min(Math.Min(1-a,1-b),(1.72f-a-b)*.70710678f);}
+        public static float FaceHeight(float x,float y){return Math.Max(0,Math.Min(1,Edge(x,y)/.16f));}
     }
     // Effective HP removed; never show incoming damage, healing or blocked hits.
     public static class DamageNumberRules
