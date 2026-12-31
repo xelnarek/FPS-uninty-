@@ -15,12 +15,14 @@ namespace
 const TCHAR* Threats[]={TEXT("Rycerz"),TEXT("Paszcza"),TEXT("Wyrocznia"),TEXT("Kapłan Dzwonu"),TEXT("Odłamek"),TEXT("Golem Żaru"),TEXT("Widmo Popiołu")};
 static_assert(sizeof(Threats)/sizeof(Threats[0])==EmberEnemyRules::VariantCount,"Missing death threat label");
 const TCHAR* Callings[]={TEXT("STRAŻNIK DZWONU"),TEXT("WIDZĄCA"),TEXT("POWRACAJĄCY"),TEXT("JOANNA Z RODU DARK")};
-const TCHAR* Gifts[]={TEXT("DANINA KRWI"),TEXT("GORĄCZKA"),TEXT("SKÓRA KATEDRY"),
-    TEXT("ZĄB GŁĘBIN"),TEXT("KROK W CIENIU"),TEXT("CISZA")};
-const TCHAR* Promises[]={TEXT("Każde zabójstwo zwraca dodatkowy punkt życia."),
-    TEXT("Krótsza przerwa między pociskami."),TEXT("Maksymalne życie i obecne życie rosną o 18."),
-    TEXT("Pociski zadają o 0,2 obrażeń więcej."),TEXT("Unik odnawia się szybciej."),
-    TEXT("Obłęd znika. Zabójstwa koją go o 3 punkty mocniej.")};
+const TCHAR* Gifts[]={TEXT("KREW ŻĄDA SPŁATY"),TEXT("GORĄCZKA ZEGARA"),TEXT("SKÓRA KATEDRY"),
+    TEXT("ZĄB GŁĘBIN"),TEXT("KROK W CIENIU"),TEXT("CISZA W GŁOWIE")};
+const TCHAR* Promises[]={TEXT("Zabójstwa przywracają życie. Powracający odzyskuje go więcej."),
+    TEXT("Skraca odstęp między kolejnymi salwami."),
+    TEXT("Maksymalne i bieżące życie rosną o 18; Strażnik zyskuje 22."),
+    TEXT("Moc pocisków rośnie o 0,20; Widząca otrzymuje 0,27."),
+    TEXT("Skraca czas odnowienia uniku."),
+    TEXT("Wybór zeruje obłęd. Zabójstwa obniżają go mocniej.")};
 const TCHAR* GraphicsName(int32 Quality)
 {
     switch(Quality){
@@ -518,8 +520,8 @@ void AEmberArenaHud::DrawHUD()
     if(Flow.Page==EmberFlow::Screen::Calling||Flow.Page==EmberFlow::Screen::Draft){
         const bool IsClass=Flow.Page==EmberFlow::Screen::Calling;
         const TCHAR* Lore[]={TEXT("Milczenie jest moją zbroją."),TEXT("Widziałam dno przed potopem."),TEXT("Grób nie pamięta mojego imienia."),TEXT("Kluska, zostaw tę kość!")};
-        const TCHAR* Stats[]={TEXT("125 życia   /   wytrzymałość"),TEXT("80 życia   /   moc pocisku 1,4"),TEXT("100 życia   /   częstszy unik"),TEXT("95 życia   /   kusza i ogar")};
-        const TCHAR* Talent[]={TEXT("Przetrwa więcej uderzeń."),TEXT("Zadaje większe obrażenia."),TEXT("+1,5 życia za zabójstwo."),TEXT("Traf cel i wciśnij E.")};
+        const TCHAR* Stats[]={TEXT("140 PŻ   /   młot i ciężkie uderzenie"),TEXT("84 PŻ   /   berło i mocniejsze pociski"),TEXT("108 PŻ   /   sierp i leczenie za zabójstwa"),TEXT("102 PŻ   /   kusza, Kluska i oznaczanie celu")};
+        const TCHAR* Talent[]={TEXT("Wytrzymuje więcej i kontruje ataki."),TEXT("Wzmacnia każdy pocisk berła."),TEXT("Odzyskuje życie za każde zabójstwo."),TEXT("Kluska ściga i odsłania wybrany cel.")};
         Center(IsClass?TEXT("KTO USŁYSZAŁ DZWON?"):TEXT("WYBIERZ PAKT"),{70,44,820,58},1.95f,Ivory,Large);
         Center(IsClass?FString(TEXT("Unik w chwili ataku daje ripostę.")):
             FString::Printf(TEXT("POZIOM %d   /   Jeden dar do końca próby"),Trial.Level),{80,100,800,30},.94f,Gold);
@@ -601,7 +603,7 @@ void AEmberArenaHud::DrawHUD()
             Center(Promises[Id],{B.X+14.f,B.Y+174.f,B.W-28.f,43.f},.82f,Ivory);
             const bool Synergy=Trial.GiftSynergy(GiftKind);
             const TCHAR* SynergyNames[]={
-                TEXT("POWRÓCĄCY  /  KRWIOŻERCZA PRZEWAGA"),
+                TEXT("POWRACAJĄCY  /  KRWIOŻERCZA PRZEWAGA"),
                 TEXT("JOANNA  /  SZYBSZY RYTM KUSZY"),
                 TEXT("STRAŻNIK  /  WZMOCNIONA ZBROJA"),
                 TEXT("WIDZĄCA  /  MOCNIEJSZE UDERZENIE"),
