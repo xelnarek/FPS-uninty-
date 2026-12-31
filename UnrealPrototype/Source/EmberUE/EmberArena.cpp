@@ -457,12 +457,12 @@ void AEmberWraith::Tick(float Dt)
     auto* Target=PC?Cast<AEmberRunner>(PC->GetPawn()):nullptr;
     if(!Target||Target->Health<=0)return;
     const auto S=Get(KindId);
-    const FVector FrameStart=GetActorLocation();
     if(!PushLeft.IsNearlyZero()){
         const FVector Delta=PushLeft*(1.f-FMath::Exp(-20.f*Dt));
         if(Attack.State==Phase::Pursuit||Attack.State==Phase::Recovery)MoveSwept(Delta);
         PushLeft-=Delta;
     }
+    const FVector FrameStart=GetActorLocation(); // after knockback: measure locomotion, not forced displacement
     FVector D=Target->GetActorLocation()-GetActorLocation();const float Z=D.Z;D.Z=0;
     const float Distance=D.Size();
     if(Attack.State==Phase::Pursuit){
@@ -491,14 +491,17 @@ void AEmberWraith::Tick(float Dt)
         if(Within((Target->GetActorLocation()-GetActorLocation()).SizeSquared2D(),Z,S.Trigger,S.Vertical)
             &&G->ReserveAttack(Ranged))StartTell(Target);
     }else{
+        // A rush moves only during its committed strike, including the final
+        // fractional tick. No movement is borrowed from the windup.
+        const float RushDt=KindId==1?Attack.StrikeStep(Dt):0.f;
+        if(RushDt>0){MoveSwept(LockedDirection*S.RushSpeed*RushDt);ApplyImpact(Target,GetActorLocation());}
         const Transition Event=Attack.Advance(Dt,S);
         if(Event==Transition::Released&&KindId!=1){ApplyImpact(Target,WarningCenter);if(S.SelfDestruct){BeginDeath();UpdateEffects(Dt);return;}}
-        if(Attack.State==Phase::Strike&&KindId==1){MoveSwept(LockedDirection*S.RushSpeed*Dt);ApplyImpact(Target,GetActorLocation());}
     }
     const FVector MotionDelta=GetActorLocation()-FrameStart;
     const float DistanceMoved=FVector2D(MotionDelta.X,MotionDelta.Y).Size();
     const float DesiredMotion=FMath::Clamp(DistanceMoved/FMath::Max(1.f,S.Speed*Dt),0.f,1.f);
-    MotionBlend=FMath::FInterpTo(MotionBlend,DesiredMotion,Dt,10.f);
+    MotionBlend=FMath::Lerp(MotionBlend,DesiredMotion,MotionAlpha(Dt));
     UpdateEffects(Dt);
 }
 bool AEmberWraith::IsWeakPoint(const FHitResult& Hit)const

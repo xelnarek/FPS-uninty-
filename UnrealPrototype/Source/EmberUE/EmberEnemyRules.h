@@ -36,6 +36,7 @@ namespace EmberEnemyRules {
         if(D<=0||!std::isfinite(Rate)||Rate<=0)return 0.f;
         return 1.f-std::exp(-Rate*D);
     }
+    inline float MotionAlpha(float Dt){return TurnAlpha(Dt,10.f);}
     enum class Phase { Pursuit,Tell,Strike,Recovery };
     enum class Transition { None,Released,Recovered };
     // One phase transition per tick. Large frames deliberately slow the ritual
@@ -46,6 +47,9 @@ namespace EmberEnemyRules {
         bool Spent=false;
         void Reset(){State=Phase::Pursuit;Left=0;Spent=false;}
         bool Begin(const Spec& S){if(State!=Phase::Pursuit)return false;State=Phase::Tell;Left=S.Windup;Spent=false;return true;}
+        // Consume only the part of this frame actually left in the committed strike.
+        // Evaluate BEFORE advancing the clock. Tell/recovery cannot move the rush.
+        float StrikeStep(float Dt)const{const float D=SafeDt(Dt);return State==Phase::Strike&&Left>0?(Left<D?Left:D):0.f;}
         Transition Advance(float Dt,const Spec& S){
             const float D=SafeDt(Dt);
             if(State==Phase::Pursuit||D<=0)return Transition::None;
