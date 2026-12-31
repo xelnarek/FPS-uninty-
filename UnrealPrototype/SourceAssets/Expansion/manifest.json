@@ -9,8 +9,8 @@
       "name": "SM_CinderGolem",
       "file": "CinderGolem.bytes",
       "format": "RCW1",
-      "vertices": 5328,
-      "triangles": 6744,
+      "vertices": 8496,
+      "triangles": 10440,
       "bounds_glTF": [
         [
           -0.91,
@@ -25,15 +25,15 @@
           1.76942
         ]
       ],
-      "sha256": "4ccbfc448521d446784836be1039c46406dff08cdbea7d9cc2e38880ab98917a",
+      "sha256": "45e16548b05fd8e7a9328d729c1e58b54634063fd00d7ce2863ffd6aefcd047c",
       "material": "enemy"
     },
     {
       "name": "SM_AshWisp",
       "file": "AshWisp.bytes",
       "format": "RCW1",
-      "vertices": 4320,
-      "triangles": 5440,
+      "vertices": 6862,
+      "triangles": 8496,
       "bounds_glTF": [
         [
           -0.68391,
@@ -44,19 +44,19 @@
           2.855
         ],
         [
-          -1.05,
-          1.05
+          -1.09647,
+          1.09647
         ]
       ],
-      "sha256": "ab81ad76271a7cff866b30c44c9d824585b80be3433c0b6d1f81cb701229a6e2",
+      "sha256": "79624a326b92d3d16a159a8e586c4affbfbc72d8cf591da1d99ba5c596b4635b",
       "material": "enemy"
     },
     {
       "name": "SM_DarkCrossbowForge",
       "file": "DarkCrossbowForge.bytes",
       "format": "RCW1",
-      "vertices": 2232,
-      "triangles": 2596,
+      "vertices": 4504,
+      "triangles": 5148,
       "bounds_glTF": [
         [
           -1.29284,
@@ -71,15 +71,15 @@
           1.73003
         ]
       ],
-      "sha256": "d2ca0517a0c5ebfee4848cd2c73534bb2b523596be918d2af37c61fb0ec9c28c",
+      "sha256": "e1d0b3e026c83059abaf0f5d1873ba76f711da7b586688488ac6773d655b87fb",
       "material": "relic"
     },
     {
       "name": "SM_OrbFocusMk2",
       "file": "OrbFocusMk2.bytes",
       "format": "RCW1",
-      "vertices": 3274,
-      "triangles": 4292,
+      "vertices": 5734,
+      "triangles": 7396,
       "bounds_glTF": [
         [
           -1.11683,
@@ -90,19 +90,19 @@
           0.905
         ],
         [
-          -1.0644,
+          -1.115,
           1.1614
         ]
       ],
-      "sha256": "124d04974a1b1ceed1f7ad84d1e7dd6e27820cae03cf8c2608925b2b4f482098",
+      "sha256": "60fbb80d55dd87d89ffb3b7c399b79f339e65928d3fecfb4c712a0ba153ef736",
       "material": "relic"
     },
     {
       "name": "SM_LanceFocusMk2",
       "file": "LanceFocusMk2.bytes",
       "format": "RCW1",
-      "vertices": 2821,
-      "triangles": 3594,
+      "vertices": 3555,
+      "triangles": 4502,
       "bounds_glTF": [
         [
           -2.01,
@@ -113,19 +113,19 @@
           0.41302
         ],
         [
-          -0.49492,
-          0.49492
+          -0.4974,
+          0.4974
         ]
       ],
-      "sha256": "4b19c5fc90207d8c8a68353ea99a8275ff15eb471c9bcb1ca0b8fe0a43057f5a",
+      "sha256": "a65a5260cf90099c20cb1a0086a31b418d63e1691160333e9e0dd13b5a370106",
       "material": "relic"
     },
     {
       "name": "SM_StarFocusMk2",
       "file": "StarFocusMk2.bytes",
       "format": "RCW1",
-      "vertices": 1990,
-      "triangles": 2438,
+      "vertices": 3532,
+      "triangles": 4378,
       "bounds_glTF": [
         [
           -0.94974,
@@ -140,7 +140,7 @@
           1.08686
         ]
       ],
-      "sha256": "9910150b8180776e1117c2c6275e65530cef5e54d3f912261315d77ae09254e1",
+      "sha256": "3d17741bc3f284ed9fe8d45a0a38e815cba6b7484a36b8f94fffa8de2e02854e",
       "material": "relic"
     },
     {
@@ -163,7 +163,7 @@
           0.975
         ]
       ],
-      "sha256": "13d4f497f706f117b380a73db60bdb5780d981da522f83f37fe82b341afb6e31",
+      "sha256": "5db3288b44f055dc17d8e0f24e7ced034453e201188261e0c82a40c41ee7448b",
       "material": "stone"
     },
     {
@@ -209,7 +209,7 @@
           0.77297
         ]
       ],
-      "sha256": "c107accccebc6730bc0716334e9914d4bee21f991b3920b09deb5114fb7b8bf1",
+      "sha256": "98f2c313842d7847e79ef7968d2e98bb7e1e15eb2bca2ea604b3520ea3728000",
       "material": "stone"
     },
     {
@@ -232,7 +232,7 @@
           0.69
         ]
       ],
-      "sha256": "8b9d4b9b7b987ca4e41b290ef6b6bc87092718578333b3eecac780195b3ae6a0",
+      "sha256": "3f2c6b65f0edb8b8b066b646f6b89023ed55b29528cafb91bfefadf42e154d40",
       "material": "stone"
     },
     {
@@ -255,7 +255,7 @@
           0.72
         ]
       ],
-      "sha256": "15ed05d656437a429d445ea39b0773e186feded4360aad682d8b50b0435320bd",
+      "sha256": "bcea744e8dedd79815671e815d5ea3d9fd0d5bbbbd20067222d5de91b1da05ca",
       "material": "stone"
     },
     {
@@ -301,7 +301,7 @@
           0.7375
         ]
       ],
-      "sha256": "576dfb228b5217d20bc2d659948d4d37cc306ec30a911540e4f8d3c5563726ba",
+      "sha256": "b973d2ec63073ee23aa0ffb9da15dd0e43ecead8d661643cd6f0fc17fc6d6a5b",
       "material": "relic"
     },
     {
@@ -347,7 +347,7 @@
           0.7083
         ]
       ],
-      "sha256": "c6290b63427b1aa4a13cf673095fdbcf71985216ec95defd255823e8ac4c8e27",
+      "sha256": "1ad73bee548413aa938e7b8638e22903bdd7a4465f428741159a53ab997e9431",
       "material": "relic"
     }
   ],
