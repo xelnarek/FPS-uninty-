@@ -1,0 +1,148 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Ember Abyss original observer authoring"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "SM_ObserverPupil",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "name": "SM_ObserverPupil",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "M_ObserverPupil",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0.015,
+        "roughnessFactor": 0.32
+      },
+      "normalTexture": {
+        "index": 1,
+        "scale": 0.8
+      },
+      "doubleSided": false,
+      "alphaMode": "OPAQUE"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "Mesh.bin",
+      "byteLength": 16640
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 4620,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 4620,
+      "byteLength": 4620,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 9240,
+      "byteLength": 3080,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 12320,
+      "byteLength": 4320,
+      "target": 34963
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 385,
+      "type": "VEC3",
+      "min": [
+        -0.185,
+        -0.185,
+        -1.055
+      ],
+      "max": [
+        0.185,
+        0.185,
+        -1.031
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 385,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 385,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 2160,
+      "type": "SCALAR"
+    }
+  ],
+  "images": [
+    {
+      "uri": "Base.png"
+    },
+    {
+      "uri": "Normal.png"
+    }
+  ],
+  "textures": [
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 1,
+      "sampler": 0
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ]
+}

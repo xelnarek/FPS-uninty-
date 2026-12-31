@@ -1,5 +1,6 @@
 #include "EmberArena.h"
 #include "EmberLighting.h"
+#include "EmberDecorLayout.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -39,6 +40,22 @@ void AEmberArenaMode::BuildHorizon()
         if(I%9==4){
             Belfries->AddInstance(FTransform(FRotator(0,A*180.f/PI+180.f,0),Axis*4750.f+FVector(0,0,620),FVector(5)));
         }
+    }
+    // Distinct Gothic props anchored to actual arches; no collision, navigation,
+    // dynamic lights or moving cloth. Two bounded static instancing groups.
+    auto* Censers=Batch(TEXT("/Game/Ember/Meshes/SM_HangingCenser.SM_HangingCenser"),false);
+    auto* Banners=Batch(TEXT("/Game/Ember/Meshes/SM_CrimsonBanner.SM_CrimsonBanner"),false);
+    if(Censers->GetStaticMesh()&&Banners->GetStaticMesh()){
+        // Only nine static silhouettes are shadow casters, benefiting from VSM caching.
+        Censers->SetCastShadow(true);Banners->SetCastShadow(true);
+        for(const auto& Mount:EmberDecor::Mounts){
+            const auto Pose=EmberDecor::Anchor(Mount);
+            auto* Parts=Mount.Censer?Censers:Banners;
+            Parts->AddInstance(FTransform(FRotator(0,Pose.Yaw,0),FVector(Pose.X,Pose.Y,Pose.Z),FVector(Mount.Scale)));
+        }
+        UE_LOG(LogTemp,Display,TEXT("EMBER GOTHIC DECOR READY censers=%d banners=%d"),Censers->GetInstanceCount(),Banners->GetInstanceCount());
+    }else{
+        UE_LOG(LogTemp,Warning,TEXT("EMBER GOTHIC DECOR IMPORT REQUIRED (no placeholder)"));
     }
     Ash=Batch(TEXT("/Engine/BasicShapes/Cone.Cone"),true);
     if(auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Ember/Materials/M_EmberRadiance.M_EmberRadiance"))){

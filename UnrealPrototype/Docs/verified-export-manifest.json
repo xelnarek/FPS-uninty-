@@ -320,6 +320,106 @@
     ]
   },
   {
+    "name": "SM_HangingCenser",
+    "file": "SM_HangingCenser/SM_HangingCenser.gltf",
+    "vertices": 6923,
+    "triangles": 11288,
+    "sourceSha": "1077e0bf290bf08ab44188c81198785d31d43c5b34e07653f2193a1aefd97f4e",
+    "reordered": 11288,
+    "degenerate": 0,
+    "bufferSha": "180bb6201dbfdc191af6939155beb1949ee006cc424232859623c81e689c9a8f",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/GothicDecor/CathedralDecorAlbedo.jpg",
+        "sourceSha": "1a6bbe1ffa6780737ce89e42f145dfa05679e41d73758ca8e7447851f99b0ff3",
+        "sha": "1a6bbe1ffa6780737ce89e42f145dfa05679e41d73758ca8e7447851f99b0ff3"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/GothicDecor/CathedralDecorNormal.png",
+        "sourceSha": "16fa9e2b3efd5ba3198e1ec1b55d2cb45345757bc1c715f8b53dc682f8487b0b",
+        "sha": "16fa9e2b3efd5ba3198e1ec1b55d2cb45345757bc1c715f8b53dc682f8487b0b"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/GothicDecor/CathedralDecorPacked.png",
+        "sourceSha": "95c8618d257fa7df40182147dc0081340ae3c8705900557e9476f69698e7e9bf",
+        "sha": "068d7b872ecd5cdc947866910817e770ba570b87e9b966514c54bd2dd3fdee25",
+        "width": 512,
+        "height": 512,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -0.421999990940094,
+        0.421999990940094
+      ],
+      [
+        -6.289936065673828,
+        0.02500000037252903
+      ],
+      [
+        -0.421999990940094,
+        0.421999990940094
+      ]
+    ]
+  },
+  {
+    "name": "SM_CrimsonBanner",
+    "file": "SM_CrimsonBanner/SM_CrimsonBanner.gltf",
+    "vertices": 3605,
+    "triangles": 6112,
+    "sourceSha": "cc87dc997a7debb2ff605f765d983cf7b703aa43f535c014e637b0f2ce1534fe",
+    "reordered": 6112,
+    "degenerate": 0,
+    "bufferSha": "e884d2937e836721c01a72f55f8dbc383182748104b54bf435f5987604121796",
+    "images": [
+      {
+        "role": "base",
+        "filename": "base.jpg",
+        "source": "UnrealPrototype/SourceAssets/GothicDecor/CathedralDecorAlbedo.jpg",
+        "sourceSha": "1a6bbe1ffa6780737ce89e42f145dfa05679e41d73758ca8e7447851f99b0ff3",
+        "sha": "1a6bbe1ffa6780737ce89e42f145dfa05679e41d73758ca8e7447851f99b0ff3"
+      },
+      {
+        "role": "normal",
+        "filename": "normal.png",
+        "source": "UnrealPrototype/SourceAssets/GothicDecor/CathedralDecorNormal.png",
+        "sourceSha": "16fa9e2b3efd5ba3198e1ec1b55d2cb45345757bc1c715f8b53dc682f8487b0b",
+        "sha": "16fa9e2b3efd5ba3198e1ec1b55d2cb45345757bc1c715f8b53dc682f8487b0b"
+      },
+      {
+        "role": "orm",
+        "filename": "orm.png",
+        "source": "UnrealPrototype/SourceAssets/GothicDecor/CathedralDecorPacked.png",
+        "sourceSha": "95c8618d257fa7df40182147dc0081340ae3c8705900557e9476f69698e7e9bf",
+        "sha": "068d7b872ecd5cdc947866910817e770ba570b87e9b966514c54bd2dd3fdee25",
+        "width": 512,
+        "height": 512,
+        "channels": "R=AO,G=255-smoothness,B=metal"
+      }
+    ],
+    "bounds": [
+      [
+        -1.399999976158142,
+        1.399999976158142
+      ],
+      [
+        -5.0979814529418945,
+        0.04600000008940697
+      ],
+      [
+        -0.20034284889698029,
+        0.1463337540626526
+      ]
+    ]
+  },
+  {
     "name": "SM_RivenColumn",
     "file": "SM_RivenColumn/SM_RivenColumn.gltf",
     "vertices": 2824,

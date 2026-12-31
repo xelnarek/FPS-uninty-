@@ -1,4 +1,5 @@
 #include "EmberArena.h"
+#include "EmberObserverEye.h"
 #include "EmberPressure.h"
 #include "EmberLighting.h"
 #include "Misc/CommandLine.h"
@@ -639,6 +640,12 @@ void AEmberArenaMode::BuildArena()
             Surface->SetCastShadow(false);
             Surface->SetMaterial(0,Eclipse);
         }
+    }
+    // Distinct exterior sightline; the original black sun remains unchanged.
+    // Exclude the eye from fixed benchmark counts, never hide it from actual play.
+    if(!BenchmarkCount){
+        const FVector ObserverLocation(3650.f,-6300.f,3000.f);
+        W->SpawnActor<AEmberObserverEye>(ObserverLocation,(FVector(0,0,180.f)-ObserverLocation).Rotation());
     }
     // Open gothic colonnade is wholly outside the guard: no invisible obstacles in gameplay.
     for(int32 I=0;I<12;++I)

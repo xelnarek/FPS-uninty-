@@ -1,0 +1,35 @@
+[
+  {
+    "name": "SM_ObserverSclera",
+    "vertices": 1541,
+    "triangles": 3024,
+    "files": {
+      "SM_ObserverSclera.gltf": "38bb0894fcbee60d0669404c5148892b317ad97de1e4d258bedd508db21663b2",
+      "Mesh.bin": "2f8d04e8882d305373f9cc0343ca87f2999970a0a8e7c4d4fb45b3465ee979c7",
+      "Base.png": "adc6308945017835129ad7ccaa3cd0a339e07685bcc7cb1366d2406ba1771f41",
+      "Normal.png": "33e8de22242bf74e258b281e14dc71c7ef6721a513a38f8aef4690ee21b32e9b"
+    }
+  },
+  {
+    "name": "SM_ObserverIris",
+    "vertices": 865,
+    "triangles": 1656,
+    "files": {
+      "SM_ObserverIris.gltf": "ea6cf840371ce500e3786fc0fa28159649124f588ff440bd3fc760991c893dc2",
+      "Mesh.bin": "f255c8fd3e47b084263542ad9697d262c9f532a0c5a1e0096e6816930b1917ee",
+      "Base.png": "891485c6499d0ee372e513602cc8b490fd3c39131605f224c3f8f3a77e57219e",
+      "Normal.png": "ee339b2efa54b794386e04a262c55fb053f8709c0d6d1f841996740079d6e426"
+    }
+  },
+  {
+    "name": "SM_ObserverPupil",
+    "vertices": 385,
+    "triangles": 720,
+    "files": {
+      "SM_ObserverPupil.gltf": "1737862d8ac68338276f25065871569572b976cdf6763f507b92559ff0bb008e",
+      "Mesh.bin": "6bcf5573f88538f9e8f98d5194fdcbc500ef0351fd9fd6af773ed68dab013665",
+      "Base.png": "d971de7edc031f13627a3b25e8a76e9438541cafb94e02ee87fe6c55346be93a",
+      "Normal.png": "98a0bc13753a579ba15eb134a3ac28b6cd1d52e7d3184c768048a86582887d15"
+    }
+  }
+]

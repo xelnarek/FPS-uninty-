@@ -36,9 +36,9 @@ class PipelineTests(unittest.TestCase):
         finally: p.write_bytes(original)
     def test_real_pack(self):
         records=self.verify()
-        self.assertEqual(len(records),16)
-        self.assertEqual(sum(len(x["images"]) for x,_ in records),46)
-        self.assertEqual(sum(x["triangles"] for x,_ in records),96812)
+        self.assertEqual(len(records),18)
+        self.assertEqual(sum(len(x["images"]) for x,_ in records),52)
+        self.assertEqual(sum(x["triangles"] for x,_ in records),114212)
     def test_duplicate_manifest_id(self):
         self.rejected_json("manifest.json",lambda x:x.__setitem__(1,x[0]),"duplicate mesh ID")
     def test_stale_manifest_image(self):

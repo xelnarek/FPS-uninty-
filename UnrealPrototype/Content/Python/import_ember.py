@@ -16,9 +16,9 @@ project = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 generated = os.path.join(project, "GeneratedImport")
 with open(os.path.join(generated, "manifest.json"), encoding="utf-8") as handle:
     entries = json.load(handle)
-expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb", "SM_Lance", "SM_Star", "SM_Joanna", "SM_Kluska", "SM_DarkCrossbow"}
+expected = {"SM_AbyssFloor", "SM_AbyssFoundation", "SM_AbyssRimInlay", "SM_AbyssArches", "SM_RivenColumn", "SM_Knight", "SM_Maw", "SM_Oracle", "SM_BellPriest", "SM_Shatterling", "SM_Orb", "SM_Lance", "SM_Star", "SM_Joanna", "SM_Kluska", "SM_DarkCrossbow", "SM_HangingCenser", "SM_CrimsonBanner"}
 if len(entries) != len(expected) or {e["name"] for e in entries} != expected:
-    raise RuntimeError("Manifest must contain all 16 unique Ember assets")
+    raise RuntimeError("Manifest must contain all 18 unique Ember assets")
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
 library = unreal.EditorAssetLibrary
@@ -235,6 +235,7 @@ for entry in entries:
     unreal.log(f"EMBER UE IMPORT {asset_name}: {entry['vertices']} verts, {entry['triangles']} triangles")
 ensure_effect_material()
 ensure_effect_material(eclipse=True)
+runpy.run_path(os.path.join(project, "Content", "Python", "import_observer_eye.py"))["install"]()
 import_audio()
 map_path = "/Game/Ember/Maps/AbyssPrototype"
 library.make_directory("/Game/Ember/Maps")
