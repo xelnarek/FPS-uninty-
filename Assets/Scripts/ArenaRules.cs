@@ -186,9 +186,45 @@ namespace EmberArena
         }
     }
     // A presentation choice only: the floor, enemy spawn rules and rankings stay identical.
+    public static class LibraryGeometryRules
+    {
+        public const int Instances=8,MaxVertices=6000,MaxIndices=12000;
+        public const float Radius=31f;
+        static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
+        public static bool ValidVertex(float x,float y,float z)=>Finite(x)&&Finite(y)&&Finite(z)&&Math.Abs(x)<=5&&y>=0&&y<=13&&Math.Abs(z)<=2.5f;
+        public static bool SafeWorld(float x,float z)=>Finite(x)&&Finite(z)&&x*x+z*z>=(ArenaRules.Radius+1.5f)*(ArenaRules.Radius+1.5f);
+    }
+    public sealed class LibraryClock
+    {
+        public const float RuneRadius=2.2f,HoldSeconds=1.25f,WarningSeconds=3f,ActiveSeconds=9f;
+        ArenaRandom rng;float now,deadline;
+        public ArenaEventPhase Phase{get;private set;}
+        public int Sector{get;private set;}=-1;
+        public float X=>Sector<0?0:(float)Math.Cos(Sector*Math.PI/4)*10f;
+        public float Z=>Sector<0?0:(float)Math.Sin(Sector*Math.PI/4)*10f;
+        public float Remaining=>Math.Max(0,deadline-now);
+        public float Dwell{get;private set;}
+        public bool Rewarded{get;private set;}
+        public void Reset(int seed,float time){rng=new ArenaRandom(seed);now=Math.Max(0,time);deadline=now+18;Phase=ArenaEventPhase.Idle;Sector=-1;Dwell=0;Rewarded=false;}
+        public ArenaEventTransition Advance(float time){
+            if(rng==null||float.IsNaN(time)||float.IsInfinity(time)||time<now)return ArenaEventTransition.None;
+            now=time;if(now<deadline)return ArenaEventTransition.None;
+            if(Phase==ArenaEventPhase.Idle){int n=rng.Range(0,7);Sector=Sector<0?rng.Range(0,8):n>=Sector?n+1:n;Phase=ArenaEventPhase.Warning;deadline=now+WarningSeconds;Dwell=0;Rewarded=false;return ArenaEventTransition.Warning;}
+            if(Phase==ArenaEventPhase.Warning){Phase=ArenaEventPhase.Active;deadline=now+ActiveSeconds;return ArenaEventTransition.Started;}
+            Phase=ArenaEventPhase.Idle;Dwell=0;deadline=now+rng.Range(20f,30f);return ArenaEventTransition.Ended;
+        }
+        public bool Contains(float x,float z){float dx=x-X,dz=z-Z;return Sector>=0&&dx*dx+dz*dz<=RuneRadius*RuneRadius;}
+        public bool Hold(bool inside,float dt){
+            if(Phase!=ArenaEventPhase.Active||Rewarded||float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return false;
+            if(!inside){Dwell=0;return false;}
+            Dwell=Math.Min(HoldSeconds,Dwell+Math.Min(.1f,dt));
+            if(Dwell<HoldSeconds-.0001f)return false;Dwell=HoldSeconds;Rewarded=true;return true;
+        }
+    }
+
     public static class OpenArenaRules
     {
-        public static int Mode(int value)=>Math.Max(0,Math.Min(2,value));public static int Next(int value)=>(Mode(value)+1)%3;
+        public static int Mode(int value)=>Math.Max(0,Math.Min(3,value));public static int Next(int value)=>(Mode(value)+1)%4;
         public static bool OpenDuringRun(int mode,bool mainMenu,bool prologue)=>Mode(mode)>0&&!mainMenu&&!prologue;
         public static bool MarkInside(float radius,float halfWidth)=>!float.IsNaN(radius)&&!float.IsNaN(halfWidth)&&radius>=0&&halfWidth>0&&radius+halfWidth<=ArenaRules.Radius-.08f;
     }
@@ -461,6 +497,7 @@ namespace EmberArena
     // An opt-in desktop budget independent of Android quality and dynamic resolution.
     public static class DesktopRenderRules
     {
+        public static bool RichSurface(bool ultra,bool mobile,bool supported)=>ultra&&!mobile&&supported;
         public static int QualityChoice(int value,bool mobile)=>Math.Max(0,Math.Min(mobile?2:3,value));
         public static int Resolution(int value)=>Math.Max(0,Math.Min(4,value));
         public static int NextResolution(int value)=>(Resolution(value)+1)%5;
@@ -1199,6 +1236,7 @@ namespace EmberArena
         public void Kill(bool boss){Change(boss?14f:2.5f);}
         public void Shelter(){Change(18f);}
         public void SpendResonance(){Change(-CombatBellRules.SanityCost);}
+        public void ArchiveInsight(){Change(12f);}
         public void Gem(){Change(.8f);}
         public void Advance(float dt,float danger,bool boss)
         {

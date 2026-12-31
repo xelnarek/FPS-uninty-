@@ -8,10 +8,12 @@ namespace EmberArena
         protected override float HP=>8f;protected override int Drops=>5;protected override float HitRadius=>.72f;protected override Sfx Voice=>Sfx.CentipedeLoop;
         public override bool WindingUp=>Armed&&cycle>=2.2f&&cycle<3.1f;public override Vector3 Aim=>transform.position+Vector3.up*.25f;
         protected override void Build(){
-            var shell=Assets.MeshObject(Visual,"Obsidian sentinel carapace",Assets.VeilShell,Assets.Obsidian,Vector3.zero);shell.transform.localScale=new Vector3(.68f,.84f,.67f);MainRenderer=shell.GetComponent<Renderer>();
+            var shell=Assets.MeshObject(Visual,"Obsidian sentinel carapace",Assets.KnightShell,Assets.KnightPlating,Vector3.zero);shell.transform.localScale=new Vector3(.68f,.84f,.67f);MainRenderer=shell.GetComponent<Renderer>();
             var head=Assets.MeshObject(Visual,"Ivory sentinel mask",Assets.SkullShell,Assets.RelicElite,new Vector3(0,.68f,.08f));head.transform.localScale=Vector3.one*.64f;
             shield=new GameObject("Directional eldritch guard").transform;shield.SetParent(Visual,false);shield.localPosition=new Vector3(0,.08f,.48f);
-            for(int i=-2;i<=2;i++){var plate=Assets.MeshObject(shield,"Layered chitin shield",Assets.SpiderShell,Assets.Metal,new Vector3(i*.22f,0,-Mathf.Abs(i)*.07f));plate.transform.localScale=new Vector3(.23f,.65f,.14f);plate.transform.localRotation=Quaternion.Euler(0,i*17,0);}
+            // The one-piece authored guard replaces five shell renderers; same animated pivot, no collider.
+            if(Assets.KnightGuardShell)Assets.MeshObject(shield,"Carved sentinel guard",Assets.KnightGuardShell,Assets.KnightGuardPlating,Vector3.zero);
+            else for(int i=-2;i<=2;i++){var plate=Assets.MeshObject(shield,"Layered chitin shield",Assets.SpiderShell,Assets.Metal,new Vector3(i*.22f,0,-Mathf.Abs(i)*.07f));plate.transform.localScale=new Vector3(.23f,.65f,.14f);plate.transform.localRotation=Quaternion.Euler(0,i*17,0);}
             var sigil=Assets.MeshObject(shield,"Guard seal",Assets.IrisRim,Assets.ProjectileCyan,new Vector3(0,.02f,.15f));sigil.transform.localScale=Vector3.one*.45f;sigil.transform.localRotation=Quaternion.Euler(90,0,0);
             core=Assets.MeshObject(Visual,"Exposed rear soul",Assets.Gem,Assets.ProjectileCyan,new Vector3(0,.21f,-.58f)).transform;core.localScale=Vector3.one*1.35f;AttachHit(Visual.gameObject,.75f);AttachHit(core.gameObject,.26f,true);
             for(int i=-1;i<=1;i+=2){var horn=Assets.MeshObject(Visual,"Shoulder ivory thorn",Assets.Tendril,Assets.Bone,new Vector3(i*.45f,.34f,0));horn.transform.localScale=Vector3.one*.72f;horn.transform.localRotation=Quaternion.Euler(0,0,i*35);}

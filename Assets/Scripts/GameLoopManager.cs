@@ -15,7 +15,7 @@ namespace EmberArena
         public readonly RunDiagnostics Diagnostics=new RunDiagnostics();
         int diagnosticCap,diagnosticWidth,diagnosticHeight,diagnosticPicks=-1,diagnosticLevel=-1;
         public int DiagnosticCap=>diagnosticCap;
-        public readonly ClassPower Ultimate=new ClassPower();public readonly CombatBellRules CombatBell=new CombatBellRules();
+        public readonly ClassPower Ultimate=new ClassPower();public readonly CombatBellRules CombatBell=new CombatBellRules();public readonly LibraryClock ArchiveClock=new LibraryClock();bool archiveInMap;
         public readonly SanityClock Sanity=new SanityClock();
         public readonly RunVitality Vitality=new RunVitality();public readonly ExpeditionFlow Expedition=new ExpeditionFlow();bool portalsShown,portalArmed;public int ResultStage=>Expedition.Enabled?Expedition.Act+(Expedition.Phase==ExpeditionPhase.Complete?1:0):Stages.Stage; public readonly ArenaStages Stages=new ArenaStages(); public readonly RunCheckpoints Checkpoints=new RunCheckpoints(); public readonly RunContracts Contracts=new RunContracts(); public readonly LoreClock Lore=new LoreClock(0); public GameObject GuardRing{get;private set;} public OpenArenaPresentation Presentation{get;private set;}
         public readonly ArenaEventClock ArenaEvents=new ArenaEventClock(0);
@@ -918,6 +918,19 @@ namespace EmberArena
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"95-expedition-victory.png"));
             if(!SetRunOptions(0,0)){Debug.LogError("EMBER SMOKE FAIL: return to old mode");Application.Quit(44);yield break;}Restart();if(Expedition.Enabled||RunMode!=RunOptions.Survival){Debug.LogError("EMBER SMOKE FAIL: old mode restored");Application.Quit(44);yield break;}
             Debug.Log("EMBER EXPEDITION PASS: three real bosses, world portals, frozen choice timer, scene transitions, routes, extraction and separated record");
+            // New authored world: actual URP mesh, texture channels, portal-safe geometry and map-specific rune.
+            Pool.ResetAll();Player.ResetPlayer();Presentation.SetMode(3);Renderer.SetQuality(2);Renderer.SetDarkness(0);hud.SetTouch(false);hud.Tick(GameTime,CurrentRecord);
+            if(!Presentation.VerifySmokeLibrary()||Renderer.QualityChoice!=2||Arena.GetComponent<MeshCollider>()!=originalFloorCollider){Debug.LogError("EMBER SMOKE FAIL: library geometry and materials");Application.Quit(45);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"96-library-geometry.png"));
+            Renderer.SetQuality(3);if(!Renderer.VerifySmokeRichSurface()){Debug.LogError("EMBER SMOKE FAIL: ultra AO and relief");Application.Quit(45);yield break;}Renderer.SetDarkness(1);
+            TickLibraryClock(.01f);GameTime+=18.1f;TickLibraryClock(.01f);if(ArchiveClock.Phase!=ArenaEventPhase.Warning){Debug.LogError("EMBER SMOKE FAIL: archive warning");Application.Quit(45);yield break;}
+            GameTime+=3.1f;TickLibraryClock(.01f);if(ArchiveClock.Phase!=ArenaEventPhase.Active||!Presentation.VerifySmokeLibraryRune()){Debug.LogError("EMBER SMOKE FAIL: archive active rune");Application.Quit(45);yield break;}
+            Player.transform.rotation=Quaternion.LookRotation(new Vector3(ArchiveClock.X,0,ArchiveClock.Z));hud.SetTouch(true);hud.Tick(GameTime,CurrentRecord);yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"97-library-ultra-rune.png"));
+            Player.Body.enabled=false;Player.transform.position=new Vector3(ArchiveClock.X,.12f,ArchiveClock.Z);Player.Body.enabled=true;Physics.SyncTransforms();Sanity.Hit(34);float archiveSanity=Sanity.Value;int archiveXp=Rewards.Earned;
+            for(int i=0;i<30;i++){GameTime+=.05f;TickLibraryClock(.05f);}
+            if(!ArchiveClock.Rewarded||Sanity.Value<=archiveSanity||Rewards.Earned!=archiveXp+10){Debug.LogError("EMBER SMOKE FAIL: archive real reward");Application.Quit(45);yield break;}
+            Presentation.SetMode(0);TickLibraryClock(.05f);Renderer.SetQuality(2);Player.ResetPlayer();if(Presentation.LibraryActive||!Presentation.VerifySmoke(false)||!Presentation.VerifySmokeSurfaceRelief(false)){Debug.LogError("EMBER SMOKE FAIL: library restoration");Application.Quit(45);yield break;}
+            Debug.Log("EMBER LIBRARY PASS: eight authored modules, normal/albedo atlas, safe guard, unique real rune and reward, PC-only URP AO/relief and reversible old styles");
             Debug.Log("EMBER SMOKE PASS: menu, arsenal, settings, movement, projectiles, nine enemy kinds, gem, relic, ward, perk, delayed Oracle, protected boss cue, control presets, palette, adaptive aspect, pointer routing, visible streaks, combo, directional threat, lance, scythe, boss rage, ambient controls, paced waves, summon cap, immediate input, imported skull and queued summons, focus ring, homing button lock/last charge/quiet time, 22 enemy desktop stress, sky and high resolution mesh fidelity, death, restart");Application.Quit(0);
         }
         // QA capture is entirely inside Unity; no desktop/window screenshot.
@@ -1001,7 +1014,7 @@ namespace EmberArena
         }
         void ResetRun()
         {
-            Time.timeScale=1;AudioListener.pause=false;if(Prologue)Prologue.StopMilestone();RunHero=Profile.selectedHero;Ultimate.Reset(RunHero);CombatBell.Reset();Sanity.Reset();Renderer.ClearSanityEffects();RunMode=SelectedMode;Expedition.Reset(RunMode==RunOptions.Expedition);portalsShown=portalArmed=false;Presentation.SetExpeditionStyle(Expedition.Enabled?Expedition.Scene:-1);RunDifficulty=SelectedDifficulty;RunDay=RunOptions.Day(DateTime.UtcNow);Random.Reseed(RunMode==RunOptions.Daily?RunOptions.DailySeed(RunDay):NewRunSeed());PerkRandom.Reseed(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.StartRun(Profile.activeSigil);Dash.Reset();Rewards.Begin();Diagnostics.Reset();diagnosticCap=diagnosticWidth=diagnosticHeight=0;diagnosticPicks=diagnosticLevel=-1;Stages.Reset();Checkpoints.Reset();Lore.Reset(Random.Seed^0x4c4f5245);Vitality.Reset(Profile.StartingHp+HeroRules.Hp(RunHero));for(int i=0;i<Profile.StartingGems;i++)Rules.Collect();if(Profile.StartingWard||HeroRules.Ward(RunHero))Relics.GrantStartWard();Score.Reset();Contracts.Reset(Random.Seed^0x434f4e54,0,Rules.Gems,0);Renderer.ResetEclipse();Powerups.Reset();Bell.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();Player.Weapon.SelectMode(HeroRules.StartForm(RunHero));director.Reset();hud.ClearHitFeedback();hud.Tick(0,CurrentRecord);Physics.SyncTransforms();
+            Time.timeScale=1;AudioListener.pause=false;if(Prologue)Prologue.StopMilestone();RunHero=Profile.selectedHero;Ultimate.Reset(RunHero);CombatBell.Reset();archiveInMap=false;Presentation.HideLibraryRune();Sanity.Reset();Renderer.ClearSanityEffects();RunMode=SelectedMode;Expedition.Reset(RunMode==RunOptions.Expedition);portalsShown=portalArmed=false;Presentation.SetExpeditionStyle(Expedition.Enabled?Expedition.Scene:-1);RunDifficulty=SelectedDifficulty;RunDay=RunOptions.Day(DateTime.UtcNow);Random.Reseed(RunMode==RunOptions.Daily?RunOptions.DailySeed(RunDay):NewRunSeed());PerkRandom.Reseed(Random.Seed^0x636F7273);ArenaEvents.Reset(Random.Seed^0x426C6F6F);Pool.ResetAll();Audio.ResetAudio();Rules.Reset();Relics.StartRun(Profile.activeSigil);Dash.Reset();Rewards.Begin();Diagnostics.Reset();diagnosticCap=diagnosticWidth=diagnosticHeight=0;diagnosticPicks=diagnosticLevel=-1;Stages.Reset();Checkpoints.Reset();Lore.Reset(Random.Seed^0x4c4f5245);Vitality.Reset(Profile.StartingHp+HeroRules.Hp(RunHero));for(int i=0;i<Profile.StartingGems;i++)Rules.Collect();if(Profile.StartingWard||HeroRules.Ward(RunHero))Relics.GrantStartWard();Score.Reset();Contracts.Reset(Random.Seed^0x434f4e54,0,Rules.Gems,0);Renderer.ResetEclipse();Powerups.Reset();Bell.Reset();GameTime=0;slowLeft=0;HomingAccumulator=0;Player.ResetPlayer();Player.Weapon.ResetWeapon();Player.Weapon.SelectMode(HeroRules.StartForm(RunHero));director.Reset();hud.ClearHitFeedback();hud.Tick(0,CurrentRecord);Physics.SyncTransforms();
         }
         void Update()
         {
@@ -1056,8 +1069,20 @@ namespace EmberArena
                 Audio.UpdateAtmosphere(dt,Mathf.Clamp01(.2f+GameTime/180+danger*.35f),danger);
                 Renderer.Eclipse(dt,GameTime,Pool.ActiveBoss!=null,Score.Overdrive,Player.ReduceMotion);
             }
+            if(Playing&&(!Expedition.Enabled||Expedition.Phase!=ExpeditionPhase.Portal))TickLibraryClock(dt);
             ObserveProgress();
             hud.Tick(GameTime,CurrentRecord);
+        }
+        void TickLibraryClock(float dt){
+            if(!Presentation.LibraryActive){if(archiveInMap)Presentation.HideLibraryRune();archiveInMap=false;return;}
+            if(!archiveInMap){ArchiveClock.Reset(Random.Seed^0x4c494252,GameTime);archiveInMap=true;}
+            var transition=ArchiveClock.Advance(GameTime);
+            if(transition==ArenaEventTransition.Warning)Audio.Play(Sfx.SpawnBass,Player.transform.position,.3f,.9f,true);
+            if(transition==ArenaEventTransition.Started)Audio.Play(Sfx.GemChime,Player.transform.position,.55f,.83f,true);
+            if(ArchiveClock.Hold(ArchiveClock.Contains(Player.transform.position.x,Player.transform.position.z),dt)){
+                Sanity.ArchiveInsight();Rewards.Checkpoint(10);Audio.Play(Sfx.LevelUpChord,Player.transform.position,.65f,.92f,true);
+            }
+            Presentation.UpdateLibraryRune(ArchiveClock);
         }
         void OpenExpeditionPortals(){
             if(portalsShown)return;portalsShown=true;Pool.ClearExpeditionThreats();Pool.ShowExpeditionPortals(Expedition.FinalAct);

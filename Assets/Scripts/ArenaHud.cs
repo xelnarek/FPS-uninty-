@@ -20,7 +20,7 @@ namespace EmberArena
         Text account,skillLink,bankLabel,records,runXp,stepState,dashButton,phaseLabel;
         Image expFill,dashFill,comboBar,arrow,crest,healthFill,rallyFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1,lastCapacity=-1,lastRecoverable=-1;
         GameObject trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard;Text heroName,heroDetail,heroStatus,heroAction,heroMastery;int heroPage;Text codexSummary,codexPageText,codexTitleButton;int codexTab,codexPage;readonly Text[] codexName=new Text[5],codexDetail=new Text[5],codexStatus=new Text[5];readonly GameObject[] codexRows=new GameObject[5];Text modeSelect,difficultySelect,rankingBody,rankingHint,statsDary,statsRun,fpsLabel,fpsText;
-        Text ultimateStatus,ultimateCaption,heroPowerDetail,bellCaption,bellDesktop;Image ultimateButton,bellButton;int lastPowerKey=-1,lastBellKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil,checkpointUntil,loreUntil;int lastLore=-1;
+        Text ultimateStatus,ultimateCaption,heroPowerDetail,bellCaption,bellDesktop,archiveText;Image ultimateButton,bellButton;int lastPowerKey=-1,lastBellKey=-1;bool fpsEnabled;float fpsWindow;int fpsFrames,measuredFps; Text aimText,guardText,shopBalance,stageText,assistLabel,prologueButton,darknessText; readonly Text[] shopRows=new Text[EmberProfile.ShopItems],shopPrices=new Text[EmberProfile.ShopItems]; readonly Button[] shopBuy=new Button[EmberProfile.ShopItems]; int lastStageKey=-1;float stageUntil,checkpointUntil,loreUntil;int lastLore=-1;
         Text[][] settingsPages;
         readonly Text[] settingsTabs=new Text[5];
         Text echoSummary,echoStatus,echoCopy,echoPaste,echoUndo,echoConfirm,echoCancel;
@@ -145,6 +145,7 @@ namespace EmberArena
             damageVignette=Panel(safeRoot,"Damage edge",Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero,Color.clear);
             damageVignette.sprite=damageSprite;damageVignette.raycastTarget=false;SetupDamageNumbers();
             fpsEnabled=!game.SmokeMode&&PlayerPrefs.GetInt("emberarena.showfps",0)!=0;fpsLabel=Label(safeRoot,"",11,Ice,new Vector2(0,0),new Vector2(248,19));fpsLabel.rectTransform.anchorMin=fpsLabel.rectTransform.anchorMax=new Vector2(.5f,0);fpsLabel.rectTransform.anchoredPosition=new Vector2(0,14);fpsLabel.raycastTarget=false;fpsLabel.gameObject.SetActive(fpsEnabled);
+            archiveText=Label(safeRoot,"",12,Gold,Vector2.zero,new Vector2(188,37));archiveText.rectTransform.anchorMin=archiveText.rectTransform.anchorMax=new Vector2(.5f,0);archiveText.rectTransform.anchoredPosition=new Vector2(0,53);archiveText.raycastTarget=false;archiveText.gameObject.SetActive(false);
             var hpPanel=healthPanel=Panel(safeRoot,"Vitality",new Vector2(1,1),new Vector2(1,1),new Vector2(-113,-28),new Vector2(195,38),new Color(.025f,.012f,.02f,.9f));
             hpPanel.raycastTarget=false;hpPanel.sprite=plate;
             healthText=Label(hpPanel.transform,"PŻ 100 / 100",14,ivory,new Vector2(0,6),new Vector2(184,20));healthText.raycastTarget=false;
@@ -1438,6 +1439,15 @@ namespace EmberArena
             if(target)ExecuteEvents.Execute(target,data,ExecuteEvents.pointerUpHandler);
             return routed&&!game.Ultimate.Ready;
         }
+        int lastArchiveKey=-1;
+        void UpdateArchive(){
+            var a=game.ArchiveClock;bool shown=game.Presentation.LibraryActive&&a.Phase!=ArenaEventPhase.Idle;
+            if(archiveText.gameObject.activeSelf!=shown)archiveText.gameObject.SetActive(shown);if(!shown)return;
+            int time=Mathf.CeilToInt(a.Remaining),dwell=Mathf.FloorToInt(a.Dwell*4),key=(int)a.Phase*10000+time*100+dwell+(a.Rewarded?50:0);
+            if(lastArchiveKey==key)return;lastArchiveKey=key;
+            archiveText.text=a.Rewarded?"ARCHIWUM +12 SPOKOJU\n+10 PD":a.Phase==ArenaEventPhase.Warning?"PRZESUNIĘCIE ZNAKU\n"+time+" s":"WEJDŹ W FIOLETOWY ZNAK\n"+Mathf.RoundToInt(a.Dwell/LibraryClock.HoldSeconds*100)+"%  /  "+time+" s";
+            archiveText.color=a.Rewarded?Gold:a.Phase==ArenaEventPhase.Warning?Gold:new Color(.83f,.63f,1);
+        }
         void UpdateCombatBell(){
             var bell=game.CombatBell;bool cue=bell.FeedbackActive(game.GameTime);
             int key=bell.Charge+(cue?1000+bell.Affected:0);if(key==lastBellKey)return;lastBellKey=key;
@@ -1592,7 +1602,7 @@ namespace EmberArena
             SetTouch(prior);return valid;
         }
         public void Tick(float time,float record){UpdateSanityHud();
-            UpdateUltimate();UpdateCombatBell();UpdateArenaEvent();UpdateStage(time);if(assistLabel.gameObject.activeSelf!=game.Player.AssistLocked)assistLabel.gameObject.SetActive(game.Player.AssistLocked);
+            UpdateUltimate();UpdateCombatBell();UpdateArchive();UpdateArenaEvent();UpdateStage(time);if(assistLabel.gameObject.activeSelf!=game.Player.AssistLocked)assistLabel.gameObject.SetActive(game.Player.AssistLocked);
             var vitality=game.Vitality;
             if(lastHp!=vitality.Hp||lastCapacity!=vitality.Capacity||lastRecoverable!=vitality.RecoverableHp){
                 lastHp=vitality.Hp;lastCapacity=vitality.Capacity;lastRecoverable=vitality.RecoverableHp;

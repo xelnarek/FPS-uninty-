@@ -9,15 +9,15 @@ namespace EmberArena
     public sealed class OpenArenaPresentation : MonoBehaviour
     {
         GameLoopManager game;
-        GameObject cathedral,dressing,openMarks,openRuins,sunkenCity,sunkenPillars,sunkenGates;
+        GameObject cathedral,dressing,openMarks,openRuins,sunkenCity,sunkenPillars,sunkenGates,libraryRoot,libraryShelf,libraryRune;Renderer libraryRuneRenderer;Material runeWarning,runeActive;
         Renderer floor,rim;
-        Material originalFloor,originalRim,openStone,sunkenStone;
+        Material originalFloor,originalRim,openStone,sunkenStone,libraryStone,cathedralPbr;
         readonly List<GameObject> beacons=new List<GameObject>(4);
         int appliedMode=-1;
         int preferredMode,expeditionStyle=-1;public int Mode=>expeditionStyle>=0?expeditionStyle:preferredMode;
-        public bool OpenActive {get;private set;} public bool SunkenActive {get;private set;}
+        public bool OpenActive {get;private set;} public bool SunkenActive {get;private set;}public bool LibraryActive{get;private set;}public bool HasLibrary=>libraryShelf;
         public bool HasBasaltPbr {get;private set;}
-        public string Name=>Mode==2?"ZATOPIONE MIASTO":Mode==1?"OTCHŁAŃ":"KATEDRA";
+        public string Name=>Mode==3?"BIBLIOTEKA SZALEŃSTWA":Mode==2?"ZATOPIONE MIASTO":Mode==1?"OTCHŁAŃ":"KATEDRA";
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {
             game=owner;
@@ -38,6 +38,19 @@ namespace EmberArena
             ArenaMaterialPipeline.DisableEnvironmentReflections(openStone);
                         sunkenStone=assets.Own(new Material(openStone){name="Flooded city sea-slate"});
             sunkenStone.color=new Color(.95f,1,.97f,1);sunkenStone.EnableKeyword("_EMISSION");sunkenStone.SetColor("_EmissionColor",new Color(.025f,.054f,.049f));
+            libraryStone=assets.Own(new Material(openStone){name="Library violet-bronze slate"});libraryStone.color=new Color(.94f,.87f,.98f);libraryStone.EnableKeyword("_EMISSION");libraryStone.SetColor("_EmissionColor",new Color(.034f,.019f,.044f));
+            if(HasBasaltPbr){cathedralPbr=assets.Own(new Material(openStone){name="Cathedral weathered PBR floor"});cathedralPbr.color=new Color(.94f,.87f,.80f);cathedralPbr.EnableKeyword("_EMISSION");cathedralPbr.SetColor("_EmissionColor",new Color(.019f,.012f,.008f));}
+            libraryRoot=new GameObject("Library of impossible angles");libraryRoot.transform.SetParent(transform,false);
+            libraryShelf=BuildLibraryShelf(libraryRoot.transform,assets);
+            if(libraryShelf){
+                var ink=assets.Surface(new Color(.35f,.17f,.12f),new Color(.14f,.055f,.025f));
+                MakeRibbons(assets,libraryRoot.transform,"Library engraved circles",ink,new[]{6.5f,12.5f,18.5f},.046f);
+                runeWarning=assets.ProjectileAmber;runeActive=assets.ProjectileViolet;
+                libraryRune=assets.MeshObject(libraryRoot.transform,"Moving archive seal",assets.Ring,runeWarning,new Vector3(0,.15f,0));
+                libraryRune.transform.rotation=Quaternion.Euler(-90,0,0);libraryRune.transform.localScale=Vector3.one*LibraryClock.RuneRadius;
+                libraryRuneRenderer=libraryRune.GetComponent<Renderer>();libraryRuneRenderer.shadowCastingMode=ShadowCastingMode.Off;libraryRune.SetActive(false);
+            }
+            libraryRoot.SetActive(false);
             SetSurfaceQuality(game.Renderer.Quality,Application.isMobilePlatform);
             sunkenCity=new GameObject("Sunken city skyline");sunkenCity.transform.SetParent(transform,false);
             openMarks=new GameObject("Open abyss flat markings");openMarks.transform.SetParent(transform,false);
@@ -63,8 +76,8 @@ namespace EmberArena
                     var pillarRenderer=sunkenPillars.GetComponent<MeshRenderer>();pillarRenderer.sharedMaterial.color=new Color(.30f,.58f,.56f);pillarRenderer.sharedMaterial.EnableKeyword("_EMISSION");pillarRenderer.sharedMaterial.SetColor("_EmissionColor",new Color(.018f,.12f,.10f));pillarRenderer.shadowCastingMode=ShadowCastingMode.Off;pillarRenderer.receiveShadows=false;
                 }
             }
-            sunkenGates=BuildSunkenGates(sunkenCity.transform,assets,openStone);var tideLine=assets.Surface(new Color(.07f,.25f,.22f),new Color(.013f,.064f,.057f));MakeRibbons(assets,sunkenCity.transform,"Submerged ripple rings",tideLine,new[]{5.8f,11.8f,17.8f},.047f);preferredMode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));
-            Refresh();
+            sunkenGates=BuildSunkenGates(sunkenCity.transform,assets,openStone);var tideLine=assets.Surface(new Color(.07f,.25f,.22f),new Color(.013f,.064f,.057f));MakeRibbons(assets,sunkenCity.transform,"Submerged ripple rings",tideLine,new[]{5.8f,11.8f,17.8f},.047f);preferredMode=game.SmokeMode?0:OpenArenaRules.Mode(PlayerPrefs.GetInt("emberarena.arenaStyle",1));if(preferredMode==3&&!HasLibrary)preferredMode=1;
+            SetSurfaceQuality(game.Renderer.Quality,Application.isMobilePlatform);Refresh();
         }
         static void MakeRibbons(RetroAssets assets,Transform parent,string name,Material material,float[] radii,float halfWidth)
         {
@@ -129,7 +142,49 @@ namespace EmberArena
             gates.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;gates.GetComponent<MeshRenderer>().receiveShadows=false;
             return gates;
         }
-        public void SetMode(int mode){preferredMode=OpenArenaRules.Mode(mode);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.arenaStyle",preferredMode);PlayerPrefs.Save();}Refresh();}
+        // RLB1 is original Blender-authored mesh data. Validate the byte layout,
+        // finite local bounds and winding before allocating the eight-instance batch.
+        static GameObject BuildLibraryShelf(Transform parent,RetroAssets assets){
+            var meshData=Resources.Load<TextAsset>("BlenderWorld/LibraryShelf");var albedo=Resources.Load<Texture2D>("BlenderWorld/LibraryShelfAlbedo");var normal=Resources.Load<Texture2D>("BlenderWorld/LibraryShelfNormal");
+            if(!meshData||!albedo||!normal||albedo.width<512||normal.width<256)return null;
+            var payload=meshData.bytes;if(payload.Length<12||payload[0]!=82||payload[1]!=76||payload[2]!=66||payload[3]!=49)return null;
+            try{using(var br=new System.IO.BinaryReader(new System.IO.MemoryStream(payload,false))){
+                br.BaseStream.Position=4;int v=br.ReadInt32(),n=br.ReadInt32();
+                if(v<1000||v>LibraryGeometryRules.MaxVertices||n<3000||n>LibraryGeometryRules.MaxIndices||n%3!=0||payload.Length!=12+v*32+n*2)return null;
+                var pos=new Vector3[v];var norm=new Vector3[v];var uv=new Vector2[v];var idx=new int[n];
+                for(int i=0;i<v;i++){
+                    var p=new Vector3(br.ReadSingle(),br.ReadSingle(),br.ReadSingle());var d=new Vector3(br.ReadSingle(),br.ReadSingle(),br.ReadSingle());var t=new Vector2(br.ReadSingle(),br.ReadSingle());
+                    if(!LibraryGeometryRules.ValidVertex(p.x,p.y,p.z)||!(d.sqrMagnitude>=.90f&&d.sqrMagnitude<=1.1f)||!(t.x>=0&&t.x<=1&&t.y>=0&&t.y<=1))return null;
+                    pos[i]=p;norm[i]=d;uv[i]=t;
+                }
+                for(int i=0;i<n;i++){idx[i]=br.ReadUInt16();if(idx[i]>=v)return null;}
+                for(int i=0;i<n;i+=3){var cross=Vector3.Cross(pos[idx[i+1]]-pos[idx[i]],pos[idx[i+2]]-pos[idx[i]]);if(cross.sqrMagnitude<1e-14f||Vector3.Dot(cross,norm[idx[i]]+norm[idx[i+1]]+norm[idx[i+2]])<=0)return null;}
+                int count=LibraryGeometryRules.Instances;var vertices=new Vector3[v*count];var normals=new Vector3[vertices.Length];var coords=new Vector2[vertices.Length];var tris=new int[n*count];
+                for(int i=0;i<count;i++){
+                    float angle=i*Mathf.PI*2/count;var radial=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));var rotation=Quaternion.LookRotation(radial,Vector3.up);int off=i*v;
+                    for(int j=0;j<v;j++){var p=radial*LibraryGeometryRules.Radius+rotation*pos[j];if(!LibraryGeometryRules.SafeWorld(p.x,p.z))return null;vertices[off+j]=p;normals[off+j]=(rotation*norm[j]).normalized;coords[off+j]=uv[j];}
+                    for(int j=0;j<n;j++)tris[i*n+j]=off+idx[j];
+                }
+                var mesh=assets.Own(new Mesh{name="Library Blender octagonal archive"});mesh.vertices=vertices;mesh.normals=normals;mesh.uv=coords;mesh.triangles=tris;mesh.RecalculateTangents();mesh.RecalculateBounds();mesh.UploadMeshData(false);
+                var material=assets.Surface(new Color(.98f,.95f,.97f),new Color(.038f,.025f,.055f));material.mainTexture=albedo;material.SetTexture("_BumpMap",normal);material.SetFloat("_BumpScale",.78f);material.EnableKeyword("_NORMALMAP");material.SetFloat("_Metallic",.1f);ArenaMaterialPipeline.SetSmoothness(material,.28f);
+                var piece=assets.MeshObject(parent,"Blender archive gallery",mesh,material,Vector3.zero);var renderer=piece.GetComponent<MeshRenderer>();renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;return piece;
+            }}catch(System.IO.IOException){return null;}
+        }
+        public void UpdateLibraryRune(LibraryClock clock){
+            if(!libraryRune)return;bool shown=LibraryActive&&clock.Phase!=ArenaEventPhase.Idle;
+            if(libraryRune.activeSelf!=shown)libraryRune.SetActive(shown);if(!shown)return;
+            libraryRune.transform.position=new Vector3(clock.X,.15f,clock.Z);libraryRuneRenderer.sharedMaterial=clock.Phase==ArenaEventPhase.Warning?runeWarning:runeActive;
+        }
+        public void HideLibraryRune(){if(libraryRune)libraryRune.SetActive(false);}
+        public bool VerifySmokeLibrary(){
+            if(!game.SmokeMode||!LibraryActive||!libraryShelf||!libraryRoot.activeSelf||sunkenCity.activeSelf||openRuins.activeSelf||floor.sharedMaterial!=libraryStone)return false;
+            var mesh=libraryShelf.GetComponent<MeshFilter>().sharedMesh;var mat=libraryShelf.GetComponent<MeshRenderer>().sharedMaterial;
+            if(!mesh||mesh.vertexCount!=4712*LibraryGeometryRules.Instances||mesh.GetIndexCount(0)!=7056*LibraryGeometryRules.Instances||!mat.mainTexture||!mat.GetTexture("_BumpMap")||libraryRoot.GetComponentsInChildren<Collider>(true).Length!=0||libraryRoot.GetComponentsInChildren<Light>(true).Length!=0)return false;
+            foreach(var p in mesh.vertices)if(!LibraryGeometryRules.SafeWorld(p.x,p.z))return false;
+            return floor.GetComponent<MeshCollider>().sharedMesh==game.Assets.Platform&&RenderSettings.fogColor.b>RenderSettings.fogColor.r&&RenderSettings.fogColor.r>RenderSettings.fogColor.g;
+        }
+        public bool VerifySmokeLibraryRune()=>game.SmokeMode&&libraryRune&&libraryRune.activeSelf&&libraryRuneRenderer.sharedMaterial==runeActive;
+        public void SetMode(int mode){preferredMode=OpenArenaRules.Mode(mode);if(preferredMode==3&&!HasLibrary)preferredMode=1;if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.arenaStyle",preferredMode);PlayerPrefs.Save();}Refresh();}
         public void SetExpeditionStyle(int mode){expeditionStyle=mode<0?-1:OpenArenaRules.Mode(mode);Refresh();}
         public void SetSurfaceQuality(int quality,bool mobile){
             if(!openStone)return;
@@ -138,12 +193,29 @@ namespace EmberArena
             if(openStone.HasProperty("_SpecularHighlights"))openStone.SetFloat("_SpecularHighlights",specular?1f:0f);
             if(specular)openStone.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");else openStone.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             if(sunkenStone){ArenaMaterialPipeline.SetSmoothness(sunkenStone,specular?.32f:.12f);if(sunkenStone.HasProperty("_SpecularHighlights"))sunkenStone.SetFloat("_SpecularHighlights",specular?1:0);}
+            bool relief=DesktopRenderRules.RichSurface(game.Renderer.DesktopUltra,mobile,HasBasaltPbr&&openStone.GetTexture("_ParallaxMap"));
+            SetRelief(openStone,relief);SetRelief(sunkenStone,relief);SetRelief(libraryStone,relief);SetRelief(cathedralPbr,relief);
+            if(libraryStone)ArenaMaterialPipeline.SetSmoothness(libraryStone,specular?.32f:.12f);
+            if(cathedralPbr)ArenaMaterialPipeline.SetSmoothness(cathedralPbr,specular?.27f:.12f);
+            bool deepShadows=DesktopRenderRules.RichSurface(game.Renderer.DesktopUltra,mobile,SystemInfo.graphicsShaderLevel>=35);SetCaster(openRuins,deepShadows);SetCaster(sunkenPillars,deepShadows);SetCaster(sunkenGates,deepShadows);SetCaster(libraryShelf,deepShadows);
+        }
+        static void SetCaster(GameObject piece,bool enabled){if(!piece)return;var r=piece.GetComponent<Renderer>();if(r){r.shadowCastingMode=enabled?ShadowCastingMode.On:ShadowCastingMode.Off;r.receiveShadows=enabled;}}
+        static void SetRelief(Material material,bool enabled){
+            if(!material||!material.HasProperty("_ParallaxMap"))return;
+            enabled=enabled&&material.GetTexture("_ParallaxMap");material.SetFloat("_Parallax",enabled?.026f:0);
+            if(enabled)material.EnableKeyword("_PARALLAXMAP");else material.DisableKeyword("_PARALLAXMAP");
+        }
+        public bool VerifySmokeSurfaceRelief(bool expected){
+            if(!game.SmokeMode||!HasBasaltPbr||!openStone||!openStone.GetTexture("_ParallaxMap"))return false;
+            foreach(var m in new[]{openStone,sunkenStone,libraryStone,cathedralPbr})if(!m||m.IsKeywordEnabled("_PARALLAXMAP")!=expected||Mathf.Abs(m.GetFloat("_Parallax")-(expected?.026f:0))>.001f)return false;
+            foreach(var piece in new[]{openRuins,sunkenPillars,sunkenGates,libraryShelf})if(piece&&piece.GetComponent<Renderer>().shadowCastingMode!=(expected?ShadowCastingMode.On:ShadowCastingMode.Off))return false;
+            return true;
         }
         public void Refresh(){
             bool desired=OpenArenaRules.OpenDuringRun(Mode,game.MainMenu,game.Prologue&&game.Prologue.Active);
-            int visual=desired?Mode:0;if(appliedMode==visual)return;appliedMode=visual;OpenActive=desired;SunkenActive=visual==2;
-            if(cathedral)cathedral.SetActive(!desired);if(dressing)dressing.SetActive(!desired);if(openMarks)openMarks.SetActive(desired);if(openRuins)openRuins.SetActive(desired&&!SunkenActive);if(sunkenCity)sunkenCity.SetActive(SunkenActive);
-            if(floor)floor.sharedMaterial=SunkenActive?sunkenStone:desired?openStone:originalFloor;if(rim)rim.sharedMaterial=SunkenActive?sunkenStone:desired?openStone:originalRim;
+            int visual=desired?Mode:0;if(appliedMode==visual)return;appliedMode=visual;OpenActive=desired;SunkenActive=visual==2;LibraryActive=visual==3&&HasLibrary;
+            if(cathedral)cathedral.SetActive(!desired);if(dressing)dressing.SetActive(!desired);if(openMarks)openMarks.SetActive(desired);if(openRuins)openRuins.SetActive(desired&&!SunkenActive&&!LibraryActive);if(sunkenCity)sunkenCity.SetActive(SunkenActive);if(libraryRoot)libraryRoot.SetActive(LibraryActive);
+            if(floor)floor.sharedMaterial=LibraryActive?libraryStone:SunkenActive?sunkenStone:desired?openStone:cathedralPbr?cathedralPbr:originalFloor;if(rim)rim.sharedMaterial=LibraryActive?libraryStone:SunkenActive?sunkenStone:desired?openStone:cathedralPbr?cathedralPbr:originalRim;
             foreach(var beacon in beacons)if(beacon)beacon.SetActive(!desired);
             if(game.Renderer)game.Renderer.RefreshPresentation();
         }
@@ -155,8 +227,8 @@ namespace EmberArena
             return floor.GetComponent<MeshCollider>().sharedMesh==game.Assets.Platform&&RenderSettings.fogColor.g>RenderSettings.fogColor.r&&RenderSettings.fogColor.b>RenderSettings.fogColor.r;
         }
         public bool VerifySmoke(bool expected){
-            if(!game.SmokeMode||SunkenActive||(sunkenCity&&sunkenCity.activeSelf)||OpenActive!=expected||!cathedral||!dressing||!openMarks||!floor||openMarks.activeSelf!=expected||cathedral.activeSelf==expected||dressing.activeSelf==expected)return false;
-            if(floor.sharedMaterial!=(expected?openStone:originalFloor)||!floor.GetComponent<MeshCollider>()||floor.GetComponent<MeshCollider>().sharedMesh!=game.Assets.Platform)return false;
+            if(!game.SmokeMode||SunkenActive||LibraryActive||(sunkenCity&&sunkenCity.activeSelf)||OpenActive!=expected||!cathedral||!dressing||!openMarks||!floor||openMarks.activeSelf!=expected||cathedral.activeSelf==expected||dressing.activeSelf==expected)return false;
+            if(floor.sharedMaterial!=(expected?openStone:cathedralPbr?cathedralPbr:originalFloor)||!floor.GetComponent<MeshCollider>()||floor.GetComponent<MeshCollider>().sharedMesh!=game.Assets.Platform)return false;
             if(openMarks.GetComponentsInChildren<Collider>(true).Length!=0||openMarks.GetComponentsInChildren<Light>(true).Length!=0)return false;
             if(!openRuins||openRuins.activeSelf!=expected||openRuins.GetComponentsInChildren<Collider>(true).Length!=0||openRuins.GetComponentsInChildren<Light>(true).Length!=0||openRuins.GetComponentsInChildren<MeshRenderer>(true).Length!=1)return false;
             foreach(var filter in openMarks.GetComponentsInChildren<MeshFilter>(true))foreach(var v in filter.sharedMesh.vertices)if(v.x*v.x+v.z*v.z>=ArenaRules.Radius*ArenaRules.Radius)return false;

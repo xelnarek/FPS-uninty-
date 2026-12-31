@@ -16,7 +16,7 @@ namespace EmberArena
         public override bool WindingUp=>Armed&&cycle>=2.1f&&cycle<2.85f;
         public override Vector3 Aim=>core?core.position:transform.position;
         protected override void Build(){
-            var shell=Assets.MeshObject(Visual,"Ancient shell",Assets.SpiderShell,Assets.Ash,Vector3.zero);
+            var shell=Assets.MeshObject(Visual,"Ancient shell",Assets.MawShell,Assets.MawPlating,Vector3.zero);
             shell.transform.localScale=new Vector3(1.25f,1.18f,1.45f);MainRenderer=shell.GetComponent<Renderer>();
             AttachHit(Visual.gameObject,.66f);
             upper=new GameObject("Upper jaw").transform;upper.SetParent(Visual,false);upper.localPosition=new Vector3(0,.19f,.42f);

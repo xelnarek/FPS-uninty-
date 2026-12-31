@@ -1,5 +1,11 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.42.0 - Biblioteka Szaleństwa i wizualna rozbudowa Ultra
+
+- Czwarta scenografia Biblioteka Szaleństwa: osiem oryginalnych modułów z Blendera, gotyckie łuki, księgi, pęknięte półki i mosiężne detale w jednym statycznym batchu. Własny atlas 1024 albedo, 512 normal; ta sama bezpieczna fizyczna arena. Fioletowa mgła, osobne niebo i ruchomy znak Archiwum: po 3-sekundowym ostrzeżeniu wytrzymaj 1,25 s w znaku, aby uzyskać +12 poczytalności i +10 PD (raz na zdarzenie).
+- Maw i Rycerz Otchłani mają nowe, oryginalne rzeźbione karapaksy, albedo i normal. Jednoczęściowa rzeźbiona osłona Rycerza zastępuje pięć rendererów. Kolizje i archetypy pozostają.
+- Na PC Ultra główne światło stosuje wyższą jakość miękkich cieni, a oddalone kolumny, zalane bramy i regały rzeczywiście rzucają cienie. Działa prawdziwe URP SSAO w połowie rozdzielczości i parallax map dopasowana do istniejącej normal/albedo WetBasalt, amplituda .026. Nie jest to POM ani ray tracing. Katedra i pozostałe scenografie mają pełny PBR podłoża, na Androidzie bez kosztownego SSAO/parallax.
+
 ## 1.41.0 - Pielgrzymka: trzy akty i fizyczne portale
 
 - Czwarty tryb, niezależny ranking; trzy odrębne akty Katedra, Zatopione Miasto i Otchłań, każdy z własnym czasem, liczbą pokonań i bossem. Dwa portale pojawiają się w świecie po pokonaniu bossa; zagrożenia zostają usunięte, zegar nie nalicza wyniku podczas wyboru.
