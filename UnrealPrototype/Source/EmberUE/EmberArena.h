@@ -138,6 +138,7 @@ private:
     void SpawnImpactFX(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind);
     void SpawnBloodBurst(const FVector& Point,const FVector& Direction,EmberRun::Focus Kind,bool bHeavy=false);
     void TickBlood(float Dt);
+    void ResetBloodFX();
     void TickSparks(float Dt);
     float NextPulse=0.f, GlowUntil=0.f;
     bool bFallen=false; bool bPulseHeld=false; bool bFlowActive=true;
