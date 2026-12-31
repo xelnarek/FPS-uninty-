@@ -1,7 +1,7 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [ValidateSet('Plan','Preflight','Export','Build','Import','Smoke','Benchmark','Package','Zip')]
+    [ValidateSet('Plan','Preflight','Export','Build','Import','Smoke','Benchmark','Package','VerifyPackage','Zip')]
     [string]$Stage='Plan',
     [string]$EngineRoot='D:\unreal eng\UE_5.9',
     [string]$ProjectDir=(Split-Path -Parent $PSScriptRoot),
@@ -50,8 +50,8 @@ function Show-Plan {
     Write-Host "2. Export: Node exporter, verifier, ORM fixtures. 3. Build: EmberUEEditor Win64 Development."
     Write-Host "4. Import: UnrealEditor-Cmd -ExecutePythonScript=...\import_ember.py (full-editor import); validate all 16 assets + saved map."
     Write-Host "5. Smoke: uncooked -game -EmberSmoke, actual simulation/menu checks. 6. Benchmark: -EmberBenchmark=22 and 48."
-    Write-Host "7. Manual QA checklist + matching source digest, then UAT BuildCookRun Development Win64 package."
-    Write-Host "8. Zip: requires fresh packaged-runtime QA and a matching package digest."
+    Write-Host "7. Manual QA checklist + matching source digest, then UAT BuildCookRun Development Win64 package. 8. VerifyPackage: actual standalone bootstrap smoke and art markers."
+    Write-Host "9. Zip: requires fresh packaged-runtime QA and a matching package digest."
     Write-Host "Stages require -Execute; use the same -RunId. Logs and DDC under the D: project; no automatic deletion."
 }
 if($Stage -eq 'Plan' -or !$Execute){Show-Plan;return}
@@ -61,6 +61,13 @@ function Assert-Engine {
     $v=Get-Content -Raw -LiteralPath (Join-Path $EngineRoot 'Engine\Build\Build.version') | ConvertFrom-Json
     $p=Get-Content -Raw -LiteralPath $project | ConvertFrom-Json
     if($v.MajorVersion -ne 5 -or $v.MinorVersion -ne 9 -or $p.EngineAssociation -ne '5.9'){throw "Expected UE5.9 engine and 5.9 project association."}
+    # UProjectPackagingSettings is config=Game. Runtime LoadObject meshes
+    # require the cook directory here, not in DefaultEngine.ini.
+    $cookConfig=Join-Path $ProjectDir 'Config/DefaultGame.ini';Assert-File $cookConfig
+    $cookText=Get-Content -Raw -LiteralPath $cookConfig
+    if($cookText -notmatch '(?m)^\[/Script/UnrealEd\.ProjectPackagingSettings\]\s*$' -or
+       $cookText -notmatch '(?m)^\+DirectoriesToAlwaysCook=\(Path="/Game/Ember"\)\s*$' -or
+       $cookText -notmatch '(?m)^\+MapsToCook=\(FilePath="/Game/Ember/Maps/AbyssPrototype"\)\s*$'){throw 'Required Game-config cooking rules missing; runtime-loaded assets would be omitted.'}
 }
 function Assert-Sdk {
     $out=& $ubt '-Mode=ValidatePlatforms' '-Platforms=Win64' '-OutputSDKs' 2>&1
@@ -142,7 +149,7 @@ function Save-Evidence([string]$Name,[hashtable]$Record){
     if(Test-Path -LiteralPath $path){throw "Evidence already exists; choose a fresh RunId: $path"}
     $Record.sourceDigest=Source-Digest
     $Record.assetDigest=Folder-Digest 'GeneratedImport'
-    if($Name -in @('import','smoke','benchmark','package','zip')){$Record.importDigest=Folder-Digest 'Content\Ember'}
+    if($Name -in @('import','smoke','benchmark','package','verifypackage','zip')){$Record.importDigest=Folder-Digest 'Content\Ember'}
     $Record.utc=[DateTime]::UtcNow.ToString('o')
     $Record|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $path -Encoding utf8NoBOM
 }
@@ -230,6 +237,8 @@ try{
         }
         'Zip'{
             $record=Read-Evidence 'package'
+            $verified=Read-Evidence 'verifypackage'
+            if($verified.packagedRuntimeVerified -ne $true -or $verified.packageDigest -ne $record.packageDigest){throw 'Missing packaged smoke for this archive'}
             if($record.developmentPreview){throw 'Use a fully tested non-preview package for ZIP delivery'}
             if(!$ManualQaPath){throw 'Packaged runtime QA record required'}
             Assert-File $ManualQaPath
@@ -269,7 +278,30 @@ try{
             $null=Require-Log $log 'AutomationTool exiting with ExitCode=0|BUILD SUCCESSFUL'
             $packageDigest=Folder-Digest "Saved/EmberQA/$RunId/Package"
             Save-Evidence 'package' @{pass=$true;packageDigest=$packageDigest;log=$log;archive=$archive;packagedRuntimeVerified=$false;developmentPreview=[bool]$DevelopmentPreview;manualCombatVerified=[bool]$manual.combatReadability;manualBoundaryVerified=[bool]$manual.arenaBoundary}
-            Write-Host 'PACKAGE CREATED; still requires launching the packaged executable and replaying manual QA.'
+            Write-Host 'PACKAGE CREATED; run VerifyPackage before delivery, and replay manual QA for full release.'
+        }
+        'VerifyPackage'{
+            $record=Read-Evidence 'package';Assert-Imported
+            $expected=Join-Path $qa 'Package'
+            if([IO.Path]::GetFullPath([string]$record.archive) -ne [IO.Path]::GetFullPath($expected)){throw 'Package evidence path mismatch'}
+            $relative="Saved/EmberQA/$RunId/Package"
+            if((Folder-Digest $relative) -ne $record.packageDigest){throw 'Package changed before verification'}
+            $copy=Join-Path $qa 'VerifyCopy'
+            if(Test-Path -LiteralPath $copy){throw 'Verification output exists'}
+            Copy-Item -LiteralPath $expected -Destination $copy -Recurse
+            if((Folder-Digest "Saved/EmberQA/$RunId/VerifyCopy") -ne $record.packageDigest){throw 'Verification copy changed'}
+            $folder=Join-Path $copy 'Windows'
+            $exe=Join-Path $folder 'EmberUE.exe';Assert-File $exe
+            if((Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Packaged folder is a reparse point'}
+            $log=New-Log 'packaged-smoke'
+            $argv=@('-EmberSmoke','-windowed',"-ResX=$ResX","-ResY=$ResY",'-nosplash','-NoSound',"-abslog=$log")
+            $quoted=foreach($a in $argv){if($a -match '["\r\n]'){throw 'Invalid packaged argument'};if($a -match '\s'){'"'+$a+'"'}else{$a}}
+            $proc=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $quoted -Wait -PassThru
+            if($proc.ExitCode -ne 0){throw "Packaged game exited $($proc.ExitCode)"}
+            $contents=Require-Log $log 'EMBER NATIVE SMOKE PASS'
+            foreach($marker in @('EMBER ABYSS ART READY','EMBER ENEMY ASSETS READY','EMBER DARK HOUSE READY','EMBER MAGIC READY','EMBER RELIC READY','EMBER AUDIO READY count=19','EMBER NATIVE LIGHT PRIORITY PASS','EMBER NATIVE COMBAT PASS','EMBER NATIVE BOUNDARY PASS','LogExit: Exiting')){if($contents -notmatch [regex]::Escape($marker)){throw "Packaged runtime marker missing: $marker"}}
+            Save-Evidence 'verifypackage' @{pass=$true;packageDigest=$record.packageDigest;log=$log;archive=$expected;packagedRuntimeVerified=$true;developmentPreview=[bool]$record.developmentPreview;manualCombatVerified=[bool]$record.manualCombatVerified;manualBoundaryVerified=[bool]$record.manualBoundaryVerified}
+            Write-Host 'PACKAGED RUNTIME SMOKE PASS: actual portable EXE, imported arena and enemy meshes, gameplay and clean exit.'
         }
     }
 }finally{[Environment]::SetEnvironmentVariable('UE-LocalDataCachePath',$oldCache,'Process')}

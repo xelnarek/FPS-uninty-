@@ -67,7 +67,11 @@ Then explicitly run:
 
 A specifically labeled **Development preview** may use `-DevelopmentPreview` with `combatReadability` and `arenaBoundary` explicitly false only if the corresponding real native combat and boundary markers pass. All other manual flags remain mandatory. Preview packages cannot pass the Zip stage. It does not claim full manual coverage or production quality.
 
-The script checks matching source digest, source-specific evidence, map and all required mesh assets before UAT BuildCookRun -build -cook -stage -pak -archive. The output must contain an executable and cooked data. Even this only establishes package production; launch the packaged EXE and repeat the manual checklist before delivering it as a tested release.
+The script checks matching source digest, source-specific evidence, map and all required mesh assets before UAT BuildCookRun -build -cook -stage -pak -archive. The output must contain an executable and cooked data. UE packaging settings belong in DefaultGame.ini (UProjectPackagingSettings is config=Game); the /Game/Ember directory is always cooked because runtime LoadObject does not establish a cook reference. Then run:
+
+    pwsh -File Tools\NativeQA.ps1 -Stage VerifyPackage -RunId first-win64 -Execute
+
+VerifyPackage launches the real portable bootstrap EXE and requires both art READY markers, native gameplay/combat/boundary checks and clean exit with no fallback, producing separate verifypackage.json evidence. Repeat the manual checklist before claiming a tested full release.
 
 Official UE 5.9 references: [Python editor scripting](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python), [Build/cook/package](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine), [Running UE](https://dev.epicgames.com/documentation/en-us/unreal-engine/running-unreal-engine), [Derived Data Cache](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-derived-data-cache-in-unreal-engine), [Command line flags](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-command-line-arguments-reference).
 
