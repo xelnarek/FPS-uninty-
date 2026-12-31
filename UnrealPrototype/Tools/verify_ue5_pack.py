@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-NAMES = frozenset("AbyssFloor AbyssFoundation AbyssRimInlay AbyssArches RivenColumn Knight Maw Oracle BellPriest Shatterling Orb Lance Star Joanna Kluska DarkCrossbow HangingCenser CrimsonBanner CinderGolem AshWisp OrbBolt LanceBolt StarBolt".split())
+NAMES = frozenset("AbyssFloor AbyssFoundation AbyssRimInlay AbyssArches RivenColumn Knight Maw Oracle BellPriest Shatterling Orb Lance Star Joanna Kluska DarkCrossbow HangingCenser CrimsonBanner CinderGolem AshWisp OrbBolt LanceBolt StarBolt EmberCenser VoidGrimoire".split())
 NAMES = frozenset("SM_" + n for n in NAMES)
 ROLE_FILE = {"base": {"base.jpg", "base.png"}, "normal": {"normal.png"},
              "orm": {"orm.png"}, "ao": {"ao.png"}, "emission": {"emission.png"}}
@@ -43,7 +43,7 @@ def confined(root, name):
     return target
 
 def by_name(data):
-    require(isinstance(data, list) and len(data) == len(NAMES), "Expected all twenty-three unique entries")
+    require(isinstance(data, list) and len(data) == len(NAMES), "Expected all twenty-five unique entries")
     require(all(isinstance(x, dict) and isinstance(x.get("name"), str) for x in data), "Malformed manifest")
     result = {x["name"]: x for x in data}
     require(set(result) == NAMES and len(result) == len(data), "Unexpected or duplicate mesh ID")

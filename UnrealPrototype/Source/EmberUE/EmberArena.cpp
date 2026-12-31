@@ -95,6 +95,9 @@ AEmberRunner::AEmberRunner()
 void AEmberRunner::BeginPlay(){
     Super::BeginPlay();
     Weapons={LoadEmberMesh(TEXT("SM_Orb")),LoadEmberMesh(TEXT("SM_Lance")),LoadEmberMesh(TEXT("SM_Star"))};
+    Weapons.Add(LoadEmberMesh(TEXT("SM_EmberCenser")));Weapons.Add(LoadEmberMesh(TEXT("SM_VoidGrimoire")));
+    for(int32 I=0;I<Weapons.Num();++I)if(Weapons[I])ArmoryMask|=1u<<I;
+    UE_LOG(LogTemp,Display,TEXT("EMBER ARMORY ART mask=%u"),ArmoryMask);
     UE_LOG(LogTemp,Display,TEXT("EMBER RELIC %s"),Weapons[0]&&Weapons[1]&&Weapons[2]?TEXT("READY"):TEXT("IMPORT REQUIRED"));
     SetupMagic();
     Crossbow=LoadEmberMesh(TEXT("SM_DarkCrossbow"));
@@ -151,6 +154,11 @@ void AEmberRunner::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction("Jump",IE_Released,this,&ACharacter::StopJumping);
     Input->BindAction("Pulse",IE_Pressed,this,&AEmberRunner::StartPulse);
     Input->BindAction("Pulse",IE_Released,this,&AEmberRunner::StopPulse);
+    Input->BindAction("AlternateAttack",IE_Pressed,this,&AEmberRunner::StartAlternate);
+    Input->BindAction("AlternateAttack",IE_Released,this,&AEmberRunner::StopAlternate);
+    Input->BindAction("SpecialAttack",IE_Pressed,this,&AEmberRunner::SpecialAttack);
+    Input->BindAction("WheelNext",IE_Pressed,this,&AEmberRunner::WheelNext);
+    Input->BindAction("WheelPrevious",IE_Pressed,this,&AEmberRunner::WheelPrevious);
     Input->BindAction("TalentTree",IE_Pressed,this,&AEmberRunner::OpenTree);
     Input->BindAction("Hound",IE_Pressed,this,&AEmberRunner::SendHound);
     Input->BindAction("SwitchFocus",IE_Pressed,this,&AEmberRunner::SwitchFocus);
@@ -169,9 +177,12 @@ bool AEmberRunner::CanRun()const
 }
 void AEmberRunner::StartPulse(){
     if(!CanRun()){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())if(!G->IsNativeSmoke())G->MenuClick();return;}
-    bPulseHeld=true;Pulse();
+    bPulseHeld=true;if(!bAltHeld)Pulse();
 }
 void AEmberRunner::StopPulse(){bPulseHeld=false;}
+void AEmberRunner::StartAlternate(){if(CanRun()){bAltHeld=true;CastArmory(EmberArmory::Attack::Alternate);}}
+void AEmberRunner::StopAlternate(){bAltHeld=false;}
+void AEmberRunner::SpecialAttack(){if(CanRun())CastArmory(EmberArmory::Attack::Special);}
 void AEmberRunner::StartJump(){if(CanRun())Jump();}
 void AEmberRunner::Restart(){if(auto* G=GetWorld()->GetAuthGameMode<AEmberArenaMode>())G->HandleMenu(EmberFlow::Command::Retry);}
 void AEmberRunner::OpenTree(){
@@ -191,7 +202,7 @@ void AEmberRunner::ApplyControlSettings(float Sensitivity,float Fov){
 void AEmberRunner::SetFlowActive(bool bActive){
     if(bFlowActive==bActive)return;
     auto* Movement=GetCharacterMovement();
-    bFlowActive=bActive;bPulseHeld=false;StopJumping();
+    bFlowActive=bActive;bPulseHeld=bAltHeld=false;StopJumping();
     bViewLookReady=false; // no stale mouse delta after resuming
     PulseGlow->SetIntensity(0.f);GlowUntil=0.f;
     if(bActive&&!bFallen){
@@ -203,7 +214,7 @@ void AEmberRunner::SetFlowActive(bool bActive){
     }
 }
 void AEmberRunner::ResetRunState(){
-    const auto ChosenRole=Trial.Role;Trial=EmberRun::Trial{};Trial.Role=ChosenRole;
+    const auto ChosenRole=Trial.Role;Trial=EmberRun::Trial{};Trial.Role=ChosenRole;WeaponMastery={};
     Equip(EmberCalling::StartingFocus(Trial.Role));
     Hunt={};Marked.Reset();Pursued.Reset();Exposed.Reset();
     Kluska->SetWorldLocationAndRotation(FVector(175,-110,1),FRotator::ZeroRotator);
@@ -212,8 +223,8 @@ void AEmberRunner::ResetRunState(){
     ResetMagicVisuals();
     ViewMotion.Reset();bViewLookReady=false;ApplyViewModelPose();
     Eyes->PostProcessSettings.VignetteIntensity=.24f;
-    Kills=0;bFallen=false;bPulseHeld=false;StopJumping();
-    NextPulse=GlowUntil=0.f;PulseGlow->SetIntensity(0.f);
+    Kills=0;bFallen=false;bPulseHeld=bAltHeld=false;StopJumping();
+    NextPulse=NextSpecial=GlowUntil=0.f;PulseGlow->SetIntensity(0.f);
     SetActorLocationAndRotation(FVector(0,0,110),FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
     if(auto* C=GetController())C->SetControlRotation(FRotator::ZeroRotator);
     auto* Movement=GetCharacterMovement();Movement->StopMovementImmediately();Movement->DisableMovement();
@@ -234,7 +245,7 @@ void AEmberRunner::Tick(float Dt)
     // Weapon motion never changes the player camera or reticle.
     DamageFlash=FMath::Max(0.f,DamageFlash-Dt);
     Eyes->PostProcessSettings.VignetteIntensity=.24f+Mode->ObserverStress(this)*.0028f;
-    if(bPulseHeld)Pulse();
+    if(bAltHeld)CastArmory(EmberArmory::Attack::Alternate);else if(bPulseHeld)Pulse();
     if(GlowUntil>0.f){
         if(Age>=GlowUntil){PulseGlow->SetIntensity(0.f);GlowUntil=0.f;}
         else PulseGlow->SetIntensity(EmberMagicVisual::Style(int32(Form)).CastLight*Kickback*
@@ -911,6 +922,7 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
     if(SmokeStage==-6){
         if(!VerifyAdaptiveScaleRuntime())return Fail(TEXT("adaptive render scale restore"));
         if((FParse::Param(FCommandLine::Get(),TEXT("EmberRitualSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberBellEyeSmoke"))||FParse::Param(FCommandLine::Get(),TEXT("EmberMindSmoke")))&&!VerifyRitualRuntime(Runner))return Fail(TEXT("ritual runtime fixture"));
+        if(FParse::Param(FCommandLine::Get(),TEXT("EmberArmorySmoke"))&&!VerifyArmoryRuntime(Runner))return Fail(TEXT("armory runtime fixture"));
         // Exercise actual selected class reset, mesh equip, pool cast and focus
         // cycle before normal Warden flow. Native smoke uses no production saves.
         for(int32 I=0;I<4;++I){
@@ -932,10 +944,12 @@ bool AEmberArenaMode::TickNativeSmoke(AEmberRunner* Runner)
                     !FMath::IsNearlyEqual(Bolt.Power,Runner->Trial.Power()*Spec.Damage,.001f))return Fail(TEXT("calling fixture actual bolt"));
             }
             if(CastCount!=Spec.Count||!FMath::IsNearlyEqual(Runner->NextPulse,EmberCalling::CastInterval(Runner->Trial,Signature),.001f))return Fail(TEXT("calling fixture count/cadence"));
+            const auto BeforeSlot=Runner->Armament;
             Runner->SwitchFocus();
-            if(Runner->Form!=EmberRun::Focus((Slot+1)%3))return Fail(TEXT("calling fixture cycle"));
-            Runner->SwitchFocus();Runner->SwitchFocus();
-            if(Runner->Form!=Signature)return Fail(TEXT("calling fixture cycle return"));
+            if(Runner->Armament!=EmberArmory::Next(BeforeSlot,Runner->ArmoryMask,Runner->IsJoanna(),1))return Fail(TEXT("calling fixture cycle"));
+            const int32 CycleCount=(EmberArmory::Availability(Runner->ArmoryMask,Runner->IsJoanna())&EmberArmory::ExtraMask)?5:3;
+            for(int32 J=1;J<CycleCount;++J)Runner->SwitchFocus();
+            if(Runner->Armament!=BeforeSlot||Runner->Form!=Signature)return Fail(TEXT("calling fixture cycle return"));
             Runner->SwitchFocus();HandleMenu(Command::Escape);HandleMenu(Command::Retry);
             if(!CanPlay()||Runner->Trial.Role!=CallingId||Runner->Form!=Signature||Runner->HasBolt()||
                 Runner->Relic->GetStaticMesh()!=(Runner->IsJoanna()?Runner->Crossbow.Get():Runner->Weapons[Slot].Get()))return Fail(TEXT("calling fixture retry reset"));
@@ -1213,6 +1227,7 @@ void AEmberRunner::ShowHouse(EmberFlow::Screen Page)
     const bool InRun=Page==Screen::Running||Page==Screen::Draft||Page==Screen::Talents||Page==Screen::Paused;
     Kluska->SetVisibility(Display||(IsJoanna()&&InRun));
     Relic->SetVisibility(InRun,true);
+    if(Core)Core->SetVisibility(InRun&&int32(Armament)<3);
     if(Display){
         Witch->SetWorldLocationAndRotation(FVector(365,178,1),FRotator(0,205,0));
         Kluska->SetWorldLocationAndRotation(FVector(333,245,1),FRotator(0,209,0));

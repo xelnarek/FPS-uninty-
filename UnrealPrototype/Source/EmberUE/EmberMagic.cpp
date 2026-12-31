@@ -194,15 +194,20 @@ void AEmberRunner::TickSparks(float Dt)
 
 void AEmberRunner::Equip(EmberRun::Focus Next)
 {
+    EquipArmament(EmberArmory::BaseSlot(Next));
+}
+void AEmberRunner::EquipArmament(EmberArmory::Slot Next)
+{
     const int32 Slot=int32(Next);
-    if(!Weapons.IsValidIndex(Slot)||!Weapons[Slot])return;
-    Form=Next;
+    if(!EmberArmory::Available(Next,ArmoryMask,IsJoanna())||!Weapons.IsValidIndex(Slot)||!Weapons[Slot])return;
+    Armament=Next;Form=EmberArmory::Style(Next);
+    const int32 StyleIndex=int32(Form);
     const bool Bow=IsJoanna()&&Crossbow;
     Relic->SetStaticMesh(Bow?Crossbow.Get():Weapons[Slot].Get());
     ApplyViewModelPose();
-    if(Flames[Slot])Core->SetMaterial(0,Flames[Slot]);
+    if(Core){Core->SetVisibility(Slot<3&&Relic->IsVisible());if(Flames[StyleIndex])Core->SetMaterial(0,Flames[StyleIndex]);}
     const FLinearColor Colors[]={FLinearColor(1,.24f,.06f),FLinearColor(.05f,.52f,1),FLinearColor(.74f,.1f,1)};
-    PulseGlow->SetLightColor(Colors[Slot]);
+    PulseGlow->SetLightColor(Colors[StyleIndex]);
 }
 
 void AEmberRunner::SwitchFocus()
@@ -216,9 +221,12 @@ void AEmberRunner::CycleRitualFocus(){if(CanRun()){auto* Mode=GetWorld()->GetAut
 void AEmberRunner::CycleFocus()
 {
     if(!CanRun())return;
-    Equip(EmberRun::Focus((int32(Form)+1)%3));ViewMotion.Swap();
+    EquipArmament(EmberArmory::Next(Armament,ArmoryMask,IsJoanna(),1));ViewMotion.Swap();
     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Select"),nullptr,.48f);
 }
+
+void AEmberRunner::WheelNext(){CycleFocus();}
+void AEmberRunner::WheelPrevious(){if(CanRun()){EquipArmament(EmberArmory::Next(Armament,ArmoryMask,IsJoanna(),-1));ViewMotion.Swap();GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Select"),nullptr,.48f);}}
 
 void AEmberRunner::RiftStep()
 {
@@ -252,16 +260,19 @@ bool AEmberRunner::HasBolt()const
 
 bool AEmberRunner::ShootForSmoke(){Pulse();return HasBolt();}
 
-void AEmberRunner::Pulse()
+void AEmberRunner::Pulse(){CastArmory(EmberArmory::Attack::Primary);}
+void AEmberRunner::CastArmory(EmberArmory::Attack AttackMode)
 {
-    if(!CanRun())return;
+    if(!CanRun()||BoltMeshes.Num()!=BoltCount||TrailMeshes.Num()!=BoltCount)return;
     auto* Mode=GetWorld()->GetAuthGameMode<AEmberArenaMode>();
-    if(Mode->Age<NextPulse)return;
-    const auto Spec=EmberCalling::Weapon(Trial.Role,Form);
+    const int32 Rank=WeaponMastery.Level(Armament);
+    const auto Recipe=EmberArmory::Recipe(Trial.Role,Armament,AttackMode,Rank);
+    const auto Spec=Recipe.Spell;
     int32 Available=0;
     for(const auto& B:Bolts)if(B.Range<=0&&B.Flash<=0)++Available;
-    if(Available<Spec.Count)return;
-    NextPulse=Mode->Age+EmberCalling::CastInterval(Trial,Form);
+    if(!EmberArmory::CanCast(Mode->Age,NextPulse,NextSpecial,true,AttackMode,Available,Recipe))return;
+    NextPulse=Mode->Age+EmberArmory::Interval(Trial,Armament,AttackMode,Rank);
+    if(AttackMode==EmberArmory::Attack::Special)NextSpecial=Mode->Age+Recipe.SpecialCooldown;
     GlowUntil=Mode->Age+.09f;
     Kickback=EmberRun::Recoil(Form);
     ViewMotion.Cast(Kickback);
@@ -281,8 +292,9 @@ void AEmberRunner::Pulse()
         if(Bolt.Range>0||Bolt.Flash>0)continue;
         Bolt=FEmberBolt{};
         Bolt.Position=Eyes->GetComponentLocation();
-        Bolt.Direction=Aim.RotateAngleAxis(EmberRun::Spread(Shot++,Spec.Count),Up);
-        Bolt.Power=Trial.Power()*Spec.Damage*Mode->RitualCastMultiplier();Bolt.Range=EmberCalling::Range(Trial.Role,Form);Bolt.Form=Form;
+        Bolt.Direction=Aim.RotateAngleAxis(EmberArmory::Spread(Recipe,Shot++),Up);
+        Bolt.Power=Trial.Power()*Spec.Damage*Mode->RitualCastMultiplier();Bolt.Range=Recipe.Range;Bolt.Form=Form;Bolt.Armament=Armament;Bolt.AttackMode=AttackMode;Bolt.Recipe=Recipe;
+        Bolt.Recipe.Spell.Speed*=Trial.BoltSpeed(); // Freeze the talent multiplier alongside the cast recipe.
         Bolt.VisualInitialRange=Bolt.Range;
         auto* Part=BoltMeshes[I].Get();
         const int32 Kind=int32(Form);
@@ -320,13 +332,14 @@ void AEmberRunner::TickBolts(float Dt)
             continue;
         }
         if(Bolt.Range<=0)continue;
-        const auto Spec=EmberCalling::Weapon(Trial.Role,Bolt.Form);
-        const float Travel=FMath::Min(Bolt.Range,Spec.Speed*Trial.BoltSpeed()*Dt);
+        const auto& Recipe=Bolt.Recipe;
+        const auto Spec=Recipe.Spell;
+        const float Travel=FMath::Min(Bolt.Range,Spec.Speed*Dt);
         const FVector End=Bolt.Position+Bolt.Direction*Travel;
         FCollisionQueryParams Params(SCENE_QUERY_STAT(EmberBolt),false,this);
-        if(Bolt.Pierced.IsValid())Params.AddIgnoredActor(Bolt.Pierced.Get());
+        for(int32 J=0;J<Bolt.PierceCount&&J<2;++J)if(Bolt.Pierced[J].IsValid())Params.AddIgnoredActor(Bolt.Pierced[J].Get());
         // A lance sweeps the rest of the same frame after its first target.
-        for(int32 Sweep=0;Sweep<2;++Sweep){
+        for(int32 Sweep=0;Sweep<=Recipe.ExtraPierces&&Sweep<3;++Sweep){
             FHitResult Hit;
             if(!GetWorld()->SweepSingleByChannel(Hit,Bolt.Position,End,FQuat::Identity,ECC_Visibility,
                 FCollisionShape::MakeSphere(Spec.Radius),Params)){
@@ -358,20 +371,20 @@ void AEmberRunner::TickBolts(float Dt)
                     CriticalMarker=.22f;
                     GetWorld()->GetAuthGameMode<AEmberArenaMode>()->Cue(TEXT("Select"),nullptr,.65f);
                 }
-                float Damage=EmberRun::Strike(Bolt.Power,Weak);
+                float Damage=EmberRun::Strike(Bolt.Power*EmberArmory::HitScale(Recipe,Bolt.PierceCount),Weak);
                 if(IsJoanna()){
                     Damage*=Hunt.Bolt(Exposed.Get()==Enemy);
                     Marked=Enemy;
                 }
                 const bool WasAlive=Enemy->Alive();
                 Enemy->ReceivePulse(this,Damage,
-                    Bolt.Direction.GetSafeNormal2D()*EmberCalling::Push(Trial.Role,Bolt.Form));
+                    Bolt.Direction.GetSafeNormal2D()*Recipe.Push);
                 if(WasAlive&&IsValid(Enemy)&&!Enemy->Alive()){
                     ShowImpact(Point,Hit.ImpactNormal,Bolt.Form,true,true);
                     Burst(Point,FVector::UpVector,16,610.f,true,Bolt.Form);
                 }
-                if(EmberRun::CanPierce(Bolt.Form,!Bolt.Pierced.IsExplicitlyNull())&&CanRun()){
-                    Bolt.Pierced=Enemy;
+                if(EmberArmory::CanPierce(Recipe,Bolt.PierceCount)&&CanRun()){
+                    Bolt.Pierced[Bolt.PierceCount++]=Enemy;
                     Params.AddIgnoredActor(Enemy);
                     Bolt.Position=Point;
                     continue;
@@ -379,10 +392,10 @@ void AEmberRunner::TickBolts(float Dt)
             }
             Bolt.Range=0;Bolt.Flash=.16f;
             Part->SetVisibility(false);Trail->SetVisibility(false);
-            if(Orb){
+            if(Recipe.SplashRadius>0){
                 for(TActorIterator<AEmberWraith> It(GetWorld());It&&CanRun();++It){
                     const FVector Delta=It->GetActorLocation()-Point;
-                    const float Splash=EmberCalling::Splash(Trial.Role,Delta.Size(),*It==Enemy);
+                    const float Splash=EmberArmory::Splash(Recipe,Delta.Size(),*It==Enemy);
                     if(Splash>0){
                         const bool WasAlive=It->Alive();
                         It->ReceivePulse(this,Bolt.Power*Splash,Delta.GetSafeNormal2D()*Splash*48.f);
@@ -396,4 +409,70 @@ void AEmberRunner::TickBolts(float Dt)
             break;
         }
     }
+}
+
+bool AEmberArenaMode::VerifyArmoryRuntime(AEmberRunner* Runner)
+{
+    using namespace EmberFlow;
+    using namespace EmberArmory;
+    if(!bNativeSmoke||!Runner||Flow.Page!=Screen::Main||Availability(Runner->ArmoryMask,false)!=31)return false;
+    HandleMenu(Command::Start);if(Flow.Page!=Screen::Calling)return false;
+    Flow.Selected=int32(EmberRun::Calling::Warden);MenuConfirm();
+    if(!CanPlay()||Runner->Trial.Role!=EmberRun::Calling::Warden)return false;
+    const auto CheckBolts=[&](Slot S,Attack AttackId){
+        const auto Expected=Recipe(Runner->Trial.Role,S,AttackId,Runner->WeaponMastery.Level(S));
+        int32 Count=0;
+        for(const auto& Bolt:Runner->Bolts)if(Bolt.Range>0){
+            ++Count;
+            if(Bolt.Armament!=S||Bolt.AttackMode!=AttackId||Bolt.Form!=Style(S)||
+                !FMath::IsNearlyEqual(Bolt.Range,Expected.Range,.01f)||
+                !FMath::IsNearlyEqual(Bolt.Power,Runner->Trial.Power()*Expected.Spell.Damage,.001f)||
+                Bolt.Recipe.ExtraPierces!=Expected.ExtraPierces||Bolt.Recipe.SplashRadius!=Expected.SplashRadius||
+                !FMath::IsNearlyEqual(Bolt.Recipe.Spell.Speed,Expected.Spell.Speed*Runner->Trial.BoltSpeed(),.01f))return false;
+        }
+        return Count==Expected.Spell.Count;
+    };
+    for(int32 I=0;I<SlotCount;++I){
+        const auto WeaponId=Slot(I);
+        Runner->EquipArmament(WeaponId);
+        if(Runner->Armament!=WeaponId||!Runner->Weapons[I]||Runner->Relic->GetStaticMesh()!=Runner->Weapons[I].Get()||
+            !Runner->Core||Runner->Core->IsVisible()!=(I<3))return false;
+        for(int32 M=0;M<3;++M){
+            const auto AttackId=Attack(M);Runner->ResetMagicVisuals();Runner->NextPulse=Runner->NextSpecial=Age;
+            if(M==0){Runner->StartPulse();Runner->StopPulse();}
+            else if(M==1){Runner->StartAlternate();Runner->StopAlternate();}
+            else Runner->SpecialAttack();
+            if(!CheckBolts(WeaponId,AttackId))return false;
+            const auto Expected=Recipe(Runner->Trial.Role,WeaponId,AttackId,0);
+            if(!FMath::IsNearlyEqual(Runner->NextPulse,Age+Interval(Runner->Trial,WeaponId,AttackId,0),.001f))return false;
+            if(M==2&&!FMath::IsNearlyEqual(Runner->NextSpecial,Age+Expected.SpecialCooldown,.001f))return false;
+        }
+        const float Cooldown=Runner->NextSpecial;
+        Runner->WheelNext();
+        if(Runner->Armament!=Next(WeaponId,31,false,1)||!CheckBolts(WeaponId,Attack::Special))return false;
+        Runner->ResetMagicVisuals();Runner->NextPulse=Age;Runner->SpecialAttack();
+        if(Runner->HasBolt()||Runner->NextSpecial!=Cooldown)return false;
+        Runner->WheelPrevious();if(Runner->Armament!=WeaponId)return false;
+    }
+    Runner->EquipArmament(Slot::Censer);
+    for(int32 Rank=1;Rank<=2;++Rank){
+        if(!Runner->Trial.Kill(Runner->Trial.Goal(),0))return false;
+        HandleMenu(Command::LevelUp);if(Flow.Page!=Screen::Draft)return false;
+        int32 Pick=-1;
+        for(int32 I=0;I<3;++I)if(Runner->Trial.Choices[I]==EmberRun::Gift::Haste)Pick=I;
+        if(Pick<0)return false;Flow.Selected=Pick;MenuConfirm();
+        if(!CanPlay()||Runner->WeaponMastery.Level(Slot::Censer)!=Rank||Runner->WeaponMastery.Level(Slot::Orb)!=0)return false;
+        MenuConfirm();if(Runner->WeaponMastery.Level(Slot::Censer)!=Rank)return false;
+    }
+    Runner->ResetMagicVisuals();Runner->NextPulse=Runner->NextSpecial=Age;
+    Runner->StartAlternate();Runner->StopAlternate();if(!CheckBolts(Slot::Censer,Attack::Alternate))return false;
+    Runner->ResetMagicVisuals();Runner->NextPulse=Age;Runner->SpecialAttack();
+    if(!CheckBolts(Slot::Censer,Attack::Special))return false;
+    HandleMenu(Command::Escape);HandleMenu(Command::Retry);
+    if(!CanPlay()||Runner->Armament!=BaseSlot(EmberCalling::StartingFocus(Runner->Trial.Role))||
+        Runner->WeaponMastery.Level(Slot::Censer)!=0||Runner->HasBolt()||Runner->NextSpecial!=0)return false;
+    HandleMenu(Command::Escape);HandleMenu(Command::MainMenu);
+    if(Flow.Page!=Screen::Main)return false;
+    UE_LOG(LogTemp,Display,TEXT("EMBER NATIVE ARMORY PASS: five actual meshes, 15 casts, cooldown switch guard, two accepted draft relics, upgraded casts and reset"));
+    return true;
 }

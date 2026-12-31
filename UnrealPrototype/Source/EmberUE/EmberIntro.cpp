@@ -6,6 +6,7 @@ void AEmberRunner::SetIntroCamera(float Progress)
 {
     const bool InIntro=Progress<1.f;
     Relic->SetVisibility(!InIntro,true);
+    if(Core)Core->SetVisibility(!InIntro&&int32(Armament)<3);
     Eyes->bUsePawnControlRotation=!InIntro;
     if(!InIntro){
         Eyes->SetRelativeLocationAndRotation(FVector(0,0,66),FRotator::ZeroRotator);

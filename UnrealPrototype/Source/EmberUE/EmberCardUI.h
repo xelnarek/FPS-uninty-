@@ -2,6 +2,7 @@
 #include "EmberFlow.h"
 #include "EmberRun.h"
 #include "EmberCalling.h"
+#include "EmberArmory.h"
 
 namespace EmberCardUI
 {
@@ -16,23 +17,24 @@ constexpr EmberFlow::Rect EvadeLabel{744,66,198,18},ComboPanel{392,18,176,20};
 constexpr EmberFlow::Rect ForecastPanel{296,48,368,21},RitualGoalPanel{235,73,490,25};
 constexpr EmberFlow::Rect DevelopLabel{20,464,348,16},MovementLabel{20,481,348,14},PauseLabel{20,497,348,15};
 constexpr EmberFlow::Rect WeaponName{730,480,212,18},WeaponStats{730,499,212,17};
+constexpr EmberFlow::Rect ArmoryModePanel{520,432,422,20};
 constexpr float Area(EmberFlow::Rect R){return R.W*R.H;}
 constexpr float HudFraction()
 {
     // Upper-bound footprint of all ordinary labels, including actual key hints.
     // No filled zones are drawn; only the two narrow meter tracks use rectangles.
     return (Area(TopLeft)+Area(TopRight)+Area(StatusLeft)+Area(StatusRight)+
-            Area(Weapon)+Area(HuntPanel)+Area(Hint)+Area(ComboPanel))/(960.f*540.f);
+            Area(Weapon)+Area(HuntPanel)+Area(Hint)+Area(ComboPanel)+Area(ArmoryModePanel))/(960.f*540.f);
 }
 static_assert(HudFraction()<.15f);
 constexpr bool RitualHudFits(){
-    const EmberFlow::Rect controls[]={TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ComboPanel,ForecastPanel,RitualGoalPanel};
-    for(int i=0;i<10;++i){if(!controls[i].Inside(960,540))return false;for(int j=i+1;j<10;++j)if(controls[i].Overlap(controls[j]))return false;}
+    const EmberFlow::Rect controls[]={TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ComboPanel,ForecastPanel,RitualGoalPanel,ArmoryModePanel};
+    for(int i=0;i<11;++i){if(!controls[i].Inside(960,540))return false;for(int j=i+1;j<11;++j)if(controls[i].Overlap(controls[j]))return false;}
     return true;
 }
 constexpr float RitualHudFraction(){return HudFraction()+(Area(ForecastPanel)+Area(RitualGoalPanel))/(960.f*540.f);}
 constexpr float HudTrackFraction(){return (Area(HealthTrack)+Area(ExperienceTrack))/(960.f*540.f);}
-static_assert(RitualHudFits()&&RitualHudFraction()<=.165f&&HudTrackFraction()<.002f);
+static_assert(RitualHudFits()&&RitualHudFraction()<=.18f&&HudTrackFraction()<.002f);
 // Main reading slab deliberately leaves the live arena and Book unobstructed.
 constexpr EmberFlow::Rect MainReadingPanel{42,48,372,474},MainBookPanel{550,382,376,126};
 constexpr EmberFlow::Rect MainTitle{66,123,338,62},MainRecord{69,438,335,72};
@@ -91,11 +93,11 @@ struct DraftLayout {
     }
 };
 static_assert(DraftLayout(EmberFlow::MenuRect(EmberFlow::Screen::Draft,0)).Fits(EmberFlow::MenuRect(EmberFlow::Screen::Draft,0)));
-inline float GiftMetric(const EmberRun::Trial& T,EmberRun::Gift G,EmberRun::Focus F,float CastMultiplier=1.f){
-    const auto Spec=EmberCalling::Weapon(T.Role,F);
+inline float GiftMetric(const EmberRun::Trial& T,EmberRun::Gift G,EmberArmory::Slot S,float CastMultiplier=1.f){
+    const auto Spec=EmberArmory::Recipe(T.Role,S,EmberArmory::Attack::Primary,0).Spell;
     switch(G){
         case EmberRun::Gift::Blood:return T.Leech();
-        case EmberRun::Gift::Haste:return EmberCalling::CastInterval(T,F);
+        case EmberRun::Gift::Haste:return EmberArmory::Interval(T,S,EmberArmory::Attack::Primary,0);
         case EmberRun::Gift::Ward:return T.MaxHP();
         case EmberRun::Gift::Talon:return T.Power()*Spec.Damage*CastMultiplier;
         case EmberRun::Gift::Step:return T.Cooldown();
@@ -103,6 +105,7 @@ inline float GiftMetric(const EmberRun::Trial& T,EmberRun::Gift G,EmberRun::Focu
         default:return 0.f;
     }
 }
+inline float GiftMetric(const EmberRun::Trial& T,EmberRun::Gift G,EmberRun::Focus F,float CastMultiplier=1.f){return GiftMetric(T,G,EmberArmory::BaseSlot(F),CastMultiplier);}
 inline EmberRun::Trial CallingPreview(int Id)
 {
     EmberRun::Trial Result;

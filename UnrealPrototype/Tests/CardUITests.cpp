@@ -41,17 +41,17 @@ constexpr bool MainMenuViewports(){
 }
 static_assert(EmberCardUI::MainMenuFits()&&MainMenuViewports());
 
-static_assert(EmberCardUI::HudFraction()<.125f);
+static_assert(EmberCardUI::HudFraction()<.145f);
 static_assert(EmberCardUI::HudTrackFraction()<.002f&&EmberCardUI::HudLabelsFit());
-static_assert(EmberCardUI::RitualHudFits()&&EmberCardUI::RitualHudFraction()<=.165f);
+static_assert(EmberCardUI::RitualHudFits()&&EmberCardUI::RitualHudFraction()<=.18f);
 constexpr bool RitualViewports(){
  using namespace EmberCardUI;using namespace EmberFlow;
  for(const Rect size: {Rect{0,0,1280,720},Rect{0,0,1920,1080},Rect{0,0,2560,1080},Rect{0,0,800,600}}){
     const Viewport view(size.W,size.H);
-    for(const Rect r:{TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ForecastPanel,RitualGoalPanel,MindHealth,MindStatus,RegularHealth,TimerLabel,HealthTrack,KillsLabel,WaveLabel,ExperienceLabel,ExperienceTrack,DreadLabel,EvadeLabel,ComboPanel,DevelopLabel,MovementLabel,PauseLabel,WeaponName,WeaponStats}){
+    for(const Rect r:{TopLeft,TopRight,StatusLeft,StatusRight,Weapon,HuntPanel,Hint,ForecastPanel,RitualGoalPanel,MindHealth,MindStatus,RegularHealth,TimerLabel,HealthTrack,KillsLabel,WaveLabel,ExperienceLabel,ExperienceTrack,DreadLabel,EvadeLabel,ComboPanel,DevelopLabel,MovementLabel,PauseLabel,WeaponName,WeaponStats,ArmoryModePanel}){
        const Rect actual{view.X(r.X),view.Y(r.Y),r.W*view.Scale,r.H*view.Scale};if(!actual.Inside(size.W,size.H))return false;
     }
-    if(RitualHudFraction()*960.f*540.f*view.Scale*view.Scale/(size.W*size.H)>.165f)return false;
+    if(RitualHudFraction()*960.f*540.f*view.Scale*view.Scale/(size.W*size.H)>.18f)return false;
  }
  return true;
 }
@@ -115,6 +115,14 @@ int main(){
             default:assert(false);
         }
         ++MetricChecks;
+    }
+    for(int Role=0;Role<3;++Role)for(int F=3;F<5;++F)for(int Rank:{0,1,3,16,50}){
+        Trial T;T.Role=Calling(Role);T.Ranks[int(Gift::Haste)]=Rank;
+        const auto SlotId=EmberArmory::Slot(F);
+        const auto Recipe=EmberArmory::Recipe(T.Role,SlotId,EmberArmory::Attack::Primary,0);
+        assert(GiftMetric(T,Gift::Talon,SlotId,1.25f)==T.Power()*Recipe.Spell.Damage*1.25f);
+        assert(GiftMetric(T,Gift::Haste,SlotId)==EmberArmory::Interval(T,SlotId,EmberArmory::Attack::Primary,0));
+        MetricChecks+=2;
     }
     std::printf("Gift metrics PASS %d actual class/form/rank cases; HUD track rectangles %.3f%% / footprint (not fill)\n",MetricChecks,HudTrackFraction()*100.f);
     std::printf("Card/HUD layout and 4 classes + 6 gift previews PASS; estimated base HUD %.2f%%; optional ritual %.2f%%\n",HudFraction()*100,RitualHudFraction()*100);

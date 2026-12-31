@@ -134,6 +134,8 @@ for(const item of gothicThrallsMeshes){
  specs.push([item.name,mesh,base,normal,.38,.55,packed]);
 }
 for(const name of ['OrbBolt','LanceBolt','StarBolt'])specs.push(['SM_'+name,decode(source(bolts+name+'.bytes')),bolts+'BoltAlbedo.png',bolts+'BoltNormal.png',.72,.38,bolts+'BoltPacked.png']);
+const expanded='UnrealPrototype/SourceAssets/ExpandedFocus/';
+for(const name of ['EmberCenser','VoidGrimoire'])specs.push(['SM_'+name,decode(source(expanded+name+'.bytes')),expanded+'FocusExpandedAlbedo.jpg',expanded+'FocusExpandedNormal.png',.7,.7,expanded+'FocusExpandedPacked.png',null,expanded+'FocusExpandedEmission.png']);
 const report=specs.map(s=>write(...s));
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report.map(({name,vertices,triangles,degenerate,bounds})=>({name,vertices,triangles,degenerate,bounds})),null,2));
