@@ -4,7 +4,10 @@ param(
     [string]$RepoPath = 'D:\unreal eng\FPS-uninty-',
     [string]$EngineRoot = 'D:\unreal eng\UE_5.9',
     [string]$AssetArchive = (Join-Path $PSScriptRoot 'Ember-Unreal-Blender-Expansion.zip'),
-    [ValidatePattern('^[A-Fa-f0-9]{64}    [string]$RunId = 'first-win64'
+    [ValidatePattern('^[A-Fa-f0-9]{64}$')]
+    [string]$AssetSha256 = 'd5e7f6390c2ba5095c160fdd5046929e19df9b254df455e4955f30564dc994ec',
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')]
+    [string]$RunId = 'first-win64'
 )
 $ErrorActionPreference = 'Stop'
 
