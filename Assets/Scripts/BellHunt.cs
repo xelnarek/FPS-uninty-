@@ -90,6 +90,7 @@ namespace EmberArena
         public bool HasArt {get;private set;}
         public bool AuthoredAltars {get;private set;}
         public bool HasVoices=>System.Array.TrueForAll(lines,c=>c&&c.length>1);
+        public bool Talking=>voice&&voice.isPlaying;
         public bool Speaking=>CurrentLine>=0;
         public bool VerifyAltarArt(){
             if(!AuthoredAltars)return false;

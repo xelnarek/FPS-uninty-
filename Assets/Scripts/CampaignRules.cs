@@ -86,6 +86,35 @@ namespace EmberArena
         }
     }
 
+    public static class EmberVoices
+    {
+        public static readonly string[] ModeClips={"EmberSurvival","EmberRush","EmberDaily","EmberExpedition"};
+        public static readonly string[] ModeLines={
+            "Nie licz poległych. Licz oddechy między falami.",
+            "Pierwszy strażnik już nadchodzi. Obserwuj jego oczy.",
+            "Ten dzień już przeżyliśmy. Tym razem zapamiętaj każdy krok.",
+            "Za każdą bramą czeka wybór. Nie każda ofiara jest warta swojej ceny."
+        };
+        public static bool ShouldIntroduce(int index,int count,int seen,int preference)=>
+            index>=0&&index<count&&(preference==1||(preference==0&&(seen&(1<<index))==0));
+        public const float LeadIn=.42f;
+        public static readonly string[] Titles={"I / KATEDRA OTCHŁANI","II / ZATOPIONE MIASTO","III / BIBLIOTEKA SZALEŃSTWA"};
+        public static readonly string[] ActLines={
+            "Dzwon w katedrze pękł sto lat temu. Dziś znów go słyszę.",
+            "Woda sięga już dachów. A pod nami wciąż płoną świece.",
+            "Na ostatniej stronie znalazłem własne imię. Atrament był jeszcze mokry."
+        };
+        public static readonly string[] BossClips={"EmberVeil","EmberTide","EmberOracle"};
+        public static readonly string[] BossLines={
+            "Zgaś iskrę. Pokażę ci, co kryje zasłona.",
+            "Oddychaj. Wpuść morze do płuc.",
+            "Znam już koniec tej opowieści. Ty też go znasz."
+        };
+        public static int BossIndex(EnemyKind kind)=>kind==EnemyKind.VeilBoss?0:kind==EnemyKind.TideLord?1:kind==EnemyKind.OracleBoss?2:-1;
+        public static float ShotDuration(float clipSeconds)=>Math.Max(6.4f,LeadIn+clipSeconds+.65f);
+        public static float CaptionDuration(float clipSeconds)=>Math.Max(3.5f,clipSeconds+.3f);
+    }
+
     public static class CampaignCatalog
     {
         public const int ActCount=3, PerAct=3, Count=ActCount*PerAct;

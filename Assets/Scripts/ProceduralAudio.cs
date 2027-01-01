@@ -34,13 +34,18 @@ namespace EmberArena
         public void PlaySpawn(Vector3 position,bool boss){if(boss){Play(Sfx.BossCue,position,.95f,1);return;}if(Time.unscaledTime-lastSpawn<.15f)return;lastSpawn=Time.unscaledTime;Play(Sfx.SpawnBass,position,.4f);}
         AudioSource AmbientSource(string name,AudioClip clip){var o=new GameObject(name);o.transform.SetParent(transform,false);var a=o.AddComponent<AudioSource>();a.clip=clip;a.loop=true;a.playOnAwake=false;a.spatialBlend=0;a.volume=0;return a;}
         public void SetVolumes(float sfx,float ambient){SfxVolume=ArenaControlRules.Volume(sfx,1f);AmbientVolume=ArenaControlRules.Volume(ambient,.55f);if(!Ready)return;for(int i=0;i<emitters.Length;i++)emitters[i].volume=emitterGain[i]*SfxVolume;}
-        public void UpdateAtmosphere(float dt,float intensity,float danger){if(!Ready)return;
+        float speechGain=1;
+        public void UpdateAtmosphere(float dt,float intensity,float danger,bool speaking=false){if(!Ready)return;
+            speechGain=Mathf.MoveTowards(speechGain,speaking ? .48f : 1f,dt*(speaking?4f:1.6f));
             ambientLevel=Mathf.MoveTowards(ambientLevel,intensity,2*dt);heartLevel=Mathf.MoveTowards(heartLevel,danger,3*dt);
             if(!wind.isPlaying)wind.Play();if(!heartbeat.isPlaying)heartbeat.Play();
-            wind.volume=(.06f+ambientLevel*.2f)*AmbientVolume;heartbeat.volume=heartLevel*.45f*AmbientVolume;heartbeat.pitch=.85f+heartLevel*.65f;
+            wind.volume=(.06f+ambientLevel*.2f)*AmbientVolume*speechGain;heartbeat.volume=heartLevel*.45f*AmbientVolume*speechGain;heartbeat.pitch=.85f+heartLevel*.65f;
         }
-        public bool VerifySmokeAmbient(){float s=SfxVolume,a=AmbientVolume;SetVolumes(.37f,.61f);UpdateAtmosphere(1,.7f,.8f);bool result=wind.isPlaying&&heartbeat.isPlaying&&heartbeat.volume>.1f&&Mathf.Abs(SfxVolume-.37f)<.001f&&Mathf.Abs(AmbientVolume-.61f)<.001f;SetVolumes(s,a);return result;}
-        public void ResetAudio(){lastSpawn=-10;ambientLevel=heartLevel=0;if(!Ready)return;for(int i=0;i<emitters.Length;i++)emitters[i].Stop();wind.Stop();heartbeat.Stop();}
+        public bool VerifySmokeAmbient(){float s=SfxVolume,a=AmbientVolume;SetVolumes(.37f,.61f);UpdateAtmosphere(1,.7f,.8f);bool result=wind.isPlaying&&heartbeat.isPlaying&&heartbeat.volume>.1f&&Mathf.Abs(SfxVolume-.37f)<.001f&&Mathf.Abs(AmbientVolume-.61f)<.001f;float before=wind.volume;
+            UpdateAtmosphere(1,.7f,.8f,true);result&=wind.volume<before*.6f;
+            UpdateAtmosphere(1,.7f,.8f);result&=Mathf.Abs(wind.volume-before)<.001f;
+            SetVolumes(s,a);return result;}
+        public void ResetAudio(){speechGain=1;lastSpawn=-10;ambientLevel=heartLevel=0;if(!Ready)return;for(int i=0;i<emitters.Length;i++)emitters[i].Stop();wind.Stop();heartbeat.Stop();}
         // Non-musical sound effects: filtered wind noise and a two-pulse heartbeat.
         static AudioClip AtmosphereClip(bool pulse){
             int n=(int)(SampleRate*(pulse?1f:4f));var samples=new float[n];float low=0;var rng=new System.Random(pulse?602:503);

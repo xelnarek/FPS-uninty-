@@ -39,6 +39,29 @@ namespace EmberArena
         public int WaveNumber=>game.Expedition.Enabled?game.Expedition.Act:game.RunMode==RunOptions.Rush?1+game.Rewards.Bosses:Mathf.Max(1,1+Mathf.FloorToInt(game.GameTime/30));
         public SpawnDirector(GameLoopManager owner){game=owner;Reset();}
         public void Reset(){runSeed=game.Random.Seed^9123;deck=new EncounterDeck(runSeed);elites=new EliteDeck(runSeed^0x454c4954);at=wave=rushDefeated=expeditionAct=0;expeditionNext=0;campaignBossPending=false;rushNext=4;nextReinforcement=0;next=139;nextRelease=0;pendingVeil=tideSeen=tideDue=false;waiting.Clear();oracle.Reset();frameBudget.Reset();pressureTheme=WaveTheme.Hunt;pressureSlot=0;}
+        const float TideDebut=135;
+        // Read the same schedule as Tick. Never draw from either random stream for the HUD.
+        public int BossCountdown(out EnemyKind kind){
+            kind=default;
+            float time=game.GameTime,remaining;
+            if(game.Campaign!=null)return 0;
+            if(game.Expedition.Enabled){
+                var act=game.Expedition;
+                if(act.Phase!=ExpeditionPhase.Hunt||act.KillsLeft!=0)return 0;
+                kind=act.Boss;remaining=act.SecondsLeft;
+            }else if(game.RunMode==RunOptions.Rush){
+                if(rushDefeated!=game.Rewards.Bosses)return 0;
+                remaining=rushNext-time;kind=RunOptions.RushBoss(rushDefeated);
+            }else{
+                remaining=TideDebut-time;kind=EnemyKind.TideLord;
+                for(int i=at;i<Events.Length&&Events[i].Time<=time+5;i++){
+                    var e=Events[i];
+                    if(e.Kind!=EnemyKind.VeilBoss&&e.Kind!=EnemyKind.OracleBoss)continue;
+                    remaining=e.Time-time;kind=e.Kind;break;
+                }
+            }
+            return remaining>0&&remaining<=5&&!game.Pool.ActiveBoss?(int)System.Math.Ceiling(remaining):0;
+        }
         public void Tick(float time)
         {
             if(game.RunMode==RunOptions.Survival&&Application.isMobilePlatform&&!game.SmokeMode&&time>=15)frameBudget.Sample(Time.unscaledDeltaTime,Application.targetFrameRate);
@@ -63,7 +86,7 @@ namespace EmberArena
             }
             if(pendingVeil&&!game.Pool.ActiveBoss){pendingVeil=false;SpawnBoss(EnemyKind.VeilBoss,325);}
             if(oracle.Release(game.Pool.ActiveBoss!=null))SpawnBoss(EnemyKind.OracleBoss,70);
-            if(time>=135&&!tideSeen)tideDue=true;
+            if(time>=TideDebut&&!tideSeen)tideDue=true;
             if(tideDue&&!game.Pool.ActiveBoss){
                 SpawnBoss(EnemyKind.TideLord,175);
                 if(game.Pool.ActiveBoss){tideSeen=true;tideDue=false;}

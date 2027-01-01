@@ -10,6 +10,21 @@ static class CampaignRulesTests
     static CampaignTelemetry Target(CampaignMission m,float seconds,int damage)=>new CampaignTelemetry(seconds,m.Kills,m.Gems,m.Evades,m.Bells,damage);
     public static void Run(){
         checks=0;
+        int count=EmberVoices.ModeClips.Length;
+        Check(count==RunOptions.ModeCount-1&&EmberVoices.ModeLines.Length==count,"four non-cinematic openings");
+        foreach(int mode in new[]{RunOptions.Survival,RunOptions.Rush,RunOptions.Daily,RunOptions.Expedition}){
+            Check(EmberVoices.ShouldIntroduce(mode,count,0,0)&&EmberVoices.ModeLines[mode].Length>20,"subtitled opening "+mode);
+            Check(!EmberVoices.ShouldIntroduce(mode,count,1<<mode,0)&&EmberVoices.ShouldIntroduce(mode,count,1<<mode,1),"first vs always");
+            Check(!EmberVoices.ShouldIntroduce(mode,count,0,2),"manual only");
+        }
+        Check(!EmberVoices.ShouldIntroduce(RunOptions.Campaign,count,0,1)&&!EmberVoices.ShouldIntroduce(-1,count,0,0),"no double intro");
+        for(int i=0;i<CampaignCatalog.ActCount;i++){
+            int index=EmberVoices.BossIndex(CampaignCatalog.At(3*i+2).Boss.Value);
+            Check(index==i&&EmberVoices.BossLines[index].Length>0&&EmberVoices.BossClips[index].Length>0,"boss dialogue "+i);
+            Check(EmberVoices.ActLines[i].Length>0&&EmberVoices.Titles[i].Length>0,"cinematic "+i);
+        }
+        Check(EmberVoices.BossIndex(EnemyKind.Spider)==-1,"no minor taunt");
+        Check(EmberVoices.ShotDuration(9)>9+EmberVoices.LeadIn&&EmberVoices.CaptionDuration(6)>6&&EmberVoices.CaptionDuration(0)>=3,"caption duration");
         Check(CampaignWideRules.Radius==36&&CampaignWideRules.SafeRadius==34.9f,"wide radius and 1.1m margin");
         for(int i=1;i<=CampaignWideRules.FloorRings;i++)
             Check(CampaignWideRules.RingRadius(i)-CampaignWideRules.RingRadius(i-1)==.5f,"half metre floor pitch");

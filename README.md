@@ -1,5 +1,13 @@
 # EMBER ABYSS — FPS arena survival
 
+## Głosy i ostrzeżenia we wszystkich pięciu trybach Unity
+
+- Przetrwanie, Rytuał Strażników, Szept dnia i Pielgrzymka mają krótkie polskie wprowadzenia podczas gry. Kampania ma osobne ujęcia i kwestie na początku trzech aktów. Dziesięć nagrań z AI Voice Generator działa lokalnie, w tym trzy kwestie bossów.
+- W ustawieniach „Dźwięk i intro” opcja „Wprowadzenia” steruje odtwarzaniem przy starcie. „Pierwszy raz” zapamiętuje prolog w profilu urządzenia, a wejścia do aktów i trybów na czas sesji. „Głosy i narracja” pozwala zostawić napisy. Podczas mowy cichną wiatr i puls.
+- W Przetrwaniu i Szepcie dnia odliczanie dotyczy zaplanowanych wejść w 70., 105. i 135. sekundzie, o ile nie trwa już walka z bossem. Rytuał korzysta z czasu do kolejnego strażnika. W Pielgrzymce licznik pojawia się po spełnieniu celu zabójstw, gdy do końca odliczania pozostaje najwyżej pięć sekund. Kampania pokazuje własne warunki misji.
+- Pasek bossa przez moment pokazuje ostatnią utratę PŻ. Redukcja ruchu wyłącza tę animację. Okrąg na ziemi pokazuje punkt docelowy nurkowania ćmy. Unikaj też jej toru lotu.
+- Przycisk „Misje” otwiera siatkę dziewięciu misji. Wybór odblokowanej misji wraca do menu z jej celami. Rozgrywkę uruchamia przycisk startu.
+
 ## Kampania C36 i walka – zmiany do testów w Unity 6000.6.12f1
 
 - Podłoga i collider kończą się na promieniu 36 m. Rozstaw pierścieni wynosi 0,5 m. W kampanii wrogowie korzystają z tarasów, a oznaczenia ochrony, eksplozji, przypływu i toru wrogiego pocisku biegną po powierzchni.
