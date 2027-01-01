@@ -1,0 +1,467 @@
+{
+  "Squid": {
+    "vertices": 711,
+    "triangles": 972,
+    "sha256": "845c43867d2581e238ad4410bc7cc43983351009e08de978b01063b268605bd7",
+    "bounds": [
+      0.5657,
+      0.8829,
+      0.5828
+    ],
+    "anchorSurface": "Squid UEM1",
+    "anchorCount": 9,
+    "correctedRoots": 4,
+    "maximumRootShift": 0.23289,
+    "maximumOutside": 0
+  },
+  "SkullI": {
+    "vertices": 316,
+    "triangles": 432,
+    "sha256": "4c22c1e7d1f98bb519b14cdc6e9a5157ad93e55241ecf24db7bd92b4125823ca",
+    "bounds": [
+      0.326,
+      0.4276,
+      0.3636
+    ],
+    "anchorSurface": "RelicSkull Unity mesh",
+    "anchorCount": 4,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "SkullII": {
+    "vertices": 474,
+    "triangles": 648,
+    "sha256": "cb39b4cb868f038493781d27c2e7e0e19a34d4bfd9a0024c934c71aa68649860",
+    "bounds": [
+      0.4525,
+      0.5533,
+      0.393
+    ],
+    "anchorSurface": "RelicSkull Unity mesh",
+    "anchorCount": 6,
+    "correctedRoots": 2,
+    "maximumRootShift": 0.0413,
+    "maximumOutside": 0
+  },
+  "Centipede": {
+    "vertices": 244,
+    "triangles": 304,
+    "sha256": "a1e21f24576e321ec5a0c3e0c5ce1e8568ff6d20b6a3eae3f47d992c618a707f",
+    "bounds": [
+      0.5041,
+      0.2947,
+      0.3323
+    ],
+    "anchorSurface": "Centipede UEM1",
+    "anchorCount": 4,
+    "correctedRoots": 1,
+    "maximumRootShift": 0.09492,
+    "maximumOutside": 0
+  },
+  "Spider": {
+    "vertices": 474,
+    "triangles": 648,
+    "sha256": "e31856ac4f491b980531a4aefd1096e722c4d5174dea878b2e7195f7948b4eed",
+    "bounds": [
+      0.4725,
+      0.3744,
+      0.7028
+    ],
+    "anchorSurface": "Spider UEM1",
+    "anchorCount": 6,
+    "correctedRoots": 5,
+    "maximumRootShift": 0.12443,
+    "maximumOutside": 0
+  },
+  "SpiderEgg": {
+    "vertices": 711,
+    "triangles": 972,
+    "sha256": "15ca4602b02d76a549d5455855f5d6e092c457c2c5048db091aaa87e4081a998",
+    "bounds": [
+      0.1988,
+      0.3217,
+      0.1956
+    ],
+    "anchorSurface": "runtime scaled sphere",
+    "anchorCount": 9,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "Spiderling": {
+    "vertices": 316,
+    "triangles": 432,
+    "sha256": "da373ad6d1d7d71e00ced20d4a8fe8fbf382c6f2721de3bedc9c098a202e47de",
+    "bounds": [
+      0.4725,
+      0.3744,
+      0.7028
+    ],
+    "anchorSurface": "Spider UEM1",
+    "anchorCount": 4,
+    "correctedRoots": 4,
+    "maximumRootShift": 0.12443,
+    "maximumOutside": 0
+  },
+  "VeilBoss": {
+    "vertices": 1027,
+    "triangles": 1404,
+    "sha256": "4577e6d29be81d621610551104eb148444056e745c6b39631db0f87c543ce7e6",
+    "bounds": [
+      0.8827,
+      1.173,
+      0.8249
+    ],
+    "anchorSurface": "Veil UEM1",
+    "anchorCount": 13,
+    "correctedRoots": 6,
+    "maximumRootShift": 0.13513,
+    "maximumOutside": 0.0014
+  },
+  "OracleBoss": {
+    "vertices": 1027,
+    "triangles": 1404,
+    "sha256": "af2965aa586b67edd7e9eead95cbc72d2b2c5d3d4f987bbac6c2bdef07534f20",
+    "bounds": [
+      0.7018,
+      0.8937,
+      0.8239
+    ],
+    "anchorSurface": "Oracle UEM1",
+    "anchorCount": 13,
+    "correctedRoots": 9,
+    "maximumRootShift": 0.14201,
+    "maximumOutside": 0.00091
+  },
+  "Wraith": {
+    "vertices": 632,
+    "triangles": 864,
+    "sha256": "0f7e5ae01fbaa7d5e8cf60f03c0a18a52f28dacea943f13106587a55b5c028fb",
+    "bounds": [
+      0.4204,
+      0.8335,
+      0.4925
+    ],
+    "anchorSurface": "Squid UEM1",
+    "anchorCount": 8,
+    "correctedRoots": 4,
+    "maximumRootShift": 0.04049,
+    "maximumOutside": 0.00052
+  },
+  "Maw": {
+    "vertices": 474,
+    "triangles": 648,
+    "sha256": "f6b82d29d5db7b8851721efcc997969f918d02a7c5d74b0520528b6129c6a74d",
+    "bounds": [
+      0.5856,
+      0.4744,
+      0.7741
+    ],
+    "anchorSurface": "Maw UEM1",
+    "anchorCount": 6,
+    "correctedRoots": 4,
+    "maximumRootShift": 0.07277,
+    "maximumOutside": 0
+  },
+  "RiftMoth": {
+    "vertices": 474,
+    "triangles": 648,
+    "sha256": "317243a35025140b796d3bba2f1f845645ab0e8f2b6d97ea279341e11e4de8f6",
+    "bounds": [
+      0.3631,
+      0.3826,
+      0.5619
+    ],
+    "anchorSurface": "runtime moth thorax profile",
+    "anchorCount": 6,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "BellPriest": {
+    "vertices": 711,
+    "triangles": 972,
+    "sha256": "4af2de102cb659c16d663844b691b984b5456aba4031dd77fda178423b2eefbd",
+    "bounds": [
+      0.5105,
+      0.8424,
+      0.4746
+    ],
+    "anchorSurface": "BellPriestHigh UEM1",
+    "anchorCount": 9,
+    "correctedRoots": 7,
+    "maximumRootShift": 0.08127,
+    "maximumOutside": 0
+  },
+  "Shatterling": {
+    "vertices": 395,
+    "triangles": 540,
+    "sha256": "ce310682ea507e3bb27cfda28b2ea64b5465e25b97c9c65c57372f2613f3575f",
+    "bounds": [
+      0.3171,
+      0.3426,
+      0.302
+    ],
+    "anchorSurface": "ShatterlingHigh UEM1",
+    "anchorCount": 5,
+    "correctedRoots": 1,
+    "maximumRootShift": 0.03118,
+    "maximumOutside": 0
+  },
+  "AbyssKnight": {
+    "vertices": 474,
+    "triangles": 648,
+    "sha256": "60f4bb89947548b1112f6f585102534e06f228eae0e4090f76e3a533b54a8250",
+    "bounds": [
+      0.6782,
+      0.7751,
+      0.6925
+    ],
+    "anchorSurface": "Knight UEM1",
+    "anchorCount": 6,
+    "correctedRoots": 4,
+    "maximumRootShift": 0.18043,
+    "maximumOutside": 0
+  },
+  "Undertow": {
+    "vertices": 395,
+    "triangles": 540,
+    "sha256": "8f987f45ebf54db4537b3b32ba2213e764e682c88e03855980cda0c3cf511931",
+    "bounds": [
+      0.4785,
+      0.6126,
+      0.6278
+    ],
+    "anchorSurface": "Tide UEM1",
+    "anchorCount": 5,
+    "correctedRoots": 5,
+    "maximumRootShift": 0.21354,
+    "maximumOutside": 0
+  },
+  "TideWarden": {
+    "vertices": 553,
+    "triangles": 756,
+    "sha256": "3f0a0cf56c86fefd7d8b88ad1a3b4968a6a10bb23d47613b852fa2147a9c7403",
+    "bounds": [
+      0.4785,
+      0.6128,
+      0.5728
+    ],
+    "anchorSurface": "Tide UEM1",
+    "anchorCount": 7,
+    "correctedRoots": 7,
+    "maximumRootShift": 0.18472,
+    "maximumOutside": 0
+  },
+  "TideLord": {
+    "vertices": 711,
+    "triangles": 972,
+    "sha256": "470f5254a846d3a5d7e5f1d19c4e77244010eee1df6e0c17b657499e7cca5502",
+    "bounds": [
+      0.4785,
+      0.6126,
+      0.6429
+    ],
+    "anchorSurface": "Tide UEM1",
+    "anchorCount": 9,
+    "correctedRoots": 9,
+    "maximumRootShift": 0.23006,
+    "maximumOutside": 0
+  },
+  "EchoStalker": {
+    "vertices": 316,
+    "triangles": 432,
+    "sha256": "3692adddc3ca4f920ed88207f679f68f88bca9f267f04c548795fd80de779b95",
+    "bounds": [
+      0.425,
+      0.5136,
+      0.313
+    ],
+    "anchorSurface": "authored Cleft carapace ellipsoid",
+    "anchorCount": 4,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "RuinHarbinger": {
+    "vertices": 553,
+    "triangles": 756,
+    "sha256": "544339d8a953c676059c55e3b4d0846d205d7da264e9449ad6c097bc144161c5",
+    "bounds": [
+      0.4897,
+      0.7432,
+      0.353
+    ],
+    "anchorSurface": "Tide UEM1",
+    "anchorCount": 7,
+    "correctedRoots": 7,
+    "maximumRootShift": 0.10734,
+    "maximumOutside": 0
+  },
+  "AbyssStitcher": {
+    "vertices": 632,
+    "triangles": 864,
+    "sha256": "bb99155a2f62b0e70e71176cd1169baff46f24852e253509efd1e5928b00e06c",
+    "bounds": [
+      0.5527,
+      0.7341,
+      0.3922
+    ],
+    "anchorSurface": "StitcherAnatomy UEM1",
+    "anchorCount": 8,
+    "correctedRoots": 6,
+    "maximumRootShift": 0.08973,
+    "maximumOutside": 0
+  },
+  "RiftFission": {
+    "vertices": 553,
+    "triangles": 756,
+    "sha256": "230dafc4a023286ea1dbecefbc12fb2f00f7380605d482e884ea85585c5bc28b",
+    "bounds": [
+      0.6454,
+      0.6032,
+      0.4522
+    ],
+    "anchorSurface": "FissionAnatomy UEM1",
+    "anchorCount": 7,
+    "correctedRoots": 6,
+    "maximumRootShift": 0.09491,
+    "maximumOutside": 0
+  },
+  "BoltSquid": {
+    "vertices": 314,
+    "triangles": 428,
+    "sha256": "50f0251d6a7adc5ea57bd9b232ae9a586f1e22a28c836d7c0ad2eaff2d2320f7",
+    "bounds": [
+      0.1397,
+      0.1307,
+      0.25
+    ],
+    "anchorSurface": null,
+    "anchorCount": 0,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "BoltOracleBoss": {
+    "vertices": 500,
+    "triangles": 668,
+    "sha256": "501b11c464a569ff4adbe1f7d45861abf6914a9cc7992f1690239f7883c9b604",
+    "bounds": [
+      0.1496,
+      0.1397,
+      0.25
+    ],
+    "anchorSurface": null,
+    "anchorCount": 0,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "BoltWraith": {
+    "vertices": 252,
+    "triangles": 348,
+    "sha256": "c72d35a22ecc822610ab74f81eed2e27679cd66aa98149fbe75e57f27558ed5f",
+    "bounds": [
+      0.1404,
+      0.059,
+      0.25
+    ],
+    "anchorSurface": null,
+    "anchorCount": 0,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "BoltTideLord": {
+    "vertices": 438,
+    "triangles": 588,
+    "sha256": "095fc3f0510aba22a902777ffabca0a6e3f3512ee06bd63147ba82da2914b23d",
+    "bounds": [
+      0.1395,
+      0.1336,
+      0.25
+    ],
+    "anchorSurface": null,
+    "anchorCount": 0,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "BoltEchoStalker": {
+    "vertices": 376,
+    "triangles": 508,
+    "sha256": "83fbf40d45d6149c913f8e11f89ece9b3ee7b766f7f924078f38d71d53b5ecbc",
+    "bounds": [
+      0.1404,
+      0.1348,
+      0.25
+    ],
+    "anchorSurface": null,
+    "anchorCount": 0,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "BoltRuinHarbinger": {
+    "vertices": 314,
+    "triangles": 428,
+    "sha256": "7934140ebc0a82d0e1090f2098fbe4e061a9cf2ed6e11c798c3d81d57a18af95",
+    "bounds": [
+      0.1481,
+      0.1366,
+      0.25
+    ],
+    "anchorSurface": null,
+    "anchorCount": 0,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "FragmentBone": {
+    "vertices": 54,
+    "triangles": 66,
+    "sha256": "b84e25290fad9198144b36275f79ffdd518acdd3c3272c9bb2bcd52ed817494d",
+    "bounds": [
+      0.0977,
+      0.1669,
+      0.0575
+    ],
+    "anchorSurface": null,
+    "anchorCount": 0,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "FragmentArmor": {
+    "vertices": 34,
+    "triangles": 36,
+    "sha256": "116ac0f841c72e0fc1e648a0dd36b39638b1f7f050bc821110ffb7eea3e5b176",
+    "bounds": [
+      0.1604,
+      0.172,
+      0.0688
+    ],
+    "anchorSurface": null,
+    "anchorCount": 0,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  },
+  "FragmentIchor": {
+    "vertices": 78,
+    "triangles": 104,
+    "sha256": "2b74dafa0e3b9d260a2cdeef08d075b0929a1d07671c07bb7ca625337d5a3a49",
+    "bounds": [
+      0.102,
+      0.1528,
+      0.0834
+    ],
+    "anchorSurface": null,
+    "anchorCount": 0,
+    "correctedRoots": 0,
+    "maximumRootShift": 0,
+    "maximumOutside": 0
+  }
+}
