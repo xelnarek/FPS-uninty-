@@ -522,6 +522,25 @@ static class RulesTests
         vitality.Tick(1.06f);Check(vitality.TakeHit(100)&&vitality.Hp==0&&!vitality.TakeHit(1),"lethal damage");
         vitality.Heal(100);Check(vitality.Hp==0,"dead player cannot heal");
         vitality.Reset();Check(vitality.Hp==100&&vitality.Grace==0&&vitality.Flash==0,"fresh run full health");
+        foreach(int cap in new[]{100,135,150,180}){
+            vitality.Reset(cap);
+            Check(!vitality.LowHealth&&!vitality.Wounded&&vitality.DangerFraction==0,"full health has no warning");
+            int low=cap*35/100,medium=cap*65/100;
+            vitality.TakeHit(cap-medium-1);
+            Check(!vitality.Wounded,"above 65 percent");
+            vitality.Tick(1.1f);vitality.TakeHit(1);
+            Check(vitality.Wounded&&!vitality.LowHealth,"wounded at 65 percent");
+            vitality.Tick(1.1f);vitality.TakeHit(medium-low-1);
+            Check(!vitality.LowHealth&&vitality.DangerFraction==0,"above low health threshold");
+            vitality.Tick(1.1f);vitality.TakeHit(1);
+            Check(vitality.LowHealth&&vitality.RallyFraction==1,"new wound at low health threshold");
+            vitality.Tick(RunVitality.RallyWindow/2);
+            Check(vitality.RallyFraction==.5f,"half of counterattack time remains");
+            vitality.Heal(1);
+            Check(vitality.RallyFraction==0&&!vitality.LowHealth,"healed wound clears timer and warning");
+            vitality.TakeHit(low+1);
+            Check(vitality.DangerFraction==1&&vitality.RallyFraction==0,"lethal hit leaves no recovery window");
+        }
         var rally=new RunVitality();
         Check(rally.RallyFromHit(999)==0&&rally.RecoverableHp==0,"rally requires a recent wound");
         rally.TakeHit(34);Check(rally.RecoverableHp==20&&rally.RallyRemaining==2.5f&&rally.Hp==66,"rally bounded recent injury, no free heal");

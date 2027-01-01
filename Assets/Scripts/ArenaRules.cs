@@ -1401,6 +1401,11 @@ namespace EmberArena
         public float Flash{get;private set;}
         public int RecoverableHp{get;private set;}
         public float RallyRemaining{get;private set;}
+        public float RallyFraction=>RallyRemaining/RallyWindow;
+        const int LowPercent=35;
+        public bool LowHealth=>Hp*100<=Capacity*LowPercent;
+        public bool Wounded=>Hp*100<=Capacity*65;
+        public float DangerFraction=>Math.Max(0,1f-Hp*100f/(Capacity*LowPercent));
         float rallyCredit,rallyCooldown;
         void ClearRally(){RecoverableHp=0;RallyRemaining=rallyCredit=rallyCooldown=0;}
         public bool TakeHit(int damage){
