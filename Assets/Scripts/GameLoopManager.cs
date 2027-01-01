@@ -611,7 +611,7 @@ namespace EmberArena
                 CollectGem(Player.transform.position);if(Ultimate.Charge!=2){Debug.LogError("EMBER SMOKE FAIL: physical gem charge "+hero);Application.Quit(144);yield break;}
                 if(state==State.PerkChoice)SelectPerk(Relics.OfferedAt(0));
                 for(int i=0;i<17;i++)RegisterKill();
-                if(!Ultimate.Ready||Ultimate.Charge!=100||Diagnostics.FirstReady<0){Debug.LogError("EMBER SMOKE FAIL: ultimate charge "+hero);Application.Quit(145);yield break;}
+                if(!Ultimate.Ready||Ultimate.Charge!=100||Diagnostics.FirstReady<0||Relics.HuntDeaths!=0){Debug.LogError("EMBER SMOKE FAIL: ultimate charge "+hero);Application.Quit(145);yield break;}
                 if(hero==1){Pause();if(TryUltimate()||Ultimate.Charge!=100){Debug.LogError("EMBER SMOKE FAIL: paused ultimate");Application.Quit(146);yield break;}BeginOrRestart();Dash.Begin();}
                 if(hero==3&&Relics.WardReady){Relics.AbsorbContact();Relics.Tick(2f);}
                 if(hero==4)Vitality.TakeHit(40);if(hero==0)for(int j=0;j<4;j++)Sanity.Hit(100);
@@ -1012,7 +1012,7 @@ namespace EmberArena
                 if(!SmokeCampaignKill(target)){Debug.LogError("EMBER SMOKE FAIL: early hunt kill");Application.Quit(239);yield break;}
             }
             TickGameplay(.016f,false,.016f);
-            if(Score.Kills!=6||Playing||!Relics.ChoicePending||Relics.OfferedCount!=3||WaveNumber!=1){Debug.LogError("EMBER SMOKE FAIL: early earned gift");Application.Quit(239);yield break;}
+            if(Score.Kills!=6||Relics.HuntDeaths!=6||Playing||!Relics.ChoicePending||Relics.OfferedCount!=3||WaveNumber!=1){Debug.LogError("EMBER SMOKE FAIL: early earned gift");Application.Quit(239);yield break;}
             yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"162-first-hunt-gift.png"));
             SelectPerk(Relics.OfferedAt(0));
             if(!Playing||Relics.Picks!=1||Relics.WaveOffer(2,PerkRandom,Player.Weapon.Mode,RunHero)){Debug.LogError("EMBER SMOKE FAIL: duplicated wave gift");Application.Quit(239);yield break;}
@@ -1359,7 +1359,7 @@ namespace EmberArena
             if(Campaign==null&&!Expedition.Enabled)ApplyCheckpoint();
             TickLore();
             CheckRedrawGoal();
-            if(RunMode==RunOptions.Survival&&Relics.FirstHuntOffer(WaveNumber,Score.Kills,PerkRandom,Player.Weapon.Mode,RunHero)){OpenPerks();return;}
+            if(RunMode==RunOptions.Survival&&Relics.FirstHuntOffer(WaveNumber,PerkRandom,Player.Weapon.Mode,RunHero)){OpenPerks();return;}
             if(Relics.WaveOffer(WaveNumber,PerkRandom,Player.Weapon.Mode,RunHero)){OpenPerks();return;}
             if(WeaponDrops)WeaponDrops.Tick(dt);
             if(fixedTick)Player.TickFixed(dt,unscaledStep);else Player.Tick(dt);if(!Playing)return;
@@ -1669,8 +1669,9 @@ namespace EmberArena
         void FinishDraft(int heal){state=State.Playing;ObserveProgress();Vitality.Heal(heal);Time.timeScale=1;slowLeft=.24f;Time.timeScale=.26f;
             if(!Player.TouchMode){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}hud.ScreenState("","",false);
         }
-        public void RegisterKill(bool boss=false,EnemyKind? type=null)
+        public void RegisterKill(bool boss=false,EnemyKind? type=null,bool confirmedEnemyDeath=false)
         {
+            if(confirmedEnemyDeath&&Playing&&RunMode==RunOptions.Survival&&WaveNumber==1)Relics.RecordHuntDeath();
             if(Playing&&Rewards.CounterBonus(Dash.PerfectEvades,Dash.Riposte)>0)hud.MarkBonus(4);
             if(Playing){Ultimate.Kill(boss);CombatBell.Kill(boss);Sanity.Kill(boss);if(boss)Prologue.PlayCue(2);}Score.Kill();Rewards.Kill(boss,Score.Combo,type);if(Playing&&Campaign!=null&&Campaign.Phase==CampaignPhase.BossReady&&boss&&type.HasValue&&Campaign.Mission.Boss==type)campaignBoss=type;if(boss&&Expedition.Enabled&&Expedition.Advance(GameTime,Score.Kills,Rewards.Bosses)&&Expedition.Phase==ExpeditionPhase.Portal)Pool.NeutralizeHostileBolts();Vitality.Heal(Relics.ChainHealing(Score.Combo));if(boss)Vitality.Heal(40);int kills=Score.Kills;Vitality.Heal(HeroRules.KillHeal(RunHero));if(HeroRules.RenewDash(RunHero,kills))Dash.Refresh();if(HeroRules.RenewWard(RunHero,kills))Relics.GrantStartWard();if(HeroRules.SoulPulse(RunHero,kills)){Pool.SoulPulse(Player.transform.position);Audio.Play(Sfx.EnemyDeflect,Player.transform.position,.7f,.82f,true);}
             if(Playing&&ArenaEvents.HuntKill(boss)){if(Rules.GrantEventCharges(1)==0)EventGem(Score.Kills);Audio.Play(Sfx.LevelUpChord,Player.transform.position,.4f,1.08f,true);}
