@@ -123,6 +123,21 @@ namespace EmberArena
                 spinners[i]=Pivot(forms[i],"Kinetic spell assembly",Vector3.zero);
             }
             Transform t=forms[0];
+            // New rapid-fire focus: a visible muzzle spine, twin stabilizers and
+            // three energized acceleration collars. Pure presentation geometry.
+            Part(a,t,"Ember repeater forged muzzle",a.ShardSpine,brass,new Vector3(0,.020f,.165f),
+                new Vector3(.22f,.20f,.68f),new Vector3(90,0,0));
+            Part(a,t,"Ember repeater floating core",a.Gem,handMaterial,new Vector3(0,.047f,.165f),
+                new Vector3(.18f,.18f,.34f),new Vector3(90,0,0));
+            for(int ring=0;ring<3;ring++){
+                float z=.015f+ring*.105f;
+                var collar=Part(a,t,"Ember repeater accelerator collar",a.IrisRim,ring==1?brass:handMaterial,
+                    new Vector3(0,.015f,z),new Vector3(.085f,.075f,.085f),new Vector3(90,0,0));
+                collar.localScale*=ring==1?1.18f:.92f;
+            }
+            for(int side=-1;side<=1;side+=2)
+                Part(a,t,"Ember repeater side rail",a.Dagger,a.Metal,new Vector3(side*.072f,.008f,.13f),
+                    new Vector3(.16f,.19f,.58f),new Vector3(90,0,side*7));
             for(int i=0;i<3;i++){
                 float x=(i-1)*.067f;float shift=i==1?.035f:0;
                 talons[i]=Pivot(t,"Retractable ember talon "+i,new Vector3(x,.015f,.075f+shift));

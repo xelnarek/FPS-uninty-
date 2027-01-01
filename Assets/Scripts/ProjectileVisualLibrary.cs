@@ -23,7 +23,8 @@ namespace EmberArena
                 if(h)high[i]=style.Own(h);if(l)mobile[i]=style.Own(l);
                 var color=palette[i];head[i]=style.Surface(color*.62f,color*.72f);
                 head[i].name=names[i]+" • faceted spell";
-                ArenaMaterialPipeline.SetSmoothness(head[i],.32f);
+                if(head[i].HasProperty("_Metallic"))head[i].SetFloat("_Metallic",.24f+i*.035f);
+                ArenaMaterialPipeline.SetSmoothness(head[i],.52f);
             }
             mobileTrail=style.Own(BuildRibbon());
         }

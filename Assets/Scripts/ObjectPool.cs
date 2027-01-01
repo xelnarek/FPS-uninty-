@@ -39,7 +39,7 @@ namespace EmberArena
             Vector3 p=transform.position;
             if(homing&&age>dt){EnemyBase e=game.Pool.NearestEnemy(p);if(e)Direction=Vector3.RotateTowards(Direction,(e.Aim-p).normalized,9*dt,0).normalized;}
             float speed=MobileAssistRules.ProjectileSpeed(shotForm,homing)*WeaponDropRules.ProjectileSpeedMultiplier(dropWeapon);
-            float distance=speed*dt,radius=WeaponDropRules.Valid(dropWeapon)?WeaponDropRules.ProjectileRadius(dropWeapon):orb?.24f:star?.10f:scythe?.145f:lance?.092f:.065f;
+            float distance=speed*dt,radius=WeaponDropRules.Valid(dropWeapon)?WeaponDropRules.ProjectileRadius(dropWeapon):orb?.25f:star?.12f:scythe?.16f:lance?.10f:.075f;
             // A sphere cast alone ignores colliders containing its origin, including
             // an enemy already touching the hand. Sweep from the eye on first tick.
             Vector3 source=p;float extent=distance;
@@ -152,7 +152,7 @@ namespace EmberArena
             transform.position=p+Direction*distance;transform.rotation=Quaternion.LookRotation(Direction);
             if(scythe)mesh.transform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(age*14)*32);else if(star||orb)mesh.transform.localRotation=Quaternion.Euler(age*90,age*180,age*210);
             if(!game.Player.ReduceMotion)tracer.transform.localRotation=Quaternion.Euler(90,0,0)*Quaternion.AngleAxis(age*(lance?890:520),Vector3.up);
-            float length=MobileDisplayRules.StreakLength(age,speed)*(orb?.72f:lance?1.55f:scythe?.56f:1),t=Mathf.Clamp01(age*7),width=Mathf.Lerp(.04f,.12f,t)*(scythe?1.18f:lance?.84f:star?1.10f:orb?.92f:1f);mesh.transform.localScale=formScale*Mathf.Lerp(.5f,1f,t);tracer.transform.localScale=new Vector3(width/.15f,Mathf.Max(.01f,length/.66f),width/.15f);tracer.transform.localPosition=Vector3.back*(length*.5f);
+            float length=MobileDisplayRules.StreakLength(age,speed)*(orb?.80f:lance?1.68f:scythe?.66f:1),t=Mathf.Clamp01(age*7),width=Mathf.Lerp(.05f,.15f,t)*(scythe?1.24f:lance?.90f:star?1.18f:orb?1.04f:1.08f);mesh.transform.localScale=formScale*Mathf.Lerp(.5f,1f,t);tracer.transform.localScale=new Vector3(width/.15f,Mathf.Max(.01f,length/.66f),width/.15f);tracer.transform.localPosition=Vector3.back*(length*.5f);
             if(age>2.8f||transform.position.y<-8||transform.position.sqrMagnitude>95*95)game.Pool.ReturnDagger(this);
         }
     }
