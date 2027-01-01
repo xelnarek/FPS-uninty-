@@ -281,7 +281,7 @@ namespace EmberArena
                     float speed=(fire||homing?175f:92f)*(AssistLevel==1?.5f:AssistLevel==3?1.38f:1f)
                         *Mathf.Clamp01(1-turnRate/38);
                     if(fire||homing){
-                        var lead=target.Travel*MobileAssistRules.LeadTime(dir.magnitude,Weapon.Mode,homing);
+                        var lead=target.Travel*Weapon.AimLeadTime(dir.magnitude,homing);
                         desiredRotation=Quaternion.LookRotation(dir+Vector3.ClampMagnitude(lead,dir.magnitude*.19f));
                     }
                     float error=Quaternion.Angle(View.transform.rotation,desiredRotation);

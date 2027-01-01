@@ -71,8 +71,8 @@ namespace EmberArena
             float t=Math.Min(1,(magnitude-.10f)/.90f);
             return t*(.60f+.40f*t);
         }
-        public static float ProjectileSpeed(FocusMode mode,bool guided)=>guided?32f:
-            mode==FocusMode.Lance?62f:mode==FocusMode.StormOrb?22f:mode==FocusMode.EmberStar?50f:46f;
+        public static float ProjectileSpeed(FocusMode mode,bool guided)=>guided?34f:
+            mode==FocusMode.Lance?68f:mode==FocusMode.StormOrb?24f:mode==FocusMode.EmberStar?54f:mode==FocusMode.Daggers?56f:51f;
         public static float LeadTime(float distance,FocusMode mode,bool guided)=>
             Math.Min(.24f,Math.Max(0,distance-.5f)/ProjectileSpeed(mode,guided));
         public static float Cone(int level,bool locked)=>level==1?(locked?.90f:.95f):
@@ -489,10 +489,10 @@ namespace EmberArena
     // Alternative attacks consume the same charges as guided daggers.
     public static class FocusAlternate
     {
-        public static int Count(FocusMode mode)=>mode==FocusMode.Lance?2:mode==FocusMode.Scythe?5:mode==FocusMode.EmberStar?3:mode==FocusMode.StormOrb?1:0;
-        public static float Cooldown(FocusMode mode)=>mode==FocusMode.Lance?.48f:mode==FocusMode.Scythe?.62f:mode==FocusMode.EmberStar?.42f:mode==FocusMode.StormOrb?.95f:0f;
-        public static float Strength(FocusMode mode)=>mode==FocusMode.Lance?3.2f:mode==FocusMode.Scythe?1.15f:mode==FocusMode.EmberStar?1.25f:mode==FocusMode.StormOrb?4.2f:0f;
-        public static bool Guided(FocusMode mode)=>mode==FocusMode.EmberStar||mode==FocusMode.StormOrb;
+        public static int Count(FocusMode mode)=>mode==FocusMode.Daggers?3:mode==FocusMode.Lance?2:mode==FocusMode.Scythe?5:mode==FocusMode.EmberStar?3:mode==FocusMode.StormOrb?1:0;
+        public static float Cooldown(FocusMode mode)=>mode==FocusMode.Daggers?.72f:mode==FocusMode.Lance?.48f:mode==FocusMode.Scythe?.62f:mode==FocusMode.EmberStar?.42f:mode==FocusMode.StormOrb?.95f:0f;
+        public static float Strength(FocusMode mode)=>mode==FocusMode.Daggers?1.25f:mode==FocusMode.Lance?3.2f:mode==FocusMode.Scythe?1.15f:mode==FocusMode.EmberStar?1.25f:mode==FocusMode.StormOrb?4.2f:0f;
+        public static bool Guided(FocusMode mode)=>mode==FocusMode.Daggers||mode==FocusMode.EmberStar||mode==FocusMode.StormOrb;
         public static string Name(FocusMode mode)=>mode==FocusMode.Lance?"PODWÓJNA LANCA":mode==FocusMode.Scythe?"WACHLARZ SIERPÓW":mode==FocusMode.EmberStar?"TROPIĄCE GWIAZDY":mode==FocusMode.StormOrb?"TROPIĄCA KULA":"NAPROWADZANIE";
     }
     public static class EnemyTacticsRules
