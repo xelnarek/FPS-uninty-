@@ -184,15 +184,19 @@ namespace EmberArena
         public void Anatomy(Vector3 p,Material tint,int family,int index,int count,Vector3 direction,bool reduced){
             debris=true;settled=false;
             transform.SetPositionAndRotation(p,Quaternion.identity);shard.sharedMaterial=tint;
-            shardMesh.sharedMesh=family==2?style.Gem:style.Dagger;
+            shardMesh.sharedMesh=style.Nightmare.Fragment(family);
             shard.transform.localRotation=Quaternion.identity;
-            shard.transform.localScale=family==2?new Vector3(.20f,.30f,.17f):new Vector3(.25f,.31f,.20f);
+            shard.transform.localScale=family==2?new Vector3(.40f,.48f,.36f):new Vector3(.44f,.49f,.36f);
             float a=index*2*Mathf.PI/Mathf.Max(1,count),motion=reduced?.42f:1f;
             Vector3 side=Vector3.Cross(Vector3.up,direction);
             velocity=(direction*(2.5f+.35f*index)+side*Mathf.Cos(a)*2.8f+Vector3.up*(1.9f+Mathf.Sin(a)*1.3f))*motion;
             lifetime=left=.44f+.065f*(index%3);scale=.8f+.12f*(index%3);
             spin=reduced?Vector3.zero:new Vector3(110,-145+index*26,70);
             transform.localScale=Vector3.one*scale;gameObject.SetActive(true);
+        }
+        public void DeathAnatomy(int family){
+            shardMesh.sharedMesh=style.Nightmare.Fragment(family);
+            shard.transform.localScale=family==2?new Vector3(.43f,.52f,.39f):new Vector3(.47f,.54f,.38f);
         }
         public void Spell(Vector3 p,FocusMode form,Material tint,int index,int count){
             Spawn(p,tint);
@@ -247,7 +251,7 @@ namespace EmberArena
     // after the player reacts, and killing the caster during wind-up cancels it.
     sealed class RiftBolt
     {
-        readonly Transform root,core,orbit,guide;
+        readonly Transform root,core,orbit,guide,nucleus;
         readonly MeshFilter coreMesh; readonly Renderer coreInk; readonly LineRenderer tail;
         readonly NightmareArt art;
         readonly LineRenderer[] lanes=new LineRenderer[2];
@@ -267,6 +271,8 @@ namespace EmberArena
             core=a.MeshObject(root,"Gorejący rdzeń",a.Gem,a.ProjectileEmber,Vector3.zero).transform;
             orbit=a.MeshObject(root,"Pulsar",a.Ring,a.ProjectileAmber,Vector3.zero).transform;
             coreMesh=core.GetComponent<MeshFilter>();coreInk=core.GetComponent<Renderer>();
+            nucleus=a.MeshObject(root,"Hostile ember nucleus",a.Gem,a.ProjectileEmber,Vector3.zero).transform;
+            nucleus.localScale=Vector3.one*.68f;
             var trail=new GameObject("Hostile tapered wake");trail.transform.SetParent(root,false);
             tail=trail.AddComponent<LineRenderer>();tail.useWorldSpace=false;tail.positionCount=3;
             tail.SetPosition(0,Vector3.zero);tail.SetPosition(1,Vector3.back*.22f);tail.SetPosition(2,Vector3.back*.72f);
@@ -305,7 +311,7 @@ namespace EmberArena
                 lanes[i].SetPositions(path);
             }
             guide.gameObject.SetActive(true);
-            core.localScale=Vector3.one*.5f;orbit.localScale=Vector3.one*.8f;
+            core.localScale=Vector3.one*.5f;nucleus.localScale=Vector3.one*.46f;orbit.localScale=Vector3.one*.8f;
             game.Audio.Play(Sfx.SpawnBass,start,.68f,1.4f);
         }
         public void Cancel(EnemyBase source){if(caster==source&&Incoming)Hide();}
@@ -337,11 +343,12 @@ namespace EmberArena
             if(age<Windup){
                 float charge=age/Windup;
                 core.localScale=Vector3.one*(.5f+.5f*charge);
+                nucleus.localScale=Vector3.one*(.46f+.22f*charge);
                 orbit.localScale=Vector3.one*(1.12f-.70f*charge);
                 return;
             }
             if(prior<Windup){
-                guide.gameObject.SetActive(false);caster=null;core.localScale=Vector3.one;orbit.localScale=Vector3.one*.42f;
+                guide.gameObject.SetActive(false);caster=null;core.localScale=Vector3.one;nucleus.localScale=Vector3.one*.68f;orbit.localScale=Vector3.one*.42f;
                 game.Audio.Play(Sfx.SprayShot,Position,.65f,.62f);dt=age-Windup;
             }
             tail.enabled=!reduced;
@@ -818,7 +825,7 @@ namespace EmberArena
             for(int i=0;i<count;i++){
                 var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);
                 var material=i%3==0?voidDebris:i%5==0?boneDebris:primary;
-                b.Spawn(p+Vector3.up*.12f,material,true);
+                b.Spawn(p+Vector3.up*.12f,material,true);b.DeathAnatomy(i%5==0?0:family);
                 if(weapon.HasValue&&!game.Player.ReduceMotion)b.Fracture(weapon.Value,i,count,p-game.Player.View.transform.position);
             }
         }

@@ -9,6 +9,7 @@ namespace EmberArena
     {
         readonly Mesh[] bodies=new Mesh[22];
         readonly Mesh[] bolts=new Mesh[6];
+        readonly Mesh[] fragments=new Mesh[3];
         readonly Material[] hostile=new Material[6];
         readonly RetroAssets assets;
         readonly Material detail;
@@ -38,11 +39,20 @@ namespace EmberArena
                 hostile[i]=owner.Surface(colors[i],colors[i]*1.3f);
                 ArenaMaterialPipeline.SetSmoothness(hostile[i],.35f);
             }
+            var fragmentNames=new[]{"FragmentBone","FragmentArmor","FragmentIchor"};
+            for(int i=0;i<fragmentNames.Length;i++){
+                var m=BlenderEnemyArt.LoadResource("NightmareArt/"+fragmentNames[i],2400,Vector3.one*.22f);
+                if(m)fragments[i]=owner.Own(m);
+            }
         }
-        public void Attach(Transform body,EnemyKind kind)
+        public Mesh Fragment(int family)=>fragments[Mathf.Clamp(family,0,2)]?fragments[Mathf.Clamp(family,0,2)]:assets.Dagger;
+        public void Attach(Transform body,EnemyKind kind,Transform animatedShell=null)
         {
             int id=(int)kind;if((uint)id>=bodies.Length||!bodies[id])return;
             var g=assets.MeshObject(body,"Nightmare anatomy / "+kind,bodies[id],detail,Vector3.zero);
+            // Preserve authored Visual-space placement, then follow shell animation
+            // (skull head tilt, swinging bell, squid mantle breathing).
+            if(animatedShell&&animatedShell!=body)g.transform.SetParent(animatedShell,true);
             var r=g.GetComponent<Renderer>();r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=true;
         }
         public bool VerifyBody(EnemyBase enemy){
@@ -63,6 +73,7 @@ namespace EmberArena
                 if(!detail.mainTexture||!detail.GetTexture("_BumpMap")||!detail.GetTexture("_MetallicGlossMap"))return false;
                 foreach(var m in bodies)if(!m||m.vertexCount>2400)return false;
                 foreach(var m in bolts)if(!m||m.vertexCount>2400)return false;
+                foreach(var m in fragments)if(!m||m.vertexCount>2400)return false;
                 return true;
             }
         }
