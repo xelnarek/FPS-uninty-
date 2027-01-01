@@ -160,6 +160,18 @@ namespace EmberArena
             if(kind>=PerkKind.Bloodchain)return Rank(kind)<(kind==PerkKind.Bloodchain?2:1);
             return Rank(kind)<(kind==PerkKind.Ward||kind==PerkKind.Capacitor?1:kind==PerkKind.Quickfire?2:3);
         }
+        // Fast survival onboarding: the first earned gift moves forward from
+        // wave two, never adds a new reward. Other modes keep their old cadence.
+        public int HuntDeaths {get;private set;}
+        public void RecordHuntDeath(){if(HuntDeaths<6)HuntDeaths++;}
+        public bool FirstHuntOffer(int wave,ArenaRandom random,FocusMode form,int hero)
+        {
+            if(wave!=1||HuntDeaths<6||lastWave>=2||Picks!=0||ChoicePending||random==null)return false;
+            Draft(random,form,hero);
+            if(!ChoicePending)return false;
+            lastWave=2;
+            return true;
+        }
         public bool WaveOffer(int wave)=>WaveOffer(wave,null);
         public bool WaveOffer(int wave,ArenaRandom random,FocusMode? form=null,int hero=0)
         {
@@ -248,6 +260,6 @@ namespace EmberArena
             for(int i=0;i<remaining.Length;i++)remaining[i]=Math.Max(0,remaining[i]-dt);
             wardGrace=Math.Max(0,wardGrace-dt);Primed=Math.Max(0,Primed-dt);
         }
-        public void Reset(){modeReward=false;Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);Array.Clear(offered,0,offered.Length);Primed=wardGrace=0;casts=Rerolls=0;lastWave=1;offeredCount=Picks=0;ChoicePending=false;Pact=PactKind.None;}
+        public void Reset(){HuntDeaths=0;modeReward=false;Array.Clear(ranks,0,ranks.Length);Array.Clear(remaining,0,remaining.Length);Array.Clear(offered,0,offered.Length);Primed=wardGrace=0;casts=Rerolls=0;lastWave=1;offeredCount=Picks=0;ChoicePending=false;Pact=PactKind.None;}
     }
 }

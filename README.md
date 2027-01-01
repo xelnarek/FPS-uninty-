@@ -1,5 +1,9 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.62.0 — Pierwszy dar i czytelność łupów (kandydat)
+- W Przetrwaniu sześć rzeczywistych zabójstw przed falą 2 może przyspieszyć pierwszy wybór daru, jeśli wcześniej nie wybrano daru z klejnotów. Nie daje podwójnego daru w fali 2. Pozostałe tryby i kolejne fale bez zmian.
+- Rzadkie bronie mają równomierny wybór pomiędzy dwiema pozostałymi odmianami, a rzeczywisty aktywny cache pokazuje się jako osobny niebieski znak na mapie. Znak znika po odbiorze lub wygaśnięciu.
+
 ## 1.61.0 — Kuźnia nowego arsenału (gałąź testowa)
 
 - Podstawowa forma sztyletów otrzymuje szybszy, ciaśniejszy i mocniejszy ogień: pociski lecą szybciej, mają mniejszy rozrzut, a podstawowy pocisk zadaje o 16% więcej obrażeń. Szybki strumień jest gęstszy, a krótki burst zachowuje mocny odrzut.

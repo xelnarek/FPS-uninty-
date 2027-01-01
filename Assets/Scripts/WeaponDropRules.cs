@@ -22,10 +22,12 @@ namespace EmberArena
         // Avoid two identical drops in a row without making the pool deterministic.
         public static DropWeaponKind Choose(int roll,DropWeaponKind previous)
         {
-            int index=Mod(roll,3);
-            var choice=(DropWeaponKind)(index+1);
-            if(choice==previous)choice=(DropWeaponKind)(((int)choice%3)+1);
-            return choice;
+            if(!Valid(previous))return (DropWeaponKind)(Mod(roll,3)+1);
+            // Exactly two eligible types; skip the preceding type instead of
+            // redirecting its RNG bucket to one disproportionately common choice.
+            int candidate=Mod(roll,2)+1;
+            if(candidate>=(int)previous)candidate++;
+            return (DropWeaponKind)candidate;
         }
 
         public static bool Valid(DropWeaponKind kind)=>
