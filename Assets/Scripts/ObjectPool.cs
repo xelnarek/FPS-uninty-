@@ -7,7 +7,7 @@ namespace EmberArena
     {
         GameLoopManager game;GameObject mesh,tracer;RetroAssets style;Renderer shardRenderer,tracerRenderer;MeshFilter tracerShape;Material expectedHead;Vector3 formScale;public Vector3 Direction {get;private set;}
         public bool VisibleTracer=>tracer&&tracer.activeInHierarchy&&tracer.transform.localScale.y>.06f&&expectedHead&&shardRenderer.sharedMaterial==expectedHead;
-        EnemyBase pierced; FocusMode shotForm;
+        EnemyBase pierced; FocusMode shotForm;DropWeaponKind dropWeapon;
         bool homing,scythe,lance,star,orb,evolved;public bool Spectral{get;set;}MeshFilter shape;float age,damage;public int PoolIndex {get;set;}=-1;
         // Cast buffers are shared by the sequential pool update. A dense swarm
         // retries with a larger buffer since NonAlloc does not sort contacts.
@@ -15,18 +15,18 @@ namespace EmberArena
         static readonly Collider[] overlaps=new Collider[64],denseOverlaps=new Collider[1024];
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {game=owner;style=assets;mesh=assets.MeshObject(transform,"Shard",assets.Dagger,assets.Ember,Vector3.zero);mesh.transform.localRotation=Quaternion.Euler(90,0,0);shape=mesh.GetComponent<MeshFilter>();shardRenderer=mesh.GetComponent<Renderer>();tracer=assets.MeshObject(transform,"Twisted wake",assets.Helix,assets.ProjectileEmber,Vector3.zero);tracer.transform.localRotation=Quaternion.Euler(90,0,0);tracerRenderer=tracer.GetComponent<Renderer>();tracerShape=tracer.GetComponent<MeshFilter>();shardRenderer.shadowCastingMode=tracerRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;gameObject.SetActive(false);}
-        public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers,bool ascended=false)
-        {pierced=null;shotForm=form;evolved=ascended;transform.position=p;Direction=d.normalized;Spectral=false;homing=guided;scythe=form==FocusMode.Scythe;damage=power*game.Score.DamageScale*game.Profile.Power*game.Relics.MagicScale*game.ArenaEvents.MagicScale*(1+ClassMastery.DamageBonus(game.RunHero,form,game.Relics.Rank(ClassMastery.Gift(game.RunHero)))+ClassMastery.PermanentBonus(game.RunHero,form,game.Profile.HeroMasteryRank(game.RunHero)))*(game.Dash.Riposte>0?1.5f:1f);age=0;
-            lance=form==FocusMode.Lance;star=form==FocusMode.EmberStar;orb=form==FocusMode.StormOrb;
+        public void Spawn(Vector3 p,Vector3 d,bool guided,float power,bool light,FocusMode form=FocusMode.Daggers,bool ascended=false,DropWeaponKind variant=DropWeaponKind.None)
+        {pierced=null;shotForm=form;dropWeapon=variant;evolved=ascended;transform.position=p;Direction=d.normalized;Spectral=false;homing=guided;scythe=form==FocusMode.Scythe;damage=power*game.Score.DamageScale*game.Profile.Power*game.Relics.MagicScale*game.ArenaEvents.MagicScale*(1+ClassMastery.DamageBonus(game.RunHero,form,game.Relics.Rank(ClassMastery.Gift(game.RunHero)))+ClassMastery.PermanentBonus(game.RunHero,form,game.Profile.HeroMasteryRank(game.RunHero)))*(game.Dash.Riposte>0?1.5f:1f);age=0;
+            lance=form==FocusMode.Lance;star=form==FocusMode.EmberStar||variant==DropWeaponKind.SoulRipper;orb=form==FocusMode.StormOrb||variant==DropWeaponKind.GravityMaul;
             bool compact=Application.isMobilePlatform||game.Renderer.Quality<2;
-            shape.sharedMesh=style.ProjectileArt.Model(form,compact);
+            shape.sharedMesh=variant==DropWeaponKind.None?style.ProjectileArt.Model(form,compact):WeaponDropArt.ProjectileMesh(style,variant);
             tracerShape.sharedMesh=style.ProjectileArt.Trail(compact);
-            mesh.transform.localRotation=scythe||orb?Quaternion.identity:Quaternion.Euler(90,0,0);
-            expectedHead=style.ProjectileArt.Head(form,compact);
+            mesh.transform.localRotation=variant!=DropWeaponKind.None?Quaternion.identity:scythe||orb?Quaternion.identity:Quaternion.Euler(90,0,0);
+            expectedHead=variant==DropWeaponKind.None?style.ProjectileArt.Head(form,compact):WeaponDropArt.ProjectileMaterial(style,variant);
             shardRenderer.sharedMaterial=expectedHead;
-            formScale=orb?Vector3.one*.72f:star?Vector3.one*.19f:lance?new Vector3(1.52f,3.35f,1.52f):scythe?Vector3.one*1.14f:Vector3.one*1.6f;
-            Material tint=guided||game.Rules.Level==3?style.ProjectileViolet:game.Rules.Level==4?style.ProjectileCyan:game.Rules.Level==2?style.ProjectileAmber:style.ProjectileEmber;
-            if(form==FocusMode.Lance)tint=style.ProjectileCyan;else if(form==FocusMode.Scythe)tint=style.ProjectileGreen;else if(star)tint=style.ProjectileAmber;else if(orb)tint=style.ProjectileViolet;
+            formScale=variant==DropWeaponKind.GravityMaul?Vector3.one*.92f:variant==DropWeaponKind.SoulRipper?Vector3.one*.84f:variant==DropWeaponKind.RiftRepeater?new Vector3(.82f,.82f,1.28f):orb?Vector3.one*.72f:star?Vector3.one*.19f:lance?new Vector3(1.52f,3.35f,1.52f):scythe?Vector3.one*1.14f:Vector3.one*1.72f;
+            Material tint=variant!=DropWeaponKind.None?WeaponDropArt.ProjectileMaterial(style,variant):guided||game.Rules.Level==3?style.ProjectileViolet:game.Rules.Level==4?style.ProjectileCyan:game.Rules.Level==2?style.ProjectileAmber:style.ProjectileEmber;
+            if(variant==DropWeaponKind.None){if(form==FocusMode.Lance)tint=style.ProjectileCyan;else if(form==FocusMode.Scythe)tint=style.ProjectileGreen;else if(star)tint=style.ProjectileAmber;else if(orb)tint=style.ProjectileViolet;}
             if(evolved)formScale*=1.14f;
             if(light)game.Pool.LightShot(this,tint,orb,evolved);
             mesh.transform.localScale=formScale*.5f;tracerRenderer.sharedMaterial=tint;tracer.transform.localScale=new Vector3(.22f,.01f,.22f);tracer.transform.localPosition=Vector3.zero;
@@ -38,8 +38,8 @@ namespace EmberArena
         void Trace(float dt){
             Vector3 p=transform.position;
             if(homing&&age>dt){EnemyBase e=game.Pool.NearestEnemy(p);if(e)Direction=Vector3.RotateTowards(Direction,(e.Aim-p).normalized,9*dt,0).normalized;}
-            float speed=MobileAssistRules.ProjectileSpeed(shotForm,homing);
-            float distance=speed*dt,radius=orb?.24f:star?.10f:scythe?.145f:lance?.092f:.065f;
+            float speed=MobileAssistRules.ProjectileSpeed(shotForm,homing)*WeaponDropRules.ProjectileSpeedMultiplier(dropWeapon);
+            float distance=speed*dt,radius=WeaponDropRules.Valid(dropWeapon)?WeaponDropRules.ProjectileRadius(dropWeapon):orb?.25f:star?.12f:scythe?.16f:lance?.10f:.075f;
             // A sphere cast alone ignores colliders containing its origin, including
             // an enemy already touching the hand. Sweep from the eye on first tick.
             Vector3 source=p;float extent=distance;
@@ -112,7 +112,9 @@ namespace EmberArena
                 if(chosen){
                     int kills=game.Score.Kills;
                     bool through=lance&&pierced==null&&direct.BossTitle==null;
-                    bool landed=direct.WeaponHit(shotForm,damage,chosen,where);
+                    bool landed=direct.WeaponHit(shotForm,damage,chosen,where,dropWeapon);
+                    if(landed&&dropWeapon==DropWeaponKind.SoulRipper&&!Spectral)
+                        game.Pool.ChainImpact(where,direct,damage*.40f,WeaponDropRules.ChainJumps);
                     // Reuse the same projectile. No proc chains, bonus refunds or second blast.
                     if(landed&&!direct.Active&&!Spectral&&pierced==null&&game.Profile.activeCore==2){
                         var next=game.Pool.NearestEnemy(where);
@@ -137,18 +139,20 @@ namespace EmberArena
                     }
                     if(game.Rules.RefundHoming(homing&&!Spectral&&game.Score.Kills>kills,game.Relics.Refunds))
                         game.Audio.Play(Sfx.GemChime,where,.25f,1.4f);
-                }else{game.Pool.FormSparks(where,1,shotForm);if(lance)game.Pool.Impact(where,style.ProjectileCyan,.64f);}
+                }else{game.Pool.FormSparks(where,WeaponDropRules.Valid(dropWeapon)?4:1,shotForm);if(lance)game.Pool.Impact(where,style.ProjectileCyan,.64f);if(WeaponDropRules.Valid(dropWeapon))game.Pool.WeaponImpact(where,shotForm,false,false,dropWeapon);}
                 if(orb){
-                    float blastRadius=EvolutionRules.OrbRadius(evolved);
-                    game.Pool.Impact(where,style.ProjectileViolet,blastRadius);
-                    game.Pool.FormSparks(where,10,shotForm);game.Pool.OrbSplash(where,direct,damage*EvolutionRules.OrbSplash(evolved)*HeroRules.Splash(game.RunHero),blastRadius);
+                    float blastRadius=dropWeapon==DropWeaponKind.GravityMaul?WeaponDropRules.GravityRadius:EvolutionRules.OrbRadius(evolved);
+                    Material blastTint=dropWeapon==DropWeaponKind.GravityMaul?style.WeaponGravityMaterial:style.ProjectileViolet;
+                    game.Pool.Impact(where,blastTint,blastRadius);
+                    game.Pool.FormSparks(where,dropWeapon==DropWeaponKind.GravityMaul?14:10,shotForm);game.Pool.OrbSplash(where,direct,damage*EvolutionRules.OrbSplash(evolved)*HeroRules.Splash(game.RunHero),blastRadius);
+                    if(dropWeapon==DropWeaponKind.GravityMaul)game.Pool.GravityPulse(where,direct,WeaponDropRules.GravityRadius,WeaponDropRules.GravityPull);
                 }
                 game.Pool.ReturnDagger(this);return;
             }
             transform.position=p+Direction*distance;transform.rotation=Quaternion.LookRotation(Direction);
             if(scythe)mesh.transform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(age*14)*32);else if(star||orb)mesh.transform.localRotation=Quaternion.Euler(age*90,age*180,age*210);
             if(!game.Player.ReduceMotion)tracer.transform.localRotation=Quaternion.Euler(90,0,0)*Quaternion.AngleAxis(age*(lance?890:520),Vector3.up);
-            float length=MobileDisplayRules.StreakLength(age,speed)*(orb?.72f:lance?1.55f:scythe?.56f:1),t=Mathf.Clamp01(age*7),width=Mathf.Lerp(.04f,.12f,t)*(scythe?1.18f:lance?.84f:star?1.10f:orb?.92f:1f);mesh.transform.localScale=formScale*Mathf.Lerp(.5f,1f,t);tracer.transform.localScale=new Vector3(width/.15f,Mathf.Max(.01f,length/.66f),width/.15f);tracer.transform.localPosition=Vector3.back*(length*.5f);
+            float length=MobileDisplayRules.StreakLength(age,speed)*(orb?.80f:lance?1.68f:scythe?.66f:1),t=Mathf.Clamp01(age*7),width=Mathf.Lerp(.05f,.15f,t)*(scythe?1.24f:lance?.90f:star?1.18f:orb?1.04f:1.08f);mesh.transform.localScale=formScale*Mathf.Lerp(.5f,1f,t);tracer.transform.localScale=new Vector3(width/.15f,Mathf.Max(.01f,length/.66f),width/.15f);tracer.transform.localPosition=Vector3.back*(length*.5f);
             if(age>2.8f||transform.position.y<-8||transform.position.sqrMagnitude>95*95)game.Pool.ReturnDagger(this);
         }
     }
@@ -505,6 +509,7 @@ namespace EmberArena
         readonly List<GemPickup> gems=new List<GemPickup>(160);
         readonly List<SparkFX> sparks=new List<SparkFX>(192);
         readonly List<EnemyBase> enemies=new List<EnemyBase>(224);
+        readonly EnemyBase[] chainVisited=new EnemyBase[4];
         readonly int[] capacities={8,24,24,6,16,24,24,3,3,8,7,9,7,8,5,4,1,1,4,5,CovenantEnemyRules.StitcherCapacity,CovenantEnemyRules.FissionCapacity}; // fixed per-type prewarm; larger survival hordes are mixed, never allocate new actors during a run
         readonly Light[] flightLights=new Light[ImpactLightRules.MaxFlying];
         readonly DaggerProjectile[] lightOwners=new DaggerProjectile[ImpactLightRules.MaxFlying];
@@ -762,11 +767,11 @@ namespace EmberArena
             game.Audio.Play(Sfx.HomingShot,eye,.38f,1.28f,true);
             return true;
         }
-        public void SpawnDagger(Vector3 p,Vector3 d,bool homing,float power,bool light,FocusMode form=FocusMode.Daggers,bool evolved=false)
+        public void SpawnDagger(Vector3 p,Vector3 d,bool homing,float power,bool light,FocusMode form=FocusMode.Daggers,bool evolved=false,DropWeaponKind variant=DropWeaponKind.None)
         {
             if(freeDaggers.Count==0)return;
             var b=freeDaggers.Pop();b.PoolIndex=daggers.Count;daggers.Add(b);
-            b.Spawn(p,d,homing,power,light,form,evolved);
+            b.Spawn(p,d,homing,power,light,form,evolved,variant);
         }
         public void ReturnDagger(DaggerProjectile b){
             int i=b.PoolIndex;if(i<0)return;
@@ -804,11 +809,43 @@ namespace EmberArena
         }
         Material SpellTint(FocusMode f)=>f==FocusMode.Lance?assets.ProjectileCyan:f==FocusMode.Scythe?assets.ProjectileGreen:
             f==FocusMode.EmberStar?assets.ProjectileAmber:f==FocusMode.StormOrb?assets.ProjectileViolet:assets.ProjectileEmber;
-        public void WeaponImpact(Vector3 p,FocusMode? form,bool weak,bool hit){
-            var tint=weak?assets.ProjectileCyan:SpellTint(form??FocusMode.Daggers);
-            float size=weak?.63f:form==FocusMode.Lance?.57f:form==FocusMode.Scythe?.52f:form==FocusMode.StormOrb?.68f:.35f;
-            Impact(p,tint,size,hit,false,form);
-            FormSparks(p,3,form);
+        public void WeaponImpact(Vector3 p,FocusMode? form,bool weak,bool hit,DropWeaponKind variant=DropWeaponKind.None){
+            if(WeaponDropRules.Valid(variant)){
+                var tint=weak?assets.ProjectileCyan:WeaponDropArt.ProjectileMaterial(assets,variant);
+                Impact(p,tint,weak?.72f:WeaponDropRules.ImpactScale(variant),hit,false,form);
+                FormSparks(p,variant==DropWeaponKind.GravityMaul?7:variant==DropWeaponKind.SoulRipper?5:4,form);
+                return;
+            }
+            var baseTint=weak?assets.ProjectileCyan:SpellTint(form??FocusMode.Daggers);
+            float size=weak?.63f:form==FocusMode.Lance?.57f:form==FocusMode.Scythe?.52f:form==FocusMode.StormOrb?.68f:.48f;
+            Impact(p,baseTint,size,hit,false,form);
+            FormSparks(p,form==FocusMode.StormOrb?6:form==FocusMode.Scythe?5:form==FocusMode.Lance?4:4,form);
+        }
+        public void ChainImpact(Vector3 position,EnemyBase direct,float amount,int jumps){
+            Vector3 origin=position;int count=0;if(direct)chainVisited[count++]=direct;
+            for(int jump=0;jump<Mathf.Clamp(jumps,0,3);jump++){
+                EnemyBase best=null;float bestDistance=WeaponDropRules.ChainRange*WeaponDropRules.ChainRange;
+                for(int i=0;i<enemies.Count;i++){
+                    var candidate=enemies[i];if(!candidate.Armed)continue;
+                    bool seen=false;for(int j=0;j<count;j++)if(chainVisited[j]==candidate){seen=true;break;}if(seen)continue;
+                    float distance=(candidate.Aim-origin).sqrMagnitude;if(distance<bestDistance){bestDistance=distance;best=candidate;}
+                }
+                if(!best)break;
+                if(count<chainVisited.Length)chainVisited[count++]=best;
+                best.WeaponHit(FocusMode.EmberStar,amount*Mathf.Pow(WeaponDropRules.ChainFalloff,jump),null,best.Aim,DropWeaponKind.SoulRipper);
+                var tint=assets.WeaponSoulMaterial;Impact((origin+best.Aim)*.5f,tint,.50f,true,false,FocusMode.EmberStar);
+                FormSparks(best.Aim,3,FocusMode.EmberStar);origin=best.Aim;
+            }
+        }
+        public void GravityPulse(Vector3 position,EnemyBase direct,float radius,float strength){
+            float range=Mathf.Max(.1f,radius),rangeSq=range*range;
+            for(int i=0;i<enemies.Count;i++){
+                var enemy=enemies[i];if(!enemy.Armed||enemy==direct)continue;
+                Vector3 delta=position-enemy.transform.position;delta.y=0;float sq=delta.sqrMagnitude;
+                if(sq<=.01f||sq>rangeSq)continue;
+                float pull=strength*(1-Mathf.Sqrt(sq)/range);
+                enemy.NudgeBody(delta.normalized*pull);
+            }
         }
         public void FormSparks(Vector3 p,int count,FocusMode? form){
             if(!form.HasValue){Sparks(p,count);return;}
