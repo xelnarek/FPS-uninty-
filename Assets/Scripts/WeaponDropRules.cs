@@ -7,17 +7,27 @@ namespace EmberArena
 
     public static class WeaponDropRules
     {
-        public const int MinimumKillCadence=8;
-        public const int CadenceVariance=5;
+        public const int FirstDropKills=24;
+        public const int RepeatDropKills=18;
+        public const int CampaignDropKills=20;
         public const int BossPity=2;
+        public const float RepeatDropSeconds=120f;
         public const float ActiveSeconds=24f;
         public const float PickupSeconds=13f;
         public const float PickupRadius=1.85f;
 
-        static int Mod(int value,int modulus)=>(int)((uint)value%(uint)modulus);
-        public static int Cadence(int roll)=>MinimumKillCadence+Mod(roll,CadenceVariance);
-        public static bool Due(int killsSinceDrop,int cadence,int bossesSinceDrop)
-            =>killsSinceDrop>=Math.Max(MinimumKillCadence,cadence)||bossesSinceDrop>=BossPity;
+        // A first cache is earned through combat. Later caches also need a
+        // real two-minute gap, so boss kills cannot bypass the time gate.
+        public static bool Due(int killsSinceDrop,int bossesSinceDrop,bool hasDropped,
+            float secondsSinceDrop,bool campaign)
+        {
+            if(killsSinceDrop<0||bossesSinceDrop<0)return false;
+            if(campaign)return !hasDropped&&killsSinceDrop>=CampaignDropKills;
+            if(!hasDropped)return killsSinceDrop>=FirstDropKills;
+            if(float.IsNaN(secondsSinceDrop)||float.IsInfinity(secondsSinceDrop)||
+                secondsSinceDrop<RepeatDropSeconds)return false;
+            return killsSinceDrop>=RepeatDropKills||bossesSinceDrop>=BossPity;
+        }
 
         // Avoid two identical drops in a row without making the pool deterministic.
         public static DropWeaponKind Choose(int roll,DropWeaponKind previous)
