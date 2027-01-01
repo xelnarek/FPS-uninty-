@@ -108,7 +108,12 @@ static class RulesTests
         WeatherRulesTests.Run();
         Check(FocusAlternate.Count(FocusMode.Daggers)==3&&FocusAlternate.Count(FocusMode.Lance)==2&&FocusAlternate.Count(FocusMode.Scythe)==5&&FocusAlternate.Count(FocusMode.EmberStar)==3&&FocusAlternate.Count(FocusMode.StormOrb)==1,"all five weapons have distinct PPM attack patterns");
         Check(FocusAlternate.Guided(FocusMode.Daggers)&&!FocusAlternate.Guided(FocusMode.Lance)&&FocusAlternate.Guided(FocusMode.EmberStar)&&FocusAlternate.Guided(FocusMode.StormOrb)&&FocusAlternate.Cooldown(FocusMode.StormOrb)>FocusAlternate.Cooldown(FocusMode.Lance),"alternative attack guidance and cadence");
-        Check(WeaponDropRules.Cadence(0)==8&&WeaponDropRules.Cadence(4)==12&&!WeaponDropRules.Due(7,10,0)&&WeaponDropRules.Due(10,10,0)&&WeaponDropRules.Due(2,10,2),"rare weapon drop cadence and boss pity");
+        Check(WeaponDropRules.FirstDropKills==24&&WeaponDropRules.RepeatDropKills==18&&WeaponDropRules.CampaignDropKills==20&&WeaponDropRules.RepeatDropSeconds==120f&&
+            !WeaponDropRules.Due(23,0,false,0,false)&&WeaponDropRules.Due(24,0,false,0,false)&&
+            !WeaponDropRules.Due(18,0,true,119.9f,false)&&WeaponDropRules.Due(18,0,true,120f,false)&&
+            !WeaponDropRules.Due(0,2,true,119.9f,false)&&WeaponDropRules.Due(0,2,true,120f,false)&&
+            !WeaponDropRules.Due(19,0,false,0,true)&&WeaponDropRules.Due(20,0,false,0,true)&&
+            !WeaponDropRules.Due(30,0,true,240,true),"weapon drops: first 24 kills, 120s repeat gate, boss pity and one campaign drop");
         Check(WeaponDropRules.Choose(0,DropWeaponKind.None)==DropWeaponKind.RiftRepeater&&WeaponDropRules.Choose(0,DropWeaponKind.RiftRepeater)!=DropWeaponKind.RiftRepeater&&WeaponDropRules.Valid(DropWeaponKind.SoulRipper),"three-item weapon pool avoids consecutive duplicate");
         Check(WeaponDropRules.FireInterval(DropWeaponKind.RiftRepeater)<WeaponDropRules.FireInterval(DropWeaponKind.GravityMaul)&&WeaponDropRules.ProjectileSpeedMultiplier(DropWeaponKind.RiftRepeater)>1&&WeaponDropRules.ProjectileSpeedMultiplier(DropWeaponKind.GravityMaul)<1&&WeaponDropRules.ChainJumps==2,"drop weapons have distinct rate, velocity and chain roles");
         Check(EnemyTacticsRules.WraithFeint(.96f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.8f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,19f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,10f,2f,3f)&&!EnemyTacticsRules.WraithFeint(float.NaN,10f,4f,3f),"wraith only changes flank when aimed at within range and cooldown");
