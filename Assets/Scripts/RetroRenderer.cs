@@ -232,7 +232,7 @@ namespace EmberArena
         Mesh veilMesh;
         Material veil;
         Texture2D mist;
-        float illumination,drift;
+        float illumination,drift,hordeMist;
         static readonly int DriftId=Shader.PropertyToID("_Drift"),TideId=Shader.PropertyToID("_Tide"),GroundBankId=Shader.PropertyToID("_GroundBank");
         public float Sight=>IsOpen?Mathf.Sqrt(-Mathf.Log(.15f))/(OpenAtmosphereRules.Density(ActiveDarkness,heat)*(game.Playing&&!IsSunken&&!IsLibrary?game.Weather.FogMultiplier(ActiveDarkness):1)):curtain?AbyssLightRules.FogSight(ActiveDarkness,heat,illumination):30f;
         void BuildCurtain(){
@@ -340,20 +340,26 @@ namespace EmberArena
             if(!show||!game.Player)return;
             if(game.Playing){
                 float dt=ArenaRules.ClampFrame(Time.deltaTime);
-                if(!game.Player.ReduceMotion)drift+=dt;
+                // Thicken the ground bank without changing aim assistance or the visibility test.
+                if(game.Player.ReduceMotion)hordeMist=0;
+                else{
+                    float pressure=Mathf.InverseLerp(4,game.WideCampaignArena?12:24,game.Pool.ActiveEnemies);
+                    hordeMist=Mathf.MoveTowards(hordeMist,pressure,dt*.35f);
+                    drift+=dt*(1+.45f*hordeMist);
+                }
                 illumination=Mathf.MoveTowards(illumination,game.Player.Weapon.Firing?1:0,
                     dt*(game.Player.ReduceMotion?1.5f:game.Player.Weapon.Firing?5:1.75f));
             }
             Vector3 p=world.transform.position;
             curtain.position=new Vector3(p.x,0,p.z);
             float radius=IsOpen?Mathf.Max(13f,Sight*.88f):Sight;
-            curtain.localScale=new Vector3(radius,IsOpen?.19f:1f,radius);
+            curtain.localScale=new Vector3(radius,IsOpen?.19f+.045f*hordeMist:1f,radius);
             veil.SetFloat(GroundBankId,IsOpen?1f:0f);
-            veil.SetFloat(DriftId,drift);veil.SetFloat(TideId,heat);
+            veil.SetFloat(DriftId,drift);veil.SetFloat(TideId,Mathf.Min(1,heat+hordeMist*.35f));
         }
         public void ResetEclipse(){
             shotEnergy=hitEnergy=0;opticDirty=true;
-            illumination=heat=0;moodFog=new Color(.014f,.010f,.025f);
+            illumination=hordeMist=heat=0;moodFog=new Color(.014f,.010f,.025f);
             ApplyAtmosphere();
         }
         public void SetDarkness(int preset){Darkness=AbyssLightRules.Preset(preset);if(!game.SmokeMode){PlayerPrefs.SetInt("emberarena.darkness",Darkness);PlayerPrefs.Save();}ApplyAtmosphere();}

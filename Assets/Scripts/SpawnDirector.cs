@@ -106,7 +106,7 @@ namespace EmberArena
             if(boss&&!game.Pool.ActiveBoss&&run.Mission.Boss.HasValue)SpawnBoss(run.Mission.Boss.Value,70+run.Mission.Index*137.5f);
             int cap=boss?4:Mathf.Min(6+run.Mission.Act*2,WaveBudget.Cap(time));
             if(time>=expeditionNext&&waiting.Count==0&&game.Pool.ActiveEnemies<cap){
-                expeditionNext=time+(boss?6:3.1f);
+                expeditionNext=time+CampaignWideRules.WaveDelay(run.Mission.Act,time,game.Pool.ActiveEnemies,boss);
                 var theme=run.Mission.Act==1?WaveTheme.Ritual:run.Mission.Act==2?WaveTheme.Siege:WaveTheme.Hunt;
                 int count=Mathf.Min(cap-game.Pool.ActiveEnemies,boss?1:2+run.Mission.Act);
                 for(int i=0;i<count;i++)Enqueue(deck.PickForWave(15+run.Mission.Act*32+time,theme,i),time*83+i*137.5f,1,time);

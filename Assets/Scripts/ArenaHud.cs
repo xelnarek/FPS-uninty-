@@ -1282,7 +1282,7 @@ namespace EmberArena
                 modeSelect.transform.parent.GetComponent<Button>().interactable=game.AtRest;
                 difficultySelect.transform.parent.GetComponent<Button>().interactable=game.AtRest&&p.Completed>0;
                 recordLabel.text="GWIAZDKI "+p.TotalStars+"/27 / UKOŃCZONE "+p.Completed+"/9";
-                if(explain&&game.AtRest)reason.text="AKT "+m.Act+"/3 • "+m.Name+"\n"+CampaignGoal(m)+"\nGWIAZDKI "+p.StarsAt(m.Index)+"/3 • CEL CZASU "+m.ParSeconds+" s";
+                if(explain&&game.AtRest)reason.text="AKT "+m.Act+"/3 • "+m.Name+"\n"+CampaignGoal(m)+"\nGWIAZDKI "+p.StarsAt(m.Index)+"/3 • "+m.ParSeconds+" s • STRATY DO "+m.DamageLimit+" PŻ";
                 return;
             }
             difficultySelect.text=RunOptions.DifficultyName(game.SelectedDifficulty).ToUpperInvariant();
@@ -2052,6 +2052,8 @@ namespace EmberArena
             if(campaign!=null){
                 int campaignKey=170000000+campaign.Mission.Index*100000+(int)campaign.Phase*10000+campaign.SecondsLeft*100+campaign.KillsLeft;
                 campaignKey=unchecked(campaignKey*31+campaign.GemsLeft*64+campaign.EvadesLeft*8+campaign.BellsLeft);
+                campaignKey=unchecked(campaignKey*131+(campaign.OnTime?campaign.ParTimeLeft:-1));
+                campaignKey=unchecked(campaignKey*131+Mathf.Min(campaign.DamageTaken,campaign.Mission.DamageLimit+1));
                 if(lastStageKey==campaignKey)return;lastStageKey=campaignKey;
                 string goals=campaign.Phase==CampaignPhase.BossReady?"POKONAJ "+ArenaCodex.Name(campaign.Mission.Boss.Value).ToUpperInvariant():
                     campaign.Phase==CampaignPhase.Complete?"MISJA UKOŃCZONA":campaign.Phase==CampaignPhase.Failed?"MISJA NIEUKOŃCZONA":
@@ -2059,7 +2061,9 @@ namespace EmberArena
                     (campaign.GemsLeft>0?" / "+PolishCountRules.Format(campaign.GemsLeft,"klejnot","klejnoty","klejnotów"):"")+
                     (campaign.EvadesLeft>0?" / "+PolishCountRules.Format(campaign.EvadesLeft,"unik","uniki","uników"):"")+
                     (campaign.BellsLeft>0?" / "+PolishCountRules.Format(campaign.BellsLeft,"dzwon","dzwony","dzwonów"):"");
-                stageText.text="AKT "+campaign.Mission.Act+"/3 • MISJA "+(campaign.Mission.Index+1)+"/9\n"+goals;
+                string par=campaign.OnTime?campaign.ParTimeLeft+" s":"—";
+                string loss=campaign.WithinDamageLimit?campaign.DamageTaken+"/"+campaign.Mission.DamageLimit:"—";
+                stageText.text="M"+(campaign.Mission.Index+1)+"/9 • czas "+par+" • straty "+loss+"\n"+goals;
                 stageText.color=campaign.Phase==CampaignPhase.Complete?Gold:campaign.Phase==CampaignPhase.BossReady?Ice:ivory;return;
             }
             var expedition=game.Expedition;

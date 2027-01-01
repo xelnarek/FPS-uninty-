@@ -31,13 +31,14 @@ namespace EmberArena
             for(int j=0;j<8;j++){float a=j*Mathf.PI*.25f;var vein=Assets.MeshObject(Visual,"Twisted carapace crest",Assets.Tendril,Assets.Verdigris,new Vector3(Mathf.Cos(a)*.56f,Mathf.Sin(a)*.68f,.42f));vein.transform.localRotation=Quaternion.Euler(25,0,a*Mathf.Rad2Deg-90);vein.transform.localScale=new Vector3(.77f,.64f,.77f);veins[j]=vein.transform;}
             eyeGlow=RetroAssets.Glow(gem.transform,new Color(.15f,.85f,.55f),7,1.8f);
         }
-        protected override void OnSpawn(){angle=Mathf.Atan2(transform.position.z,transform.position.x);nextBrood=6;wake=0;cycleRage=false;}
+        protected override void OnSpawn(){orbitRadius=new Vector2(transform.position.x,transform.position.z).magnitude;angle=Mathf.Atan2(transform.position.z,transform.position.x);nextBrood=6;wake=0;cycleRage=false;}
         public override void Hit(float amount,EnemyHitbox box,Vector3 where)
         {
             if(!Active)return;
             if(box==null||!box.isWeakPoint||Shielded){Deflect(where);return;}
             base.Hit(amount,box,where);
         }
+        float orbitRadius;
         protected override void Step(float dt)
         {
             float prior=wake;wake=(wake+dt)%BossEncounterRules.OracleCycle;
@@ -46,7 +47,9 @@ namespace EmberArena
             if(WindingUp&&!BossEncounterRules.OracleWarning(prior,cycleRage))Game.Audio.Play(Sfx.BossCue,transform.position,.58f,1.32f);
             eye.localScale=Vector3.one*(Shielded?.55f:WindingUp?2.7f+.27f*Mathf.Sin(Age*18):2.7f);
             angle+=.22f*dt*(Enraged?1.18f:1f);float radius=13+Mathf.Sin(Age*.7f)*3.2f;
-            transform.position=new Vector3(Mathf.Cos(angle)*radius,2.0f+Mathf.Sin(Age*2)*.6f,Mathf.Sin(angle)*radius);
+            orbitRadius=Game.WideCampaignArena?Mathf.MoveTowards(orbitRadius,radius+4f,4f*dt):radius;
+            float x=Mathf.Cos(angle)*orbitRadius,z=Mathf.Sin(angle)*orbitRadius;
+            transform.position=new Vector3(x,Game.ArenaGround(x,z)+2.0f+Mathf.Sin(Age*2)*.6f,z);
             Face(Game.Player.transform.position+Vector3.up*1.35f,dt,4);
             orbit.Rotate(0,0,(Enraged?76:45)*dt);
             float pulse=Mathf.Sin(Age*(Enraged?6.2f:3.1f));
@@ -60,7 +63,8 @@ namespace EmberArena
                 for(int i=0;i<3;i++){
                     float a=angle+i*2.094f+Game.Random.Range(-.18f,.18f);
                     float broodRadius=Game.Random.Range(1.45f,2.15f);
-                    Game.Pool.TrySummon(EnemyKind.Spiderling,new Vector3(transform.position.x+Mathf.Cos(a)*broodRadius,.3f,transform.position.z+Mathf.Sin(a)*broodRadius));
+                    float sx=x+Mathf.Cos(a)*broodRadius,sz=z+Mathf.Sin(a)*broodRadius;
+                    Game.Pool.TrySummon(EnemyKind.Spiderling,new Vector3(sx,Game.ArenaGround(sx,sz)+.3f,sz));
                 }
             }
         }

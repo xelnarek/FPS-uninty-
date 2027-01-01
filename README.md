@@ -1,5 +1,15 @@
 # EMBER ABYSS — FPS arena survival
 
+## Kampania C36 i walka – zmiany do testów w Unity 6000.6.12f1
+
+- Podłoga i collider kończą się na promieniu 36 m. Rozstaw pierścieni wynosi 0,5 m. W kampanii wrogowie korzystają z tarasów, a oznaczenia ochrony, eksplozji, przypływu i toru wrogiego pocisku biegną po powierzchni.
+- Kolejne grupy w kampanii nadchodzą częściej w późniejszych aktach i po szybkim oczyszczeniu areny. Odstęp dla posiłków bossa pozostaje równy 6 s.
+- Górny wiersz celu pokazuje czas do utraty gwiazdki i stracone PŻ względem limitu. Kreska oznacza utraconą premię. Niżej pozostają warunki ukończenia misji.
+- Lanca, kosa, gwiazda i kula mają osobne efekty dźwiękowe oraz odrzut. Na PC limit świateł lecących pocisków wynosi 0, 1, 2 i 3 na kolejnych ustawieniach jakości. Na wysokich ustawieniach jeden punkt świetlny podąża za najbliższym klejnotem w promieniu 12 m. Na urządzeniach mobilnych i przy redukcji ruchu te światła są wyłączone.
+- Wraz z napływem wrogów przyspiesza dryf mgły. W otwartej arenie unosi się warstwa mgły przy ziemi. Zatopione miasto ma mocniejszy połysk kamienia na wysokich ustawieniach.
+
+Weryfikacja obejmuje projekty w katalogu `Tests` oraz istniejące testy w grze `VerifyWideMapSmoke` i `VerifySmokeImpactLight`. W Unity sprawdź też widoczność kręgów na zboczach, cel misji na wąskim ekranie, zmianę jakości podczas salwy oraz czas klatki z dużą liczbą klejnotów.
+
 ## 1.53.0 – Sterowanie i punkty za styl
 
 AUTO włącza podstawowy ogień na dotyku po nakierowaniu celownika na aktywnego przeciwnika w zasięgu wzroku. Domyślnie wyłączone. Gra pamięta wybór lokalnie. Celowanie pozostaje niezależne, ręczny atak i ALT mają pierwszeństwo. Pierścienie wskazują stan odnowienia i naładowania. Pierwszy frag podczas kontry po idealnym uniku to +4 PD, każda nowa synergia +6 PD, każda ewolucja +10 PD raz na próbę. Premie trafiają do doświadczenia i salda przy rozliczeniu próby.

@@ -50,8 +50,8 @@ namespace EmberArena
                 float approach=Mathf.Clamp((distance-9f)*.7f,-1.3f,3.8f);
                 p+=(dir*approach+tangent*1.6f)*dt;
             }
-            var flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),21.6f);
-            p.x=flat.x;p.z=flat.y;p.y=1.5f+(Game.Player.ReduceMotion?0:Mathf.Sin(Age*2.7f)*.12f);
+            var flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),Game.MovementLimit(21.6f));
+            p.x=flat.x;p.z=flat.y;p.y=Game.ArenaGround(flat.x,flat.y)+1.5f+(Game.Player.ReduceMotion?0:Mathf.Sin(Age*2.7f)*.12f);
             transform.position=p;Face(target+Vector3.up*1.2f,dt,7f);
             if(phase>=4.2f&&!fired){fired=true;Game.Pool.CastBolt(this);}
             if(shell&&!Game.Player.ReduceMotion)shell.localRotation=Quaternion.Euler(0,0,tell?0:Mathf.Sin(Age*2)*4*side);
@@ -95,8 +95,8 @@ namespace EmberArena
             if(previous<3.6f&&phase>=3.6f&&!fired){fired=true;Game.Pool.CastBolt(this);}
             if(Charging)p+=charge*(10.5f*dt);
             else if(!WindingUp&&phase<2.4f)p+=(direction*Mathf.Clamp((gap.magnitude-8f)*.4f,-1f,2.4f)+Vector3.Cross(Vector3.up,direction)*side*1.1f)*dt;
-            Vector2 flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),21.3f);
-            transform.position=new Vector3(flat.x,1.20f+(Game.Player.ReduceMotion?0:Mathf.Sin(Age*2.5f)*.08f),flat.y);
+            Vector2 flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),Game.MovementLimit(21.3f));
+            transform.position=new Vector3(flat.x,Game.ArenaGround(flat.x,flat.y)+1.20f+(Game.Player.ReduceMotion?0:Mathf.Sin(Age*2.5f)*.08f),flat.y);
             Face(target+Vector3.up*.9f,dt,5f);
             eye.localScale=Vector3.one*(WindingUp?.70f:.46f);
             if(!Game.Player.ReduceMotion)crown.Rotate(0,40*side*dt,0,Space.Self);

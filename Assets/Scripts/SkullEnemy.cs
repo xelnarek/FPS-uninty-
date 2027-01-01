@@ -82,7 +82,7 @@ namespace EmberArena
                     // Commit to one direction, then expose the flank to a counter.
                     float speed=strike>.68f?-1.35f:strike>.27f?17.8f:1.75f;
                     velocity=lunge*speed;
-                    var pos=transform.position+velocity*dt;pos.y=Mathf.Clamp(pos.y,.65f,5.4f);
+                    var pos=transform.position+velocity*dt;pos.y=Mathf.Clamp(pos.y,Game.ArenaGround(pos.x,pos.z)+.65f,5.4f);
                     transform.position=pos;Face(pos+lunge,dt,16f);
                     skullVisual.localRotation=Quaternion.Euler(strike>.68f?-18:10,0,Mathf.Sin(strike*6)*12);
                     if(strike<=0)ReleaseAttackToken();

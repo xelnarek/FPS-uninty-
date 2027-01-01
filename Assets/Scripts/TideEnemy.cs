@@ -6,7 +6,9 @@ namespace EmberArena
     public sealed class TideEnemy : EnemyBase
     {
         Transform eye, halo;
-        Transform[] arms, marks, clocks;
+        Transform[] arms;
+        Vector3[] marks;
+        GroundCircle[] edges,clocks;
         float cooldown, remaining, warningDuration, side;
         int rank;
         float Radius=>BossEncounterRules.SealRadius(rank);
@@ -41,17 +43,16 @@ namespace EmberArena
                 arms[i]=arm;
                 if(rank>1){var fang=Assets.MeshObject(halo,"Tide fang",Assets.Dagger,Assets.Bone,turn*Vector3.up).transform;fang.localRotation=turn;fang.localScale=Vector3.one*(rank==3?1.35f:1.10f);}
             }
-            marks=new Transform[rank];clocks=new Transform[rank];
+            marks=new Vector3[rank];edges=new GroundCircle[rank];clocks=new GroundCircle[rank];
             for(int i=0;i<rank;i++){
-                marks[i]=Assets.MeshObject(transform,"Undertow limit",Assets.Ring,Assets.ProjectileCyan,Vector3.zero).transform;
-                clocks[i]=Assets.MeshObject(marks[i],"Closing tide",Assets.Ring,Assets.ProjectileAmber,Vector3.up*.015f).transform;
-                marks[i].localScale=Vector3.one*Radius;
+                edges[i]=new GroundCircle(transform,"Undertow limit",Assets.ProjectileCyan,.064f);
+                clocks[i]=new GroundCircle(transform,"Closing tide",Assets.ProjectileAmber,.048f);
             }
         }
 
         void ClearMarks(){
             remaining=0;
-            foreach(var ring in marks)ring.gameObject.SetActive(false);
+            for(int i=0;i<rank;i++){edges[i].Hide();clocks[i].Hide();}
         }
         protected override void OnSpawn(){
             ClearMarks();side=Game.Random.Sign();cooldown=1.65f;
@@ -68,10 +69,10 @@ namespace EmberArena
             remaining=warningDuration=TideRules.Warning(rank,Enraged);
             for(int i=0;i<rank;i++){
                 var p=player+(i==0?0:i==1?1:-1)*BossEncounterRules.SealSpacing(rank)*lateral;
-                p.y=.055f;
-                marks[i].SetPositionAndRotation(p,Quaternion.identity);
-                clocks[i].localScale=Vector3.one;
-                marks[i].gameObject.SetActive(true);
+                p.y=Game.ArenaGround(p.x,p.z)+.055f;
+                marks[i]=p;
+                edges[i].Draw(Game,p,Radius);
+                clocks[i].Draw(Game,p,Radius);
             }
             Game.Audio.Play(Sfx.SpawnBass,player,.58f,1.34f,true);
         }
@@ -84,9 +85,9 @@ namespace EmberArena
                 remaining-=dt;
                 bool caught=false;
                 for(int i=0;i<rank;i++){
-                    clocks[i].localScale=Vector3.one*Mathf.Max(.035f,remaining/warningDuration);
+                    clocks[i].Draw(Game,marks[i],Radius*Mathf.Max(.035f,remaining/warningDuration));
                     if(remaining>0)continue;
-                    var p=marks[i].position;
+                    var p=marks[i];
                     Game.Pool.Impact(p+Vector3.up*.32f,Assets.ProjectileViolet,Radius);
                     Game.Pool.Sparks(p,8);
                     caught|=TideRules.InSeal(target.x-p.x,target.z-p.z,Radius);
@@ -94,7 +95,7 @@ namespace EmberArena
                 if(remaining<=0){
                     ClearMarks();cooldown=Enraged?1.95f:5.6f-rank*.72f;
                     side=-side;
-                    if(caught&&target.y<1.1f)Game.EnemyContact(target,BossEncounterRules.SealDamage(rank));
+                    if(caught&&target.y<Game.ArenaGround(target.x,target.z)+1.1f)Game.EnemyContact(target,BossEncounterRules.SealDamage(rank));
                     if(rank==3&&Game.Playing)Game.Pool.CastBolt(this);
                 }
                 return;
@@ -104,8 +105,8 @@ namespace EmberArena
             var dir=gap.sqrMagnitude<.01f?Vector3.forward:gap.normalized;
             var lateral=Vector3.Cross(Vector3.up,dir)*side;
             p0+=(dir*Mathf.Clamp(gap.magnitude-8,-2,4)+lateral*2.7f)*dt;
-            p0.y=0;p0=Vector3.ClampMagnitude(p0,21);
-            p0.y=1.3f+rank*.33f+.19f*Mathf.Sin(Age*2.7f);
+            p0.y=0;p0=Vector3.ClampMagnitude(p0,Game.MovementLimit(21));
+            p0.y=Game.ArenaGround(p0.x,p0.z)+1.3f+rank*.33f+.19f*Mathf.Sin(Age*2.7f);
             transform.position=p0;
             Face(target+Vector3.up*1.35f,dt);
             cooldown-=dt;

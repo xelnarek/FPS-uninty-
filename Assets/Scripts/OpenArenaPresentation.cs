@@ -177,7 +177,7 @@ namespace EmberArena
         public void UpdateLibraryRune(LibraryClock clock){
             if(!libraryRune)return;bool shown=LibraryActive&&clock.Phase!=ArenaEventPhase.Idle;
             if(libraryRune.activeSelf!=shown)libraryRune.SetActive(shown);if(!shown)return;
-            libraryRune.transform.position=new Vector3(clock.X,.15f,clock.Z);libraryRuneRenderer.sharedMaterial=clock.Phase==ArenaEventPhase.Warning?runeWarning:runeActive;
+            libraryRune.transform.position=new Vector3(clock.X,game.ArenaGround(clock.X,clock.Z)+.15f,clock.Z);libraryRuneRenderer.sharedMaterial=clock.Phase==ArenaEventPhase.Warning?runeWarning:runeActive;
         }
         public void HideLibraryRune(){if(libraryRune)libraryRune.SetActive(false);}
         public bool VerifySmokeLibrary(){
@@ -204,7 +204,7 @@ namespace EmberArena
             ArenaMaterialPipeline.SetSmoothness(openStone,OpenAtmosphereRules.BasaltSmoothness(quality,mobile));
             if(openStone.HasProperty("_SpecularHighlights"))openStone.SetFloat("_SpecularHighlights",specular?1f:0f);
             if(specular)openStone.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");else openStone.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
-            if(sunkenStone){ArenaMaterialPipeline.SetSmoothness(sunkenStone,specular?.32f:.12f);if(sunkenStone.HasProperty("_SpecularHighlights"))sunkenStone.SetFloat("_SpecularHighlights",specular?1:0);}
+            if(sunkenStone){ArenaMaterialPipeline.SetSmoothness(sunkenStone,specular?(game.Renderer.DesktopUltra?.46f:.35f):.12f);if(sunkenStone.HasProperty("_SpecularHighlights"))sunkenStone.SetFloat("_SpecularHighlights",specular?1:0);}
             bool relief=DesktopRenderRules.RichSurface(game.Renderer.DesktopUltra,mobile,HasBasaltPbr&&openStone.GetTexture("_ParallaxMap"));
             SetRelief(openStone,relief);SetRelief(sunkenStone,relief);SetRelief(libraryStone,relief);SetRelief(cathedralPbr,relief);
             if(libraryStone)ArenaMaterialPipeline.SetSmoothness(libraryStone,specular?.32f:.12f);
