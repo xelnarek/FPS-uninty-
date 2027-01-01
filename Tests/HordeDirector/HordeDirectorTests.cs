@@ -79,6 +79,7 @@ namespace EmberArena
         public int RunMode,RunDifficulty;public float GameTime;
         public bool SmokeMode=true;
         public bool WideCampaignArena=>RunMode==RunOptions.Campaign;
+        public float ArenaGround(float x,float z)=>WideCampaignArena?CampaignWideRules.Height(x,z,Campaign.Mission.Scene):0;
         public GameLoopManager(int seed,int mode,int difficulty){Random=new ArenaRandom(seed);RunMode=mode;RunDifficulty=difficulty;Pool=new ObjectPool(this);}
     }
 }
@@ -144,7 +145,34 @@ static class HordeDirectorTests
         Check(dayDirector.Cap(daily.GameTime)==22,"live daily cannot be altered by frame-time adaptation");
         UnityEngine.Time.unscaledDeltaTime=1f/60;
     }
+    static void CampaignWaves(){
+        Check(CampaignWideRules.WaveDelay(1,0,3,false)>CampaignWideRules.WaveDelay(1,45,3,false),"waves build gradually");
+        Check(CampaignWideRules.WaveDelay(3,60,1,false)<CampaignWideRules.WaveDelay(3,60,4,false),"faster recovery for quick clears");
+        Check(CampaignWideRules.WaveDelay(3,60,0,true)==6,"boss pacing preserved");
+        foreach(int px in new[]{0,28}){
+            var game=new GameLoopManager(990,RunOptions.Campaign,0);
+            Check(CampaignSession.TryStart(new CampaignProgress(),0,out game.Campaign),"start campaign");
+            game.Player.transform.position=new UnityEngine.Vector3(px,0,0);
+            var director=new SpawnDirector(game);
+            for(int i=0;i<120;i++){
+                game.GameTime=i*.25f;
+                int before=game.Pool.ActiveEnemies;
+                director.Tick(game.GameTime);
+                Check(game.Pool.ActiveEnemies<=before+1&&game.Pool.ActiveEnemies<=Math.Min(8,director.Cap(game.GameTime)),"campaign pacing");
+                if(game.Pool.ActiveEnemies==before)continue;
+                var e=game.Pool.Live[before];var p=e.Position;
+                float r=px==0?24:31;
+                Check(Math.Abs(p.x*p.x+p.z*p.z-r*r)<.01f&&game.ArenaGround(p.x,p.z)>.3f,"raised spawn band");
+                var gap=p-game.Player.transform.position;gap.y=0;
+                Check(gap.sqrMagnitude>=143.9f,"safe terrace spawn");
+                float height=p.y-game.ArenaGround(p.x,p.z);
+                Check(e.Kind==EnemyKind.Centipede?Math.Abs(height+.4f)<.001f:height>=.54f&&height<=2.91f,"spawn offset respects terrain");
+            }
+            Check(game.Pool.ActiveEnemies>=6,"campaign group arrives");
+        }
+    }
     public static void Main(){
+        CampaignWaves();
         AdaptiveRuntime();
         int pcLateMin=48,pcAbyssMin=48,mobileLateMin=32,mobileAbyssMin=32;
         for(int i=0;i<16;i++){

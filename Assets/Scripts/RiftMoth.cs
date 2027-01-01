@@ -45,26 +45,26 @@ namespace EmberArena
             Vector3 toward=target-p;toward.y=0;float gap=toward.magnitude;
             Vector3 dir=gap>.01f?toward/gap:Vector3.forward,orbit=Vector3.Cross(Vector3.up,dir)*side;
             if(old<2.6f&&cycle>=2.6f){
-                diveFrom=p;
+                diveFrom=p;diveFrom.y-=Game.ArenaGround(p.x,p.z);
                 // The tell locks a landing point; a lateral move always evades it.
                 var offset=Vector2.ClampMagnitude(new Vector2(target.x-p.x,target.z-p.z),8.6f);
-                var xy=Vector2.ClampMagnitude(new Vector2(p.x+offset.x,p.z+offset.y),21.6f);
+                var xy=Vector2.ClampMagnitude(new Vector2(p.x+offset.x,p.z+offset.y),Game.MovementLimit(21.6f));
                 divePoint=new Vector3(xy.x,.84f,xy.y);
                 Game.Audio.Play(Sfx.SpiderHop,p,.62f,1.24f);
             }
             bool tell=WindingUp,dive=cycle>=3.45f&&cycle<4.2f;
-            if(tell){p=diveFrom; p.y+=Mathf.Sin((cycle-2.6f)*Mathf.PI/.85f)*.16f;Face(divePoint,dt,8);}
+            if(tell){p=diveFrom; p.y+=Mathf.Sin((cycle-2.6f)*Mathf.PI/.85f)*.16f;Face(divePoint+Vector3.up*Game.ArenaGround(divePoint.x,divePoint.z),dt,8);}
             else if(dive){
                 float t=Mathf.Clamp01((cycle-3.45f)/.75f);
-                p=Vector3.Lerp(diveFrom,divePoint,t*t*(3-2*t));Face(divePoint+dir*.2f,dt,10);
+                p=Vector3.Lerp(diveFrom,divePoint,t*t*(3-2*t));Face(divePoint+Vector3.up*Game.ArenaGround(divePoint.x,divePoint.z)+dir*.2f,dt,10);
             }else if(cycle>=4.2f){
                 float t=Mathf.Clamp01((cycle-4.2f)/1.4f);p=divePoint+orbit*t*1.8f;p.y=Mathf.Lerp(.84f,2.9f,t*t);Face(target,dt,4);
             }else{
                 p+=(dir*Mathf.Clamp((gap-7.5f)*.65f,-2.0f,5f)+orbit*3.1f)*dt;
                 p.y=2.9f+Mathf.Sin(Age*3.2f)*.21f;Face(target+Vector3.up*1.8f,dt,6);
             }
-            var flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),21.6f);
-            transform.position=new Vector3(flat.x,p.y,flat.y);
+            var flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),Game.MovementLimit(21.6f));
+            transform.position=new Vector3(flat.x,Game.ArenaGround(flat.x,flat.y)+p.y,flat.y);
             Visual.localRotation=Quaternion.Euler(dive?24:0,0,tell?0:Mathf.Sin(Age*5)*11*side);
             for(int i=0;i<2;i++){
                 float sign=i==0?-1:1;

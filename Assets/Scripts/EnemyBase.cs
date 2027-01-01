@@ -24,6 +24,56 @@ namespace EmberArena
         }
     }
 
+    // Reusable contour for a horizontal damage/ward radius on sloped ground.
+    // Rebuild only after the centre or radius moves enough to change the silhouette.
+    internal sealed class GroundCircle
+    {
+        const int Samples=48;
+        static readonly Vector3[] offsets=UnitCircle();
+        readonly Vector3[] points=new Vector3[Samples];
+        readonly LineRenderer line;
+        Vector3 last;
+        float lastRadius=-1;
+        static Vector3[] UnitCircle(){
+            var result=new Vector3[Samples];
+            for(int i=0;i<Samples;i++){
+                float angle=i*2*Mathf.PI/Samples;
+                result[i]=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+            }
+            return result;
+        }
+        public GroundCircle(Transform parent,string name,Material material,float width){
+            var obj=new GameObject(name);
+            obj.transform.SetParent(parent,false);
+            line=obj.AddComponent<LineRenderer>();
+            line.useWorldSpace=true;line.loop=true;line.positionCount=Samples;
+            line.startWidth=line.endWidth=width;line.sharedMaterial=material;
+            line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows=false;line.enabled=false;
+        }
+        public void Hide(){line.enabled=false;lastRadius=-1;}
+        public void Draw(GameLoopManager game,Vector3 centre,float radius){
+            centre.y=0;
+            if((centre-last).sqrMagnitude<.0025f&&Mathf.Abs(lastRadius-radius)<.025f)return;
+            last=centre;lastRadius=radius;
+            for(int i=0;i<Samples;i++){
+                var p=centre+offsets[i]*radius;
+                p.y=game.VisualGround(p.x,p.z)+.075f;
+                points[i]=p;
+            }
+            line.SetPositions(points);line.enabled=true;
+        }
+        internal bool AboveFloor(GameLoopManager game){
+            if(!line.enabled)return false;
+            for(int i=0;i<Samples;i++){
+                var p=line.GetPosition(i);
+                float gap=p.y-game.ArenaGround(p.x,p.z);
+                if(gap<.02f||gap>.13f)return false;
+            }
+            return true;
+        }
+    }
+
     public abstract class EnemyBase : MonoBehaviour
     {
         protected GameLoopManager Game;
@@ -242,7 +292,7 @@ namespace EmberArena
             float accepted=amount*(weak?HeroRules.Critical(Game.RunHero):1)*Game.Pool.WardMultiplier(this,weak);
             bool criticalCue=Game.HitFeedback(weak);
             if(criticalCue){Game.Pool.Impact(position,Assets.ProjectileAmber,1.04f,accepted>0);Game.Pool.FormSparks(position,5,killingForm);Game.Audio.Play(Sfx.CriticalHit,position,.55f,1,true);}
-            else if(Flash<=.03f){Game.Pool.Impact(position,weak?Assets.ProjectileCyan:Assets.ProjectileEmber,weak?.63f:.35f,accepted>0);Game.Pool.FormSparks(position,3,killingForm);}
+            else if(Flash<=.03f)Game.Pool.WeaponImpact(position,killingForm,weak,accepted>0);
             Flash=.11f;if(!weak)Game.Audio.Play(Sfx.EnemyHit,position,.37f);
             float beforeHp=Health;bool marked=bellMark>0&&accepted>0;
             Damage(CombatBellRules.Amplify(accepted,bellMark),box);

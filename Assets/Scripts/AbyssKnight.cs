@@ -32,7 +32,7 @@ namespace EmberArena
             else if(cycle>=3.1f&&cycle<3.6f){p+=dashDirection*dt*12.5f;Face(p+dashDirection,dt,9);}
             else if(cycle>=3.6f&&cycle<4.4f){p+=dashDirection*dt*.7f;}
             else{p+=towards*Mathf.Min(3.2f,distance)*dt;Face(player+Vector3.up*1.25f,dt,3.8f);}
-            var xy=Vector2.ClampMagnitude(new Vector2(p.x,p.z),21.4f);transform.position=new Vector3(xy.x,1.25f+Mathf.Sin(Age*4)*.045f,xy.y);
+            var xy=Vector2.ClampMagnitude(new Vector2(p.x,p.z),Game.MovementLimit(21.4f));transform.position=new Vector3(xy.x,Game.ArenaGround(xy.x,xy.y)+1.25f+Mathf.Sin(Age*4)*.045f,xy.y);
             shield.localRotation=Quaternion.Slerp(shield.localRotation,Quaternion.Euler(0,guardOpen?70:0,WindingUp?7:0),Mathf.Min(1,dt*9));core.localScale=Vector3.one*(guardOpen?1.65f:1.35f);
         }
     }

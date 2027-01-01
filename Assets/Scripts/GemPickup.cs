@@ -3,10 +3,10 @@ namespace EmberArena
 {
     public sealed class GemPickup:MonoBehaviour
     {
-        GameLoopManager game;Light glow;Vector3 velocity;public int PoolIndex {get;set;}=-1;
+        GameLoopManager game;Vector3 velocity;public int PoolIndex {get;set;}=-1;
         public void Setup(GameLoopManager owner,RetroAssets assets)
         {
-            game=owner;assets.MeshObject(transform,"Gem",assets.Gem,assets.Ember,Vector3.zero);glow=RetroAssets.Glow(transform,new Color(1,.03f,.025f),2.6f,.85f);gameObject.SetActive(false);
+            game=owner;assets.MeshObject(transform,"Gem",assets.Gem,assets.Ember,Vector3.zero);gameObject.SetActive(false);
         }
         public void Spawn(Vector3 p)
         {transform.position=p;velocity=ArenaRandomVectors.InsideUnitSphere(game.Random)*2.7f+Vector3.up*2.6f;gameObject.SetActive(true);}

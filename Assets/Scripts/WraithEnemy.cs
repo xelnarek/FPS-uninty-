@@ -39,8 +39,8 @@ namespace EmberArena
             Vector3 orbit=Vector3.Cross(Vector3.up,dir)*orbitSide;
             float approach=Mathf.Clamp((distance-10f)*.38f,-1.7f,3.8f);
             p+=(dir*approach+orbit*2.7f)*dt;
-            Vector2 flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),21.3f);
-            transform.position=new Vector3(flat.x,2.4f+Mathf.Sin(Age*2.2f)*.43f,flat.y);
+            Vector2 flat=Vector2.ClampMagnitude(new Vector2(p.x,p.z),Game.MovementLimit(21.3f));
+            transform.position=new Vector3(flat.x,Game.ArenaGround(flat.x,flat.y)+2.4f+Mathf.Sin(Age*2.2f)*.43f,flat.y);
             Face(target+Vector3.up*1.2f,dt,4);
             crown.Rotate(0,0,65*orbitSide*dt,Space.Self);
             lantern.localScale=Vector3.one*(1.4f+.15f*Mathf.Sin(Age*5));

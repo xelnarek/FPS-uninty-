@@ -326,7 +326,7 @@ namespace EmberArena
             player.Hand.localPosition=Vector3.Lerp(player.Hand.localPosition,handRest+new Vector3(0,spring*.045f*motion,-spring*.112f*motion),1-Mathf.Exp(-dt*24));player.PoseHand(dt,Firing,recoil,spring);
         }
         void Pulse(){
-            castPulse=.19f;visualKick=Mathf.Max(visualKick,Mode==FocusMode.Daggers?.63f:1f);visualVelocity=0;
+            castPulse=.19f;visualKick=Mathf.Max(visualKick,ImpactLightRules.ShotKick(Mode));visualVelocity=0;
             var a=game.Assets;
             castRenderer.sharedMaterial=game.Score.Overdrive?a.ProjectileAmber:
                 Mode==FocusMode.Lance||Mode==FocusMode.Daggers&&lastLevel==4?a.ProjectileCyan:
@@ -342,7 +342,7 @@ namespace EmberArena
                 game.Pool.SpawnDagger(eye.position+dir*.65f,dir,FocusAlternate.Guided(Mode),FocusAlternate.Strength(Mode),i==0,Mode,evolved);
             }
             recoil=Mathf.Max(recoil,.8f);Pulse();
-            game.Audio.Play(Sfx.HomingShot,player.transform.position,.6f,Mode==FocusMode.StormOrb?.7f:1.05f,true);
+            game.Audio.Play(ProceduralAudio.FocusSound(Mode),player.transform.position,.74f,.85f,true);
             game.Pool.Sparks(eye.position+eye.forward*1.1f,player.ReduceMotion?2:5);
             player.Kick(Mode==FocusMode.StormOrb?1.1f:.55f);
         }
@@ -385,7 +385,7 @@ namespace EmberArena
                 }else dir=Quaternion.AngleAxis(angle,camera.up)*camera.forward;
                 game.Pool.SpawnDagger(camera.position+dir*.65f,dir,false,EvolutionRules.Strength(Mode,evolved),i==0,Mode,evolved);
             }
-            EchoVolley();recoil=1;Pulse();game.Audio.Play(Mode==FocusMode.StormOrb||Mode==FocusMode.Lance?Sfx.HomingShot:Sfx.ShotgunShot,player.transform.position,.7f,Mode==FocusMode.StormOrb?.56f:Mode==FocusMode.EmberStar?1.35f:Mode==FocusMode.Lance?.8f:1.04f,true);
+            EchoVolley();recoil=1;Pulse();game.Audio.Play(ProceduralAudio.FocusSound(Mode),player.transform.position,.72f,evolved?.94f:1f,true);
             game.Pool.Sparks(camera.position+camera.forward*1.3f,Mode==FocusMode.Lance?4:9);player.Kick(Mode==FocusMode.Lance?1.4f:Mode==FocusMode.StormOrb?1.85f:Mode==FocusMode.Scythe?.95f:.58f);
             var flare=Mode==FocusMode.Lance?game.Assets.ProjectileCyan:Mode==FocusMode.StormOrb?game.Assets.ProjectileViolet:
                 Mode==FocusMode.Scythe?game.Assets.ProjectileGreen:game.Assets.ProjectileAmber;

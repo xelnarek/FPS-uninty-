@@ -222,6 +222,13 @@ static class RulesTests
         Check(OpenAtmosphereRules.Key(0)>OpenAtmosphereRules.Key(1)&&OpenAtmosphereRules.Key(1)>OpenAtmosphereRules.Key(2)&&OpenAtmosphereRules.Rim(2)>OpenAtmosphereRules.Key(2)&&OpenAtmosphereRules.Rim(2)>.25f,"dark floor but persistent silhouette rim");
         Check(OpenAtmosphereRules.Ambient(2)<OpenAtmosphereRules.Ambient(1)&&OpenAtmosphereRules.Ambient(1)<OpenAtmosphereRules.Ambient(0)&&OpenAtmosphereRules.ShadowGrade(2)<OpenAtmosphereRules.ShadowGrade(1)&&OpenAtmosphereRules.ShadowGrade(0)==1f,"accessible brightness plus progressive shadow grade");
         Check(OpenAtmosphereRules.BasaltSmoothness(0,false)==.08f&&OpenAtmosphereRules.BasaltSmoothness(1,true)==.08f&&OpenAtmosphereRules.BasaltSmoothness(2,true)<OpenAtmosphereRules.BasaltSmoothness(2,false),"basalt highlights are restricted to high quality and mobile budget");
+        for(int q=0;q<5;q++){
+            Check(ImpactLightRules.FlyingBudget(q,true,false)==0&&ImpactLightRules.FlyingBudget(q,false,true)==0,"no mobile or reduced motion projectile lights");
+            Check(ImpactLightRules.FlyingBudget(q,false,false)==Math.Min(q,3),"desktop light budget by preset");
+        }
+        Check(ImpactLightRules.ShotKick(FocusMode.StormOrb)>ImpactLightRules.ShotKick(FocusMode.Lance)&&
+            ImpactLightRules.ShotKick(FocusMode.Lance)>ImpactLightRules.ShotKick(FocusMode.Scythe)&&
+            ImpactLightRules.ShotKick(FocusMode.Scythe)>ImpactLightRules.ShotKick(FocusMode.EmberStar),"feedback follows impact weight");
         Check(!ImpactLightRules.Enabled(1,false,2)&&!ImpactLightRules.Enabled(2,true,2)&&!ImpactLightRules.Enabled(2,false,float.NaN)&&!ImpactLightRules.Enabled(2,false,.35f)&&ImpactLightRules.Enabled(2,false,1f),"impact light respects quality, comfort and hit size");
         Check(ImpactLightRules.Range(.8f)==2.5f&&ImpactLightRules.Range(100)==6f&&ImpactLightRules.Range(float.NaN)==0&&ImpactLightRules.Intensity(true)<ImpactLightRules.Intensity(false),"impact light range and mobile power stay bounded");
         Check(OpenArenaRules.MarkInside(23.55f,.08f)&&OpenArenaRules.MarkInside(15f,.025f)&&!OpenArenaRules.MarkInside(24f,.1f)&&!OpenArenaRules.MarkInside(float.NaN,.1f),"flat scale cues stay inside arena floor");

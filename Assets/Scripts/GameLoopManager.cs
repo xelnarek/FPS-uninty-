@@ -1175,6 +1175,10 @@ namespace EmberArena
         public bool ClampArena(ref float x,ref float z)=>WideCampaignArena?CampaignWideRules.Clamp(ref x,ref z):MobileAssistRules.Clamp(ref x,ref z);
         public bool RecoverArena(ref float x,ref float y,ref float z)=>WideCampaignArena?CampaignWideRules.Recover(ref x,ref y,ref z):MobileAssistRules.Recover(ref x,ref y,ref z);
         public bool AtArenaFloor(float x,float z)=>WideCampaignArena?CampaignWideRules.AtFloor(x,z):ArenaRules.AtFloor(x,z);
+        int terrainScene;
+        // Cosmetic samples use the same height profile as the mesh without physics queries.
+        public float VisualGround(float x,float z)=>WideCampaignArena?CampaignWideRules.Height(x,z,terrainScene):0;
+        public float MovementLimit(float original)=>CampaignWideRules.MovementLimit(original,WideCampaignArena);
         readonly Mesh[] wideFloorMeshes=new Mesh[4];
         MeshCollider arenaFloorCollider;
         Transform arenaCliff;
@@ -1189,12 +1193,14 @@ namespace EmberArena
         Mesh BuildWideFloor(int scene){
             // Half-metre radial spacing and denser angular sampling keep the
             // broad terrace transitions smooth without exceeding 16-bit indices.
-            const int rings=72,segments=192;
+            const int rings=CampaignWideRules.FloorRings,segments=192;
             var mesh=Assets.Own(new Mesh{name="C36 continuous outer strata "+scene});
             var v=new Vector3[1+rings*segments];var uv=new Vector2[v.Length];var idx=new int[segments*3+(rings-1)*segments*6];
             uv[0]=new Vector2(12,12);int k=0;
             for(int j=1;j<=rings;j++)for(int i=0;i<segments;i++){
-                float angle=i*Mathf.PI*2/segments,x=j*Mathf.Cos(angle),z=j*Mathf.Sin(angle);int here=1+(j-1)*segments+i,next=1+(j-1)*segments+(i+1)%segments;
+                float radius=CampaignWideRules.RingRadius(j);
+                float angle=i*Mathf.PI*2/segments,x=radius*Mathf.Cos(angle),z=radius*Mathf.Sin(angle);
+                int here=1+(j-1)*segments+i,next=1+(j-1)*segments+(i+1)%segments;
                 v[here]=new Vector3(x,CampaignWideRules.Height(x,z,scene),z);uv[here]=new Vector2(x*.49f+12,z*.49f+12);
                 if(j==1){idx[k++]=0;idx[k++]=next;idx[k++]=here;}
                 else{int inner=here-segments,innerNext=next-segments;idx[k++]=inner;idx[k++]=innerNext;idx[k++]=here;idx[k++]=innerNext;idx[k++]=next;idx[k++]=here;}
@@ -1202,7 +1208,7 @@ namespace EmberArena
             mesh.vertices=v;mesh.uv=uv;mesh.triangles=idx;mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
         }
         void ApplyArenaProfile(bool wide,int scene){
-            WideCampaignArena=wide;int index=Mathf.Clamp(scene,0,3);
+            WideCampaignArena=wide;int index=terrainScene=Mathf.Clamp(scene,0,3);
             Mesh mesh=Assets.Platform;
             if(wide){if(!wideFloorMeshes[index])wideFloorMeshes[index]=BuildWideFloor(index);mesh=wideFloorMeshes[index];}
             Arena.GetComponent<MeshFilter>().sharedMesh=mesh;arenaFloorCollider.sharedMesh=mesh;
@@ -1369,6 +1375,11 @@ namespace EmberArena
         bool VerifyWideMapSmoke(){
             if(!SmokeMode||!WideCampaignArena||arenaFloorCollider.sharedMesh==Assets.Platform)return false;
             Pool.ResetAll();
+            var floorMesh=arenaFloorCollider.sharedMesh;
+            if(!floorMesh||Arena.GetComponent<MeshFilter>().sharedMesh!=floorMesh)return false;
+            var extent=floorMesh.bounds.extents;
+            if(Mathf.Abs(extent.x-CampaignWideRules.Radius)>.001f||
+               Mathf.Abs(extent.z-CampaignWideRules.Radius)>.001f)return false;
             // Validate three actual elevation bands against the shared physics mesh.
             float inner=CampaignWideRules.Height(17.5f,0,0),middle=CampaignWideRules.Height(25,0,0),outer=CampaignWideRules.Height(31.5f,0,0);
             if(inner<.27f||inner>.34f||middle<.62f||middle>.74f||outer<.38f||outer>.46f)return false;
@@ -1389,6 +1400,11 @@ namespace EmberArena
             var spider=Pool.EnemyForTacticalMap(0);
             for(int i=0;i<36&&spider&&spider.Active;i++)spider.Tick(.05f);
             if(!spider||spider.transform.position.y-ArenaGround(spider.transform.position.x,spider.transform.position.z)<.20f)return false;
+            Pool.ResetAll();
+            if(!Pool.SpawnEnemy(EnemyKind.BellPriest,new Vector3(25,ArenaGround(25,0)+1.75f,0)))return false;
+            var priest=Pool.EnemyForTacticalMap(0) as BellPriest;
+            for(int i=0;i<32&&priest&&priest.Active;i++)priest.Tick(.05f);
+            if(!priest||!priest.Armed||priest.transform.position.x<21||!priest.VerifyWard())return false;
             Pool.ResetAll();
             float mawX=24.8f,mawGround=ArenaGround(mawX,0);
             if(!Pool.SpawnEnemy(EnemyKind.Maw,new Vector3(mawX,mawGround+.77f,0)))return false;

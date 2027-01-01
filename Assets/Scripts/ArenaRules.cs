@@ -1522,6 +1522,11 @@ namespace EmberArena
     public static class ImpactLightRules
     {
         public const float Duration=.16f;
+        public const int MaxFlying=3;
+        public static int FlyingBudget(int quality,bool mobile,bool reducedMotion)
+            =>mobile||reducedMotion||quality<=0?0:quality==1?1:quality==2?2:MaxFlying;
+        public static float ShotKick(FocusMode mode)=>mode==FocusMode.StormOrb?1f:mode==FocusMode.Lance?.92f:
+            mode==FocusMode.Scythe?.79f:mode==FocusMode.EmberStar?.54f:.63f;
         public static bool Enabled(int quality,bool reducedMotion,float size)
             =>quality>=2&&!reducedMotion&&!float.IsNaN(size)&&!float.IsInfinity(size)&&size>=.8f;
         public static float Range(float size)=>float.IsNaN(size)||float.IsInfinity(size)?0f:Math.Max(2.5f,Math.Min(6f,size*3f));

@@ -26,6 +26,18 @@ namespace EmberArena
     public static class CampaignWideRules
     {
         public const float Radius=36f, SafeRadius=34.9f;
+        public const int FloorRings=72;
+        public static float RingRadius(int index)=>Radius*index/FloorRings;
+        // Keep the original clearance from the rim for each enemy type.
+        public static float MovementLimit(float original,bool wide)=>wide?original+(Radius-ArenaRules.Radius):original;
+        // Shorten the quiet gap only when the previous group is almost cleared.
+        // Enemy release spacing, total cap and boss pacing stay independent.
+        public static float WaveDelay(int act,float seconds,int alive,bool boss){
+            if(boss)return 6f;
+            float progress=Math.Min(1f,Math.Max(0f,seconds)/45f);
+            float delay=3.45f-.15f*(act-1)-.50f*progress;
+            return alive<=1?delay-.35f:delay;
+        }
         public static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         public static bool AtFloor(float x,float z)=>Finite(x)&&Finite(z)&&(double)x*x+(double)z*z<=Radius*Radius;
         public static bool Clamp(ref float x,ref float z){
@@ -131,7 +143,10 @@ namespace EmberArena
         public int BellsLeft=>Math.Max(0,Mission.Bells-current.Bells);
         public int DamageTaken=>current.DamageTaken;
         public int Milliseconds=>Math.Max(1,(int)Math.Round(current.Seconds*1000d,MidpointRounding.AwayFromZero));
-        public int Stars=>Phase==CampaignPhase.Complete?1+(current.Seconds<=Mission.ParSeconds?1:0)+(current.DamageTaken<=Mission.DamageLimit?1:0):0;
+        public bool OnTime=>current.Seconds<=Mission.ParSeconds;
+        public bool WithinDamageLimit=>current.DamageTaken<=Mission.DamageLimit;
+        public int ParTimeLeft=>Math.Max(0,(int)Math.Ceiling(Mission.ParSeconds-current.Seconds));
+        public int Stars=>Phase==CampaignPhase.Complete?1+(OnTime?1:0)+(WithinDamageLimit?1:0):0;
         bool ObjectiveMet=>SecondsLeft==0&&KillsLeft==0&&GemsLeft==0&&EvadesLeft==0&&BellsLeft==0;
         public bool Sample(CampaignTelemetry value){
             if(Phase==CampaignPhase.Complete||Phase==CampaignPhase.Failed||!value.Follows(current))return false;

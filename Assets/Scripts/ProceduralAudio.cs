@@ -2,11 +2,11 @@ using UnityEngine;
 
 namespace EmberArena
 {
-    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue,Enrage,CriticalHit,AbyssWhisper,BellStrike }
+    public enum Sfx { SprayShot,ShotgunShot,HomingShot,GemChime,SpawnBass,EnemyHit,EnemyDeflect,EnemyDeath,HitTick,LevelUpChord,PlayerDeath,SkullLoop,SquidLoop,CentipedeLoop,SpiderHop,BossCue,Enrage,CriticalHit,AbyssWhisper,BellStrike,LanceCrack,ScytheRush,StarScatter,OrbThunder }
     [DefaultExecutionOrder(-100)]
     public sealed class ProceduralAudio : MonoBehaviour
     {
-        readonly AudioClip[] clips=new AudioClip[20];
+        readonly AudioClip[] clips=new AudioClip[(int)Sfx.OrbThunder+1];
         const int SampleRate=24000;
         AudioSource[] emitters;readonly float[] emitterGain=new float[32];AudioSource wind,heartbeat;AudioClip windClip,heartbeatClip;
         public float SfxVolume{get;private set;}=1;public float AmbientVolume{get;private set;}=.55f;public int EnrageCueCount{get;private set;}public int CriticalHitCueCount{get;private set;}
@@ -62,9 +62,43 @@ namespace EmberArena
             }
             var clip=AudioClip.Create("Abyss breath",n,1,SampleRate,false);clip.SetData(data,0);return clip;
         }
+        public static Sfx FocusSound(FocusMode mode)=>mode==FocusMode.Lance?Sfx.LanceCrack:
+            mode==FocusMode.Scythe?Sfx.ScytheRush:mode==FocusMode.EmberStar?Sfx.StarScatter:
+            mode==FocusMode.StormOrb?Sfx.OrbThunder:Sfx.ShotgunShot;
+
+        // One-shot transient, textured body and short tail. No gameplay RNG or per-shot synthesis.
+        internal static float[] SpellSamples(Sfx kind){
+            bool orb=kind==Sfx.OrbThunder,blade=kind==Sfx.ScytheRush,star=kind==Sfx.StarScatter;
+            int n=(int)(SampleRate*(orb?.48:blade?.29:star?.19:.25));
+            var samples=new float[n];
+            var random=new System.Random(2719+(int)kind);
+            double low=0,phase=0;
+            for(int i=0;i<n;i++){
+                double t=i/(double)SampleRate,u=i/(double)n;
+                double noise=random.NextDouble()*2-1;
+                low+=(noise-low)*(orb?.06:blade?.15:.34);
+                double hz=orb?49+151*System.Math.Exp(-32*t):blade?180+820*u:
+                    star?1280+1150*u:320+1630*System.Math.Exp(-29*t);
+                phase+=2*System.Math.PI*hz/SampleRate;
+                double wave=System.Math.Sin(phase),edge=noise-low;
+                double body;
+                if(orb)body=.48*wave+.2*System.Math.Sin(phase*1.52)+low*.75+edge*.35*System.Math.Exp(-52*t);
+                else if(blade)body=(low*1.12+edge*.15+.22*wave)*System.Math.Sin(System.Math.PI*System.Math.Sqrt(u));
+                else if(star)body=(.33*wave+.21*System.Math.Sin(phase*2.13)+.18*edge)*(.68+.32*System.Math.Cos(193*t));
+                else body=.36*wave+.26*System.Math.Sin(phase*.21)+.53*edge*System.Math.Exp(-36*t);
+                double envelope=System.Math.Min(1,t/.002)*(1-u)*(1-u);
+                samples[i]=(float)System.Math.Max(-.92,System.Math.Min(.92,body*envelope));
+            }
+            return samples;
+        }
         static AudioClip Generate(Sfx s)
         {
             if(s==Sfx.AbyssWhisper)return Whisper();
+            if((int)s>=(int)Sfx.LanceCrack){
+                var samples=SpellSamples(s);
+                var shot=AudioClip.Create(s.ToString(),samples.Length,1,SampleRate,false);
+                shot.SetData(samples,0);return shot;
+            }
             // Single inharmonic bell impact, not a song. Synthesized once at initialization.
             if(s==Sfx.BellStrike){
                 int count=SampleRate*2;var tone=new float[count];var rngBell=new System.Random(140);

@@ -11,6 +11,13 @@ static class CampaignRulesTests
     public static void Run(){
         checks=0;
         Check(CampaignWideRules.Radius==36&&CampaignWideRules.SafeRadius==34.9f,"wide radius and 1.1m margin");
+        for(int i=1;i<=CampaignWideRules.FloorRings;i++)
+            Check(CampaignWideRules.RingRadius(i)-CampaignWideRules.RingRadius(i-1)==.5f,"half metre floor pitch");
+        Check(CampaignWideRules.RingRadius(CampaignWideRules.FloorRings)==CampaignWideRules.Radius,"physical rim matches arena");
+        foreach(float limit in new[]{20.8f,21f,21.3f,21.4f,21.5f,21.6f,21.8f,22f}){
+            Check(CampaignWideRules.MovementLimit(limit,false)==limit,"unchanged small arena");
+            Check(Math.Abs((CampaignWideRules.Radius-CampaignWideRules.MovementLimit(limit,true))-(ArenaRules.Radius-limit))<.00001,"clearance");
+        }
         for(int scene=0;scene<3;scene++)for(int i=0;i<360;i+=15){
             double a=i*Math.PI/180;float x=40*(float)Math.Cos(a),z=40*(float)Math.Sin(a); Check(CampaignWideRules.Clamp(ref x,ref z)&&Math.Abs(Math.Sqrt(x*x+z*z)-34.9)<.001,"wide guard "+i);
             float h=CampaignWideRules.Height(30*(float)Math.Cos(a),30*(float)Math.Sin(a),scene);
@@ -46,6 +53,10 @@ static class CampaignRulesTests
         Check(initial.Sample(Target(m0,m0.ParSeconds+1,m0.DamageLimit+1))&&initial.Stars==1,"one star");
         Check(p.BankCampaign(initial,out var first)&&first.Credits==m0.FirstReward&&first.Next==1&&p.credits-balance==m0.FirstReward,"first reward");
         Check(!p.BankCampaign(initial,out _)&&p.campaign.Unlocked(1),"bank once");
+        var threshold=Start(p,0);
+        Check(threshold.OnTime&&threshold.ParTimeLeft==m0.ParSeconds&&threshold.WithinDamageLimit,"initial HUD goals");
+        Check(threshold.Sample(Target(m0,m0.ParSeconds,m0.DamageLimit))&&threshold.ParTimeLeft==0&&threshold.Stars==3,"inclusive star thresholds");
+        Check(!initial.OnTime&&!initial.WithinDamageLimit&&initial.ParTimeLeft==0,"expired star thresholds");
         var replay=Start(p,0);Check(replay.Sample(Target(m0,m0.Seconds,0))&&replay.Stars==3,"three star replay");
         Check(p.BankCampaign(replay,out var upgrade)&&upgrade.Credits==20&&upgrade.Record&&p.campaign.TotalStars==3,"upgrade rewards only delta");
         var repeat=Start(p,0);repeat.Sample(Target(m0,m0.Seconds,0));Check(p.BankCampaign(repeat,out var again)&&again.Credits==0&&!again.Record,"no replay farming");

@@ -151,7 +151,8 @@ namespace EmberArena
             if(VoiceOn&&clip&&!game.SmokeMode&&voice.volume>0){voice.clip=clip;voice.Play();}
         }
         void Place(int seal,Vector3 p){
-            p.y=0;roots[seal].position=Vector3.ClampMagnitude(p,20.8f);
+            p.y=0;p=Vector3.ClampMagnitude(p,game.MovementLimit(20.8f));
+            p.y=game.ArenaGround(p.x,p.z);roots[seal].position=p;
             if(AuthoredAltars){var towards=game.Player.transform.position-Position(seal);towards.y=0;if(towards.sqrMagnitude>.0001f)crests[seal].rotation=Quaternion.LookRotation(-towards);}
             roots[seal].gameObject.SetActive(true);
         }

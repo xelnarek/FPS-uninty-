@@ -32,7 +32,8 @@ namespace EmberArena
         }
         public void Place(RelicKind kind,Vector3 position)
         {
-            int i=(int)kind;position.y=.7f;Vector2 flat=Vector2.ClampMagnitude(new Vector2(position.x,position.z),20);position.x=flat.x;position.z=flat.y;
+            int i=(int)kind;Vector2 flat=Vector2.ClampMagnitude(new Vector2(position.x,position.z),game.MovementLimit(20));
+            position=new Vector3(flat.x,game.ArenaGround(flat.x,flat.y)+.7f,flat.y);
             bases[i]=position;nodes[i].transform.position=position;expire[i]=game.GameTime+22;nodes[i].SetActive(true);
         }
         public bool Available(RelicKind kind)=>nodes[(int)kind].activeSelf;
