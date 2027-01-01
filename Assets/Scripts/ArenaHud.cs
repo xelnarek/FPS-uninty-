@@ -6,7 +6,7 @@ namespace EmberArena
 {
     public sealed class ArenaHud:MonoBehaviour
     {
-        GameLoopManager game;RetroAssets assets;Canvas canvas;CanvasScaler scaler;RectTransform safeRoot,menuRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,ambientText,paletteText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill,focusRail,focusFill,homingButton;Text homingLabel;PointerEventData smokeHomingPointer;GameObject smokeHomingTarget;Image[] reticle=new Image[4];readonly Image[] criticalMarker=new Image[4];Text criticalCaption;float hitPulse,gemPulse,criticalUntil,nextCriticalCue,deathUntil; Image deathWash;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
+        GameLoopManager game;RetroAssets assets;Canvas canvas;CanvasScaler scaler;RectTransform safeRoot,menuRoot;Rect lastSafe;Vector2Int lastScreen;GameObject touch,overlay,menuCard,detailCard,perkCard;Text reason,actionLabel,progressLabel,detailTitle,detailBody,qualityText,volumeText,relicText,bossText,sensitivityText,motionText,recordLabel,fovText,invertText,layoutText,opacityText,ambientText,paletteText,combatScore,edgeWarning,modeLabel,threatLabel;Image bossRail,bossFill,focusRail,focusFill,homingButton;Text homingLabel;PointerEventData smokeHomingPointer;GameObject smokeHomingTarget;Image[] reticle=new Image[4];readonly Image[] criticalMarker=new Image[4];Text criticalCaption;float hitUntil,gemPulse,criticalUntil,nextCriticalCue,deathUntil; Image deathWash;Image gemFeedback;Image progressFill;int lastLevel=-1,lastGems=-1,lastCharges=-1;
         readonly Sprite[] glyphs=new Sprite[11];readonly Image[] clock=new Image[8],best=new Image[8];
         readonly System.Collections.Generic.List<RectTransform> touchButtons=new System.Collections.Generic.List<RectTransform>();readonly System.Collections.Generic.List<Vector2> touchAnchors=new System.Collections.Generic.List<Vector2>();readonly System.Collections.Generic.List<Vector2> touchSizes=new System.Collections.Generic.List<Vector2>();RectTransform moveZone,lookZone;Text lookCaption;CanvasGroup touchGroup;int lastCombo=-1,lastKills=-1,lastEdge=-1,lastMode=-1,lastAltMode=-1,lastWave=-1,lastEliteCount=-1;float threatAt;
         int shown=-1,shownBest=-1,lastRelic=-1,lastBoss=-1,menuBest=-1;string lastBossTitle;Color copper=new Color(.94f,.38f,.105f);Color ivory=new Color(.97f,.88f,.72f);
@@ -18,7 +18,7 @@ namespace EmberArena
         readonly string[] perks={"WĘDROWIEC","REZONANS","SKUPIENIE","SZYBKOSTRZAŁ","KONDENSATOR","TARCZA OTCHŁANI","DANINA","POGŁOS","ODWET","FALOCHRON","SÓL GŁĘBIN","KRWAWE ŻNIWO","CHÓR OSTRZY","KOTWICA","PRYZMAT","RYTM OTCHŁANI","CICHY DZWON"};
         readonly string[] effectsText={"+10% szybkości","+2 m zasięgu magnesu","−12% rozrzutu","+15% tempa ataku","Zabójstwo z namierzaniem\nzwraca ładunek","Zatrzymaj jeden cios\naż do końca próby","Co 3. zabójstwo w serii\n+6 PŻ za rangę","Co 3. salwa lub czar\n+6 ostrzy","Idealny unik kasuje kule\nw promieniu 10 m","Unik w barierę kasuje\npociski w zasięgu 10 m","Trafienie w słaby punkt\nspowalnia zwykłe cele","+3 PŻ co 3 zabójstwa\nDanina: dodatkowe +3","+10% tempo ataku\nPogłos: +3 dodatkowe ostrza","+1,5 m magnes\nRezonans: dodatkowe +2,5 m","+8% mocy magii\nSkupienie: dodatkowe +12%","−20% czasu odnowienia ALT\nKoszt ładunku bez zmian","Dzwon kosztuje 5 zamiast\n8 poczytalności"};
         Text account,skillLink,bankLabel,records,runXp,stepState,dashButton,phaseLabel;
-        Image expFill,dashFill,comboBar,arrow,crest,healthFill,rallyFill,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1,lastCapacity=-1,lastRecoverable=-1;
+        Image expFill,dashFill,comboBar,arrow,crest,healthFill,rallyFill,rallyTimer,damageVignette,healthPanel,eventCard,eventFill; Text healthText,eventText,perkTitle; int eventKey=-1; Texture2D damageTexture; Sprite damageSprite; int lastHp=-1,lastCapacity=-1,lastRecoverable=-1;
         GameObject trainingCard,shopCard,rankingCard,statsCard,codexCard,heroCard;Text heroName,heroDetail,heroStatus,heroAction,heroMastery;int heroPage;Text codexSummary,codexPageText,codexTitleButton;int codexTab,codexPage;readonly Text[] codexName=new Text[5],codexDetail=new Text[5],codexStatus=new Text[5];readonly GameObject[] codexRows=new GameObject[5];Text modeSelect,difficultySelect,rankingBody,rankingHint,statsDary,statsRun,fpsLabel,fpsText;
         // A separate dossier overlay, leaving the existing codex tabs and save contracts intact.
         GameObject specimenCard;BestiaryPreview specimenPreview;Text specimenName,specimenRole,specimenAttack,specimenWeak,specimenTactic,specimenMastery,specimenLegend,specimenBack,specimenLeft,specimenRight,specimenMarks;RawImage specimenImage;Image specimenProgress;RectTransform specimenTrack;int specimenIndex=-1;bool specimenTall;
@@ -163,6 +163,9 @@ namespace EmberArena
             healthText=Label(hpPanel.transform,"PŻ 100 / 100",14,ivory,new Vector2(0,6),new Vector2(184,20));healthText.raycastTarget=false;
             var hpRail=Panel(hpPanel.transform,"Vitality track",Mid,Mid,new Vector2(0,-11),new Vector2(174,6),new Color(.17f,.08f,.1f));hpRail.raycastTarget=false;
             rallyFill=Panel(hpRail.transform,"Recoverable vitality",Vector2.zero,new Vector2(0,1),Vector2.zero,Vector2.zero,ivory);rallyFill.rectTransform.pivot=new Vector2(0,.5f);rallyFill.raycastTarget=false;
+            rallyTimer=Panel(hpRail.transform,"Counterattack time",new Vector2(0,1),new Vector2(0,1),new Vector2(0,3),Vector2.zero,ivory);
+            rallyTimer.rectTransform.pivot=new Vector2(0,.5f);rallyTimer.raycastTarget=false;
+            rallyTimer.gameObject.SetActive(false);
             healthFill=Panel(hpRail.transform,"Vitality fill",Vector2.zero,new Vector2(0,1),Vector2.zero,Vector2.zero,Gold);
             healthFill.rectTransform.pivot=new Vector2(0,.5f);healthFill.raycastTarget=false;
             sanityPanel=Panel(safeRoot,"Sanity",new Vector2(1,1),new Vector2(1,1),new Vector2(-113,-SanityHudLayout.SanityY(false)),new Vector2(195,SanityHudLayout.SanityHeight),new Color(.045f,.025f,.075f,.9f));
@@ -1796,12 +1799,12 @@ namespace EmberArena
         }
         // Feedback uses unscaled time so a brief dramatic slow-motion never stretches the hit marker.
         public bool MarkHit(bool weak=false){
-            hitPulse=.15f;if(!weak)return false;
+            hitUntil=Time.unscaledTime+.15f;if(!weak)return false;
             float now=Time.unscaledTime;criticalUntil=now+.26f;UpdateCriticalMarker(now);
             if(now<nextCriticalCue)return false;
             nextCriticalCue=now+.12f;return true;
         }
-        public void ClearHitFeedback(){ClearDamageNumbers();counterHeal=0;previousDash=-99;stageUntil=checkpointUntil=loreUntil=contractUntil=0;lastStageKey=-1;lastLore=-1;hitPulse=criticalUntil=nextCriticalCue=0;UpdateCriticalMarker(Time.unscaledTime);}
+        public void ClearHitFeedback(){ClearDamageNumbers();counterHeal=0;previousDash=-99;stageUntil=checkpointUntil=loreUntil=contractUntil=0;lastStageKey=-1;lastLore=-1;hitUntil=criticalUntil=nextCriticalCue=0;UpdateCriticalMarker(Time.unscaledTime);}
         public bool CriticalVisible=>criticalCaption&&criticalCaption.gameObject.activeSelf;
         void UpdateCriticalMarker(float now){
             float left=criticalUntil-now;bool visible=left>0;
@@ -2014,7 +2017,10 @@ namespace EmberArena
                 if(button.gameObject.activeSelf&&(sanity.Overlaps(HudRect(button))||xp.Overlaps(HudRect(button)))){if(game.SmokeMode)Debug.Log("EMBER HUD overlap "+button.name+" "+HudRect(button)+" xp="+xp+" sanity="+sanity);return false;}
             return true;
         }
-        public bool VerifySmokeRally(int amount)=>game.SmokeMode&&lastRecoverable==amount&&rallyFill.gameObject.activeSelf==(amount>0)&&Mathf.Abs(rallyFill.rectTransform.sizeDelta.x-healthFill.rectTransform.sizeDelta.x-174*amount/(float)game.Vitality.Capacity)<.01f&&healthText.text.Contains(game.Vitality.Hp+" / "+game.Vitality.Capacity)&&(amount==0||healthText.text.Contains("+"+amount));
+        public bool VerifySmokeRally(int amount)=>game.SmokeMode&&lastRecoverable==amount&&rallyFill.gameObject.activeSelf==(amount>0)
+            &&rallyTimer.gameObject.activeSelf==(amount>0)
+            &&(amount==0||Mathf.Abs(rallyTimer.rectTransform.sizeDelta.x-174*game.Vitality.RallyFraction)<.01f)
+            &&Mathf.Abs(rallyFill.rectTransform.sizeDelta.x-healthFill.rectTransform.sizeDelta.x-174*amount/(float)game.Vitality.Capacity)<.01f&&healthText.text.Contains(game.Vitality.Hp+" / "+game.Vitality.Capacity)&&(amount==0||healthText.text.Contains("+"+amount));
         public bool VerifySmokeResourceColors()=>game.SmokeMode&&healthFill.color.r>healthFill.color.g&&healthFill.color.r>healthFill.color.b&&sanityFill.color.b>=sanityFill.color.r&&sanityFill.color.b>sanityFill.color.g&&(!game.Rules.HomingReady||homingButton.color.b>homingButton.color.r);
         public bool VerifySmokeCounterHeal(int amount)=>game.SmokeMode&&counterHeal==amount&&stepState.text.Contains("+"+amount+" PŻ");
         public bool VerifySmokeSanity(){
@@ -2028,17 +2034,19 @@ namespace EmberArena
             var vitality=game.Vitality;
             if(lastHp!=vitality.Hp||lastCapacity!=vitality.Capacity||lastRecoverable!=vitality.RecoverableHp){
                 lastHp=vitality.Hp;lastCapacity=vitality.Capacity;lastRecoverable=vitality.RecoverableHp;
-                healthText.text=(lastHp<=vitality.Capacity*.35f&&lastRecoverable==0?"NISKIE ":"")+"PŻ "+lastHp+" / "+vitality.Capacity+(lastRecoverable>0?"  +"+lastRecoverable:"");
-                healthText.color=lastHp<=35?new Color(1,.48f,.37f):ivory;
-                healthFill.color=lastHp<=35?new Color(1,.19f,.17f):lastHp<=65?new Color(.92f,.27f,.24f):new Color(.80f,.24f,.27f);
+                healthText.text=(vitality.LowHealth&&lastRecoverable==0?"NISKIE ":"")+"PŻ "+lastHp+" / "+vitality.Capacity+(lastRecoverable>0?"  +"+lastRecoverable:"");
+                healthText.color=vitality.LowHealth?new Color(1,.48f,.37f):ivory;
+                healthFill.color=vitality.LowHealth?new Color(1,.19f,.17f):vitality.Wounded?new Color(.92f,.27f,.24f):new Color(.80f,.24f,.27f);
                 healthFill.rectTransform.sizeDelta=new Vector2(174*lastHp/(float)vitality.Capacity,0);
                 rallyFill.rectTransform.sizeDelta=new Vector2(174*(lastHp+lastRecoverable)/(float)lastCapacity,0);rallyFill.gameObject.SetActive(lastRecoverable>0);
+                rallyTimer.gameObject.SetActive(lastRecoverable>0);
             }
-            float danger=Mathf.Clamp01((35-vitality.Hp)/35f)*.24f;
+            if(lastRecoverable>0)rallyTimer.rectTransform.sizeDelta=new Vector2(174*vitality.RallyFraction,2);
+            float danger=vitality.DangerFraction*.24f;
             float pulse=game.Player.ReduceMotion?0:vitality.Flash*.45f;
             damageVignette.color=new Color(.73f,.025f,.06f,Mathf.Max(danger,pulse));
-            UpdateCriticalMarker(Time.unscaledTime);hitPulse=Mathf.Max(0,hitPulse-Time.deltaTime);gemPulse=Mathf.Max(0,gemPulse-Time.deltaTime);
-            var mode=game.Player.Weapon.Mode;Color modeTint=mode==FocusMode.Lance?new Color(.25f,.9f,1):mode==FocusMode.Scythe?new Color(.35f,1,.50f):mode==FocusMode.EmberStar?Gold:mode==FocusMode.StormOrb?new Color(.78f,.42f,1):ivory;focusRail.gameObject.SetActive(mode!=FocusMode.Daggers);focusFill.color=modeTint;focusFill.rectTransform.sizeDelta=new Vector2(44*game.Player.Weapon.FocusReady,0);float gap=game.Player.Weapon.Firing?10:6;gap+=hitPulse*36;if(mode==FocusMode.Scythe)gap+=4;
+            UpdateCriticalMarker(Time.unscaledTime);float hitPulse=Mathf.Max(0,hitUntil-Time.unscaledTime);gemPulse=Mathf.Max(0,gemPulse-Time.deltaTime);
+            var mode=game.Player.Weapon.Mode;Color modeTint=mode==FocusMode.Lance?new Color(.25f,.9f,1):mode==FocusMode.Scythe?new Color(.35f,1,.50f):mode==FocusMode.EmberStar?Gold:mode==FocusMode.StormOrb?new Color(.78f,.42f,1):ivory;focusRail.gameObject.SetActive(mode!=FocusMode.Daggers);focusFill.color=modeTint;focusFill.rectTransform.sizeDelta=new Vector2(44*game.Player.Weapon.FocusReady,0);float gap=game.Player.Weapon.Firing?10:6;if(!game.Player.ReduceMotion)gap+=hitPulse*36;if(mode==FocusMode.Scythe)gap+=4;
             if(game.Player.AssistLocked){gap*=.72f;modeTint=Color.Lerp(modeTint,new Color(.16f,1,.85f),.65f);}
             for(int i=0;i<4;i++){reticle[i].rectTransform.anchoredPosition=i==0?new Vector2(-gap,0):i==1?new Vector2(gap,0):i==2?new Vector2(0,-gap):new Vector2(0,gap);reticle[i].color=hitPulse>0?new Color(1,.48f,.12f):modeTint;}
             gemFeedback.color=new Color(.2f,1,.65f,gemPulse/.34f);
