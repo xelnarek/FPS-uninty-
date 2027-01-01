@@ -33,7 +33,7 @@ namespace EmberArena
     using UnityEngine;
     public sealed class MockTransform {public Vector3 position;}
     public sealed class MockPlayer {public readonly MockTransform transform=new MockTransform();}
-    public sealed class MockPrologue {public void PlayCue(int id){}}
+    public sealed class MockPrologue {public int BossCues;public void PlayCue(int id){if(id==0)BossCues++;}}
     public sealed class EnemyBase
     {
         public EnemyKind Kind;public Vector3 Position;public EliteAffix Mutation;
@@ -171,7 +171,38 @@ static class HordeDirectorTests
             Check(game.Pool.ActiveEnemies>=6,"campaign group arrives");
         }
     }
+    static void CheckBossEntrances(){
+        for(int mode=0;mode<RunOptions.ModeCount;mode++){
+            var game=new GameLoopManager(734,mode,0);
+            var director=new SpawnDirector(game);
+            if(mode==RunOptions.Campaign){
+                var progress=new CampaignProgress();progress.stars[0]=progress.stars[1]=1;
+                Check(CampaignSession.TryStart(progress,2,out game.Campaign),"start boss mission");
+                Check(game.Campaign.Sample(new CampaignTelemetry(25,16,0,0,0,0)),"boss mission gate");
+            }
+            if(mode==RunOptions.Expedition){
+                game.Expedition.Reset(true);
+                game.Expedition.Advance(11,7,0);
+                Check(director.BossCountdown(out _)==0,"no premature gate");
+                game.Expedition.Advance(12,8,0);
+                Check(director.BossCountdown(out var gate)==3&&gate==game.Expedition.Boss,"expedition warning");
+                Check(game.Expedition.Advance(15,8,0),"expedition boss gate");
+            }
+            if(mode==RunOptions.Rush)Check(director.BossCountdown(out var rush)==4&&rush==RunOptions.RushBoss(0),"first ritual warning");
+            for(int i=0;i<=300;i++){
+                game.GameTime=i*.25f;
+                if(i%16==0)game.Pool.ClearNormals();
+                director.Tick(game.GameTime);
+                if((mode==RunOptions.Survival||mode==RunOptions.Daily)&&i==260)
+                    Check(director.BossCountdown(out var upcoming)==5&&upcoming==EnemyKind.VeilBoss,"warning at 65s");
+            }
+            Check(director.BossCountdown(out _)==0,"no forecast during boss fight");
+            Check(game.Pool.ActiveBoss!=null&&EmberVoices.BossIndex(game.Pool.ActiveBoss.Kind)>=0,"voiced boss "+mode);
+            Check(game.Prologue.BossCues==1,"one entrance per boss in mode "+mode);
+        }
+    }
     public static void Main(){
+        CheckBossEntrances();
         CampaignWaves();
         AdaptiveRuntime();
         int pcLateMin=48,pcAbyssMin=48,mobileLateMin=32,mobileAbyssMin=32;

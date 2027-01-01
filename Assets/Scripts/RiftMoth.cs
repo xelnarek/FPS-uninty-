@@ -6,6 +6,7 @@ namespace EmberArena
     public sealed class RiftMoth : EnemyBase
     {
         Transform core;
+        GroundCircle landing;
         readonly Transform[] wings=new Transform[2],tips=new Transform[2];
         Vector3 divePoint,diveFrom;
         float cycle,side;
@@ -16,6 +17,7 @@ namespace EmberArena
         public override bool WindingUp=>Armed&&cycle>=2.6f&&cycle<3.45f;
         public override Vector3 Aim=>core?core.position:transform.position;
         protected override void Build(){
+            landing=new GroundCircle(transform,"Locked dive destination",Assets.ProjectileGreen,.052f);
             var thorax=Assets.MeshObject(Visual,"Moth segmented thorax",Assets.MothShell,Assets.SpiderPlating,Vector3.zero);
             MainRenderer=thorax.GetComponent<Renderer>();
             core=Assets.MeshObject(Visual,"Viridian eye",Assets.Gem,Assets.ProjectileGreen,new Vector3(0,.12f,.4f)).transform;
@@ -34,7 +36,7 @@ namespace EmberArena
             }
         }
         protected override void OnSpawn(){
-            cycle=0;side=Game.Random.Sign();diveFrom=divePoint=transform.position;
+            landing.Hide();cycle=0;side=Game.Random.Sign();diveFrom=divePoint=transform.position;
             Visual.localRotation=Quaternion.identity;Visual.localScale=Vector3.one;
             for(int i=0;i<2;i++)wings[i].localRotation=Quaternion.identity;
         }
@@ -50,8 +52,10 @@ namespace EmberArena
                 var offset=Vector2.ClampMagnitude(new Vector2(target.x-p.x,target.z-p.z),8.6f);
                 var xy=Vector2.ClampMagnitude(new Vector2(p.x+offset.x,p.z+offset.y),Game.MovementLimit(21.6f));
                 divePoint=new Vector3(xy.x,.84f,xy.y);
+                landing.Draw(Game,divePoint,HitRadius);
                 Game.Audio.Play(Sfx.SpiderHop,p,.62f,1.24f);
             }
+            if(old<4.2f&&cycle>=4.2f)landing.Hide();
             bool tell=WindingUp,dive=cycle>=3.45f&&cycle<4.2f;
             if(tell){p=diveFrom; p.y+=Mathf.Sin((cycle-2.6f)*Mathf.PI/.85f)*.16f;Face(divePoint+Vector3.up*Game.ArenaGround(divePoint.x,divePoint.z),dt,8);}
             else if(dive){

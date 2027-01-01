@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System;
+using static EmberArena.EmberVoices;
 
 namespace EmberArena
 {
@@ -33,9 +34,28 @@ namespace EmberArena
         Image blackout, progress;
         RectTransform safe;
         Text caption, chapter;
-        public bool Narrating=>narrator&&narrator.isPlaying;
+        public bool Talking=>narrator&&narrator.isPlaying;
+        bool HasSpeech=>Talking||SpeechCaption>=0;
+        public bool Narrating=>HasSpeech||pendingBoss;
         AudioSource narrator;
         AudioClip introClip;
+        readonly AudioClip[] actVoices=new AudioClip[CampaignCatalog.ActCount],bossVoices=new AudioClip[CampaignCatalog.ActCount];
+        readonly AudioClip[] modeVoices=new AudioClip[ModeClips.Length];
+        int speech=-1,shownModes,voicedBosses,pendingGeneration;
+        EnemyBase pendingBoss;
+        float captionEnd,pendingUntil;
+        public int SpeechCaption=>game.Playing&&Time.unscaledTime<captionEnd?speech:-1;
+        public bool VoicesReady{
+            get{
+                foreach(var clip in modeVoices)if(!clip||clip.length<=0)return false;
+                for(int i=0;i<actVoices.Length;i++)
+                    if(!actVoices[i]||actVoices[i].length<=0||!bossVoices[i]||bossVoices[i].length<=0)return false;
+                return true;
+            }
+        }
+        bool Spoken=>game.Bell.VoiceOn&&!game.SmokeMode&&game.Audio.SfxVolume>0;
+        Light sparkLight,oracleLight;
+        static readonly Color[] actColors={new Color(1f,.48f,.13f),new Color(.22f,.92f,.85f),new Color(.79f,.42f,1f)};
         readonly AudioClip[] milestoneClips=new AudioClip[4];
         static readonly string[] CueNames={"EmberCueBossWarning","EmberCueMiniBoss","EmberCueBossSlain","EmberCueCheckpoint","EmberCueFinal","EmberCueSynergy","EmberCueEventWarning","EmberCueEventEnd"};
         readonly AudioClip[] cueClips=new AudioClip[CueNames.Length]; readonly AudioClip[] loreClips=new AudioClip[LoreClock.Count];
@@ -58,6 +78,11 @@ namespace EmberArena
             narrator.spatialBlend=0; narrator.loop=false; narrator.priority=0;
             introClip=Resources.Load<AudioClip>("EmberPrologue");
             narrator.clip=introClip;
+            for(int i=0;i<modeVoices.Length;i++)modeVoices[i]=Resources.Load<AudioClip>(ModeClips[i]);
+            for(int i=0;i<actVoices.Length;i++){
+                actVoices[i]=Resources.Load<AudioClip>("EmberAct"+(i+1));
+                bossVoices[i]=Resources.Load<AudioClip>(BossClips[i]);
+            }
             for(int i=0;i<milestoneClips.Length;i++)milestoneClips[i]=Resources.Load<AudioClip>("EmberStage"+(i+1));
             for(int i=0;i<CueNames.Length;i++)cueClips[i]=Resources.Load<AudioClip>(CueNames[i]);
             for(int i=0;i<loreClips.Length;i++)loreClips[i]=Resources.Load<AudioClip>("EmberLore"+i);
@@ -68,7 +93,7 @@ namespace EmberArena
                 (!replay && (game.SmokeMode || PlayMode==2 || PlayMode==0 && PlayerPrefs.GetInt(SeenKey,0)!=0))) return false;
             if(!stage) BuildStage();
             if(!screen) BuildScreen();
-            narrator.Stop(); milestonePlaying=lorePlaying=false; narrator.clip=introClip;
+            StopMilestone();narrator.Stop();narrator.clip=introClip;
             campaignAct=-1;elapsed=0; duration=Mathf.Max(18.4f,narrator.clip?narrator.clip.length+.5f:0);
             onComplete=completed; markSeen=!game.SmokeMode;
             oldPosition=view.transform.localPosition; oldRotation=view.transform.localRotation; oldFov=view.fieldOfView;
@@ -76,19 +101,27 @@ namespace EmberArena
             hud.SetActive(false); game.Showcase.SetVisible(false);
             stage.SetActive(true); screen.SetActive(true); Active=true;
             narrator.volume=game.Audio.SfxVolume;
-            if(narrator.clip && narrator.volume>0 && !game.SmokeMode) narrator.Play();
+            sparkLight.color=actColors[0];sparkLight.intensity=4;oracleLight.intensity=2.4f;
+            chapter.color=Gold;
+            if(narrator.clip&&Spoken)narrator.Play();
             previousLine=previousShot=-1;
             Frame(0);
             return true;
         }
-        // First entrance to each act, in-engine and modal. Retrying, resume and
-        // the startup movie never re-enter this path. No new audio dependency.
+        // Act cinematics are modal. Resuming an interrupted run never restarts one.
         public bool TryCampaign(CampaignMission mission,bool verify=false)
         {
             int act=mission.Act-1;
-            if(Active||!game.Playing||act<0||act>=CampaignCatalog.ActCount||mission.Level!=1||(!verify&&(game.SmokeMode||PlayMode==2||(shownActs&(1<<act))!=0)))return false;
+            if(Active||!game.Playing||act<0||act>=CampaignCatalog.ActCount||mission.Level!=1||(!verify&&(game.SmokeMode||!ShouldIntroduce(act,CampaignCatalog.ActCount,shownActs,PlayMode))))return false;
             if(!stage)BuildStage();if(!screen)BuildScreen();
-            narrator.Stop();milestonePlaying=lorePlaying=false;campaignAct=act;elapsed=0;duration=6.4f;onComplete=null;markSeen=false;
+            StopMilestone();narrator.Stop();campaignAct=act;elapsed=0;onComplete=null;markSeen=false;
+            narrator.clip=actVoices[act];
+            duration=ShotDuration(narrator.clip?narrator.clip.length:0);
+            narrator.volume=game.Audio.SfxVolume;
+            if(!verify&&Spoken&&narrator.clip)narrator.PlayDelayed(LeadIn);
+            chapter.text="EMBER ABYSS   ·   "+Titles[act];caption.text=ActLines[act];
+            chapter.color=Color.Lerp(Color.white,actColors[act],.58f);
+            sparkLight.color=actColors[act];
             oldPosition=view.transform.localPosition;oldRotation=view.transform.localRotation;oldFov=view.fieldOfView;
             oldHud=hud.activeSelf;oldShowcase=game.Showcase.Visible;oldHand=game.Player.Hand.gameObject.activeSelf;
             hud.SetActive(false);game.Showcase.SetVisible(false);game.Player.Hand.gameObject.SetActive(false);
@@ -96,8 +129,6 @@ namespace EmberArena
             if(!verify)shownActs|=1<<act;
             Frame(0);return true;
         }
-        static readonly string[] ActTitles={"I / KATEDRA OTCHŁANI","II / ZATOPIONE MIASTO","III / BIBLIOTEKA SZALEŃSTWA"};
-        static readonly string[] ActLines={"Pieczęć pęka. Nie pozwól, by zgasła ostatnia iskra.","Pod wodą budzi się coś starszego niż miasto.","Księgi pamiętają imiona tych, którzy nie powrócili."};
         void FrameCampaign(float t)
         {
             Layout();float motion=game.Player.ReduceMotion?0:1,u=Mathf.Clamp01(t/duration),b=Mathf.SmoothStep(0,1,u)*motion;
@@ -107,49 +138,101 @@ namespace EmberArena
             view.transform.position=center+radial*Mathf.Lerp(12f,7f,b)+tangent*drift*1.1f+Vector3.up*Mathf.Lerp(5f,2.7f,b);
             view.transform.rotation=Quaternion.LookRotation(center+Vector3.up*1.8f-view.transform.position);view.fieldOfView=55-b*7;
             seal.localRotation=Quaternion.Euler(0,t*12*motion,0);inner.localRotation=Quaternion.Euler(0,-t*16*motion,0);
-            oracle.gameObject.SetActive(campaignAct==2);oracle.localPosition=new Vector3(0,3.8f,0);oracle.localRotation=Quaternion.Euler(0,-angle*Mathf.Rad2Deg+180,0);
+            oracle.gameObject.SetActive(campaignAct==2);oracle.localPosition=new Vector3(0,3.8f,0);oracle.rotation=Quaternion.LookRotation(oracle.position-view.transform.position);
             iris.localScale=new Vector3(4,4,4);irisRing.localScale=new Vector3(.86f,1,.86f);
             spark.localPosition=new Vector3(0,1.3f+drift*.25f,0);spark.localRotation=Quaternion.Euler(0,t*24*motion,27);spark.localScale=Vector3.one*(campaignAct==1?3.5f:4.5f);
             shards.localPosition=spark.localPosition;shards.localRotation=Quaternion.LookRotation(view.transform.position-shards.position)*Quaternion.Euler(0,0,t*13*motion);shards.localScale=Vector3.one*(campaignAct==2?2.1f:1.75f);
             for(int i=0;i<fragments.Length;i++){float a=i*Mathf.PI/6+t*.31f*motion;float r=campaignAct==1?3f:2.4f;fragments[i].localPosition=new Vector3(Mathf.Cos(a)*r,1.3f+Mathf.Sin(a*2)*.65f,Mathf.Sin(a)*r);fragments[i].localRotation=Quaternion.Euler(25,a*Mathf.Rad2Deg,20);fragments[i].localScale=Vector3.one*1.6f;}
-            chapter.text="EMBER ABYSS   ·   "+ActTitles[campaignAct];caption.text=ActLines[campaignAct];
+            sparkLight.intensity=3.2f+1.6f*drift;
+            oracleLight.intensity=1.6f+1.8f*drift;
+            if(campaignAct==2){
+                float open=motion==0?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((u-.35f)*4));
+                iris.localScale=new Vector3(4,.25f+3.75f*open,4);
+                irisRing.localScale=new Vector3(.86f,1,.08f+.78f*open);
+                for(int i=0;i<limbs.Length;i++)limbs[i].localRotation=rest[i]*Quaternion.Euler(Mathf.Sin(t*1.5f+i)*12*motion,0,0);
+            }
             progress.rectTransform.anchorMax=new Vector2(Mathf.Lerp(.04f,.96f,u),.030f);blackout.color=new Color(0,0,0,Mathf.Max(1-Mathf.Clamp01(t/.55f),1-Mathf.Clamp01((duration-t)/.55f)));
         }
         public bool VerifyCampaignCinematic(CampaignMission mission,Action capture)
         {
             if(!game.SmokeMode)return false;var p=view.transform.localPosition;var r=view.transform.localRotation;float f=view.fieldOfView;bool h=game.Player.Hand.gameObject.activeSelf,ui=hud.activeSelf;float time=game.GameTime;
             if(!TryCampaign(mission,true)||!Active||hud.activeSelf||game.Player.Hand.gameObject.activeSelf)return false;
-            FrameCampaign(3);bool shot=chapter.text.Contains(ActTitles[mission.Act-1])&&caption.text==ActLines[mission.Act-1]&&view.transform.localPosition!=p;
+            FrameCampaign(3);bool shot=narrator.clip==actVoices[mission.Act-1]&&VoicesReady&&chapter.text.Contains(Titles[mission.Act-1])&&caption.text==ActLines[mission.Act-1]&&view.transform.localPosition!=p;
             if(shot)capture?.Invoke();Finish();Finish();return shot&&!Active&&hud.activeSelf==ui&&game.Player.Hand.gameObject.activeSelf==h&&view.transform.localPosition==p&&view.transform.localRotation==r&&view.fieldOfView==f&&game.GameTime==time;
         }
         // Called once by the stage scheduler for milestones 2 through 5.
         // No queue or forced pause: if a voice is already speaking, leave it uninterrupted.
         public bool PlayMilestone(int stage)
         {
-            if(game==null||game.SmokeMode||game.Bell.Speaking||!game.Playing||Active||stage<2||stage>milestoneClips.Length+1||
-               (narrator.isPlaying&&!lorePlaying)||game.Audio.SfxVolume<=0||!milestoneClips[stage-2])return false;
+            if(game==null||!Spoken||game.Bell.Speaking||!game.Playing||Active||stage<2||stage>milestoneClips.Length+1||
+               (Narrating&&!lorePlaying)||game.Audio.SfxVolume<=0||!milestoneClips[stage-2])return false;
             if(lorePlaying){narrator.Stop();lorePlaying=false;}narrator.clip=milestoneClips[stage-2];narrator.volume=game.Audio.SfxVolume;
             narrator.Play();milestonePlaying=true;return true;
         }
         public bool CanLore=>game!=null&&game.Playing&&!Active&&!Narrating&&!game.Bell.Speaking;
         public void PlayLore(int index){
-            if(!CanLore||game.SmokeMode||game.Audio.SfxVolume<=0||(uint)index>=loreClips.Length||!loreClips[index])return;
+            if(!CanLore||!Spoken||(uint)index>=loreClips.Length||!loreClips[index])return;
             narrator.clip=loreClips[index];narrator.volume=game.Audio.SfxVolume;narrator.Play();milestonePlaying=lorePlaying=true;
         }
+        // Non-modal intros keep the run clock and the seeded encounter sequence intact.
+        public void BeginMode(int mode){
+            if(!game.Playing||Active||game.SmokeMode||!ShouldIntroduce(mode,modeVoices.Length,shownModes,PlayMode))return;
+            shownModes|=1<<mode;
+            Speak(mode,modeVoices[mode]);
+        }
+        bool Speak(int card,AudioClip clip){
+            StopMilestone();
+            speech=card;captionEnd=Time.unscaledTime+CaptionDuration(clip?clip.length:0);
+            if(!Spoken||!clip)return false;
+            narrator.clip=clip;narrator.volume=game.Audio.SfxVolume;
+            narrator.Play();milestonePlaying=true;return true;
+        }
+        bool GreetBoss(EnemyBase boss){
+            int index=BossIndex(boss.Kind);
+            if(index<0||(voicedBosses&(1<<index))!=0)return false;
+            if(game.Bell.Speaking||HasSpeech&&!lorePlaying){
+                pendingBoss=boss;pendingGeneration=boss.SpawnGeneration;pendingUntil=Time.unscaledTime+7;
+                return false;
+            }
+            voicedBosses|=1<<index;
+            return Speak(ModeClips.Length+index,bossVoices[index]);
+        }
         public bool PlayCue(int cue){
-            if(game==null||game.SmokeMode||game.Bell.Speaking||!game.Playing||Active||!narrator||(narrator.isPlaying&&!LoreClock.CanInterrupt(lorePlaying,cue))||game.Audio.SfxVolume<=0||(uint)cue>=cueClips.Length||!cueClips[cue])return false;
+            if(game==null||!game.Playing||Active||!narrator||(uint)cue>=cueClips.Length)return false;
+            if(cue==0&&!game.SmokeMode){
+                var boss=game.Pool.ActiveBoss;
+                int index=boss?BossIndex(boss.Kind):-1;
+                if(index>=0&&(voicedBosses&(1<<index))==0)return GreetBoss(boss);
+            }
+            if(cue==2){
+                pendingBoss=null;
+                if(speech>=ModeClips.Length)StopMilestone();
+            }
+            if(pendingBoss||game.Bell.Speaking||!Spoken||SpeechCaption>=0||(Talking&&!LoreClock.CanInterrupt(lorePlaying,cue))||!cueClips[cue])return false;
             if(lorePlaying){narrator.Stop();lorePlaying=false;}narrator.clip=cueClips[cue];narrator.volume=game.Audio.SfxVolume;narrator.Play();milestonePlaying=true;return true;
         }
+        public void ResetNarration(){StopMilestone();voicedBosses=0;}
         // Never allow a gameplay voice to carry into pause, perk choice, death or another menu.
         public void StopMilestone()
         {
+            pendingBoss=null;speech=-1;captionEnd=0;
             if(!milestonePlaying)return;
             narrator.Stop();narrator.clip=introClip;milestonePlaying=lorePlaying=false;
         }
         void Update()
         {
+            if(!milestonePlaying&&speech<0&&!pendingBoss)return;
+            if(!game.Playing){StopMilestone();return;}
+            if(Time.unscaledTime>=captionEnd)speech=-1;
+            if(pendingBoss){
+                if(Time.unscaledTime>pendingUntil||pendingBoss.SpawnGeneration!=pendingGeneration||game.Pool.ActiveBoss!=pendingBoss)pendingBoss=null;
+                else if(!game.Bell.Speaking&&!HasSpeech)GreetBoss(pendingBoss);
+            }
             if(!milestonePlaying)return;
-            if(!game.Playing||!narrator.isPlaying||game.Audio.SfxVolume<=0){StopMilestone();return;}
+            if(!Spoken||!narrator.isPlaying){
+                narrator.Stop();narrator.clip=introClip;milestonePlaying=lorePlaying=false;
+                return;
+            }
             narrator.volume=game.Audio.SfxVolume;
         }
         void BuildStage()
@@ -163,7 +246,7 @@ namespace EmberArena
             inner=a.MeshObject(stage.transform,"Inner amber seal",a.Ring,a.Amber,new Vector3(0,.15f,0)).transform;
             inner.localScale=new Vector3(1.7f,1,1.7f);
             spark=a.MeshObject(stage.transform,"Last ember",a.Gem,a.Amber,new Vector3(0,1.65f,0)).transform;
-            RetroAssets.Glow(spark,new Color(1,.4f,.13f),6,4f);
+            sparkLight=RetroAssets.Glow(spark,new Color(1,.4f,.13f),6,4f);
             oracle=new GameObject("Sleeping presence").transform;
             oracle.SetParent(stage.transform,false);
             oracle.localPosition=new Vector3(0,3.6f,0);
@@ -178,7 +261,7 @@ namespace EmberArena
                 var blade=a.MeshObject(shards,"Cinder",a.Dagger,i%3==0?a.ProjectileAmber:a.Verdigris,rot*Vector3.up).transform;
                 blade.localRotation=rot;blade.localScale=new Vector3(.42f,i%3==0?1.2f:.66f,.42f);
             }
-            RetroAssets.Glow(oracle,new Color(.34f,.13f,.64f),8,2.4f);
+            oracleLight=RetroAssets.Glow(oracle,new Color(.34f,.13f,.64f),8,2.4f);
             for(int i=0;i<8;i++){
                 float angle=i*Mathf.PI/4f;
                 var t=a.MeshObject(oracle,"Presence tendril",a.Tendril,a.Metal,new Vector3(Mathf.Cos(angle)*1.45f,-1.7f,Mathf.Sin(angle)*1.4f)).transform;
@@ -296,7 +379,7 @@ namespace EmberArena
         public void Finish()
         {
             if(!Active)return;
-            Active=false;narrator.Stop();screen.SetActive(false);stage.SetActive(false);
+            Active=false;narrator.Stop();narrator.clip=introClip;screen.SetActive(false);stage.SetActive(false);
             view.transform.localPosition=oldPosition;view.transform.localRotation=oldRotation;view.fieldOfView=oldFov;
             hud.SetActive(oldHud);game.Showcase.SetVisible(oldShowcase);game.Player.Hand.gameObject.SetActive(oldHand);if(campaignAct>=0){Cursor.lockState=oldCursor;Cursor.visible=oldCursorVisible;}campaignAct=-1;
             if(markSeen){PlayerPrefs.SetInt(SeenKey,1);PlayerPrefs.Save();}

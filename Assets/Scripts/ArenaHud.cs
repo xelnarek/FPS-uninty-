@@ -212,7 +212,9 @@ namespace EmberArena
             var relicStatus=Panel(safeRoot,"Relic status",new Vector2(0,1),new Vector2(0,1),new Vector2(114,-111),new Vector2(204,36),new Color(.018f,.012f,.013f,.52f));relicStatus.raycastTarget=false;relicNode=relicStatus.rectTransform;
             relicText=Label(relicStatus.transform,"",12,new Color(.63f,.91f,.81f),Vector2.zero,new Vector2(198,34));
             bossRail=Panel(safeRoot,"Boss bar",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-120),new Vector2(248,7),new Color(.09f,.04f,.14f));bossRail.raycastTarget=false;
-            bossFill=Panel(bossRail.transform,"Veil health",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,new Color(.65f,.2f,.98f));bossFill.rectTransform.pivot=new Vector2(0,.5f);bossFill.raycastTarget=false;
+            bossTrail=Panel(bossRail.transform,"Recent damage",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,Gold);
+            bossTrail.rectTransform.pivot=new Vector2(0,.5f);bossTrail.raycastTarget=false;
+            bossFill=Panel(bossRail.transform,"Boss health",new Vector2(0,0),new Vector2(0,1),Vector2.zero,Vector2.zero,new Color(.65f,.2f,.98f));bossFill.rectTransform.pivot=new Vector2(0,.5f);bossFill.raycastTarget=false;
             bossText=Label(bossRail.transform,"STRAŻNIK ZASŁONY",12,new Color(.83f,.63f,1),new Vector2(0,15),new Vector2(250,22));bossRail.gameObject.SetActive(false);
             combatScore=Label(safeRoot,"",15,ivory,new Vector2(0,0),new Vector2(240,SanityHudLayout.ScoreHeight));combatScore.rectTransform.anchorMin=combatScore.rectTransform.anchorMax=new Vector2(1,1);combatScore.rectTransform.anchoredPosition=new Vector2(-126,-SanityHudLayout.ScoreY(false));
             edgeWarning=Label(safeRoot,"",17,new Color(1,.34f,.12f),Vector2.zero,new Vector2(340,34));edgeWarning.rectTransform.anchorMin=edgeWarning.rectTransform.anchorMax=new Vector2(.5f,0);edgeWarning.rectTransform.anchoredPosition=new Vector2(0,50);edgeWarning.fontStyle=FontStyle.Bold;
@@ -545,7 +547,7 @@ namespace EmberArena
             string[][] namesByPage={
                 new[]{"Jakość grafiki","HDR wewnętrzny","Rozdzielczość","Wygładzanie krawędzi","Limit klatek","Licznik FPS","Mgła otchłani"},
                 new[]{"Czułość kamery","Pole widzenia","Odwróć oś Y","Asysta celowania","Układ dotykowy","Przezroczystość","Znak bariery"},
-                new[]{"Głośność efektów","Głośność tła","Odtwarzanie prologu","Głosy katedry"},new string[0],
+                new[]{"Głośność efektów","Głośność tła","Wprowadzenia","Głosy i narracja"},new string[0],
                 new[]{"Wstrząsy kamery","Skórka postaci","Powidoki i szepty","Scenografia areny","Mapa taktyczna"}};
             settingLabels=new Text[settingsPages.Length][];
             for(int i=0;i<settingsPages.Length;i++){
@@ -638,7 +640,7 @@ namespace EmberArena
             if(page>=0){
                 settingsHeading.text=new[]{"WYDAJNOŚĆ","STEROWANIE","DŹWIĘK I INTRO","KOPIA PROFILU","OBRAZ I EFEKTY"}[page];
                 detailBody.text=page==3?"Kod przenosi rozwój, zakupy i rekordy. Ustawienia zostają na urządzeniu.":page==0?(Application.isMobilePlatform?"Dotknij wartości, aby zmienić. HDR renderowania FP16, ekran SDR. AUTO dobiera AA.":"ULTRA: render do 4K. HDR FP16 → SDR. AUTO dobiera AA."):page==1?
-                    "Kamera: przesuń palcem po wolnym polu.":page==4?"Zmniejsz wstrząsy lub powidoki, jeśli męczą wzrok.":"Prolog można również uruchomić z menu głównego.";
+                    "Kamera: przesuń palcem po wolnym polu.":page==4?"Zmniejsz wstrząsy lub powidoki, jeśli męczą wzrok.":"Wprowadzenia obejmują prolog, akty i tryby. Napisy działają też bez głosu.";
                 LayoutSettings();RefreshSettings();
             }
         }
@@ -683,7 +685,7 @@ namespace EmberArena
             nativeSetting.text=renderer.ResolutionName;
             arenaStyleSetting.text=game.Presentation.Name;
             bellVoice.text=game.Bell.VoiceOn?"WŁĄCZONE":"NAPISY";
-            introSetting.text=new[]{"PIERWSZA GRA","ZAWSZE","TYLKO RĘCZNIE"}[EmberPrologue.PlayMode];
+            introSetting.text=new[]{"PIERWSZY RAZ","ZAWSZE","WYŁĄCZONE"}[EmberPrologue.PlayMode];
             minimapSetting.text=minimap.UserEnabled?"WŁĄCZONA":"WYŁĄCZONA";
             fpsText.text=fpsEnabled?"WŁĄCZONY":"WYŁĄCZONY";darknessText.text=new[]{"WYŁ.","OTCHŁAŃ","GŁĘBIA"}[game.Renderer.Darkness];
             qualityText.text=game.Renderer.QualityName+" / "+game.Renderer.Width+"×"+game.Renderer.Height;volumeText.text=Mathf.RoundToInt(game.Audio.SfxVolume*100)+"%";sensitivityText.text=Mathf.RoundToInt(game.Player.LookSensitivity*100)+"%";motionText.text=game.Player.ReduceMotion?"OGRANICZONE":"PEŁNE";fovText.text=Mathf.RoundToInt(game.Player.FieldOfView)+"°";invertText.text=game.Player.InvertY?"TAK":"NIE";layoutText.text=new[]{"STANDARD","LEWA RĘKA","MAŁY","SZEROKI"}[game.Player.TouchLayout];opacityText.text=Mathf.RoundToInt(game.Player.TouchOpacity*100)+"%";ambientText.text=Mathf.RoundToInt(game.Audio.AmbientVolume*100)+"%";paletteText.text=game.Player.PaletteName+" ("+game.Player.NextPaletteHint+")";aimText.text=new[]{"WYŁ.","LEKKA","NORMALNA","MOCNA"}[game.Player.AssistLevel];guardText.text=game.Player.GuardVisible?"WŁ.":"WYŁ.";
@@ -1155,30 +1157,71 @@ namespace EmberArena
             specimenPreview.Rotate(35);LayoutSpecimen(true);if(!VerifySmokeMenuBounds())return false;LayoutSpecimen(EditorialUi.Portrait(menuRoot.rect.width,menuRoot.rect.height));
             return JsonUtility.ToJson(p)==profile&&game.Pool.ActiveEnemies==before&&VerifySmokeMenuBounds();
         }
+        Text rankingTitle,rankingFoot,rankingBack;
+        readonly Text[] missions=new Text[CampaignCatalog.Count];
+        bool rankingFromForge;
         void BuildRanking(){
             var card=Panel(overlay.transform,"Sala pamięci",Mid,Mid,Vector2.zero,new Vector2(700,458),Ink);card.sprite=plate;rankingCard=card.gameObject;
-            Label(card.transform,"SALA PAMIĘCI / TOP 5",29,Gold,new Vector2(0,185),new Vector2(660,50)).fontStyle=FontStyle.Bold;
+            rankingTitle=Label(card.transform,"",29,Gold,new Vector2(0,185),new Vector2(660,50));rankingTitle.fontStyle=FontStyle.Bold;
             rankingHint=Label(card.transform,"",15,Ice,new Vector2(0,140),new Vector2(660,38));
             rankingBody=Label(card.transform,"",19,ivory,new Vector2(0,-4),new Vector2(625,240));rankingBody.alignment=TextAnchor.MiddleCenter;
-            Label(card.transform,"Medale: 30 / 60 / 120 / 180 sekund. Wynik osobny od PD.",14,ivory,new Vector2(0,-145),new Vector2(660,30));
-            MenuButton(card.transform,"WRÓĆ DO KUŹNI",new Vector2(0,-190),new Vector2(290,43),Gold,Ink,OpenWorkshop).fontSize=16;rankingCard.SetActive(false);
+            for(int i=0;i<missions.Length;i++){
+                int id=i;
+                var position=new Vector2((i%3-1)*216,74-i/3*78);
+                var t=missions[i]=MenuButton(card.transform,"Misja "+(i+1),position,new Vector2(208,69),Slate,ivory,()=>ChooseMission(id));
+                t.fontSize=15;t.resizeTextForBestFit=true;t.resizeTextMinSize=12;t.resizeTextMaxSize=15;
+            }
+            rankingFoot=Label(card.transform,"",14,ivory,new Vector2(0,-145),new Vector2(660,30));
+            rankingBack=MenuButton(card.transform,"WRÓĆ",new Vector2(0,-190),new Vector2(290,43),Gold,Ink,()=>{
+                rankingCard.SetActive(false);
+                if(rankingFromForge)OpenWorkshop();
+                else{ReturnToLobby();FocusMenu(prologueButton);}
+            });
+            rankingBack.fontSize=16;rankingCard.SetActive(false);
+        }
+        void ChooseMission(int id){
+            if(!game.SelectCampaignMission(id))return;
+            rankingCard.SetActive(false);progressionReturn=false;
+            ReturnToLobby();RefreshRunOptions(true);FocusMenu(actionLabel);
         }
         void OpenRanking(){
-            if(!game.AtRest)return;shopCard.SetActive(false);trainingCard.SetActive(false);menuCard.SetActive(false);rankingCard.SetActive(true);
-            if(game.SelectedMode==RunOptions.Campaign){
+            if(!game.AtRest)return;
+            rankingFromForge=shopCard.activeSelf;
+            shopCard.SetActive(false);trainingCard.SetActive(false);menuCard.SetActive(false);rankingCard.SetActive(true);
+            bool campaign=game.SelectedMode==RunOptions.Campaign;
+            rankingBack.text=rankingFromForge?"WRÓĆ DO KUŹNI":"WRÓĆ DO MENU";
+            rankingBody.gameObject.SetActive(!campaign);
+            foreach(var t in missions)t.transform.parent.gameObject.SetActive(campaign);
+            if(campaign){
                 var p=game.Profile.campaign;var m=CampaignCatalog.At(game.SelectedCampaignMission);
-                rankingHint.text="KAMPANIA / "+p.TotalStars+"/27 GWIAZD\n"+m.Name+" / najlepszy czas: "+(p.BestMillisAt(m.Index)>0?(p.BestMillisAt(m.Index)/1000f).ToString("F1")+" s":"-");
-                var progress=new System.Text.StringBuilder();
-                for(int act=0;act<3;act++){
-                    progress.Append("AKT ").Append(act+1).Append("   ");
-                    for(int level=0;level<3;level++){int id=act*3+level;progress.Append(id+1).Append(": ").Append(p.Unlocked(id)?p.StarsAt(id)+"/3":"ZAMK.").Append("   ");}
-                    if(act<2)progress.AppendLine();
+                rankingTitle.text="KAMPANIA   /   WYBÓR MISJI";
+                rankingHint.text=p.TotalStars+"/27 GWIAZD   •   "+p.Completed+"/9 MISJI\n"+m.Name+"   /   najlepszy czas "+(p.BestMillisAt(m.Index)>0?(p.BestMillisAt(m.Index)/1000f).ToString("F1")+" s":"—");
+                for(int i=0;i<missions.Length;i++){
+                    var t=missions[i];var mission=CampaignCatalog.At(i);bool open=p.Unlocked(i),selected=i==m.Index;
+                    var button=t.transform.parent.GetComponent<Button>();
+                    button.interactable=open;button.image.color=selected?Gold:Slate;
+                    t.color=selected?Ink:open?ivory:new Color(.65f,.64f,.69f);
+                    t.text=mission.Act+"."+mission.Level+"  "+mission.Name+"\n"+(open?p.StarsAt(i)+"/3  GWIAZD":"ZAMKNIĘTA");
                 }
-                rankingBody.text=progress.ToString();ReflowMenu();return;
+                rankingFoot.text="Wybierz misję, aby sprawdzić jej cel w menu. Ukończ ją, aby odblokować następną.";
+                ReflowMenu();FocusMenu(missions[m.Index]);return;
             }
+            rankingTitle.text="SALA PAMIĘCI / TOP 5";
+            rankingFoot.text="Medale za 30 / 60 / 120 / 180 sekund. Wynik osobny od PD.";
+            FocusMenu(rankingBack);
             var data=game.Profile.Records(game.SelectedMode,game.SelectedDifficulty,game.SelectedDay,game.Profile.selectedHero);rankingHint.text=RunOptions.ModeName(game.SelectedMode)+" / "+RunOptions.DifficultyName(game.SelectedDifficulty)+" / "+HeroRules.Name(game.Profile.selectedHero)+"\n"+(data.Length==0?"Zakończ próbę, aby zapisać pierwszy wynik.":"Najlepszy wynik: "+data[0].score+" PKT  •  RANGA "+RunRanking.Rank(data[0].score));
             var lines=new System.Text.StringBuilder();for(int i=0;i<5;i++){if(i<data.Length){var r=data[i];lines.Append(i+1).Append(".  ").Append(RunRanking.Rank(r.score)).Append("  /  ").Append(r.score).Append(" PKT  •  ").Append(r.seconds.ToString("0.0")).Append(" s  •  ETAP ").Append(r.stage).Append("  •  ").Append(RunRanking.MedalName(r.seconds));}else lines.Append(i+1).Append(".  —");if(i<4)lines.AppendLine();}
             rankingBody.text=lines.ToString();ReflowMenu();
+        }
+        public bool VerifySmokeMissionMenu(){
+            if(!game.SmokeMode||game.SelectedMode!=RunOptions.Campaign)return false;
+            OpenRanking();
+            for(int i=0;i<missions.Length;i++){
+                var button=missions[i].transform.parent.GetComponent<Button>();
+                if(!button.gameObject.activeSelf||button.interactable!=game.Profile.campaign.Unlocked(i))return false;
+            }
+            missions[0].transform.parent.GetComponent<Button>().onClick.Invoke();
+            return !rankingCard.activeSelf&&menuCard.activeSelf&&game.SelectedCampaignMission==0&&reason.text.Contains(CampaignCatalog.At(0).Name);
         }
         public bool VerifySmokeRanking(){if(!game.SmokeMode)return false;OpenRanking();return rankingCard.activeSelf&&game.Profile.topRuns.Length>0&&rankingBody.text.Contains(game.Profile.topRuns[0].score+" PKT");}
         void OpenWorkshop(){if(!game.AtRest)return;progressionCard.SetActive(false);CloseSpecimen();heroCard.SetActive(false);codexCard.SetActive(false);rankingCard.SetActive(false);menuCard.SetActive(false);trainingCard.SetActive(false);shopCard.SetActive(true);RefreshWorkshop();if(progressionReturn){ReflowMenu();FocusMenu(shopBack);}}
@@ -1939,6 +1982,10 @@ namespace EmberArena
                     for(int layout=0;layout<ArenaControlRules.LayoutCount;layout++){
                         game.Player.SetTouchLayout(layout);ApplyTouchLayout();SetTouch(true);Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();
                         game.Bell.SetVoice(false);valid&=verseCard.gameObject.activeSelf&&VerifyCaptionRects();
+                        foreach(string line in EmberVoices.ModeLines){
+                            verse.text=line;Canvas.ForceUpdateCanvases();valid&=VerifyCaptionRects();
+                        }
+                        verse.text=bellDialogue[longest];
                         game.Bell.SetVoice(true);valid&=VerifyCaptionRects();
                         bool jump=RoutePointer(touchButtons[2],106,MobileHoldTrigger.Kind.Jump,out var data,out var target);
                         if(target)ExecuteEvents.Execute(target,data,ExecuteEvents.pointerUpHandler);
@@ -2006,10 +2053,7 @@ namespace EmberArena
             if(lastEdge!=edge){lastEdge=edge;edgeWarning.text=edge>0?(game.Player.SafeArena?"BARIERA ARENY":"UWAGA / KRAWĘDŹ ARENY"):"";edgeWarning.color=new Color(1,.34f,.12f,.35f+edge*.065f);}
             var effects=game.Relics;int veil=Mathf.CeilToInt(effects.Remaining(RelicKind.Veil)),haste=Mathf.CeilToInt(effects.Remaining(RelicKind.Haste)),gravity=Mathf.CeilToInt(effects.Remaining(RelicKind.Gravity));int status=veil+32*haste+1024*gravity+32768*effects.Picks+(effects.WardReady?16384:0)+((int)effects.Pact<<24);
             if(lastRelic!=status){lastRelic=status;relicText.text="PERKI  "+effects.Picks+(effects.Pact!=PactKind.None?"  /  "+PactRules.ShortName(effects.Pact):effects.WardReady?"  /  TARCZA":"  /  RELIKTY")+"\n"+(veil>0?"OSŁONA "+veil+"s  ":"")+(haste>0?"PĘD "+haste+"s  ":"")+(gravity>0?"MAGNES "+gravity+"s":"");}
-            var boss=game.Pool.ActiveBoss;int hp=boss?Mathf.CeilToInt(boss.HealthFraction*100):-1;
-            string phase=boss?boss.PhaseLabel:"";
-            if(phase!=previousPhase){phaseLabel.text=phase;previousPhase=phase;}
-            string bossName=boss?boss.BossTitle+(boss.Enraged?" • FURIA":""):"";if(lastBoss!=hp||lastBossTitle!=bossName){lastBoss=hp;lastBossTitle=bossName;bossRail.gameObject.SetActive(hp>=0);if(hp>=0){bossFill.rectTransform.sizeDelta=new Vector2(248*hp/100f,0);bossText.text=bossName+"  "+hp+"%";bossFill.color=boss.Enraged?new Color(1,.28f,.12f):new Color(.65f,.2f,.98f);}}
+            UpdateBossBar(game.Pool.ActiveBoss);
             var rules=game.Rules;int altMode=(int)game.Player.Weapon.Mode;if(lastLevel==rules.Level&&lastGems==rules.Gems&&lastCharges==rules.Charges&&lastAltMode==altMode)return;
             lastLevel=rules.Level;lastGems=rules.Gems;lastCharges=rules.Charges;lastAltMode=altMode;
             if(homingButton){homingButton.color=rules.HomingReady?new Color(.25f,.54f,.95f,.96f):new Color(.37f,.41f,.47f,.92f);homingLabel.color=rules.HomingReady?new Color(.72f,.90f,1):new Color(.72f,.76f,.80f);string label=altMode==0?"MOC":"ALT";homingLabel.text=!rules.HomingEnabled?label+"\nPOZ. 3":rules.HomingReady?label+"\n"+rules.Charges:label+"\nBRAK";}
@@ -2019,13 +2063,51 @@ namespace EmberArena
             float fraction=rules.Level==1?rules.Gems/10f:rules.Level==2?(rules.Gems-10)/60f:rules.Level==3?rules.Charges/150f:1;
             progressFill.rectTransform.sizeDelta=new Vector2(180*Mathf.Clamp01(fraction),0);
         }
+        Image bossTrail;
+        int bossGeneration;
+        float trailingHp,holdDamageUntil;
+        bool bossFury;
+        void UpdateBossBar(EnemyBase boss){
+            if(!boss){
+                if(lastBoss>=0){bossRail.gameObject.SetActive(false);lastBoss=-1;}
+                if(previousPhase!=""){phaseLabel.text=previousPhase="";}
+                return;
+            }
+            string phase=boss.PhaseLabel;
+            if(phase!=previousPhase)phaseLabel.text=previousPhase=phase;
+            int hp=Mathf.CeilToInt(boss.HealthFraction*100);
+            bool fresh=lastBoss<0||bossGeneration!=boss.SpawnGeneration;
+            float prior=trailingHp;
+            if(fresh||game.Player.ReduceMotion||hp>lastBoss){trailingHp=hp;holdDamageUntil=0;}
+            else if(hp<lastBoss&&trailingHp==lastBoss)holdDamageUntil=Time.unscaledTime+.16f;
+            else if(game.Playing&&Time.unscaledTime>=holdDamageUntil)
+                trailingHp=Mathf.MoveTowards(trailingHp,hp,Time.unscaledDeltaTime*55f);
+            if(fresh||prior!=trailingHp)bossTrail.rectTransform.sizeDelta=new Vector2(2.48f*trailingHp,0);
+            if(!fresh&&lastBoss==hp&&bossFury==boss.Enraged&&lastBossTitle==boss.BossTitle)return;
+            bossGeneration=boss.SpawnGeneration;lastBoss=hp;lastBossTitle=boss.BossTitle;bossFury=boss.Enraged;
+            bossRail.gameObject.SetActive(true);bossFill.rectTransform.sizeDelta=new Vector2(2.48f*hp,0);
+            bossText.text=lastBossTitle+(bossFury?" • FURIA":"")+"  "+hp+"%";
+            bossFill.color=bossFury?new Color(1,.28f,.12f):boss.Kind==EnemyKind.TideLord?new Color(.14f,.83f,.8f):
+                boss.Kind==EnemyKind.VeilBoss?new Color(1,.49f,.12f):new Color(.65f,.2f,.98f);
+        }
         void BellOverlay(){
             var bell=game.Bell;
             int id=bell.CurrentLine;
-            int shown=id>=0?id:lastLore>=0&&Time.unscaledTime<loreUntil?100+lastLore:-1;
+            int speech=game.Prologue?game.Prologue.SpeechCaption:-1;
+            if(speech>=0)loreUntil=0;
+            int shown=id>=0?id:speech>=0?200+speech:lastLore>=0&&Time.unscaledTime<loreUntil?100+lastLore:-1;
             if(shown!=previousVerse){
                 previousVerse=shown;verseCard.gameObject.SetActive(shown>=0);
                 if(id>=0){verseName.text=bellSpeakers[id];verse.text=bellDialogue[id];}
+                else if(shown>=200&&speech<EmberVoices.ModeClips.Length){
+                    verseName.text=RunOptions.ModeName(speech).ToUpperInvariant();
+                    verse.text=EmberVoices.ModeLines[speech];
+                }
+                else if(shown>=200){
+                    var boss=game.Pool.ActiveBoss;
+                    verseName.text=boss?boss.BossTitle:"GŁOS OTCHŁANI";
+                    verse.text=EmberVoices.BossLines[speech-EmberVoices.ModeClips.Length];
+                }
                 else if(shown>=100){verseName.text="SZEPT OTCHŁANI";verse.text=LoreRecords[shown-100];}
             }
             var player=game.Player.transform;
@@ -2066,13 +2148,22 @@ namespace EmberArena
                 stageText.text="M"+(campaign.Mission.Index+1)+"/9 • czas "+par+" • straty "+loss+"\n"+goals;
                 stageText.color=campaign.Phase==CampaignPhase.Complete?Gold:campaign.Phase==CampaignPhase.BossReady?Ice:ivory;return;
             }
+            int countdown=game.BossCountdown(out var upcoming);
+            if(countdown>0&&!game.Bell.Rules.Visible){
+                int warningKey=-900000-(int)upcoming*10-countdown;
+                if(lastStageKey==warningKey)return;
+                lastStageKey=warningKey;
+                stageText.text="NADCHODZI   /   "+countdown+" s\n"+ArenaCodex.Name(upcoming).ToUpperInvariant()+
+                    (game.Expedition.Risky?"\nRYZYKO +15% OBRAŻEŃ":"");
+                stageText.color=Gold;return;
+            }
             var expedition=game.Expedition;
             if(expedition.Enabled){
                 int expeditionKey=100000000+expedition.Act*100000+(int)expedition.Phase*10000+expedition.SecondsLeft*100+expedition.KillsLeft+(expedition.Risky?500000:0);
                 if(lastStageKey==expeditionKey)return;lastStageKey=expeditionKey;
                 string scene=expedition.Scene==0?"KATEDRA":expedition.Scene==2?"ZATOPIONE MIASTO":"OTCHŁAŃ";
                 stageText.text=expedition.Phase==ExpeditionPhase.Portal?(expedition.FinalAct?"WEJDŹ W TURKUSOWE WYJŚCIE\nPielgrzymka ukończona":"WYBIERZ PORTAL\nTURKUS: +20 PŻ / +10 PD\nZŁOTO: +40 PD / +15% ciosy"):
-                    expedition.Phase==ExpeditionPhase.Complete?"PIELGRZYMKA UKOŃCZONA":"AKT "+expedition.Act+"/3 / "+scene+"\n"+(expedition.Phase==ExpeditionPhase.Boss?"POKONAJ BOSSA":"Przetrwaj "+expedition.SecondsLeft+" s / pokonaj "+PolishCountRules.Format(expedition.KillsLeft,"wroga","wrogów","wrogów"))+(expedition.Risky?"\nRYZYKO +15% OBRAŻEŃ":"");
+                    expedition.Phase==ExpeditionPhase.Complete?"PIELGRZYMKA UKOŃCZONA":"AKT "+expedition.Act+"/3 / "+scene+"\n"+(expedition.Phase==ExpeditionPhase.Boss?"POKONAJ "+ArenaCodex.Name(expedition.Boss).ToUpperInvariant():"Przetrwaj "+expedition.SecondsLeft+" s / pokonaj "+PolishCountRules.Format(expedition.KillsLeft,"wroga","wrogów","wrogów"))+(expedition.Risky?"\nRYZYKO +15% OBRAŻEŃ":"");
                 stageText.color=expedition.Phase==ExpeditionPhase.Portal?Ice:expedition.Risky?Gold:ivory;return;
             }
             var ritual=game.Bell.Rules;
