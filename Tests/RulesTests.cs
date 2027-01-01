@@ -382,6 +382,12 @@ static class RulesTests
         var score=new RunScore();score.Kill();score.Tick(1);score.Kill();Check(score.Combo==2&&score.Kills==2&&score.PeakCombo==2,"combo chain");
         score.Tick(3);Check(score.Combo==0&&score.Kills==2&&score.PeakCombo==2,"combo expiry");
         score.Kill();Check(score.Combo==1&&score.PeakCombo==2,"peak survives expiry");score.Reset();Check(score.Kills==0&&score.PeakCombo==0,"score reset");
+        Check(HeroRules.PreviousForm(FocusMode.Daggers,1,0)==FocusMode.Daggers,"reverse cycle one unlocked");
+        Check(HeroRules.PreviousForm(FocusMode.Daggers,3,0)==FocusMode.EmberStar&&HeroRules.PreviousForm(FocusMode.EmberStar,3,0)==FocusMode.Scythe,"reverse cycle skips locked forms");
+        Check(HeroRules.PreviousForm(FocusMode.Daggers,1,2)==HeroRules.StartForm(2),"reverse cycle includes hero starting spell");
+        Check(ProjectileAdmission.Available(0,8)==0&&ProjectileAdmission.Available(3,8)==3&&ProjectileAdmission.Available(20,8)==8,"bounded projectile pool admission");
+        Check(!ProjectileAdmission.Whole(2,3)&&ProjectileAdmission.Whole(3,3)&&!ProjectileAdmission.Whole(3,0),"whole magic volley atomic");
+        Check(ProjectileAdmission.BlockedDebt(8)==1&&ProjectileAdmission.BlockedDebt(.6f)==.6f,"no blocked ammo backlog");
         Check(FocusRules.Next(FocusMode.Daggers,1)==FocusMode.Daggers&&FocusRules.Next(FocusMode.Daggers,2)==FocusMode.Lance,"focus unlock");
         Check(FocusRules.Next(FocusMode.Lance,2)==FocusMode.Daggers&&FocusRules.Next(FocusMode.Lance,3)==FocusMode.Scythe,"focus cycle");
         Check(!FocusRules.Unlocked(FocusMode.Scythe,2)&&FocusRules.Unlocked(FocusMode.Scythe,3),"scythe unlock");

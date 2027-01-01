@@ -994,6 +994,8 @@ namespace EmberArena
                 Player.Weapon.Tick(.05f,false,true);
                 if(Pool.ActiveDaggers!=FocusAlternate.Count(form)||Rules.Charges!=charges-1){Debug.LogError("EMBER SMOKE FAIL: alternate cooldown "+form);Application.Quit(239);yield break;}
             }
+            if(!Pool.VerifySmokeProjectileAdmission()){Debug.LogError("EMBER SMOKE FAIL: projectile pool admission / paid homing");Application.Quit(239);yield break;}
+            Debug.Log("EMBER PROJECTILE ADMISSION PASS: no ammo loss or phantom cast when full, whole volley resumes");
             Debug.Log("EMBER ALT FIRE PASS: four weapon forms, real pooled projectiles, charge cost and cooldown");
             // Actual chilled enemy and exactly one healing trigger for a perfect dodge.
             Restart();Relics.Offer();if(!Relics.Choose(PerkKind.Salt)){Debug.LogError("EMBER SMOKE FAIL: frost synergy salt");Application.Quit(40);yield break;}
@@ -1303,7 +1305,7 @@ namespace EmberArena
             if(Input.GetKeyDown(KeyCode.Escape)&&!Player.TouchMode){Pause();return;}
             if(!Player.TouchMode&&Cursor.lockState!=CursorLockMode.Locked){Pause();return;}
             if(Expedition.Enabled&&Expedition.Phase==ExpeditionPhase.Portal){TickExpeditionPortal(ArenaRules.ClampFrame(Time.deltaTime));return;}
-            if(Input.GetKeyDown(KeyCode.U))RequestUltimate();if(Input.GetKeyDown(KeyCode.B))RequestCombatBell();
+            if(Input.GetKeyDown(KeyCode.U)||!Player.TouchMode&&Input.GetMouseButtonDown(2))RequestUltimate();if(Input.GetKeyDown(KeyCode.B))RequestCombatBell();
             float frameScale=Time.timeScale;
             if(slowLeft>0){slowLeft-=Time.unscaledDeltaTime;if(slowLeft<=0)Time.timeScale=1;}
             if(GameTime>=3f){

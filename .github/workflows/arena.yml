@@ -17,6 +17,8 @@ jobs:
       - name: Validate tracked Unity asset metadata
         run: python3 scripts/check-unity-meta.py
       - run: dotnet run --project Tests/RulesTests.csproj
+      - name: Fixed input at 30, 60 and 120 FPS
+        run: dotnet run --project Tests/FixedSimulation/FixedSimulationTests.csproj
       - name: Momentum Flow regression guardrails
         run: dotnet run --project Tests/MomentumRegression/MomentumRegression.csproj
       - name: Menu deck safe area guardrails

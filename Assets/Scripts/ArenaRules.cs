@@ -880,6 +880,7 @@ namespace EmberArena
         public static int GemCount(int i)=>i==6?2:1;
         public static bool FormAllowed(FocusMode mode,int level,int hero)=>FocusRules.Unlocked(mode,level)||mode==StartForm(hero);
         public static FocusMode NextForm(FocusMode mode,int level,int hero){for(int i=1;i<=5;i++){var next=(FocusMode)(((int)mode+i)%5);if(FormAllowed(next,level,hero))return next;}return FocusMode.Daggers;}
+        public static FocusMode PreviousForm(FocusMode mode,int level,int hero){for(int i=1;i<=5;i++){var next=(FocusMode)(((int)mode+5-i)%5);if(FormAllowed(next,level,hero))return next;}return FocusMode.Daggers;}
     }
     // Affinity is earned through play on a specific unlocked hero; it is not spent.
     // PD milestone prizes are one-time because only a threshold crossing pays.
@@ -1536,6 +1537,13 @@ namespace EmberArena
             =>quality>=2&&!reducedMotion&&!float.IsNaN(size)&&!float.IsInfinity(size)&&size>=.8f;
         public static float Range(float size)=>float.IsNaN(size)||float.IsInfinity(size)?0f:Math.Max(2.5f,Math.Min(6f,size*3f));
         public static float Intensity(bool mobile)=>mobile?.65f:1.15f;
+    }
+    public static class ProjectileAdmission
+    {
+        public static int Available(int free,int requested)=>Math.Max(0,Math.Min(free,requested));
+        public static bool Whole(int free,int requested)=>requested>0&&free>=requested;
+        // Hold one ready shot, never accumulate a catch-up barrage when the pool is full.
+        public static float BlockedDebt(float carry)=>float.IsNaN(carry)||float.IsInfinity(carry)?0:Math.Max(0,Math.Min(1,carry));
     }
     public static class MotionRules
     {

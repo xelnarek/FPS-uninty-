@@ -595,6 +595,7 @@ namespace EmberArena
             var portal=expeditionPortals[index];if(!portal||!portal.gameObject.activeSelf)return false;position=portal.position;return true;
         }
         public int ActiveEnemies=>enemies.Count;public int ActiveGems=>gems.Count;public int ActiveDaggers=>daggers.Count;
+        public int FreeDaggerCount=>freeDaggers.Count;
         public bool CanSpawnDaggers(int count)=>count>=0&&freeDaggers.Count>=count;
         public bool CanSpawnGems(int count)=>count>=0&&freeGems.Count>=count;public int VisibleDaggers{get{int n=0;foreach(var e in daggers)if(e.VisibleTracer)n++;return n;}}
         public int ActiveElites{get{int n=0;for(int i=0;i<enemies.Count;i++)if(enemies[i].Mutation!=EliteAffix.None)n++;return n;}}
@@ -985,6 +986,31 @@ namespace EmberArena
                 }
             }
             if(contact&&game.Playing)game.EnemyContact(contact.transform.position,contact.CollisionDamage);
+        }
+        public bool VerifySmokeProjectileAdmission(){
+            if(!game.SmokeMode||!game.Playing||!game.Rules.HomingReady)return false;
+            ResetAll();game.Player.Weapon.ResetWeapon();game.HomingAccumulator=0;
+            var p=game.Player.View.transform.position+Vector3.forward*3;
+            while(CanSpawnDaggers(1))SpawnDagger(p,Vector3.forward,false,1,false);
+            int full=ActiveDaggers,charges=game.Rules.Charges;
+            // No paid homing charge disappears at full capacity and no backlog grows.
+            game.Player.Weapon.Tick(.2f,false,true);
+            bool pass=ActiveDaggers==full&&game.Rules.Charges==charges&&game.HomingAccumulator<=1.001f&&!game.Player.Weapon.CastVisible;
+            ReturnDagger(daggers[daggers.Count-1]);
+            game.Player.Weapon.Tick(.016f,false,true);
+            pass&=ActiveDaggers==full&&game.Rules.Charges==charges-1&&game.HomingAccumulator<=1.001f;
+            game.Player.Weapon.ResetWeapon();game.HomingAccumulator=0;
+            game.Player.Weapon.Tick(.016f,true,false);game.Player.Weapon.Tick(.016f,false,false);
+            pass&=ActiveDaggers==full&&!game.Player.Weapon.CastVisible;
+            game.Player.Weapon.ResetWeapon();game.Player.Weapon.SelectMode(FocusMode.Scythe);
+            game.Player.Weapon.Tick(.25f,true,false);
+            pass&=ActiveDaggers==full&&!game.Player.Weapon.CastVisible&&game.Player.Weapon.FocusReady>.999f;
+            int wanted=EvolutionRules.Count(FocusMode.Scythe,game.Player.Weapon.Evolved);
+            for(int i=0;i<wanted;i++)ReturnDagger(daggers[daggers.Count-1]);
+            game.Player.Weapon.Tick(.016f,true,false);
+            pass&=ActiveDaggers==full&&game.Player.Weapon.CastVisible&&game.Player.Weapon.FocusReady<.001f;
+            ResetAll();game.Player.Weapon.ResetWeapon();game.HomingAccumulator=0;
+            return pass;
         }
         public bool VerifySmokeSolidBodies(){
             if(!game.SmokeMode||!game.Playing)return false;

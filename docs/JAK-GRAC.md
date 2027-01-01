@@ -46,8 +46,8 @@ MOC wystrzeliwuje naprowadzane sztylety. Dla pozostałych broni przycisk zmienia
 
 WASD — ruch     •     Mysz — celowanie     •     Spacja — skok
 Lewy przycisk — strzał     •     Prawy lub E — naprowadzanie lub ALT broni
-F lub lewy Ctrl — unik     •     U — moc bohatera
-Q lub 1–5 — wybór broni     •     Esc — pauza
+F lub lewy Ctrl — unik     •     U lub środkowy przycisk myszy — moc bohatera; B — Dzwon
+Rolka (obie strony), Q lub 1–5 — wybór broni     •     Esc — pauza
 
 **Wskazówka** · Krótki nacisk spustu pozwala oddać salwę.
 
