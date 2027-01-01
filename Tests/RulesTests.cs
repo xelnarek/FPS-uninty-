@@ -110,6 +110,10 @@ static class RulesTests
         Check(FocusAlternate.Guided(FocusMode.Daggers)&&!FocusAlternate.Guided(FocusMode.Lance)&&FocusAlternate.Guided(FocusMode.EmberStar)&&FocusAlternate.Guided(FocusMode.StormOrb)&&FocusAlternate.Cooldown(FocusMode.StormOrb)>FocusAlternate.Cooldown(FocusMode.Lance),"alternative attack guidance and cadence");
         Check(WeaponDropRules.Cadence(0)==8&&WeaponDropRules.Cadence(4)==12&&!WeaponDropRules.Due(7,10,0)&&WeaponDropRules.Due(10,10,0)&&WeaponDropRules.Due(2,10,2),"rare weapon drop cadence and boss pity");
         Check(WeaponDropRules.Choose(0,DropWeaponKind.None)==DropWeaponKind.RiftRepeater&&WeaponDropRules.Choose(0,DropWeaponKind.RiftRepeater)!=DropWeaponKind.RiftRepeater&&WeaponDropRules.Valid(DropWeaponKind.SoulRipper),"three-item weapon pool avoids consecutive duplicate");
+        foreach(var priorDrop in new[]{DropWeaponKind.RiftRepeater,DropWeaponKind.GravityMaul,DropWeaponKind.SoulRipper}){
+            int[] counts=new int[4];for(int roll=0;roll<10000;roll++)counts[(int)WeaponDropRules.Choose(roll,priorDrop)]++;
+            Check(counts[(int)priorDrop]==0&&counts[0]==0&&Array.FindAll(counts,x=>x==5000).Length==2,"unbiased alternate weapon cache choices");
+        }
         Check(WeaponDropRules.FireInterval(DropWeaponKind.RiftRepeater)<WeaponDropRules.FireInterval(DropWeaponKind.GravityMaul)&&WeaponDropRules.ProjectileSpeedMultiplier(DropWeaponKind.RiftRepeater)>1&&WeaponDropRules.ProjectileSpeedMultiplier(DropWeaponKind.GravityMaul)<1&&WeaponDropRules.ChainJumps==2,"drop weapons have distinct rate, velocity and chain roles");
         Check(EnemyTacticsRules.WraithFeint(.96f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.8f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,19f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,10f,2f,3f)&&!EnemyTacticsRules.WraithFeint(float.NaN,10f,4f,3f),"wraith only changes flank when aimed at within range and cooldown");
         var frostBuild=new RelicRules();Check(Math.Abs(frostBuild.ChillDuration-.85f)<.001f&&frostBuild.PerfectEvadeHeal==0,"baseline unchanged");
@@ -482,6 +486,12 @@ static class RulesTests
         dodge.Reset();Check(dodge.Riposte==0&&dodge.Begin(),"dodge restart");
         Check(RiftRules.Intersects(-2,0,0,4,0,0,.4f)&&!RiftRules.Intersects(-2,1,0,4,0,0,.4f)&&!RiftRules.Intersects(1,0,0,0,0,0,.4f),"fast sweep and stationary miss");
         relic.Reset();Check(!relic.WaveOffer(1)&&relic.WaveOffer(2)&&relic.Choose(PerkKind.Ward)&&!relic.WaveOffer(2),"even-wave offer once");
+        var huntGift=new RelicRules();var huntRng=new ArenaRandom(161);
+        Check(!huntGift.FirstHuntOffer(1,5,huntRng,FocusMode.Daggers,0)&&huntGift.FirstHuntOffer(1,6,huntRng,FocusMode.Daggers,0)&&huntGift.OfferedCount==3,"six accepted kills advance first wave gift");
+        Check(!huntGift.FirstHuntOffer(1,7,huntRng,FocusMode.Daggers,0)&&huntGift.Choose(huntGift.OfferedAt(0))&&!huntGift.WaveOffer(2,huntRng,FocusMode.Daggers,0),"early choice never awards wave two twice");
+        Check(!huntGift.WaveOffer(3,huntRng,FocusMode.Daggers,0)&&huntGift.WaveOffer(4,huntRng,FocusMode.Daggers,0),"later gifts preserve even wave cadence");
+        huntGift.Reset();huntGift.Draft(huntRng,FocusMode.Daggers,0);Check(!huntGift.FirstHuntOffer(1,6,huntRng,FocusMode.Daggers,0)&&huntGift.Choose(huntGift.OfferedAt(0))&&!huntGift.FirstHuntOffer(1,7,huntRng,FocusMode.Daggers,0)&&huntGift.WaveOffer(2,huntRng,FocusMode.Daggers,0),"gem-first draft unchanged");
+        huntGift.Reset();Check(!huntGift.FirstHuntOffer(2,6,huntRng,FocusMode.Daggers,0)&&huntGift.WaveOffer(2,huntRng,FocusMode.Daggers,0),"30 second fallback unchanged");
         relic.Activate(RelicKind.Veil);
         Check(relic.AbsorbContact()&&relic.WardReady,"timed veil comes first");
         relic.Tick(1.2f);Check(relic.AbsorbContact()&&!relic.WardReady,"reserve absorbs next contact");

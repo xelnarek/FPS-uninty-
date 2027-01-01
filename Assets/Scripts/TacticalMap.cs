@@ -6,17 +6,18 @@ namespace EmberArena
     // render texture, scene objects, dynamic strings, or per-tick allocations.
     public sealed class TacticalMap:MonoBehaviour
     {
-        GameLoopManager game;RectTransform area;Image player;readonly Image[] targets=new Image[TacticalMapRules.EnemyMarkerCap],goals=new Image[3];
+        GameLoopManager game;RectTransform area;Image player,cache;readonly Image[] targets=new Image[TacticalMapRules.EnemyMarkerCap],goals=new Image[3];
         readonly Vector3[] points=new Vector3[TacticalMapRules.EnemyMarkerCap];readonly float[] distances=new float[TacticalMapRules.EnemyMarkerCap];readonly byte[] roles=new byte[TacticalMapRules.EnemyMarkerCap];
-        Sprite disc,arrow,dot,diamond,boss,portal;float next,size;bool enabledByUser=true,fitted;int targetCount,goalCount;
+        Sprite disc,arrow,dot,diamond,boss,portal,cacheGlyph;float next,size;bool enabledByUser=true,fitted;int targetCount,goalCount;
         static readonly Color EnemyColor=new Color(.97f,.38f,.19f),EliteColor=new Color(1,.77f,.25f),BossColor=new Color(.83f,.47f,1),PlayerColor=new Color(.86f,1,.97f),PortalColor=new Color(.30f,.93f,.78f);
         public bool UserEnabled=>enabledByUser;public bool Fitted=>fitted;public int TargetCount=>targetCount;public int GoalCount=>goalCount;public RectTransform Area=>area;
         public void Setup(GameLoopManager owner,RectTransform safe){
             game=owner;area=(RectTransform)transform;area.SetParent(safe,false);area.anchorMin=area.anchorMax=new Vector2(.5f,0);area.pivot=new Vector2(.5f,.5f);
-            disc=SpriteFor(0,128);arrow=SpriteFor(1,32);dot=SpriteFor(2,32);diamond=SpriteFor(3,32);boss=SpriteFor(4,32);portal=SpriteFor(5,32);
+            disc=SpriteFor(0,128);arrow=SpriteFor(1,32);dot=SpriteFor(2,32);diamond=SpriteFor(3,32);boss=SpriteFor(4,32);portal=SpriteFor(5,32);cacheGlyph=SpriteFor(6,32);
             var background=gameObject.AddComponent<Image>();background.sprite=disc;background.raycastTarget=false;
             for(int i=0;i<targets.Length;i++){targets[i]=Icon("Visible opponent",dot,EnemyColor);targets[i].gameObject.SetActive(false);}
             for(int i=0;i<goals.Length;i++){goals[i]=Icon("Known portal",portal,PortalColor);goals[i].gameObject.SetActive(false);}
+            cache=Icon("Announced rare weapon cache",cacheGlyph,new Color(.40f,.91f,1));cache.gameObject.SetActive(false);
             player=Icon("Player heading",arrow,PlayerColor);gameObject.SetActive(false);
         }
         Image Icon(string name,Sprite sprite,Color color){
@@ -40,7 +41,8 @@ namespace EmberArena
                 else if(type==2){if(r<.72f)c=Color.white;}
                 else if(type==3){if(Mathf.Abs(dx)+Mathf.Abs(dy)<.94f)c=Color.white;}
                 else if(type==4){if(r<.94f&&r>.59f||Mathf.Abs(dx)<.15f&&Mathf.Abs(dy)<.89f||Mathf.Abs(dy)<.15f&&Mathf.Abs(dx)<.89f)c=Color.white;}
-                else if(Mathf.Abs(dx)+Mathf.Abs(dy)<.92f&&Mathf.Abs(dx)+Mathf.Abs(dy)>.54f)c=Color.white;
+                else if(type==5){if(Mathf.Abs(dx)+Mathf.Abs(dy)<.92f&&Mathf.Abs(dx)+Mathf.Abs(dy)>.54f)c=Color.white;}
+                else if((r>.63f&&r<.95f)||(Mathf.Abs(dx)<.15f&&Mathf.Abs(dy)<.48f)||(Mathf.Abs(dy)<.15f&&Mathf.Abs(dx)<.48f))c=Color.white;
                 pixels[y*n+x]=c;
             }
             tex.SetPixels32(pixels);tex.Apply(false,true);return game.Assets.Own(Sprite.Create(tex,new Rect(0,0,n,n),new Vector2(.5f,.5f),100));
@@ -53,8 +55,10 @@ namespace EmberArena
             player.rectTransform.sizeDelta=Vector2.one*(16*scale);
             foreach(var icon in targets)icon.rectTransform.sizeDelta=Vector2.one*(11*scale);
             foreach(var icon in goals)icon.rectTransform.sizeDelta=Vector2.one*(15*scale);
+            cache.rectTransform.sizeDelta=Vector2.one*(21*scale);
             if(resized&&game.Player){Position(player,game.Player.transform.position);for(int i=0;i<targetCount;i++)Position(targets[i],points[i]);for(int i=0;i<goals.Length;i++)if(game.Pool.TryTacticalPortal(i,out var p))Position(goals[i],p);}
             if(!gameObject.activeSelf){gameObject.SetActive(true);next=0;}
+            RefreshCache();
         }
         void Update(){if(game&&game.Playing&&Time.unscaledTime>=next){next=Time.unscaledTime+TacticalMapRules.RefreshSeconds;RefreshNow();}}
         void Position(Image icon,Vector3 position){var p=TacticalMapRules.Project(position.x,position.z,game.ActiveArenaRadius);icon.rectTransform.anchoredPosition=new Vector2(p.X,p.Y)*size*.425f;}
@@ -88,6 +92,19 @@ namespace EmberArena
                 bool shown=game.Pool.TryTacticalPortal(i,out var p);var icon=goals[i];if(icon.gameObject.activeSelf!=shown)icon.gameObject.SetActive(shown);if(!shown)continue;
                 goalCount++;icon.color=i==1?EliteColor:PortalColor;Position(icon,p);
             }
+            RefreshCache();
+        }
+        void RefreshCache(){
+            Vector3 position=default;
+            bool shown=game.WeaponDrops&&game.WeaponDrops.TryCachePosition(out position);
+            if(cache.gameObject.activeSelf!=shown)cache.gameObject.SetActive(shown);
+            if(shown)Position(cache,position);
+        }
+        public bool SmokeCacheMarker(bool visible,Vector3 position){
+            if(!cache||cache.gameObject.activeInHierarchy!=visible)return false;
+            if(!visible)return true;
+            var p=TacticalMapRules.Project(position.x,position.z,game.ActiveArenaRadius);
+            return (cache.rectTransform.anchoredPosition-new Vector2(p.X,p.Y)*size*.425f).sqrMagnitude<.01f;
         }
         public bool SmokeHasVisibleRole(int role){for(int i=0;i<targetCount;i++)if(roles[i]==role&&targets[i].gameObject.activeInHierarchy)return true;return false;}
         public bool SmokeContains(Vector3 point){for(int i=0;i<targetCount;i++)if((points[i]-point).sqrMagnitude<.01f)return true;return false;}

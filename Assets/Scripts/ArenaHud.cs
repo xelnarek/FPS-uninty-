@@ -446,8 +446,8 @@ namespace EmberArena
             "Pokonaj czterech bossów, żeby dojść do piątego etapu. Każde zwycięstwo skraca przerwę przed kolejnym starciem.\n\nNajpierw zrób sobie miejsce na unik. Gdy pojawi się boss, poruszaj się w bok i zachowaj moc na jego atak.",
             "Każdy dzień ma swój układ fal i ofert darów. Gra wybiera go według daty UTC. Zasady etapów są takie jak w Przetrwaniu.\n\nPowtórz próbę tą samą postacią na tej samej trudności. Zmień pierwszy dar i porównaj wyniki w rankingu.",
             "Normalny — podstawowe tempo i obrażenia kontaktowe.\nGroza — wrogowie są o 8% szybsi, a kontakt boli o 25% mocniej.\nKoszmar — tempo rośnie o 17%, obrażenia przy kontakcie o 50%.",
-            "Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK albo włącz AUTO. Celuj we wroga. Strzał specjalny pozostaje ręczny.\n\nMOC wystrzeliwuje pociski naprowadzane. BROŃ przełącza dostępną formę. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu. DZWON ładuje się z pokonań; usuwa bliskie pociski i osłabia cele kosztem 8% poczytalności (5% z Cichym Dzwonem).",
-            "WASD — ruch     •     Mysz — celowanie     •     Spacja — skok\nLewy przycisk — strzał     •     Prawy lub E — naprowadzanie\nF lub lewy Ctrl — unik     •     U lub środkowy przycisk — moc, B — Dzwon\nRolka, Q lub 1–5 — wybór broni     •     Esc — pauza",
+            "Przeciągnij kciukiem po polu RUCH. Drugim obracaj kamerę po wolnej części ekranu. Przytrzymaj ATAK albo włącz AUTO. Celuj we wroga. Strzał specjalny pozostaje ręczny.\n\nMOC/ALT uruchamia drugi atak danej broni. BROŃ przełącza dostępną formę. Użyj UNIKU tuż przed trafieniem. ULT działa po naładowaniu. DZWON ładuje się z pokonań; usuwa bliskie pociski i osłabia cele kosztem 8% poczytalności (5% z Cichym Dzwonem).",
+            "WASD — ruch     •     Mysz — celowanie     •     Spacja — skok\nLewy przycisk — strzał     •     Prawy lub E — atak ALT\nF lub lewy Ctrl — unik     •     U lub środkowy przycisk — moc, B — Dzwon\nRolka, Q lub 1–5 — wybór broni     •     Esc — pauza",
             "Dobieraj dary, by ulepszać odblokowane formy broni.\n\nSztylety — Skupienie II i Szybkostrzał (+20% mocy)\nLanca II — Skupienie i Sól Głębin (dwa promienie)\nSierp III — Wędrowiec i Danina (9 ostrzy)\nGwiazda III — Pogłos i Szybkostrzał (6 promieni)\nOko IV — Odwet i Rezonans II (wybuch w promieniu 3,2 m)",
             "Po 12 sekundach wypatruj fioletowego oka. Masz 14 sekund, by w nie wbiec, a potem 10 na wybór jednej pieczęci.\n\nTarcza leczy i daje osłonę. Ostrza szukają celów przez 8 sekund. Obie drogi dają 20 PD. Możesz ominąć oko bez kary.",
             "Po śmierci PD dają poziomy i saldo Kuźni. Pierwsze zabójstwo do 1,7 s po idealnym uniku daje +4 PD. Nowa synergia daje +6 PD, ewolucja +10 PD na próbę.\n\nPrzed reinstalacją otwórz Opcje → Profil → Kopiuj kod. Zapisz go poza grą. Po instalacji wybierz Wklej kod i sprawdź podgląd.",
@@ -455,13 +455,13 @@ namespace EmberArena
             "Wybierz odblokowaną misję. W kampanii cele zmieniają się: zbieraj klejnoty, unikaj i używaj Dzwonu. W trzech finałach pokonaj wskazanego bossa. Gwiazdki: ukończenie, czas i odporność na obrażenia."
         };
         static readonly string[] guideTips={
-            "Na początek wybierz Przetrwanie i poziom Normalny.",
+            "6 pokonań przed falą 2 może przyspieszyć pierwszy dar.",
             "Za każdy awans etapu odzyskasz do 20 PŻ.",
             "Układ zmienia się o północy czasu UTC. Gra działa offline.",
             "Tryb i trudność zmienisz w menu przed rozpoczęciem próby.",
             "W Opcje → Sterowanie znajdziesz asystę i układ dla lewej ręki.",
             "Krótki nacisk spustu pozwala oddać salwę.",
-            "Po dwóch darach możesz zamiast kolejnego wybrać pakt.",
+            "Niebieski krzyż na mapie oznacza rzadką broń do zebrania.",
             "W Kuźni otwórz Kodeks i zajrzyj do Kroniki.",
             "Opcja Poprzedni profil pozwala cofnąć ostatni import.",
             "Przy portalach zegar staje. Zbierz klejnoty przed przejściem.",
@@ -1950,6 +1950,11 @@ namespace EmberArena
             bool clear=TacticalMapRules.Clear(box,safeRoot.rect.width,safeRoot.rect.height,blockers);pass&=clear;if(!pass){Debug.LogError($"MINIMAP detail: marker={marker} rear={rear} far={far} elite={elite} clear={clear} rect={box.X},{box.Y},{box.W},{box.H} safe={safeRoot.rect.size}");for(int i=0;i<blockers.Count;i++)if(box.Overlaps(blockers[i],6))Debug.LogError($"MINIMAP overlap {i}: {blockers[i].X},{blockers[i].Y},{blockers[i].W},{blockers[i].H}");}
             Debug.Log("EMBER MINIMAP "+(pass?"PASS":"FAIL")+": actual UI icon count "+minimap.TargetCount+", visible elite, hidden rear and fogged targets, safe controls and captions "+box.W+" px");
             if(!pass)SetTouch(before);return pass;
+        }
+        public bool VerifySmokeCacheMap(bool visible,Vector3 position){
+            if(!game.SmokeMode||!minimap||!game.Playing)return false;
+            Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();minimap.RefreshNow();
+            return minimap.gameObject.activeInHierarchy&&minimap.SmokeCacheMarker(visible,position);
         }
         public bool VerifySmokeMapGoals(int expected){
             if(!game.SmokeMode||!minimap)return false;Canvas.ForceUpdateCanvases();ReflowCaptions(true);Canvas.ForceUpdateCanvases();minimap.RefreshNow();bool pass=minimap.gameObject.activeInHierarchy&&minimap.GoalCount==expected;if(!pass)Debug.LogError($"EMBER PORTAL MAP detail: active={minimap.gameObject.activeInHierarchy} fitted={minimap.Fitted} goals={minimap.GoalCount}/{expected} playing={game.Playing} area={safeRoot.rect.size} touch={touch.activeSelf}");return pass;

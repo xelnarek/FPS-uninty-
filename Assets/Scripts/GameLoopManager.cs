@@ -999,8 +999,24 @@ namespace EmberArena
             Debug.Log("EMBER PROJECTILE ADMISSION PASS: no ammo loss or phantom cast when full, whole volley resumes");
             Debug.Log("EMBER ALT FIRE PASS: five weapon forms, real pooled projectiles, charge cost and cooldown");
             Rules.GrantEventCharges(3);
-            if(!WeaponDrops.VerifySmokeLifecycle(kind=>{hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"drop-"+kind+".png"));})){Debug.LogError("EMBER SMOKE FAIL: weapon cache, casts or expiry");Application.Quit(239);yield break;}
+            bool cacheCaptured=false;
+            if(!WeaponDrops.VerifySmokeLifecycle(kind=>{hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"drop-"+kind+".png"));},(visible,position)=>{
+                bool valid=hud.VerifySmokeCacheMap(visible,position);if(valid&&visible&&!cacheCaptured){cacheCaptured=true;CaptureFrame(Path.Combine(directory,"162-weapon-cache-map.png"));}return valid;
+            })){Debug.LogError("EMBER SMOKE FAIL: weapon cache, casts or expiry");Application.Quit(239);yield break;}
             Debug.Log("EMBER DROP WEAPON PASS: real kill cadence, grounded pickup, three variants, paid alternates, expiry and immutable projectiles");
+            Debug.Log("EMBER CACHE MAP PASS: actual announced cache position, collection and expiry");
+            Restart();Pool.ResetAll();
+            if(RunMode!=RunOptions.Survival){Debug.LogError("EMBER SMOKE FAIL: early hunt fixture mode");Application.Quit(239);yield break;}
+            for(int i=0;i<6;i++){
+                var target=SmokeCampaignEnemy(EnemyKind.SkullI,7);
+                if(!SmokeCampaignKill(target)){Debug.LogError("EMBER SMOKE FAIL: early hunt kill");Application.Quit(239);yield break;}
+            }
+            TickGameplay(.016f,false,.016f);
+            if(Score.Kills!=6||Playing||!Relics.ChoicePending||Relics.OfferedCount!=3||WaveNumber!=1){Debug.LogError("EMBER SMOKE FAIL: early earned gift");Application.Quit(239);yield break;}
+            yield return new WaitForEndOfFrame();CaptureFrame(Path.Combine(directory,"162-first-hunt-gift.png"));
+            SelectPerk(Relics.OfferedAt(0));
+            if(!Playing||Relics.Picks!=1||Relics.WaveOffer(2,PerkRandom,Player.Weapon.Mode,RunHero)){Debug.LogError("EMBER SMOKE FAIL: duplicated wave gift");Application.Quit(239);yield break;}
+            Debug.Log("EMBER FIRST HUNT PASS: six real enemy deaths, three cards, one choice, no wave-two duplicate");
             // Actual chilled enemy and exactly one healing trigger for a perfect dodge.
             Restart();Relics.Offer();if(!Relics.Choose(PerkKind.Salt)){Debug.LogError("EMBER SMOKE FAIL: frost synergy salt");Application.Quit(40);yield break;}
             Relics.Offer();if(!Relics.Choose(PerkKind.Anchor)||!Relics.HasSynergy(7)){Debug.LogError("EMBER SMOKE FAIL: frost synergy anchor");Application.Quit(40);yield break;}
@@ -1343,6 +1359,7 @@ namespace EmberArena
             if(Campaign==null&&!Expedition.Enabled)ApplyCheckpoint();
             TickLore();
             CheckRedrawGoal();
+            if(RunMode==RunOptions.Survival&&Relics.FirstHuntOffer(WaveNumber,Score.Kills,PerkRandom,Player.Weapon.Mode,RunHero)){OpenPerks();return;}
             if(Relics.WaveOffer(WaveNumber,PerkRandom,Player.Weapon.Mode,RunHero)){OpenPerks();return;}
             if(WeaponDrops)WeaponDrops.Tick(dt);
             if(fixedTick)Player.TickFixed(dt,unscaledStep);else Player.Tick(dt);if(!Playing)return;

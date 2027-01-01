@@ -19,6 +19,8 @@ namespace EmberArena
         public bool HasActiveWeapon=>WeaponDropRules.Valid(ActiveWeapon)&&activeRemaining>0;
         public float Remaining=>HasActiveWeapon?activeRemaining:0;
         public bool PickupVisible=>pickupKind!=DropWeaponKind.None&&pickupRoot&&pickupRoot.gameObject.activeSelf;
+        // A spawned cache is an announced reward, not a concealed enemy.
+        public bool TryCachePosition(out Vector3 position){position=PickupVisible?pickupOrigin:Vector3.zero;return PickupVisible;}
         public string HudLabel=>HasActiveWeapon?WeaponDropRules.Name(ActiveWeapon)+"  /  "+Mathf.CeilToInt(activeRemaining)+"s":"";
         public int DisplayId=>HasActiveWeapon?500+(int)ActiveWeapon*100+Mathf.CeilToInt(activeRemaining):0;
 
@@ -127,7 +129,7 @@ namespace EmberArena
 
         // Fixture uses actual armed pooled kills for cadence, the normal pickup
         // distance check, both live casts for each relic and real expiry.
-        public bool VerifySmokeLifecycle(System.Action<DropWeaponKind> capture)
+        public bool VerifySmokeLifecycle(System.Action<DropWeaponKind> capture,System.Func<bool,Vector3,bool> mapCheck)
         {
             if(!game.SmokeMode||!game.Playing)return false;
             smokeFixture=true;try{
@@ -145,9 +147,10 @@ namespace EmberArena
             }
             if(!PickupVisible||game.Score.Kills-firstKills<8||game.Score.Kills-firstKills>12||
                Mathf.Abs(pickupOrigin.y-game.ArenaGround(pickupOrigin.x,pickupOrigin.z))>.001f)return false;
+            if(mapCheck==null||!mapCheck(true,pickupOrigin))return false;
             game.Player.Body.enabled=false;game.Player.transform.position=pickupOrigin+Vector3.up*.03f;game.Player.Body.enabled=true;
             Physics.SyncTransforms();Tick(.016f);
-            if(!HasActiveWeapon||PickupVisible)return false;
+            if(!HasActiveWeapon||PickupVisible||!mapCheck(false,pickupOrigin))return false;
             bool valid=true;
             for(int i=1;i<=3;i++){
                 var variant=(DropWeaponKind)i;
@@ -164,6 +167,10 @@ namespace EmberArena
                 valid&=!HasActiveWeapon&&!game.Player.Weapon.DropWeaponActive&&game.Pool.VerifySmokeDropProjectiles(variant,count);
             }
             game.Pool.ResetAll();Reset();game.Player.ResetPlayer();game.Player.Weapon.ResetWeapon();
+            // A cache out of reach disappears when its world timer runs out.
+            SpawnPickup(game.Player.transform.position+Vector3.forward*7,DropWeaponKind.RiftRepeater);
+            valid&=mapCheck(true,pickupOrigin);Tick(WeaponDropRules.PickupSeconds+.01f);
+            valid&=!PickupVisible&&mapCheck(false,pickupOrigin);Reset();
             return valid;
             }finally{smokeFixture=false;}
         }
