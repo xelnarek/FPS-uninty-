@@ -10,6 +10,7 @@ namespace EmberArena
         Material handMaterial;
         Transform flare,focusArt,rankRing,ritualCore; readonly Transform[] shutters=new Transform[2]; Material runeInlay; float visualKick,visualVelocity,runeHeat;
         readonly Transform[] forms=new Transform[5],spinners=new Transform[5];
+        readonly Transform[] dropWeaponModels=new Transform[3];
         readonly Transform[] talons=new Transform[3];
         readonly Mesh[] focusHigh=new Mesh[5],focusLow=new Mesh[5];
         readonly MeshFilter[] authoredFocusParts=new MeshFilter[7];
@@ -17,13 +18,31 @@ namespace EmberArena
         GameObject castRing;Renderer castRenderer;float castPulse;
         float holdTime,carry,quiet,modeCooldown,alternateCooldown,recoil;
         bool previous,spraying,lastEvolved,previousAuto;
-        public float AltReady=>Mode==FocusMode.Daggers?1:Mathf.Clamp01(1-alternateCooldown/FocusAlternate.Cooldown(Mode));
+        public float AltReady
+        {
+            get
+            {
+                float cooldown=DropWeaponActive?WeaponDropRules.AlternateCooldown(game.WeaponDrops.ActiveWeapon):FocusAlternate.Cooldown(Mode);
+                return cooldown<=0?1:Mathf.Clamp01(1-alternateCooldown/cooldown);
+            }
+        }
         int lastLevel;
         Vector3 handRest;
-        public bool Firing { get; private set; } public bool CastVisible=>castRing&&castRing.activeSelf;public float FocusReady=>Mode==FocusMode.Daggers?1:Mathf.Clamp01(1-modeCooldown/FocusRules.Interval(Mode));
+        public bool Firing { get; private set; } public bool CastVisible=>castRing&&castRing.activeSelf;
+        public bool DropWeaponActive=>game!=null&&game.WeaponDrops&&game.WeaponDrops.HasActiveWeapon;
+        public float FocusReady=>DropWeaponActive?Mathf.Clamp01(1-modeCooldown/WeaponDropRules.FireInterval(game.WeaponDrops.ActiveWeapon)):
+            Mode==FocusMode.Daggers?1:Mathf.Clamp01(1-modeCooldown/FocusRules.Interval(Mode));
         public FocusMode Mode{get;private set;}
         public bool Evolved=>game!=null&&game.Relics.Evolved(Mode);
-        public string ModeName=>Evolved?EvolutionRules.Name(Mode):Mode==FocusMode.Lance?"LANCA PUSTKI":Mode==FocusMode.Scythe?"SIERP ŻNIWIARZA":Mode==FocusMode.EmberStar?"GWIAZDA POPIOŁU":Mode==FocusMode.StormOrb?"OKO BURZY":"SZTYLETY";
+        public int DisplayModeId=>DropWeaponActive?game.WeaponDrops.DisplayId:(int)Mode+(Evolved?EvolutionRules.Forms:0);
+        public string ModeName
+        {
+            get
+            {
+                if(DropWeaponActive)return game.WeaponDrops.HudLabel;
+                return Evolved?EvolutionRules.Name(Mode):Mode==FocusMode.Lance?"LANCA PUSTKI":Mode==FocusMode.Scythe?"SIERP ŻNIWIARZA":Mode==FocusMode.EmberStar?"GWIAZDA POPIOŁU":Mode==FocusMode.StormOrb?"OKO BURZY":"SZTYLETY";
+            }
+        }
         public void CycleMode()=>SelectMode(HeroRules.NextForm(Mode,game.Rules.Level,game.RunHero));
         public bool SelectMode(FocusMode value){if(!HeroRules.FormAllowed(value,game.Rules.Level,game.RunHero))return false;if(Mode==value)return true;Mode=value;holdTime=carry=0;previous=spraying=false;modeCooldown=Mathf.Max(modeCooldown,.18f);ApplyLevel();return true;}
         public bool AttractGems => ArenaRules.Magnet(Firing,quiet,game.Playing);
@@ -32,6 +51,7 @@ namespace EmberArena
             game=manager;player=owner;handRest=player.Hand.localPosition;
             handMaterial=assets.Surface(new Color(.82f,.12f,.06f),new Color(2.4f,.12f,.035f));
             BuildFocusArt(assets);
+            WeaponDropArt.BuildHeldModels(assets,player.Hand,dropWeaponModels);
             castRing=assets.MeshObject(player.Hand,"Transient spell aperture",assets.IrisRim,assets.ProjectileEmber,new Vector3(0,.085f,.30f));castRing.transform.localRotation=Quaternion.Euler(-90,0,0);castRenderer=castRing.GetComponent<Renderer>();castRing.SetActive(false);handLight=RetroAssets.Glow(player.Hand,new Color(1,.15f,.05f),6,1.7f);
             flare=assets.MeshObject(castRing.transform,"Ślad zapłonu",assets.ImpactStar,assets.ProjectileCore,Vector3.zero).transform;
             flare.localRotation=Quaternion.Euler(90,0,0);
@@ -257,7 +277,16 @@ namespace EmberArena
             bool ok=intact&&reduced<open&&Mathf.Abs(Mathf.Abs(shutters[0].localPosition.x)-closed)<.001f; if(!ok)Debug.LogError($"APERTURE DETAIL: intact={intact} shots={before}/{game.Pool.ActiveDaggers} closed={closed} open={open} reduced={reduced} restored={shutters[0].localPosition.x} angle={Quaternion.Angle(view,player.View.transform.rotation)}");return ok;
         }
         internal void RefreshAlternateAfterBell(){alternateCooldown=game.Relics.AfterBell(alternateCooldown,true);}
-        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=alternateCooldown=recoil=castPulse=visualKick=visualVelocity=runeHeat=0;if(castRing)castRing.SetActive(false);previousAuto=previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();}
+        public void SetDropWeaponVisual(DropWeaponKind kind)
+        {
+            bool active=WeaponDropRules.Valid(kind);
+            previous=spraying=previousAuto=Firing=false;
+            holdTime=carry=0;modeCooldown=alternateCooldown=0;game.HomingAccumulator=0;
+            if(focusArt)focusArt.gameObject.SetActive(!active);
+            for(int i=0;i<dropWeaponModels.Length;i++)if(dropWeaponModels[i])dropWeaponModels[i].gameObject.SetActive(active&&i==(int)kind-1);
+            handLight.color=!active?new Color(1,.15f,.05f):kind==DropWeaponKind.RiftRepeater?new Color(.22f,.86f,1):kind==DropWeaponKind.GravityMaul?new Color(.72f,.35f,1):new Color(.28f,1,.56f);
+        }
+        public void ResetWeapon(){Mode=FocusMode.Daggers;holdTime=carry=quiet=modeCooldown=alternateCooldown=recoil=castPulse=visualKick=visualVelocity=runeHeat=0;if(castRing)castRing.SetActive(false);previousAuto=previous=spraying=Firing=false;lastLevel=0;lastEvolved=false;ApplyLevel();SetDropWeaponVisual(DropWeaponKind.None);}
         void ApplyLevel()
         {
             lastLevel=game.Rules.Level;lastEvolved=Evolved;
@@ -277,7 +306,13 @@ namespace EmberArena
             bool homingActive=homing&&game.Rules.HomingReady;Firing=fire||homingActive;recoil=Mathf.MoveTowards(recoil,0,dt*6.5f);
             modeCooldown=Mathf.Max(0,modeCooldown-dt*game.FireRate);
             alternateCooldown=game.Relics.TickAlternate(alternateCooldown,dt);
-            if(Mode!=FocusMode.Daggers){
+            DropWeaponKind drop=DropWeaponActive?game.WeaponDrops.ActiveWeapon:DropWeaponKind.None;
+            if(WeaponDropRules.Valid(drop))
+            {
+                if(fire){quiet=.22f;if(modeCooldown<=0&&game.Pool.CanSpawnDaggers(1)){FireDropPrimary(drop);modeCooldown=WeaponDropRules.FireInterval(drop);recoil=.78f;Pulse();}}
+                previous=false;spraying=false;holdTime=carry=0;
+            }
+            else if(Mode!=FocusMode.Daggers){
                 if(fire){quiet=.18f;if(modeCooldown<=0){CastFocus();modeCooldown=FocusRules.Interval(Mode);}}
                 previous=false;spraying=false;holdTime=carry=0;
             }
@@ -285,19 +320,18 @@ namespace EmberArena
             {
                 quiet=.22f;if(!previous){holdTime=0;carry=0;spraying=false;Shoot(false,false,0);recoil=.72f;Pulse();game.Audio.Play(Sfx.SprayShot,player.transform.position,.4f,.94f,true);game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*.85f,2);}
                 holdTime+=dt;
-                if(holdTime>=.11f){spraying=true;carry+=dt*game.Rules.SprayRate*game.FireRate;int n=Mathf.Min((int)carry,8);carry-=n;for(int i=0;i<n;i++)Shoot(false,false,i);if(n>0){if(castPulse<=0)Pulse();recoil=Mathf.Max(recoil,.37f);game.Audio.Play(Sfx.SprayShot,player.transform.position,.3f,Random.Range(.90f,1.12f),true);if((Time.frameCount&3)==0)game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*.9f,1);}}
+                if(holdTime>=.11f){spraying=true;carry+=dt*game.Rules.SprayRate*game.FireRate*1.12f;int n=Mathf.Min((int)carry,8);carry-=n;for(int i=0;i<n;i++)Shoot(false,false,i);if(n>0){if(castPulse<=0)Pulse();recoil=Mathf.Max(recoil,.37f);game.Audio.Play(Sfx.SprayShot,player.transform.position,.3f,Random.Range(.90f,1.12f),true);if((Time.frameCount&3)==0)game.Pool.Sparks(player.View.transform.position+player.View.transform.forward*.9f,1);}}
             }
-            if(Mode==FocusMode.Daggers&&!fire&&previous&&!spraying&&!previousAuto){Burst();quiet=.25f;}
+            if(drop==DropWeaponKind.None&&Mode==FocusMode.Daggers&&!fire&&previous&&!spraying&&!previousAuto){Burst();quiet=.25f;}
             if(homingActive)
             {
-                if(Mode==FocusMode.Daggers){
-                    game.HomingAccumulator+=dt*10f*game.FireRate;while(game.HomingAccumulator>=1f){game.HomingAccumulator-=1f;if(!game.Rules.SpendHoming())break;quiet=.2f;Shoot(true,false,0);Pulse();game.Audio.Play(Sfx.HomingShot,player.transform.position,.5f,1f,true);}
-                }else{
-                    game.HomingAccumulator=0;
-                    int count=FocusAlternate.Count(Mode);
-                    if(alternateCooldown<=0&&count>0&&game.Pool.CanSpawnDaggers(count)&&game.Rules.SpendHoming()){
-                        CastAlternate(count);alternateCooldown=FocusAlternate.Cooldown(Mode);quiet=.2f;
-                    }
+                game.HomingAccumulator=0;
+                int count=WeaponDropRules.Valid(drop)?WeaponDropRules.AlternateCount(drop):FocusAlternate.Count(Mode);
+                float cooldown=WeaponDropRules.Valid(drop)?WeaponDropRules.AlternateCooldown(drop):FocusAlternate.Cooldown(Mode);
+                if(alternateCooldown<=0&&count>0&&game.Pool.CanSpawnDaggers(count)&&game.Rules.SpendHoming())
+                {
+                    if(WeaponDropRules.Valid(drop))CastDropAlternate(drop,count);else CastAlternate(count);
+                    alternateCooldown=cooldown;quiet=.2f;
                 }
             }
             else game.HomingAccumulator=0;
@@ -313,6 +347,11 @@ namespace EmberArena
                 art==1?Quaternion.Euler(0,0,time*95*motion):Quaternion.identity;
             spinners[art].localScale=Vector3.one*(1+action*.06f*motion);
             if(art==0)for(int i=0;i<talons.Length;i++)talons[i].localRotation=Quaternion.Euler(-action*24*motion,0,(i-1)*(12+action*24*motion));
+            if(WeaponDropRules.Valid(drop)){
+                var held=dropWeaponModels[(int)drop-1];
+                held.localPosition=new Vector3(0,.075f+Mathf.Sin(time*4.2f)*.008f*motion,.105f-action*.045f*motion);
+                held.localRotation=Quaternion.Euler(Mathf.Sin(time*2.1f)*2.2f*motion,Mathf.Sin(time*1.7f)*3.2f*motion,Mathf.Sin(time*2.7f)*1.8f*motion);
+            }
             float flash=player.ReduceMotion?0:Mathf.Clamp01(castPulse/.19f);
             int darkness=game.Renderer.ActiveDarkness;handLight.intensity=.74f+lastLevel*.18f+flash*flash*.72f+AbyssLightRules.Lantern(darkness,flash,player.ReduceMotion);handLight.range=5+lastLevel+(darkness>0?4f:0);handLight.renderMode=darkness>0?LightRenderMode.ForcePixel:LightRenderMode.Auto;
             castPulse=Mathf.Max(0,castPulse-dt);if(castRing.activeSelf!=(castPulse>0))castRing.SetActive(castPulse>0);if(castRing.activeSelf){float outwards=1-castPulse/.19f;float size=.10f+outwards*.22f;castRing.transform.localScale=new Vector3(size,.16f,Mode==FocusMode.Lance?size*.72f:size);castRing.transform.localPosition=new Vector3(0,.085f,.25f+outwards*.22f);}
@@ -328,14 +367,15 @@ namespace EmberArena
         void Pulse(){
             castPulse=.19f;visualKick=Mathf.Max(visualKick,ImpactLightRules.ShotKick(Mode));visualVelocity=0;
             var a=game.Assets;
-            castRenderer.sharedMaterial=game.Score.Overdrive?a.ProjectileAmber:
+            var drop=DropWeaponActive?game.WeaponDrops.ActiveWeapon:DropWeaponKind.None;
+            castRenderer.sharedMaterial=WeaponDropRules.Valid(drop)?WeaponDropArt.ProjectileMaterial(a,drop):game.Score.Overdrive?a.ProjectileAmber:
                 Mode==FocusMode.Lance||Mode==FocusMode.Daggers&&lastLevel==4?a.ProjectileCyan:
                 Mode==FocusMode.Scythe?a.ProjectileGreen:Mode==FocusMode.EmberStar?a.ProjectileAmber:Mode==FocusMode.StormOrb?a.ProjectileViolet:lastLevel==3?a.ProjectileViolet:lastLevel==2?a.ProjectileAmber:a.ProjectileEmber;
             game.Renderer.LensPulse(castRing.transform.position,castRenderer.sharedMaterial,Mode==FocusMode.Daggers?.58f:Mode==FocusMode.StormOrb?1.32f:1f,false);
         }
         void CastAlternate(int count){
             Transform eye=player.View.transform;bool evolved=Evolved;
-            float fan=Mode==FocusMode.Lance?3f:Mode==FocusMode.Scythe?42f:Mode==FocusMode.EmberStar?12f:0f;
+            float fan=Mode==FocusMode.Lance?3f:Mode==FocusMode.Scythe?42f:Mode==FocusMode.EmberStar?12f:Mode==FocusMode.Daggers?8f:0f;
             for(int i=0;i<count;i++){
                 float angle=count==1?0f:Mathf.Lerp(-fan,fan,i/(float)(count-1));
                 Vector3 dir=Quaternion.AngleAxis(angle,eye.up)*eye.forward;
@@ -346,6 +386,42 @@ namespace EmberArena
             game.Pool.Sparks(eye.position+eye.forward*1.1f,player.ReduceMotion?2:5);
             player.Kick(Mode==FocusMode.StormOrb?1.1f:.55f);
         }
+        void FireDropPrimary(DropWeaponKind kind)
+        {
+            Transform camera=player.View.transform;Vector3 dir=camera.forward;
+            FocusMode form=WeaponDropRules.ProjectileForm(kind);
+            if(kind==DropWeaponKind.SoulRipper)
+            {
+                var target=game.Pool.NearestEnemy(camera.position);
+                if(target)
+                {
+                    var delta=target.Aim-camera.position;
+                    if(delta.sqrMagnitude>0.01f&&Vector3.Dot(camera.forward,delta.normalized)>.82f)
+                        dir=Vector3.Slerp(camera.forward,delta.normalized,.16f).normalized;
+                }
+            }
+            game.Pool.SpawnDagger(camera.position+dir*.65f,dir,false,WeaponDropRules.PrimaryPower(kind),true,form,false,kind);
+            game.Audio.Play(ProceduralAudio.FocusSound(form),player.transform.position,.42f,kind==DropWeaponKind.RiftRepeater?1.32f:kind==DropWeaponKind.GravityMaul?.72f:1.08f,true);
+            game.Pool.Sparks(camera.position+dir*.9f,kind==DropWeaponKind.GravityMaul?4:2);
+        }
+
+        void CastDropAlternate(DropWeaponKind kind,int count)
+        {
+            Transform eye=player.View.transform;
+            FocusMode form=WeaponDropRules.ProjectileForm(kind,true);
+            float fan=kind==DropWeaponKind.SoulRipper?17f:0f;
+            for(int i=0;i<count;i++)
+            {
+                float angle=count==1?0:Mathf.Lerp(-fan,fan,i/(float)(count-1));
+                Vector3 dir=Quaternion.AngleAxis(angle,eye.up)*eye.forward;
+                game.Pool.SpawnDagger(eye.position+dir*.65f,dir,WeaponDropRules.AlternateGuided(kind),
+                    WeaponDropRules.AlternatePower(kind),i==0,form,false,kind);
+            }
+            recoil=Mathf.Max(recoil,1f);Pulse();game.Audio.Play(ProceduralAudio.FocusSound(form),player.transform.position,.80f,.76f,true);
+            game.Pool.Sparks(eye.position+eye.forward*1.15f,player.ReduceMotion?3:7);
+            player.Kick(kind==DropWeaponKind.GravityMaul?1.65f:.85f);
+        }
+
         public void CounterSalvo(){
             var eye=player.View.transform;
             var target=game.Pool.NearestEnemy(eye.position);
@@ -400,10 +476,10 @@ namespace EmberArena
         void Shoot(bool homing,bool burst,int index)
         {
             Transform camera=player.View.transform;Vector3 dir=camera.forward;
-            float spread=(homing?.02f:burst?.25f:.038f)*game.Relics.AccuracyMultiplier;
+            float spread=(homing?.018f:burst?.22f:.029f)*game.Relics.AccuracyMultiplier;
             Vector2 r=ArenaRandomVectors.InsideUnitCircle(game.Random)*spread;dir=(dir+camera.right*r.x+camera.up*r.y).normalized;
             bool evolved=!homing&&game.Relics.Evolved(FocusMode.Daggers);
-            game.Pool.SpawnDagger(camera.position+dir*.65f,dir,homing,(burst?1.7f:1f)*EvolutionRules.Strength(FocusMode.Daggers,evolved),index%5==0||homing,FocusMode.Daggers,evolved);
+            game.Pool.SpawnDagger(camera.position+dir*.65f,dir,homing,(burst?1.78f:1.16f)*EvolutionRules.Strength(FocusMode.Daggers,evolved),index%4==0||homing,FocusMode.Daggers,evolved);
         }
     }
 }

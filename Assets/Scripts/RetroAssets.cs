@@ -24,6 +24,8 @@ namespace EmberArena
         public Mesh Crescent,ImpactStar;
         public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, TideShell, Tendril, StoneRim;
         public ProjectileVisualLibrary ProjectileArt{get;private set;}
+        public Mesh WeaponRepeaterProjectile,WeaponGravityProjectile,WeaponSoulProjectile;
+        public Material WeaponRepeaterMaterial,WeaponGravityMaterial,WeaponSoulMaterial;
         public Font Font { get; private set; } public bool ImportedSkull{get;private set;}
         public void Build()
         {
@@ -77,6 +79,12 @@ namespace EmberArena
             ForkedCrown=Own(Crown(7,.5f,.4f));
             ShardSpine=Own(Crown(9,.65f,.52f));
             Helix=Own(Streak());ProjectileArt=new ProjectileVisualLibrary(this);
+            WeaponRepeaterProjectile=Own(WeaponDropArt.RepeaterProjectile());
+            WeaponGravityProjectile=Own(WeaponDropArt.GravityProjectile());
+            WeaponSoulProjectile=Own(WeaponDropArt.SoulProjectile());
+            WeaponRepeaterMaterial=Surface(new Color(.12f,.58f,.78f),new Color(.14f,1.35f,2.1f));
+            WeaponGravityMaterial=Surface(new Color(.22f,.13f,.42f),new Color(.62f,.18f,1.8f));
+            WeaponSoulMaterial=Surface(new Color(.10f,.42f,.25f),new Color(.16f,1.45f,.68f));
             Platform=Own(Disk(ArenaRules.Radius,96));Ring=Own(Annulus());
                         var imported=Resources.Load<Mesh>("RelicSkull");var skullColor=Resources.Load<Texture2D>("RelicSkullColor");var skullNormal=Resources.Load<Texture2D>("RelicSkullNormal");
             ImportedSkull=imported&&skullColor;SkullShell=ImportedSkull?imported:Own(EldritchModels.Skull());
