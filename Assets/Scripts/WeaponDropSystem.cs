@@ -12,8 +12,9 @@ namespace EmberArena
         readonly GameObject[] pickupItems=new GameObject[3];
         DropWeaponKind pickupKind,lastDrop;
         Vector3 pickupOrigin;
-        float pickupAge,pickupLifetime,phase,activeRemaining;
-        int killsSinceDrop,bossesSinceDrop,nextCadence;
+        float pickupAge,pickupLifetime,activeRemaining,lastDropGameTime;
+        int killsSinceDrop,bossesSinceDrop;
+        bool hasDroppedThisRun;
 
         public DropWeaponKind ActiveWeapon { get; private set; }
         public bool HasActiveWeapon=>WeaponDropRules.Valid(ActiveWeapon)&&activeRemaining>0;
@@ -42,7 +43,7 @@ namespace EmberArena
                 item.SetActive(false);pickupItems[i]=item;
             }
             pickupRoot.gameObject.SetActive(false);
-            nextCadence=WeaponDropRules.Cadence(random.Range(0,10000));
+            hasDroppedThisRun=false;lastDropGameTime=0;
             ActiveWeapon=DropWeaponKind.None;
             game.Player.Weapon.SetDropWeaponVisual(DropWeaponKind.None);
         }
@@ -53,17 +54,19 @@ namespace EmberArena
             if(game==null||!game.Playing||HasActiveWeapon||PickupVisible)return;
             killsSinceDrop++;
             if(boss)bossesSinceDrop++;
-            if(!WeaponDropRules.Due(killsSinceDrop,nextCadence,bossesSinceDrop))return;
+            bool campaign=game.Campaign!=null;
+            float secondsSinceDrop=hasDroppedThisRun?game.GameTime-lastDropGameTime:0f;
+            if(!WeaponDropRules.Due(killsSinceDrop,bossesSinceDrop,hasDroppedThisRun,secondsSinceDrop,campaign))return;
             var kind=WeaponDropRules.Choose(random.Range(0,10000),lastDrop);
             SpawnPickup(position,kind);
             killsSinceDrop=0;bossesSinceDrop=0;
-            nextCadence=WeaponDropRules.Cadence(random.Range(0,10000));
         }
 
         void SpawnPickup(Vector3 position,DropWeaponKind kind)
         {
             if(!WeaponDropRules.Valid(kind))return;
             pickupKind=kind;pickupOrigin=position;pickupAge=0;pickupLifetime=WeaponDropRules.PickupSeconds;
+            hasDroppedThisRun=true;lastDropGameTime=game.GameTime;
             for(int i=0;i<pickupItems.Length;i++)pickupItems[i].SetActive(i==(int)kind-1);
             pickupRoot.position=position+Vector3.up*.85f;pickupRoot.rotation=Quaternion.identity;
             pickupRoot.gameObject.SetActive(true);
@@ -127,9 +130,9 @@ namespace EmberArena
         {
             ClearPickup();SetActiveWeapon(DropWeaponKind.None);
             killsSinceDrop=0;bossesSinceDrop=0;lastDrop=DropWeaponKind.None;
-            pickupAge=pickupLifetime=activeRemaining=phase=0;
+            pickupAge=pickupLifetime=activeRemaining=lastDropGameTime=0;
+            hasDroppedThisRun=false;
             if(random!=null&&game!=null&&game.Random!=null)random.Reseed(game.Random.Seed^0x57454150);
-            nextCadence=WeaponDropRules.Cadence(random!=null?random.Range(0,10000):0);
         }
     }
 }
