@@ -149,6 +149,7 @@ namespace EmberArena
             block=new MaterialPropertyBlock();
             Loop=gameObject.AddComponent<AudioSource>();Loop.playOnAwake=false;Loop.loop=true;Loop.spatialBlend=1;Loop.rolloffMode=AudioRolloffMode.Logarithmic;Loop.minDistance=1.5f;Loop.maxDistance=30;Loop.volume=.25f;
             Build();
+            if(kind!=EnemyKind.Centipede)Assets.Nightmare.Attach(Visual,kind);
             if(Assets.ContactShadow&&Assets.ContactQuad){
                 var ground=Assets.MeshObject(transform,"Soft ground contact",Assets.ContactQuad,Assets.ContactShadow,Vector3.zero);
                 contact=ground.GetComponent<MeshRenderer>();contact.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;contact.receiveShadows=false;contact.enabled=false;
@@ -166,7 +167,7 @@ namespace EmberArena
         // A specimen is built on an inactive staging object and never spawned.
         internal Transform BuildBestiarySpecimen(GameLoopManager owner,RetroAssets assets,EnemyKind kind){
             Game=owner;Assets=assets;Kind=kind;Visual=new GameObject("Body").transform;Visual.SetParent(transform,false);
-            Build();return Visual;
+            Build();if(kind!=EnemyKind.Centipede)Assets.Nightmare.Attach(Visual,kind);return Visual;
         }
         // A single shared procedural quad per pooled enemy; visual grounding
         // remains available even when real-time shadows are disabled on mobile.
@@ -297,6 +298,7 @@ namespace EmberArena
             float beforeHp=Health;bool marked=bellMark>0&&accepted>0;
             Damage(CombatBellRules.Amplify(accepted,bellMark),box);
             if(marked&&Health<beforeHp)bellMark=0;
+            if(Active&&Health<beforeHp)Game.Pool.AnatomicalHit(position,Kind,weak);
         }
         protected virtual int Drops=>0;
         protected void Kill()

@@ -24,6 +24,7 @@ namespace EmberArena
         public Mesh Crescent,ImpactStar;
         public Mesh Dagger, Gem, Platform, Ring, IrisRim, SkullShell, SquidShell, SpiderShell, CentipedeShell, VeilShell, OracleShell, TideShell, Tendril, StoneRim;
         public ProjectileVisualLibrary ProjectileArt{get;private set;}
+        public NightmareArt Nightmare{get;private set;}
         public Font Font { get; private set; } public bool ImportedSkull{get;private set;}
         public void Build()
         {
@@ -82,7 +83,7 @@ namespace EmberArena
             ImportedSkull=imported&&skullColor;SkullShell=ImportedSkull?imported:Own(EldritchModels.Skull());
             RelicBone=Surface(new Color(.96f,.86f,.72f),new Color(.045f,.027f,.014f));RelicElite=Surface(new Color(.60f,.68f,.78f),new Color(.07f,.035f,.09f));
             SkullEmberEye=Surface(new Color(.34f,.055f,.012f),new Color(1.8f,.17f,.025f));SkullVoidEye=Surface(new Color(.12f,.045f,.22f),new Color(.42f,.11f,.95f));
-            if(ImportedSkull){foreach(var mat in new[]{RelicBone,RelicElite}){mat.mainTexture=skullColor;ArenaMaterialPipeline.SetSmoothness(mat,.17f);if(skullNormal&&mat.HasProperty("_BumpMap")){mat.SetTexture("_BumpMap",skullNormal);mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.8f);}}}
+            if(ImportedSkull){foreach(var mat in new[]{RelicBone,RelicElite}){mat.mainTexture=skullColor;ArenaMaterialPipeline.SetSmoothness(mat,.17f);if(skullNormal&&mat.HasProperty("_BumpMap")){mat.SetTexture("_BumpMap",skullNormal);mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.94f);}}}
             var squid=BlenderEnemyArt.Load("Squid",2500,new Vector3(.675f,.8f,.60f));
             var spider=BlenderEnemyArt.Load("Spider",2500,new Vector3(.54f,.35f,.455f));
             var oracle=BlenderEnemyArt.Load("Oracle",2500,new Vector3(.95f,.95f,.80f));
@@ -138,6 +139,7 @@ namespace EmberArena
             EliteArmorGlyph=armor?Own(armor):Gem;EliteFrenzyGlyph=frenzy?Own(frenzy):Dagger;EliteBloodGlyph=blood?Own(blood):ImpactStar;
             MothShell=Own(EldritchModels.MothThorax());MothWingLeft=Own(EldritchModels.MothWing(-1));MothWingRight=Own(EldritchModels.MothWing(1));
             Tendril=Own(EldritchModels.Tendril());StoneRim=Own(EldritchModels.PlatformEdge(ArenaRules.Radius));
+            Nightmare=new NightmareArt(this);
         }
         Material Plating(string resource,Texture2D atlas,Color glow,float metallic,float gloss){
             var mat=Surface(new Color(1f,1f,1f),glow);mat.mainTexture=atlas;
@@ -146,7 +148,7 @@ namespace EmberArena
             var normal=Resources.Load<Texture2D>("BlenderEnemies/"+resource+"Normal");
             if(normal&&mat.HasProperty("_BumpMap")){
                 mat.SetTexture("_BumpMap",normal);mat.EnableKeyword("_NORMALMAP");
-                mat.SetFloat("_BumpScale",.72f);
+                mat.SetFloat("_BumpScale",.87f);
             }
             var packed=Resources.Load<Texture2D>("BlenderEnemies/"+resource+"Packed");
             if(packed&&packed.width==packed.height&&(packed.width==256||packed.width==512)&&mat.HasProperty("_MetallicGlossMap")&&mat.HasProperty("_OcclusionMap")){

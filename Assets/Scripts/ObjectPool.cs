@@ -181,6 +181,19 @@ namespace EmberArena
             if(death&&game.Player.ReduceMotion)velocity*=.45f;
             transform.localScale=Vector3.one*scale;gameObject.SetActive(true);
         }
+        public void Anatomy(Vector3 p,Material tint,int family,int index,int count,Vector3 direction,bool reduced){
+            debris=true;settled=false;
+            transform.SetPositionAndRotation(p,Quaternion.identity);shard.sharedMaterial=tint;
+            shardMesh.sharedMesh=family==2?style.Gem:style.Dagger;
+            shard.transform.localRotation=Quaternion.identity;
+            shard.transform.localScale=family==2?new Vector3(.20f,.30f,.17f):new Vector3(.25f,.31f,.20f);
+            float a=index*2*Mathf.PI/Mathf.Max(1,count),motion=reduced?.42f:1f;
+            Vector3 side=Vector3.Cross(Vector3.up,direction);
+            velocity=(direction*(2.5f+.35f*index)+side*Mathf.Cos(a)*2.8f+Vector3.up*(1.9f+Mathf.Sin(a)*1.3f))*motion;
+            lifetime=left=.44f+.065f*(index%3);scale=.8f+.12f*(index%3);
+            spin=reduced?Vector3.zero:new Vector3(110,-145+index*26,70);
+            transform.localScale=Vector3.one*scale;gameObject.SetActive(true);
+        }
         public void Spell(Vector3 p,FocusMode form,Material tint,int index,int count){
             Spawn(p,tint);
             shardMesh.sharedMesh=style.ProjectileArt.Model(form,true);
@@ -235,6 +248,8 @@ namespace EmberArena
     sealed class RiftBolt
     {
         readonly Transform root,core,orbit,guide;
+        readonly MeshFilter coreMesh; readonly Renderer coreInk; readonly LineRenderer tail;
+        readonly NightmareArt art;
         readonly LineRenderer[] lanes=new LineRenderer[2];
         readonly Vector3[] path=new Vector3[65];
         readonly GameLoopManager game;
@@ -244,17 +259,19 @@ namespace EmberArena
         const float Windup=1.05f;
         public bool Active=>root.gameObject.activeSelf;
         public bool Incoming=>Active&&age<Windup;
+        public bool VerifyVisual(EnemyKind kind)=>Active&&coreMesh.sharedMesh==art.BoltMesh(art.BoltIndex(kind))&&coreInk.sharedMaterial==art.BoltMaterial(art.BoltIndex(kind));
         public Vector3 Position=>root.position;
         public RiftBolt(Transform parent,GameLoopManager owner,RetroAssets a){
-            game=owner;
+            game=owner;art=a.Nightmare;
             root=new GameObject("Zwiastun / łza szczeliny").transform;root.SetParent(parent,false);
             core=a.MeshObject(root,"Gorejący rdzeń",a.Gem,a.ProjectileEmber,Vector3.zero).transform;
             orbit=a.MeshObject(root,"Pulsar",a.Ring,a.ProjectileAmber,Vector3.zero).transform;
-            for(int i=0;i<3;i++){
-                var turn=Quaternion.Euler(0,0,i*120);
-                var thorn=a.MeshObject(core,"Rozszczepienie",a.Dagger,a.ProjectileAmber,turn*Vector3.right*.13f).transform;
-                thorn.localRotation=turn*Quaternion.Euler(25,0,0);thorn.localScale=new Vector3(.45f,.68f,.55f);
-            }
+            coreMesh=core.GetComponent<MeshFilter>();coreInk=core.GetComponent<Renderer>();
+            var trail=new GameObject("Hostile tapered wake");trail.transform.SetParent(root,false);
+            tail=trail.AddComponent<LineRenderer>();tail.useWorldSpace=false;tail.positionCount=3;
+            tail.SetPosition(0,Vector3.zero);tail.SetPosition(1,Vector3.back*.22f);tail.SetPosition(2,Vector3.back*.72f);
+            tail.widthCurve=new AnimationCurve(new Keyframe(0,.15f),new Keyframe(.45f,.085f),new Keyframe(1,0));
+            tail.sharedMaterial=a.ProjectileEmber;tail.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;tail.receiveShadows=false;tail.enabled=false;
             guide=new GameObject("Korytarz uderzenia").transform;guide.SetParent(parent,false);
             for(int i=0;i<lanes.Length;i++){
                 var edge=new GameObject("Ślad");edge.transform.SetParent(guide,false);
@@ -267,6 +284,7 @@ namespace EmberArena
         }
         public void Cast(EnemyBase source,Vector3 target){
             caster=source;age=0;
+            int visual=art.BoltIndex(source.Kind);coreMesh.sharedMesh=art.BoltMesh(visual);coreInk.sharedMaterial=art.BoltMaterial(visual);tail.enabled=false;
             Vector3 start=source.transform.position;
             target.y=game.ArenaGround(target.x,target.z)+1.1f;
             velocity=(target-start).normalized*10.8f;
@@ -291,7 +309,7 @@ namespace EmberArena
             game.Audio.Play(Sfx.SpawnBass,start,.68f,1.4f);
         }
         public void Cancel(EnemyBase source){if(caster==source&&Incoming)Hide();}
-        public void Hide(){root.gameObject.SetActive(false);guide.gameObject.SetActive(false);caster=null;}
+        public void Hide(){tail.enabled=false;root.gameObject.SetActive(false);guide.gameObject.SetActive(false);caster=null;}
         public bool Cut(Vector3 p,Vector3 sweep,float flight){
             if(!Active||Incoming)return false;
             Vector3 gap=p-root.position;
@@ -313,18 +331,20 @@ namespace EmberArena
         }
         public void Tick(float dt){
             float prior=age,frame=dt;age+=dt;
-            orbit.localRotation=Quaternion.AngleAxis(age*210,Vector3.forward)*Quaternion.Euler(90,0,0);
-            core.localRotation=Quaternion.Euler(0,0,-age*245);
+            bool reduced=game.Player.ReduceMotion;
+            orbit.localRotation=Quaternion.AngleAxis(reduced?0:age*210,Vector3.forward)*Quaternion.Euler(90,0,0);
+            core.localRotation=Quaternion.Euler(0,0,reduced?0:-age*245);
             if(age<Windup){
                 float charge=age/Windup;
-                core.localScale=Vector3.one*(.5f+.9f*charge);
+                core.localScale=Vector3.one*(.5f+.5f*charge);
                 orbit.localScale=Vector3.one*(1.12f-.70f*charge);
                 return;
             }
             if(prior<Windup){
-                guide.gameObject.SetActive(false);caster=null;
+                guide.gameObject.SetActive(false);caster=null;core.localScale=Vector3.one;orbit.localScale=Vector3.one*.42f;
                 game.Audio.Play(Sfx.SprayShot,Position,.65f,.62f);dt=age-Windup;
             }
+            tail.enabled=!reduced;
             var delta=velocity*dt;
             bool groundHit=game.WideTerrainStops(Position,delta,out float groundFraction);if(groundHit){delta*=groundFraction;dt*=groundFraction;}
             var playerTravel=game.Player.FrameDisplacement*(frame>0?dt/frame:0);
@@ -334,6 +354,7 @@ namespace EmberArena
                 game.EnemyContact(Position);Hide();return;
             }
             root.position+=delta;
+            if(groundHit)game.Pool.HostileImpact(Position);
             if(groundHit||age>6||Position.y<game.ArenaGround(Position.x,Position.z)||Position.sqrMagnitude>(game.ActiveArenaRadius+3)*(game.ActiveArenaRadius+3))Hide();
         }
     }
@@ -355,7 +376,8 @@ namespace EmberArena
         GameObject skillSigil;Transform skillRing;readonly Transform[] skillMarks=new Transform[8];float skillLeft;int skillHero;
         Transform bellRing;float bellRingLeft;Material bellWave;static readonly int BellWaveAge=Shader.PropertyToID("_PulseAge"),BellWaveReduced=Shader.PropertyToID("_ReducedMotion");Light impactLight;readonly Transform[] expeditionPortals=new Transform[3];
         float impactLightLeft,impactLightStart;
-        Material boneDebris,rustDebris,voidDebris;
+        Material boneDebris,rustDebris,voidDebris,bloodDebris;
+        float anatomicalAt;
         public void Impact(Vector3 where,Material tint,float size,bool hit=false,bool dark=false,FocusMode? form=null){
             if(hit&&!dark)game.Renderer.LensPulse(where,tint,size*1.35f,true);
             var fx=flashes[flashIndex++%flashes.Length];
@@ -472,6 +494,13 @@ namespace EmberArena
         }
         readonly RiftBolt[] bolts=new RiftBolt[4];
         float nextBolt;
+        public bool VerifySmokeHostileArt(EnemyKind kind){if(!game.SmokeMode)return false;foreach(var b in bolts)if(b.VerifyVisual(kind))return true;return false;}
+        public bool VerifySmokeNightmareArt(){
+            if(!game.SmokeMode||!assets.Nightmare.Verified)return false;
+            foreach(var stack in freeEnemies)foreach(var e in stack)if(!assets.Nightmare.VerifyBody(e))return false;
+            foreach(var e in enemies)if(!assets.Nightmare.VerifyBody(e))return false;
+            return true;
+        }
         public int ActiveRiftBolts{get{int n=0;foreach(var b in bolts)if(b!=null&&b.Active)n++;return n;}}
         public bool CastBolt(EnemyBase source){
             var target=game.Player.transform.position;
@@ -597,6 +626,7 @@ namespace EmberArena
             boneDebris=assets.Surface(new Color(.65f,.52f,.37f),Color.black);
             rustDebris=assets.Surface(new Color(.33f,.125f,.065f),Color.black);
             voidDebris=assets.Surface(new Color(.18f,.035f,.055f),Color.black);
+            bloodDebris=assets.Surface(new Color(.43f,.026f,.055f),Color.black);ArenaMaterialPipeline.SetSmoothness(bloodDebris,.46f);
             for(int i=0;i<flashes.Length;i++){
                 var fx=flashes[i]=new Flash{root=New("Powidok zaklęcia").transform};
                 fx.star=assets.MeshObject(fx.root,"Odpryski",assets.ImpactStar,assets.ProjectileCore,Vector3.zero).transform;
@@ -780,7 +810,7 @@ namespace EmberArena
         public void DeathBurst(Vector3 p,EnemyKind kind,bool boss,FocusMode? weapon=null){
             DeathBurstCount++;
             int family=ImpactDebrisRules.MaterialFamily(kind);
-            Material primary=family==0?boneDebris:family==1?rustDebris:voidDebris;
+            Material primary=family==0?boneDebris:family==1?rustDebris:bloodDebris;
             bool reduced=Application.isMobilePlatform||game.Player.ReduceMotion;
             // Keep the readable impact silhouette, but death no longer lights the arena.
             Impact(p,primary,boss?1.5f:kind==EnemyKind.Maw?.95f:.66f,false,true);
@@ -804,6 +834,24 @@ namespace EmberArena
         }
         Material SpellTint(FocusMode f)=>f==FocusMode.Lance?assets.ProjectileCyan:f==FocusMode.Scythe?assets.ProjectileGreen:
             f==FocusMode.EmberStar?assets.ProjectileAmber:f==FocusMode.StormOrb?assets.ProjectileViolet:assets.ProjectileEmber;
+        // Confirmed HP loss only. Preserve reserve for gameplay-readable spell impacts and death bursts.
+        public void AnatomicalHit(Vector3 p,EnemyKind kind,bool weak){
+            if(game.GameTime<anatomicalAt||freeSparks.Count<=64)return;
+            anatomicalAt=game.GameTime+.045f;
+            bool reduced=game.Player.ReduceMotion||Application.isMobilePlatform;
+            int family=ImpactDebrisRules.MaterialFamily(kind);
+            int count=Mathf.Min(freeSparks.Count-64,reduced?2:weak?6:4);
+            var toward=p-game.Player.View.transform.position;toward.y=0;toward=toward.sqrMagnitude>.0001f?toward.normalized:Vector3.forward;
+            for(int i=0;i<count;i++){
+                var b=freeSparks.Pop();b.PoolIndex=sparks.Count;sparks.Add(b);
+                var ink=family==0?boneDebris:family==1?(i%2==0?rustDebris:bloodDebris):bloodDebris;
+                b.Anatomy(p,ink,family,i,count,toward,reduced);
+            }
+        }
+        public void HostileImpact(Vector3 p){
+            Impact(p,assets.ProjectileEmber,.45f,false,true);
+            if(freeSparks.Count>64)Sparks(p,3);
+        }
         public void WeaponImpact(Vector3 p,FocusMode? form,bool weak,bool hit){
             var tint=weak?assets.ProjectileCyan:SpellTint(form??FocusMode.Daggers);
             float size=weak?.63f:form==FocusMode.Lance?.57f:form==FocusMode.Scythe?.52f:form==FocusMode.StormOrb?.68f:.35f;
@@ -979,6 +1027,6 @@ namespace EmberArena
             for(int i=sparks.Count-1;i>=0;i--)sparks[i].Tick(dt);
         }
         public void StopEnemyAudio(){for(int i=0;i<enemies.Count;i++)enemies[i].StopLoop();}
-        public void ResetAll(){HideExpeditionPortals();if(bellRing)bellRing.gameObject.SetActive(false);bellRingLeft=0;if(skillSigil)skillSigil.SetActive(false);skillLeft=0;DeathBurstCount=0;flashIndex=0;if(impactLight)impactLight.enabled=false;impactLightLeft=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);nextLight=0;if(gemLight)gemLight.enabled=false;summons.Clear();lastRelease=-999;}
+        public void ResetAll(){anatomicalAt=0;HideExpeditionPortals();if(bellRing)bellRing.gameObject.SetActive(false);bellRingLeft=0;if(skillSigil)skillSigil.SetActive(false);skillLeft=0;DeathBurstCount=0;flashIndex=0;if(impactLight)impactLight.enabled=false;impactLightLeft=0;foreach(var fx in flashes){fx.remaining=0;fx.root.gameObject.SetActive(false);}nextBolt=0;foreach(var bolt in bolts)bolt.Hide();while(enemies.Count>0)ReturnEnemy(enemies[enemies.Count-1]);while(daggers.Count>0)ReturnDagger(daggers[daggers.Count-1]);while(gems.Count>0)ReturnGem(gems[gems.Count-1]);while(sparks.Count>0)ReturnSpark(sparks[sparks.Count-1]);nextLight=0;if(gemLight)gemLight.enabled=false;summons.Clear();lastRelease=-999;}
     }
 }

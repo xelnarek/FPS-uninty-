@@ -796,7 +796,7 @@ namespace EmberArena
             if(!Pool.VerifySmokeProjectileCollision()){Debug.LogError("EMBER SMOKE FAIL: opposing projectile interception");Application.Quit(195);yield break;}
             Debug.Log("EMBER COLLISION BODIES PASS: swept hero capsule, separate coincident enemies, opposing projectile hit with no duplicate reward");
             // Actual authored Blender assets, not a declaration based only on source files.
-            if(!Assets.VerifyBlenderArt()||!ArenaBlenderColumns.Verify(transform)){Debug.LogError("EMBER SMOKE FAIL: Blender authored mesh or texture failed to load");Application.Quit(198);yield break;}
+            if(!Pool.VerifySmokeNightmareArt()||!Assets.VerifyBlenderArt()||!ArenaBlenderColumns.Verify(transform)){Debug.LogError("EMBER SMOKE FAIL: Blender authored mesh or texture failed to load");Application.Quit(198);yield break;}
             Pool.ResetAll();Player.ResetPlayer();Player.SetAimAssist(false);Renderer.SetQuality(2);Renderer.SetDarkness(0);
             Player.View.transform.localRotation=Quaternion.Euler(-10,0,0);
             yield return new WaitForEndOfFrame();Player.View.transform.localRotation=Quaternion.Euler(-10,0,0);CaptureFrame(Path.Combine(directory,"54-blender-cathedral.png"));
@@ -941,7 +941,7 @@ namespace EmberArena
             if(!echo.WindingUp||echoDrift.sqrMagnitude>.0001f||Pool.ActiveRiftBolts!=0){Debug.LogError("EMBER SMOKE FAIL: Echo stationary tell");Application.Quit(225);yield break;}
             hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"75-echo-stalker-tell.png"));
             for(int i=0;i<100&&echo.WindingUp;i++)echo.Tick(.04f);
-            if(Pool.ActiveRiftBolts!=1){Debug.LogError("EMBER SMOKE FAIL: Echo pooled bolt");Application.Quit(226);yield break;}
+            if(Pool.ActiveRiftBolts!=1||!Pool.VerifySmokeHostileArt(EnemyKind.EchoStalker)){Debug.LogError("EMBER SMOKE FAIL: Echo pooled bolt");Application.Quit(226);yield break;}
             CaptureFrame(Path.Combine(directory,"76-echo-stalker-cast.png"));Pool.ReturnEnemy(echo);
             if(Pool.ActiveRiftBolts!=0||Pool.ActiveEnemies!=0||!Pool.CanSpawnEnemy(EnemyKind.EchoStalker)){Debug.LogError("EMBER SMOKE FAIL: Echo pooled return");Application.Quit(227);yield break;}
             Debug.Log("EMBER ECHO PASS: actual imported mesh, four pooled stalkers, stationary tell, one bolt, cancellation and reuse");
@@ -953,7 +953,7 @@ namespace EmberArena
             if(!herald||!herald.WindingUp||Pool.ActiveRiftBolts!=0){Debug.LogError("EMBER SMOKE FAIL: Mi-Go warning");Application.Quit(243);yield break;}
             hud.Tick(GameTime,CurrentRecord);CaptureFrame(Path.Combine(directory,"81-migo-warning.png"));
             int beforeHerald=Vitality.Hp;for(int i=0;i<150&&herald&&!herald.Fired;i++)herald.Tick(.04f);
-            bool firedBolt=herald.Fired&&Pool.ActiveRiftBolts==1;
+            bool firedBolt=herald.Fired&&Pool.ActiveRiftBolts==1&&Pool.VerifySmokeHostileArt(EnemyKind.RuinHarbinger);
             for(int i=0;i<30&&herald&&herald.Charging;i++)herald.Tick(.04f);
             if(!firedBolt||Vitality.Hp>=beforeHerald){Debug.LogError("EMBER SMOKE FAIL: Mi-Go charge or bolt");Application.Quit(244);yield break;}
             Pool.ReturnEnemy(herald);if(Pool.ActiveRiftBolts!=0||!Pool.CanSpawnEnemy(EnemyKind.RuinHarbinger)){Debug.LogError("EMBER SMOKE FAIL: Mi-Go pool cleanup");Application.Quit(245);yield break;}
