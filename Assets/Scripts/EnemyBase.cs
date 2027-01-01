@@ -95,13 +95,13 @@ namespace EmberArena
             if(!boss&&!elite)chill=Mathf.Max(chill,CombatBellRules.Slow);
             return true;
         }
-        FocusMode? killingForm;
-        public bool WeaponHit(FocusMode mode,float power,EnemyHitbox box,Vector3 where){
+        FocusMode? killingForm;DropWeaponKind killingWeapon;
+        public bool WeaponHit(FocusMode mode,float power,EnemyHitbox box,Vector3 where,DropWeaponKind weapon=DropWeaponKind.None){
             float previous=Health;
             bool detonate=brand>0&&mode!=FocusMode.EmberStar;
-            killingForm=mode;
+            killingForm=mode;killingWeapon=weapon;
             Hit(power*(detonate?1.45f:1),box,where);
-            killingForm=null;
+            killingForm=null;killingWeapon=DropWeaponKind.None;
             if(Active&&Health>=previous)return false;
             if(detonate){
                 brand=0;Game.Pool.Impact(where,Assets.ProjectileAmber,1.35f);
@@ -293,7 +293,7 @@ namespace EmberArena
             float accepted=amount*(weak?HeroRules.Critical(Game.RunHero):1)*Game.Pool.WardMultiplier(this,weak);
             bool criticalCue=Game.HitFeedback(weak);
             if(criticalCue){Game.Pool.Impact(position,Assets.ProjectileAmber,1.04f,accepted>0);Game.Pool.FormSparks(position,5,killingForm);Game.Audio.Play(Sfx.CriticalHit,position,.55f,1,true);}
-            else if(Flash<=.03f)Game.Pool.WeaponImpact(position,killingForm,weak,accepted>0);
+            else if(Flash<=.03f)Game.Pool.WeaponImpact(position,killingForm,weak,accepted>0,killingWeapon);
             Flash=.11f;if(!weak)Game.Audio.Play(Sfx.EnemyHit,position,.37f);
             float beforeHp=Health;bool marked=bellMark>0&&accepted>0;
             Damage(CombatBellRules.Amplify(accepted,bellMark),box);
@@ -304,7 +304,7 @@ namespace EmberArena
         protected void Kill()
         {
             if(!Active)return;
-            Game.RegisterKill(BossTitle!=null,Kind);Vector3 p=transform.position;Game.Audio.Play(Sfx.EnemyDeath,p,BossTitle!=null?.9f:.7f,BossTitle!=null?.64f:Kind==EnemyKind.Wraith?1.27f:Kind==EnemyKind.Maw?.76f:1f);Game.Pool.DeathBurst(p,Kind,BossTitle!=null,killingForm);
+            Vector3 p=transform.position;if(Game.WeaponDrops)Game.WeaponDrops.RegisterKill(p,BossTitle!=null);Game.RegisterKill(BossTitle!=null,Kind);Game.Audio.Play(Sfx.EnemyDeath,p,BossTitle!=null?.9f:.7f,BossTitle!=null?.64f:Kind==EnemyKind.Wraith?1.27f:Kind==EnemyKind.Maw?.76f:1f);Game.Pool.DeathBurst(p,Kind,BossTitle!=null,killingForm);
             int reward=Game.ArenaEvents.BonusDrops(Drops,BossTitle!=null)+EliteRules.ExtraDrops(Mutation)+(Game.Profile.ExtraGem(Game.Score.Kills)?1:0)+(Kind==EnemyKind.SkullI&&WaveBudget.BonusGem(Game.Score.Kills,Game.Rules.Level)?1:0);for(int i=0;i<reward;i++)Game.Pool.SpawnGem(p+Random.insideUnitSphere*.22f);
             Game.Pool.ReturnEnemy(this);
         }

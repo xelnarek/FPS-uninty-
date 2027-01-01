@@ -106,8 +106,11 @@ static class RulesTests
         }
         CampaignRulesTests.Run();
         WeatherRulesTests.Run();
-        Check(FocusAlternate.Count(FocusMode.Daggers)==0&&FocusAlternate.Count(FocusMode.Lance)==2&&FocusAlternate.Count(FocusMode.Scythe)==5&&FocusAlternate.Count(FocusMode.EmberStar)==3&&FocusAlternate.Count(FocusMode.StormOrb)==1,"distinct alternative attack patterns");
-        Check(!FocusAlternate.Guided(FocusMode.Lance)&&FocusAlternate.Guided(FocusMode.EmberStar)&&FocusAlternate.Guided(FocusMode.StormOrb)&&FocusAlternate.Cooldown(FocusMode.StormOrb)>FocusAlternate.Cooldown(FocusMode.Lance),"alternative attack guidance and cadence");
+        Check(FocusAlternate.Count(FocusMode.Daggers)==3&&FocusAlternate.Count(FocusMode.Lance)==2&&FocusAlternate.Count(FocusMode.Scythe)==5&&FocusAlternate.Count(FocusMode.EmberStar)==3&&FocusAlternate.Count(FocusMode.StormOrb)==1,"all five weapons have distinct PPM attack patterns");
+        Check(FocusAlternate.Guided(FocusMode.Daggers)&&!FocusAlternate.Guided(FocusMode.Lance)&&FocusAlternate.Guided(FocusMode.EmberStar)&&FocusAlternate.Guided(FocusMode.StormOrb)&&FocusAlternate.Cooldown(FocusMode.StormOrb)>FocusAlternate.Cooldown(FocusMode.Lance),"alternative attack guidance and cadence");
+        Check(WeaponDropRules.Cadence(0)==8&&WeaponDropRules.Cadence(4)==12&&!WeaponDropRules.Due(7,10,0)&&WeaponDropRules.Due(10,10,0)&&WeaponDropRules.Due(2,10,2),"rare weapon drop cadence and boss pity");
+        Check(WeaponDropRules.Choose(0,DropWeaponKind.None)==DropWeaponKind.RiftRepeater&&WeaponDropRules.Choose(0,DropWeaponKind.RiftRepeater)!=DropWeaponKind.RiftRepeater&&WeaponDropRules.Valid(DropWeaponKind.SoulRipper),"three-item weapon pool avoids consecutive duplicate");
+        Check(WeaponDropRules.FireInterval(DropWeaponKind.RiftRepeater)<WeaponDropRules.FireInterval(DropWeaponKind.GravityMaul)&&WeaponDropRules.ProjectileSpeedMultiplier(DropWeaponKind.RiftRepeater)>1&&WeaponDropRules.ProjectileSpeedMultiplier(DropWeaponKind.GravityMaul)<1&&WeaponDropRules.ChainJumps==2,"drop weapons have distinct rate, velocity and chain roles");
         Check(EnemyTacticsRules.WraithFeint(.96f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.8f,10f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,19f,4f,3f)&&!EnemyTacticsRules.WraithFeint(.96f,10f,2f,3f)&&!EnemyTacticsRules.WraithFeint(float.NaN,10f,4f,3f),"wraith only changes flank when aimed at within range and cooldown");
         var frostBuild=new RelicRules();Check(Math.Abs(frostBuild.ChillDuration-.85f)<.001f&&frostBuild.PerfectEvadeHeal==0,"baseline unchanged");
         frostBuild.Offer();Check(frostBuild.Choose(PerkKind.Salt),"salt first");frostBuild.Offer();Check((frostBuild.SynergyUnlocks(PerkKind.Anchor)&128)!=0&&frostBuild.Choose(PerkKind.Anchor)&&frostBuild.HasSynergy(7)&&Math.Abs(frostBuild.ChillDuration-1.65f)<.001f,"Mrozna Kotwica real slow duration");
@@ -382,6 +385,12 @@ static class RulesTests
         var score=new RunScore();score.Kill();score.Tick(1);score.Kill();Check(score.Combo==2&&score.Kills==2&&score.PeakCombo==2,"combo chain");
         score.Tick(3);Check(score.Combo==0&&score.Kills==2&&score.PeakCombo==2,"combo expiry");
         score.Kill();Check(score.Combo==1&&score.PeakCombo==2,"peak survives expiry");score.Reset();Check(score.Kills==0&&score.PeakCombo==0,"score reset");
+        Check(HeroRules.PreviousForm(FocusMode.Daggers,1,0)==FocusMode.Daggers,"reverse cycle one unlocked");
+        Check(HeroRules.PreviousForm(FocusMode.Daggers,3,0)==FocusMode.EmberStar&&HeroRules.PreviousForm(FocusMode.EmberStar,3,0)==FocusMode.Scythe,"reverse cycle skips locked forms");
+        Check(HeroRules.PreviousForm(FocusMode.Daggers,1,2)==HeroRules.StartForm(2),"reverse cycle includes hero starting spell");
+        Check(ProjectileAdmission.Available(0,8)==0&&ProjectileAdmission.Available(3,8)==3&&ProjectileAdmission.Available(20,8)==8,"bounded projectile pool admission");
+        Check(!ProjectileAdmission.Whole(2,3)&&ProjectileAdmission.Whole(3,3)&&!ProjectileAdmission.Whole(3,0),"whole magic volley atomic");
+        Check(ProjectileAdmission.BlockedDebt(8)==1&&ProjectileAdmission.BlockedDebt(.6f)==.6f,"no blocked ammo backlog");
         Check(FocusRules.Next(FocusMode.Daggers,1)==FocusMode.Daggers&&FocusRules.Next(FocusMode.Daggers,2)==FocusMode.Lance,"focus unlock");
         Check(FocusRules.Next(FocusMode.Lance,2)==FocusMode.Daggers&&FocusRules.Next(FocusMode.Lance,3)==FocusMode.Scythe,"focus cycle");
         Check(!FocusRules.Unlocked(FocusMode.Scythe,2)&&FocusRules.Unlocked(FocusMode.Scythe,3),"scythe unlock");

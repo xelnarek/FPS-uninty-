@@ -48,7 +48,7 @@ namespace EmberArena
 
     [Flags]
     public enum SimulationHeld { None=0, Fire=1, Alternate=2 }
-    public enum SimulationAction { Fire, Alternate, Jump, Dash, Ultimate, Bell, CycleWeapon, SelectDaggers, SelectLance, SelectScythe, SelectStar, SelectOrb }
+    public enum SimulationAction { Fire, Alternate, Jump, Dash, Ultimate, Bell, CycleWeapon, SelectDaggers, SelectLance, SelectScythe, SelectStar, SelectOrb, CycleWeaponBackward }
     public struct SimulationEdge
     {
         public readonly SimulationAction Action;
@@ -84,7 +84,7 @@ namespace EmberArena
         }
         public void Push(SimulationAction action,bool pressed=true)
         {
-            if(action<SimulationAction.Fire||action>SimulationAction.SelectOrb)return;
+            if(action<SimulationAction.Fire||action>SimulationAction.CycleWeaponBackward)return;
             if(count==EdgeCapacity){
                 read=(read+1)%EdgeCapacity;count--;if(DroppedEdges<int.MaxValue)DroppedEdges++;
             }
@@ -103,7 +103,7 @@ namespace EmberArena
         public void Clear(){read=count=0;moveX=moveY=lookX=lookY=0;held=SimulationHeld.None;}
         public void Reset(){Clear();DroppedEdges=0;}
     }
-    // Pure player-facing snapshot. Mode is -1 (unchanged), -2 (cycle), or a
+    // Pure player-facing snapshot. Mode is -1 (unchanged), -2 (forward cycle), -3 (reverse), or a
     // FocusMode ordinal. The adapter only accepts the player's own commands;
     // GameLoopManager continues to own pause, Ultimate and Bell.
     public struct PlayerInputFrame
@@ -141,6 +141,7 @@ namespace EmberArena
                     case SimulationAction.Dash:dash=true;break;
                     case SimulationAction.Jump:jump=true;break;
                     case SimulationAction.CycleWeapon:mode=-2;break;
+                    case SimulationAction.CycleWeaponBackward:mode=-3;break;
                     default:if(edge.Action>=SimulationAction.SelectDaggers&&edge.Action<=SimulationAction.SelectOrb)mode=(int)edge.Action-(int)SimulationAction.SelectDaggers;break;
                 }
             }

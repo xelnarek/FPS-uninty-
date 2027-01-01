@@ -71,8 +71,8 @@ namespace EmberArena
             float t=Math.Min(1,(magnitude-.10f)/.90f);
             return t*(.60f+.40f*t);
         }
-        public static float ProjectileSpeed(FocusMode mode,bool guided)=>guided?32f:
-            mode==FocusMode.Lance?62f:mode==FocusMode.StormOrb?22f:mode==FocusMode.EmberStar?50f:46f;
+        public static float ProjectileSpeed(FocusMode mode,bool guided)=>guided?34f:
+            mode==FocusMode.Lance?68f:mode==FocusMode.StormOrb?24f:mode==FocusMode.EmberStar?54f:mode==FocusMode.Daggers?56f:51f;
         public static float LeadTime(float distance,FocusMode mode,bool guided)=>
             Math.Min(.24f,Math.Max(0,distance-.5f)/ProjectileSpeed(mode,guided));
         public static float Cone(int level,bool locked)=>level==1?(locked?.90f:.95f):
@@ -489,10 +489,10 @@ namespace EmberArena
     // Alternative attacks consume the same charges as guided daggers.
     public static class FocusAlternate
     {
-        public static int Count(FocusMode mode)=>mode==FocusMode.Lance?2:mode==FocusMode.Scythe?5:mode==FocusMode.EmberStar?3:mode==FocusMode.StormOrb?1:0;
-        public static float Cooldown(FocusMode mode)=>mode==FocusMode.Lance?.48f:mode==FocusMode.Scythe?.62f:mode==FocusMode.EmberStar?.42f:mode==FocusMode.StormOrb?.95f:0f;
-        public static float Strength(FocusMode mode)=>mode==FocusMode.Lance?3.2f:mode==FocusMode.Scythe?1.15f:mode==FocusMode.EmberStar?1.25f:mode==FocusMode.StormOrb?4.2f:0f;
-        public static bool Guided(FocusMode mode)=>mode==FocusMode.EmberStar||mode==FocusMode.StormOrb;
+        public static int Count(FocusMode mode)=>mode==FocusMode.Daggers?3:mode==FocusMode.Lance?2:mode==FocusMode.Scythe?5:mode==FocusMode.EmberStar?3:mode==FocusMode.StormOrb?1:0;
+        public static float Cooldown(FocusMode mode)=>mode==FocusMode.Daggers?.72f:mode==FocusMode.Lance?.48f:mode==FocusMode.Scythe?.62f:mode==FocusMode.EmberStar?.42f:mode==FocusMode.StormOrb?.95f:0f;
+        public static float Strength(FocusMode mode)=>mode==FocusMode.Daggers?1.25f:mode==FocusMode.Lance?3.2f:mode==FocusMode.Scythe?1.15f:mode==FocusMode.EmberStar?1.25f:mode==FocusMode.StormOrb?4.2f:0f;
+        public static bool Guided(FocusMode mode)=>mode==FocusMode.Daggers||mode==FocusMode.EmberStar||mode==FocusMode.StormOrb;
         public static string Name(FocusMode mode)=>mode==FocusMode.Lance?"PODWÓJNA LANCA":mode==FocusMode.Scythe?"WACHLARZ SIERPÓW":mode==FocusMode.EmberStar?"TROPIĄCE GWIAZDY":mode==FocusMode.StormOrb?"TROPIĄCA KULA":"NAPROWADZANIE";
     }
     public static class EnemyTacticsRules
@@ -880,6 +880,7 @@ namespace EmberArena
         public static int GemCount(int i)=>i==6?2:1;
         public static bool FormAllowed(FocusMode mode,int level,int hero)=>FocusRules.Unlocked(mode,level)||mode==StartForm(hero);
         public static FocusMode NextForm(FocusMode mode,int level,int hero){for(int i=1;i<=5;i++){var next=(FocusMode)(((int)mode+i)%5);if(FormAllowed(next,level,hero))return next;}return FocusMode.Daggers;}
+        public static FocusMode PreviousForm(FocusMode mode,int level,int hero){for(int i=1;i<=5;i++){var next=(FocusMode)(((int)mode+5-i)%5);if(FormAllowed(next,level,hero))return next;}return FocusMode.Daggers;}
     }
     // Affinity is earned through play on a specific unlocked hero; it is not spent.
     // PD milestone prizes are one-time because only a threshold crossing pays.
@@ -1536,6 +1537,13 @@ namespace EmberArena
             =>quality>=2&&!reducedMotion&&!float.IsNaN(size)&&!float.IsInfinity(size)&&size>=.8f;
         public static float Range(float size)=>float.IsNaN(size)||float.IsInfinity(size)?0f:Math.Max(2.5f,Math.Min(6f,size*3f));
         public static float Intensity(bool mobile)=>mobile?.65f:1.15f;
+    }
+    public static class ProjectileAdmission
+    {
+        public static int Available(int free,int requested)=>Math.Max(0,Math.Min(free,requested));
+        public static bool Whole(int free,int requested)=>requested>0&&free>=requested;
+        // Hold one ready shot, never accumulate a catch-up barrage when the pool is full.
+        public static float BlockedDebt(float carry)=>float.IsNaN(carry)||float.IsInfinity(carry)?0:Math.Max(0,Math.Min(1,carry));
     }
     public static class MotionRules
     {

@@ -70,6 +70,8 @@ public static class FixedSimulationTests
         adapter.Capture(0,0,9,3,true,true);adapter.Push(SimulationAction.CycleWeapon);
         var heldState=adapter.Consume();Check(heldState.Fire&&heldState.Alternate&&heldState.Mode==-2,"held/weapon cycle");
         heldState=adapter.Consume();Check(heldState.Fire&&heldState.Alternate&&heldState.Mode==-1&&heldState.LookX==0,"held repeats by design, cycle does not");
+        adapter.Push(SimulationAction.CycleWeaponBackward);Check(adapter.Consume().Mode==-3,"reverse wheel edge survives tick");
+        Check(adapter.Consume().Mode==-1,"reverse wheel does not repeat");
         adapter.Push(SimulationAction.Fire);adapter.Push(SimulationAction.SelectOrb);adapter.Clear();
         var cleared=adapter.Consume();Check(!cleared.Fire&&!cleared.Alternate&&cleared.Mode==-1,"clear input on transition");
         Console.WriteLine("FIXED SIMULATION CONTRACT PASS "+checks+" checks (30/60/120, hitch, tap FIFO, pause, slow motion)");

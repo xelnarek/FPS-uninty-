@@ -154,6 +154,7 @@ namespace EmberArena
             if(Input.GetKeyDown(KeyCode.Alpha3))return (int)FocusMode.Scythe;
             if(Input.GetKeyDown(KeyCode.Alpha4))return (int)FocusMode.EmberStar;
             if(Input.GetKeyDown(KeyCode.Alpha5))return (int)FocusMode.StormOrb;
+            if(!TouchMode){float scroll=Input.mouseScrollDelta.y;if(scroll>.05f)return -2;if(scroll<-.05f)return -3;}
             return -1;
         }
         PlayerInputFrame CaptureFrameInput(){
@@ -196,6 +197,7 @@ namespace EmberArena
             if(input.Dash)fixedInput.Push(SimulationAction.Dash);
             if(input.Jump)fixedInput.Push(SimulationAction.Jump);
             if(input.Mode==-2)fixedInput.Push(SimulationAction.CycleWeapon);
+            else if(input.Mode==-3)fixedInput.Push(SimulationAction.CycleWeaponBackward);
             else if(input.Mode>=0)fixedInput.Push((SimulationAction)((int)SimulationAction.SelectDaggers+input.Mode));
             if(!TouchMode&&Input.GetMouseButtonDown(0))fixedInput.Push(SimulationAction.Fire);
             if(!TouchMode&&(Input.GetMouseButtonDown(1)||Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.LeftShift)))fixedInput.Push(SimulationAction.Alternate);
@@ -207,6 +209,7 @@ namespace EmberArena
         }
         void SimulateInput(float dt,float unscaledStep,PlayerInputFrame input){
             if(input.Mode==-2)Weapon.CycleMode();
+            else if(input.Mode==-3)Weapon.CycleModeBackward();
             else if(input.Mode>=0)Weapon.SelectMode((FocusMode)input.Mode);
             Vector2 look=new Vector2(input.LookX,input.LookY);
             handSway=Vector2.Lerp(handSway,Vector2.ClampMagnitude(look,10),Mathf.Min(1,dt*12));
@@ -278,7 +281,7 @@ namespace EmberArena
                     float speed=(fire||homing?175f:92f)*(AssistLevel==1?.5f:AssistLevel==3?1.38f:1f)
                         *Mathf.Clamp01(1-turnRate/38);
                     if(fire||homing){
-                        var lead=target.Travel*MobileAssistRules.LeadTime(dir.magnitude,Weapon.Mode,homing);
+                        var lead=target.Travel*Weapon.AimLeadTime(dir.magnitude,homing);
                         desiredRotation=Quaternion.LookRotation(dir+Vector3.ClampMagnitude(lead,dir.magnitude*.19f));
                     }
                     float error=Quaternion.Angle(View.transform.rotation,desiredRotation);

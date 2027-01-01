@@ -1,5 +1,15 @@
 # EMBER ABYSS — FPS arena survival
 
+## 1.61.0 — Kuźnia nowego arsenału (gałąź testowa)
+
+- Podstawowa forma sztyletów otrzymuje szybszy, ciaśniejszy i mocniejszy ogień: pociski lecą szybciej, mają mniejszy rozrzut, a podstawowy pocisk zadaje o 16% więcej obrażeń. Szybki strumień jest gęstszy, a krótki burst zachowuje mocny odrzut.
+- Każda z pięciu form ma własny atak alternatywny pod PPM na PC i przyciskiem MOC/ALT na dotyku. Sztylety dostały wachlarz trzech naprowadzanych ostrzy; lanca, kosa, gwiazda i kula zachowują własne kształty salw, czasy odnowienia i koszty ładunku.
+- Trzy nowe, tymczasowe bronie wypadają z losowej puli: **Rozpruwacz Szczeliny** (szybka seria i skupiona lanca), **Młot Grawitacyjny** (ciężki pocisk, eksplozja i przyciąganie pobliskich wrogów) oraz **Rozdzieracz Dusz** (potrójne ostrze i dwa przeskoki łańcuchowego trafienia).
+- Po losowym progu 8–12 pokonań może pojawić się pojedyncza skrzynia uzbrojenia. Dwa pokonane bossy bez dropu wymuszają kolejną szansę. Podnieś ją, zbliżając się do niej; broń pozostaje aktywna przez 24 sekundy. Nie wypada drugi przedmiot, dopóki poprzedni nie zostanie zabrany lub wygaśnie.
+- Nowe modele broni i pocisków są generowane lokalnie przez Unity z siatek, materiałów URP i geometrii bez dodatkowych colliderów. Efekty korzystają z istniejących pul błysków, smug, odłamków i iskier; brak zewnętrznych usług lub płatnych zasobów.
+- Testy reguł obejmują cadence dropu, ochronę przed pechem bossów, różnorodność puli, szybkość ognia i alternatywne ataki wszystkich pięciu form. Pełny test wyglądu i kompilacji Unity wymaga uruchomienia projektu w Unity Editor lub workflow CI.
+
+
 ## Głosy i ostrzeżenia we wszystkich pięciu trybach Unity
 
 - Przetrwanie, Rytuał Strażników, Szept dnia i Pielgrzymka mają krótkie polskie wprowadzenia podczas gry. Kampania ma osobne ujęcia i kwestie na początku trzech aktów. Dziesięć nagrań z AI Voice Generator działa lokalnie, w tym trzy kwestie bossów.
