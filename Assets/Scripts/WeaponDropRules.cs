@@ -16,6 +16,8 @@ namespace EmberArena
         public const float PickupSeconds=13f;
         public const float PickupRadius=1.85f;
 
+        static int Mod(int value,int modulus)=>modulus<=0?0:(int)((uint)value%(uint)modulus);
+
         // The first cache is a deliberate milestone, not an early power spike.
         // Later caches require fresh combat progress and a two-minute gap;
         // the campaign gives at most one cache, reserved for its later missions.
