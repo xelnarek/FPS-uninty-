@@ -51,9 +51,12 @@ namespace EmberArena
         // Called only when a real enemy dies. No kill is invented by a visual or phantom.
         public void RegisterKill(Vector3 position,bool boss)
         {
-            if(game==null||!game.Playing||HasActiveWeapon||PickupVisible)return;
+            if(game==null||!game.Playing)return;
+            // Keep combat progress during a visible cache or temporary weapon.
+            // Eligibility is checked only after the current pickup/weapon is gone.
             killsSinceDrop++;
             if(boss)bossesSinceDrop++;
+            if(HasActiveWeapon||PickupVisible)return;
             bool campaign=game.Campaign!=null;
             float secondsSinceDrop=hasDroppedThisRun?game.GameTime-lastDropGameTime:0f;
             if(!WeaponDropRules.Due(killsSinceDrop,bossesSinceDrop,hasDroppedThisRun,secondsSinceDrop,campaign))return;
